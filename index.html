@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- build 1217-1720 -->
+<!-- build 1217-1818 -->
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
@@ -4099,7 +4099,7 @@ function stopStoryAudio(){ BOOK_GEN++; if (typeof audioStopAll === 'function') a
 
 function openBook(i){
   var b = bookState();
-  S.book = {idx:i, page: b.page[STORIES[i].id] || 0, t:0, done:false};
+  S.book = {idx:i, page: b.page[STORIES[i].id] || 0, t:0, done:false, listen:false, li:0, playing:false};
   if (S.book.page >= STORIES[i].pages.length) S.book.page = 0;
   S.screen = 'book';
   playBookPage();
@@ -4130,6 +4130,95 @@ function playBookPage(){
   };
   if (VOICE[pg.k]) go();
   else ensureKey(pg.k, go);
+}
+// القصص القديمة المسجّلة (نسخة قصيرة بصوت) — بتتسمع لوحدها
+var SHORT_AUDIO = {adam:6, nuh:6, ibrahim:7, yusuf:7};
+function shortKeys(id){
+  var n = SHORT_AUDIO[id] || 0, out = [];
+  for (var i=1;i<=n;i++) out.push(id + '_' + i);
+  return out;
+}
+function playShort(i){
+  var bk = S.book; if (!bk) return;
+  var keys = shortKeys(STORIES[bk.idx].id);
+  if (!keys.length) return;
+  if (i >= keys.length){ bk.li = 0; bk.playing = false; return; }
+  bk.li = i; bk.playing = true;
+  var token = ++BOOK_GEN;
+  var go = function(){
+    if (token !== BOOK_GEN) return;
+    if (!S.book || !S.book.listen) return;
+    if (typeof muted !== 'undefined' && muted) return;
+    var src = VOICE[keys[i]];
+    if (!src) return;
+    audioPlay(src, function(){
+      if (token !== BOOK_GEN || !S.book || !S.book.listen) return;
+      setTimeout(function(){
+        if (token !== BOOK_GEN || !S.book || !S.book.listen) return;
+        if (!S.book.playing) return;
+        if (i + 1 < keys.length) playShort(i + 1);
+        else { S.book.playing = false; S.book.li = 0; }
+      }, 800);
+    }, keys[i]);
+  };
+  if (VOICE[keys[i]]) go(); else ensureKey(keys[i], go);
+}
+function startListen(){
+  var bk = S.book; if (!bk) return;
+  stopStoryAudio();
+  bk.listen = true; bk.li = 0; bk.playing = true;
+  playShort(0);
+}
+function stopListen(){
+  var bk = S.book; if (!bk) return;
+  bk.playing = false;
+  stopStoryAudio();
+}
+function drawListen(){
+  var bk = S.book, st = STORIES[bk.idx];
+  var keys = shortKeys(st.id);
+  var g = ctx.createLinearGradient(0,0,0,H);
+  g.addColorStop(0,'#FFF9F1'); g.addColorStop(1,'#F7E9D2');
+  ctx.fillStyle = g; ctx.fillRect(0,0,W,H);
+  fillRR(0,0,W,132,0,'#FFFFFF');
+  txt(st.title, W/2, 50, 32, 700, '#7A4A2A');
+  txt('القصة بالصوت', W/2, 96, 20, 500, '#A97B52');
+  var cbx = 56, cby = 54;
+  circle(cbx, cby, 30, '#F7E7D4');
+  ctx.strokeStyle='#7A4A2A'; ctx.lineWidth=6; ctx.lineCap='round';
+  ctx.beginPath(); ctx.moveTo(cbx-9,cby-9); ctx.lineTo(cbx+9,cby+9);
+  ctx.moveTo(cbx+9,cby-9); ctx.lineTo(cbx-9,cby+9); ctx.stroke();
+  addBtn('bookclose', cbx-40, cby-40, 80, 80, function(){ stopListen(); S.book=null; S.screen='shelf'; saveLearning(); });
+
+  var cy = H*0.42;
+  circle(W/2, cy, 150, '#FFFFFF');
+  strokeRR(W/2-150, cy-150, 300, 300, 150, '#EADBC4', 5);
+  ctx.fillStyle = '#C08B4E';
+  ctx.beginPath();
+  ctx.moveTo(W/2-58, cy-26); ctx.lineTo(W/2-26, cy-26); ctx.lineTo(W/2+16, cy-64);
+  ctx.lineTo(W/2+16, cy+64); ctx.lineTo(W/2-26, cy+26); ctx.lineTo(W/2-58, cy+26);
+  ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = '#C08B4E'; ctx.lineWidth = 9; ctx.lineCap = 'round';
+  var pul = bk.playing ? (0.6 + 0.4*Math.abs(Math.sin(S.t*2.2))) : 0.5;
+  ctx.globalAlpha = pul;
+  ctx.beginPath(); ctx.arc(W/2+30, cy, 34, -0.9, 0.9); ctx.stroke();
+  ctx.beginPath(); ctx.arc(W/2+30, cy, 62, -0.9, 0.9); ctx.stroke();
+  ctx.globalAlpha = 1;
+
+  txt('مقطع ' + (bk.li+1) + ' من ' + keys.length, W/2, cy + 210, 24, 700, '#7A4A2A');
+  txt('دي النسخة الصوتية القصيرة', W/2, cy + 250, 19, 500, '#A97B52');
+
+  var w2 = (W-160)/2, by = H - 250;
+  fillRR(60, by+100, w2, 84, 40, '#F0E4D0');
+  txt(bk.playing ? 'وقف' : 'كمّل', 60+w2/2, by+142, 25, 700, '#7A4A2A');
+  addBtn('bookpause', 60, by+100, w2, 84, function(){
+    if (S.book.playing){ stopListen(); } else { startListen(); }
+  });
+  fillRR(W-60-w2, by+100, w2, 84, 40, '#8A99B5');
+  txt('اقرا', W-60-w2/2, by+142, 25, 700, '#FFFFFF');
+  addBtn('bookread', W-60-w2, by+100, w2, 84, function(){
+    stopListen(); S.book.listen = false; playBookPage();
+  });
 }
 function bookNext(){
   var bk = S.book; if (!bk) return;
@@ -4204,6 +4293,7 @@ function drawShelf(){
 }
 function drawBook(){
   var bk = S.book; if (!bk) return;
+  if (bk.listen){ drawListen(); return; }
   var st = STORIES[bk.idx], pg = st.pages[bk.page];
   if (!pg) { S.book = null; S.screen = 'shelf'; return; }
   var g = ctx.createLinearGradient(0,0,0,H);
@@ -4214,7 +4304,9 @@ function drawBook(){
   txt('صفحة ' + (bk.page+1) + ' من ' + st.pages.length, W/2, 96, 20, 500, '#A97B52');
   var anyAudio = false;
   for (var q=0;q<st.pages.length;q++){ if (VOICE[st.pages[q].k]){ anyAudio = true; break; } }
-  if (!anyAudio) txt('مكتوبة · اقراها لطفلك بصوتك', W/2, 120, 16, 500, '#B08A5E');
+  if (!anyAudio){
+    txt(shortKeys(st.id).length ? 'مكتوبة · وفيه نسخة صوتية قصيرة' : 'مكتوبة · اقراها لطفلك بصوتك', W/2, 120, 16, 500, '#B08A5E');
+  }
   var cbx = 56, cby = 54;
   circle(cbx, cby, 30, '#F7E7D4');
   ctx.strokeStyle='#7A4A2A'; ctx.lineWidth=6; ctx.lineCap='round';
@@ -4261,7 +4353,10 @@ function drawBook(){
     // listen again + next page
     var w2 = (W-160)/2;
     fillRR(60, by+100, w2, 84, 40, '#F0E4D0');
-    if (VOICE[pg.k]){
+    if (shortKeys(st.id).length){
+      txt('اسمع القصة', 60+w2/2, by+142, 24, 700, '#7A4A2A');
+      addBtn('bookagain', 60, by+100, w2, 84, function(){ startListen(); });
+    } else if (VOICE[pg.k]){
       txt('اسمع تاني', 60+w2/2, by+142, 24, 700, '#7A4A2A');
       addBtn('bookagain', 60, by+100, w2, 84, function(){ playBookPage(); });
     } else {
@@ -5001,7 +5096,6 @@ function drawFact(){
 // ============================================================
 var DRAW_GUIDES = [
   {id:'sun',    name:'شمس',     key:'wrd_09'},
-  {id:'tree',   name:'شجرة',    key:null},
   {id:'cat',    name:'قطة',     key:'wrd_11'},
   {id:'house',  name:'بيت',     key:'wrd_08'},
   {id:'rose',   name:'وردة',    key:'wrd_02'},
@@ -5012,8 +5106,9 @@ var DRAW_GUIDES = [
   {id:'pen',    name:'قلم',     key:'wrd_18'},
   {id:'eleph',  name:'فيل',     key:'wrd_04'},
   {id:'door',   name:'باب',     key:'wrd_05'},
-  {id:'me',     name:'نفسي',    key:null},
-  {id:'free',   name:'على كيفي', key:null}
+  {id:'hand',   name:'يد',      key:'wrd_01'},
+  {id:'water',  name:'ماء',     key:'wrd_13'},
+  {id:'free',   name:'على كيفي', key:'draw'}
 ];
 var DRAW_COLORS = ['#E53935','#FB8C00','#FFD54F','#43A047','#1E88E5','#8E24AA','#6D4C41','#000000'];
 var DRAW_W = 600, DRAW_H = 640;
@@ -5111,6 +5206,29 @@ function guideArt(g, id, x, y, w, h){
     g.beginPath(); g.rect(cx-96, cy-150, 192, 300); g.stroke();
     g.beginPath(); g.rect(cx-70, cy-124, 140, 248); g.stroke();
     g.beginPath(); g.arc(cx+42, cy+4, 14, 0, Math.PI*2); g.stroke();
+  } else if (id === 'hand'){
+    g.beginPath(); g.moveTo(cx-92, cy+120);
+    g.lineTo(cx-92, cy-40); g.quadraticCurveTo(cx-92, cy-72, cx-62, cy-72);
+    g.quadraticCurveTo(cx-34, cy-72, cx-34, cy-40); g.lineTo(cx-34, cy+30);
+    g.stroke();
+    for (var f=0; f<3; f++){
+      var fx = cx-4 + f*46;
+      g.beginPath(); g.moveTo(fx, cy+40);
+      g.lineTo(fx, cy-110 + (f===1?16:0) - (f===2?6:0));
+      g.quadraticCurveTo(fx+18, cy-150 + (f===1?16:0), fx+34, cy-108);
+      g.lineTo(fx+34, cy+40); g.stroke();
+    }
+    g.beginPath(); g.moveTo(cx-92, cy+10);
+    g.quadraticCurveTo(cx-150, cy-10, cx-140, cy+52);
+    g.quadraticCurveTo(cx-130, cy+110, cx-92, cy+120); g.stroke();
+    g.beginPath(); g.moveTo(cx-92, cy+120); g.lineTo(cx+120, cy+120);
+    g.quadraticCurveTo(cx+150, cy+120, cx+140, cy+80); g.stroke();
+  } else if (id === 'water'){
+    g.beginPath(); g.moveTo(cx, cy-170);
+    g.bezierCurveTo(cx+90, cy-70, cx+120, cy-20, cx+120, cy+30);
+    g.arc(cx, cy+30, 120, 0, Math.PI);
+    g.bezierCurveTo(cx-120, cy-20, cx-90, cy-70, cx, cy-170);
+    g.stroke();
   } else if (id === 'me'){
     g.beginPath(); g.arc(cx, cy-140, 68, 0, Math.PI*2); g.stroke();
     g.beginPath(); g.moveTo(cx, cy-72); g.lineTo(cx, cy+70); g.stroke();
@@ -5383,41 +5501,19 @@ function drawHangingArt(x, y, w, h){
 //  اختيارات يوسف — بيختار من صورتين، والصورة بتتكتب للبابا
 //  كل كلمة هنا بصوت مسجّل موجود أصلاً (مفيش صوت جهاز)
 // ============================================================
-var TRAIT_NAME = {move:'الحركة', calm:'الهدوء', warm:'الحُب والقرب', story:'الحكايات', make:'الإبداع'};
-
 var TASTE = [
- {a:{n:'شمس', k:'wrd_09', art:'sun',   tr:{move:2}},
-  b:{n:'قمر', k:'wrd_10', art:'moon',  tr:{calm:2}}},
- {a:{n:'قطة', k:'wrd_11', art:'cat',   tr:{warm:2}},
-  b:{n:'كلب', k:'wrd_12', art:'dog',   tr:{move:1, warm:1}}},
- {a:{n:'كتاب', k:'wrd_17', art:'book', tr:{story:2}},
-  b:{n:'قلم', k:'wrd_18', art:'pen',   tr:{make:2}}},
- {a:{n:'سمكة', k:'wrd_03', art:'fish', tr:{calm:2}},
-  b:{n:'فيل', k:'wrd_04', art:'eleph', tr:{move:2}}},
- {a:{n:'وردة', k:'wrd_02', art:'rose', tr:{make:1, calm:1}},
-  b:{n:'ماء', k:'wrd_13', art:'water', tr:{move:1, warm:1}}},
- {a:{n:'بيت', k:'wrd_08', art:'house', tr:{calm:1, warm:1}},
-  b:{n:'باب', k:'wrd_05', art:'door',  tr:{move:2}}},
- {a:{n:'ماما', k:'wrd_06', art:'mama', tr:{warm:2}},
-  b:{n:'بابا', k:'wrd_07', art:'baba', tr:{warm:1, move:1}}}
-];
-
-var TASTE_SAY = [
-  {tr:'move', head:'يوسف بيحب الحاجة اللي بتتحرك',
-   body:'بيختار الجري واللعب برة والباب اللي يودّي لمكان جديد. ده مش شقاوة: جسمه بيفكر بالحركة. لو لقيته مش قادر يقعد، طلّعه عشر دقايق يجري، وبعدها هيقعد معاك ساكت ومرتاح.',
-   tip:'جرب معاه: امشوا للبقالة سوا وهو يعدّ الخطوات.'},
-  {tr:'calm', head:'يوسف بيختار الهادي',
-   body:'بياخد وقته يبص ويلاحظ قبل ما يتكلم. الهدوء ده مش خوف ولا زهق، ده طريقته إنه يفهم الحاجة الأول. ما تستعجلوش بالكلام، اسأله وسيبه يفكر.',
-   tip:'جرب معاه: اقعدوا خمس دقايق تبصوا على السما من غير كلام.'},
-  {tr:'warm', head:'يوسف بيدوّر على الحُب',
-   body:'بيختار اللي فيه دفء وقرب. بيقرا وشوش الناس بسرعة، ولو حس إن حد زعلان بيروح له. ده أقوى حاجة عنده، ومحتاج إنك تقوله إنك شايفه.',
-   tip:'جرب معاه: قوله «إنت بتحب تخلي الناس مبسوطة» وسيبه يحكي.'},
-  {tr:'story', head:'يوسف بيحب الحكاية',
-   body:'بيختار الكتاب والكلام. الحكاية عنده مش تسلية، دي طريقة يفهم بيها الدنيا. لو حكيتهوله حاجة، هيفتكرها أسبوع.',
-   tip:'جرب معاه: خلّيه هو اللي يحكي لك حكاية من دمّه.'},
-  {tr:'make', head:'يوسف بيحب يعمل بإيده',
-   body:'بيختار القلم والوردة والحاجة اللي تتعمل. بيبان مبسوط لما يطلع من إيده شيء مش موجود. لو خرب بيت ورقة، ده كان بيجرب.',
-   tip:'جرب معاه: ادّيه ورقة وقلم واتفقوا يرسم حاجة واحدة كل يوم.'}
+ {a:{n:'شمس', k:'wrd_09', art:'sun',   act:'اطلعوا للشمس وارسموا ظلّه بالطباشير على الأرض.'},
+  b:{n:'قمر', k:'wrd_10', art:'moon',  act:'بصّوا على القمر بالليل وعدّوا النجوم اللي تشوفوها.'}},
+ {a:{n:'قطة', k:'wrd_11', art:'cat',   act:'اقعدوا شوية مع القطة وخلّيه يوصفها.'},
+  b:{n:'كلب', k:'wrd_12', art:'dog',   act:'امشوا مع الكلب شوية وخليه يعدّ خطواته.'}},
+ {a:{n:'كتاب', k:'wrd_17', art:'book', act:'اقرا له صفحة من كتاب قبل النوم.'},
+  b:{n:'قلم', k:'wrd_18', art:'pen',   act:'ادّيه ورقة وقلم واتفقوا ترسموا حاجة كل يوم.'}},
+ {a:{n:'سمكة', k:'wrd_03', art:'fish', act:'لو فيه سمك في البيت خليه يعلفه ويلاحظه.'},
+  b:{n:'فيل', k:'wrd_04', art:'eleph', act:'اتفرجوا على صورة فيل وخلّيه يحكي شاف إيه.'}},
+ {a:{n:'وردة', k:'wrd_02', art:'rose', act:'اطلعوا برة وخلّيه يشم وردة ويوصف ريحتها.'},
+  b:{n:'ماء', k:'wrd_13', art:'water', act:'العبوا بماية في طبق وحطّوا ألوان.'}},
+ {a:{n:'بيت', k:'wrd_08', art:'house', act:'ارسموا بيت العيلة سوا وسمّوا الأوض.'},
+  b:{n:'باب', k:'wrd_05', art:'door',  act:'امشوا مشوار صغير وخليه هو اللي يختار الطريق.'}}
 ];
 
 function tasteState(){
@@ -5460,28 +5556,10 @@ function tastePick(side){
     else { tasteSayRound(); }
   }, 900);
 }
-function tasteTraits(){
-  var t = tasteState(), sc = {move:0, calm:0, warm:0, story:0, make:0};
-  for (var i=0;i<t.picks.length;i++){
-    var k = t.picks[i].k;
-    for (var p=0;p<TASTE.length;p++){
-      var pr = TASTE[p], o = (pr.a.k===k) ? pr.a : (pr.b.k===k ? pr.b : null);
-      if (o){ for (var tr in o.tr) sc[tr] += o.tr[tr]; break; }
-    }
-  }
-  return sc;
-}
 function tasteFinish(){
   var t = tasteState();
   t.done = true;
-  var sc = tasteTraits();
-  var order = ['move','calm','warm','story','make'].sort(function(x,y){ return sc[y]-sc[x]; });
-  var picked = null;
-  for (var i=0;i<t.picks.length;i++){
-    if (t.picks[i].n === 'ماما') picked = 'ماما';
-    if (t.picks[i].n === 'بابا') picked = 'بابا';
-  }
-  L.taste = {at: Date.now(), picks: t.picks.slice(), score: sc, order: order, who: picked};
+  L.taste = {at: Date.now(), picks: t.picks.slice()};
   if (typeof saveLearning === 'function') saveLearning();
   if (typeof saveGame === 'function') saveGame();
   if (typeof speakSeq === 'function') speakSeq(['bravo']);
@@ -5682,7 +5760,7 @@ function drawProfile(){
   fillRR(0,0,W,132,0,'#FFFFFF');
   txt('اختيارات يوسف', W/2, 50, 34, 700, '#2E4A6B');
   var d = profileData();
-  txt(d ? 'صورة من لعبه، مش امتحان' : 'لسه مفيش حاجة', W/2, 96, 19, 500, '#6B87A8');
+  txt(d ? 'سجل من لعبه، مش تقييم' : 'لسه مفيش حاجة', W/2, 96, 19, 500, '#6B87A8');
   var cbx = 56, cby = 54;
   circle(cbx, cby, 30, '#EEF3FA');
   ctx.strokeStyle='#2E4A6B'; ctx.lineWidth=6; ctx.lineCap='round';
@@ -5721,37 +5799,37 @@ function drawProfile(){
     y += 10;
     var when = new Date(d.at);
     txt('اللعبة دي اتلعبت ' + when.getDate() + '/' + (when.getMonth()+1) + '/' + when.getFullYear(), W/2, y+10, 18, 500, '#A97B52');
-    fillRR(44, y+70, W-88, 130, 28, '#FFFFFF');
-    strokeRR(44, y+70, W-88, 130, 28, '#EADBC4', 4);
-    txt('أكتر حاجة باينة', W/2, y+108, 19, 500, '#A97B52');
-    txt(TRAIT_NAME[d.order[0]], W/2, y+156, 34, 700, '#7A4A2A');
+    fillRR(44, y+70, W-88, 110, 28, '#FFFFFF');
+    strokeRR(44, y+70, W-88, 110, 28, '#EADBC4', 4);
+    txt('اختار ' + d.picks.length + ' حاجات من ' + TASTE.length + ' صور', W/2, y+104, 22, 700, '#7A4A2A');
+    txt('اللعبة بتتغير كل مرة', W/2, y+144, 18, 500, '#A97B52');
     fillRR(60, H-190, W-120, 92, 44, '#2E4A6B');
     txt('اللي باين منه', W/2, H-144, 27, 700, '#FFFFFF');
     addBtn('pnext', 60, H-190, W-120, 92, function(){ S.prof.pg = 1; });
     return;
   }
 
-  // what it shows, warm and without labels
-  var top = d.order[0], second = d.order[1];
-  var t1 = TASTE_SAY.filter(function(x){ return x.tr === top; })[0] || TASTE_SAY[0];
-  var t2 = TASTE_SAY.filter(function(x){ return x.tr === second; })[0] || TASTE_SAY[1];
-  var bw = W-140;
-  var l1 = wrapLines(t1.body, bw, 21, 500), h1 = 76 + l1.length*31;
-  fillRR(44, y, W-88, h1, 26, '#FFFFFF');
-  strokeRR(44, y, W-88, h1, 26, '#EADBC4', 4);
-  txt(t1.head, W-70, y+42, 25, 700, '#7A4A2A', 'right');
-  wrapDraw(t1.body, W/2, y+88, bw, 21, 500, '#4E3A28', 31);
-  y += h1 + 20;
-  var l2 = wrapLines(t2.body, bw, 20, 500), h2 = 74 + l2.length*30;
-  fillRR(44, y, W-88, h2, 26, '#FFF8EC');
-  txt(t2.head, W-70, y+40, 24, 700, '#2E4A6B', 'right');
-  wrapDraw(t2.body, W/2, y+84, bw, 20, 500, '#3E4A5A', 30);
-  y += h2 + 40;
-  wrapDraw(t1.tip, W/2, y, W-150, 18, 700, '#2F6B52', 26);
-  wrapDraw(t2.tip, W/2, y+66, W-150, 18, 700, '#2F6B52', 26);
-  if (d.who) txt('النهاردة اختار ' + d.who + ' الأول — ده مش بعاد عن التاني.', W/2, y+140, 18, 500, '#A97B52');
-  txt('ده ملخص اختياراته في اللعبة، مش اختبار ولا تشخيص.', W/2, H-190, 17, 500, '#8A99B5');
-  txt('اختياراته بتتغير كل يوم.', W/2, H-166, 17, 500, '#8A99B5');
+  // things to try with him, taken straight from what he picked
+  var picks = d.picks || [];
+  txt('حاجات تجربها معاه', W-44, y, 25, 700, '#2E4A6B', 'right');
+  y += 44;
+  for (var i=0;i<picks.length;i++){
+    var o = null;
+    for (var q=0;q<TASTE.length;q++){
+      if (TASTE[q].a.k===picks[i].k) o = TASTE[q].a;
+      if (TASTE[q].b.k===picks[i].k) o = TASTE[q].b;
+    }
+    if (!o) continue;
+    var lines = wrapLines(o.act, W-250, 19, 500);
+    var hh = Math.max(84, 44 + lines.length*26);
+    fillRR(44, y, W-88, hh, 22, i%2 ? '#FFF8EC' : '#FFFFFF');
+    circle(88, y+hh/2, 26, '#FFF6E6');
+    tasteArt(o.art, 88, y+hh/2, 0.26);
+    wrapDraw(o.act, W/2+34, y+hh/2 - (lines.length-1)*13, W-250, 19, 500, '#3E4A5A', 26);
+    y += hh + 12;
+  }
+  txt('ده سجل اختياراته في اللعبة، مش تقييم لشخصيته.', W/2, H-190, 17, 500, '#8A99B5');
+  txt('اختياراته بتتغير كل ما يلعبها تاني.', W/2, H-166, 17, 500, '#8A99B5');
   fillRR(60, H-120, W-120, 84, 42, '#F0E4D0');
   txt('رجوع', W/2, H-78, 26, 700, '#7A4A2A');
   addBtn('pprev', 60, H-120, W-120, 84, function(){ S.prof.pg = 0; });
