@@ -688,10 +688,10 @@ function fitDist(r){
 function roomFit(){
   const vf = camera.fov*Math.PI/180;
   const hf = 2*Math.atan(Math.tan(vf/2)*camera.aspect);
-  const halfW = 1.22, halfH = 1.18;
+  const halfW = 1.52, halfH = 1.44;
   const dW = halfW / Math.sin(hf/2);
   const dH = halfH / Math.sin(vf/2);
-  return Math.max(4.2, Math.max(dW, dH) * 1.02);
+  return Math.max(4.2, Math.max(dW, dH) * 1.10);
 }
 function applyCam(dt){
   const portrait = innerHeight > innerWidth;
@@ -702,7 +702,7 @@ function applyCam(dt){
     cam.wDist = fitDist(4.6) * cam.zoom;
   } else {
     const R = ROOMS[cam.focus];
-    cam.wTx = R.cx; cam.wTy = R.level*H + 0.95; cam.wTz = 0.0;
+    cam.wTx = R.cx; cam.wTy = R.level*H + 1.08; cam.wTz = 0.0;
     cam.wDist = roomFit() * cam.zoom;
   }
   const k = 1 - Math.exp(-dt*4.2);
@@ -719,7 +719,7 @@ function applyCam(dt){
 function focusRoom(id){
   if (!ROOMS[id]) return;
   cam.mode = 'room'; cam.focus = id; cam.zoom = 1;
-  cam.pitch = 0.16; cam.yaw = 0.0;
+  cam.pitch = 0.21; cam.yaw = 0.0;
   const b = document.getElementById('roombtn'); if (b) b.style.display = 'block';
   const st2 = document.getElementById('strip'); if (st2) st2.style.display = 'flex';
   document.querySelectorAll('#strip button').forEach(x => x.classList.toggle('on', x.dataset.room === id));
