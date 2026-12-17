@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- build 1217-1254 -->
+<!-- build 1217-1452 -->
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
@@ -3415,7 +3415,11 @@ function famStart(){
   S.screen = 'family';
   if (typeof speakCancel === 'function') speakCancel();
   S.famStarting = true;
-  var begin = function(){ S.famStarting = false; if (S.screen === 'family') famEnter((L.family && L.family.i) || 0); };
+  S.famBaba = true;
+  var begin = function(){
+    S.famStarting = false;
+    if (S.screen === 'family') famEnter((L.family && L.family.i) || 0);
+  };
   if (typeof voiceThen === 'function') voiceThen('fam_open', begin);
   else begin();
 }
@@ -3425,9 +3429,18 @@ function famEnter(i){
   var idx = ((i % DIALOG.length) + DIALOG.length) % DIALOG.length;
   S.family = {idx:idx, phase:'open', pick:-1, good:false, said:'', saidBy:'p', audio:null};
   var sc = DIALOG[idx];
-  famSpeak(sc.open, function(){
-    if (S.family && S.family.phase === 'open') famPre(sc, 0);
-  });
+  var openScene = function(){
+    famSpeak(sc.open, function(){
+      if (S.family && S.family.phase === 'open') famPre(sc, 0);
+    });
+  };
+  // بابا هو اللي بيفتح الكلام معاه
+  if (S.famBaba){
+    S.famBaba = false;
+    famSpeak({k:'npc_b1', t:'إزيك يا حبيبي؟'}, openScene);
+  } else {
+    openScene();
+  }
 }
 function famPre(sc, i){
   var f = S.family;
@@ -3459,10 +3472,16 @@ function famPick(j){
             m.phase = 'done'; famDone();
           });
         };
-        if (sc.close){
-          h.phase = 'close';
-          famKidSpeak(sc.close, toEnd);
-        } else { toEnd(); }
+        var afterBaba = function(){
+          var b2 = S.family; if (!b2) return;
+          if (sc.close){
+            b2.phase = 'close';
+            famKidSpeak(sc.close, toEnd);
+          } else { toEnd(); }
+        };
+        // بابا بيعلّق على اختياره الحلو
+        h.phase = 'baba';
+        famSpeak({k:'npc_b6', t:'إنت بطل'}, afterBaba);
       } else {
         h.phase = 'hurt';
         famSpeak(sc.hurt, function(){
@@ -5009,7 +5028,76 @@ function keepDrawing(){
   sh.saved = true;
   if (typeof sfx === 'function') sfx('win');
   burst(W/2, H*0.4, 18, ['#FFC23C','#FFFFFF','#7ED47C'], {max:280, up:130});
-  if (typeof say === 'function') say('bravo');
+  buddyReact();
+}
+
+// ---- buddy actually looks at the drawing: shapes, colours, how much he filled ----
+var DRAW_SAY = ['npc_m9','npc_m4','npc_b6','bravo','npc_m3'];
+var DRAW_SAY_I = 0;
+function analyseDrawing(){
+  var sh = sheetNow();
+  var strokes = sh.strokes || [];
+  var out = {strokes:strokes.length, ink:0, colors:{}, coverage:0, loop:false, box:null, guide:sh.guide};
+  var minX=1e9, minY=1e9, maxX=-1e9, maxY=-1e9;
+  for (var i=0;i<strokes.length;i++){
+    var st = strokes[i], p = st.p;
+    out.colors[st.c] = (out.colors[st.c]||0) + 1;
+    for (var j=0;j<p.length;j++){
+      if (j){ out.ink += Math.abs(p[j][0]-p[j-1][0]) + Math.abs(p[j][1]-p[j-1][1]); }
+      if (p[j][0]<minX) minX=p[j][0]; if (p[j][0]>maxX) maxX=p[j][0];
+      if (p[j][1]<minY) minY=p[j][1]; if (p[j][1]>maxY) maxY=p[j][1];
+    }
+    if (p.length > 12){
+      var dx = p[0][0]-p[p.length-1][0], dy = p[0][1]-p[p.length-1][1];
+      if (Math.sqrt(dx*dx+dy*dy) < 60) out.loop = true;
+    }
+  }
+  if (maxX > minX) out.box = {w:maxX-minX, h:maxY-minY};
+  out.colorCount = Object.keys(out.colors).length;
+  // how much of the dashed outline he actually went over
+  if (sh.guide && sh.guide !== 'free' && strokes.length){
+    try {
+      var S2 = 4;                                  // 600x640 -> 150x160
+      var gw = Math.round(DRAW_W/S2), gh = Math.round(DRAW_H/S2);
+      var gcv = document.createElement('canvas'); gcv.width = gw; gcv.height = gh;
+      var g2 = gcv.getContext('2d');
+      g2.scale(1/S2, 1/S2);
+      guideArt(g2, sh.guide, 0, 0, DRAW_W, DRAW_H);
+      var gd = g2.getImageData(0,0,gw,gh).data;
+      var guide = [];
+      for (var yy=0; yy<gh; yy++) for (var xx=0; xx<gw; xx++){
+        if (gd[(yy*gw+xx)*4+3] > 40) guide.push(yy*gw+xx);
+      }
+      var hit = {};
+      for (var k=0;k<strokes.length;k++){
+        var pp = strokes[k].p;
+        for (var q=0;q<pp.length;q++){
+          var gx = Math.round(pp[q][0]/S2), gy = Math.round(pp[q][1]/S2);
+          for (var ax=-2; ax<=2; ax++) for (var ay=-2; ay<=2; ay++){
+            var nx = gx+ax, ny = gy+ay;
+            if (nx>=0 && ny>=0 && nx<gw && ny<gh) hit[ny*gw+nx] = 1;
+          }
+        }
+      }
+      var covered = 0;
+      for (var m=0;m<guide.length;m++) if (hit[guide[m]]) covered++;
+      out.coverage = guide.length ? covered/guide.length : 0;
+    } catch(e){ out.coverage = 0; }
+  }
+  return out;
+}
+function buddyReact(){
+  var a = analyseDrawing();
+  var seq = [];
+  var nameKey = {sun:'wrd_09', cat:'wrd_11', house:'wrd_08'}[a.guide];
+  // he went over the outline: say what it is, then praise
+  if (nameKey && a.coverage > 0.30) seq.push(nameKey);
+  // never the same praise twice in a row
+  var pick = DRAW_SAY[DRAW_SAY_I % DRAW_SAY.length];
+  DRAW_SAY_I++;
+  seq.push(pick);
+  if (typeof speakSeq === 'function') speakSeq(seq);
+  S.drawSaw = a;
 }
 function drawDrawRoom(){
   var sh = sheetNow();
