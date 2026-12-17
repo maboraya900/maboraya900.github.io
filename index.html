@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- build 1217-1113 -->
+<!-- build 1217-1150 -->
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
@@ -1548,97 +1548,144 @@ function badgesOf(domain){
 // ---- gentle questions: two or three big choices, no punishment ----
 var QUESTIONS = {
   health: [
-    {q:'قبل ما تاكل، تعمل إيه؟', opts:['أغسل إيديّا','أقرأ كتاب'], keys:['ch_wash','ch_read'], ok:0,
-     why:'إيدينا بتلم جراثيم، وغسلها بيحمينا.'},
-    {q:'بعد الحمام، تعمل إيه؟', opts:['أغسل إيديّا','أستنى دوري'], keys:['ch_wash','ch_wait_turn'], ok:0,
-     why:'غسل الإيدين بعد الحمام مهم أوي.'},
-    {q:'رجعت من الجنينة وإيديك مليانة تراب؟', opts:['أغسل إيديّا','أحطه في السلة'], keys:['ch_wash','ch_basket'], ok:0,
-     why:'التراب بيتشال بالماية والصابون.'}
+    {q:'قبل ما تاكل، تعمل إيه؟', opts:['أغسل إيديّا','أقرأ كتاب'], optKeys:['opt_wash','opt_read_book'], qz:'qz_health_1', ok:0,
+     why:'إيدينا بتلم جراثيم، وغسلها بيحمينا.', whyKey:'why_health_1'},
+    {q:'بعد الحمام، تعمل إيه؟', opts:['أغسل إيديّا','أستنى دوري'], optKeys:['opt_wash','opt_wait_turn'], qz:'qz_health_2', ok:0,
+     why:'غسل الإيدين بعد الحمام مهم أوي.', whyKey:'why_health_2'},
+    {q:'رجعت من الجنينة وإيديك مليانة تراب؟ تعمل إيه؟', opts:['أغسل إيديّا','أحطه في السلة'], optKeys:['opt_wash','opt_basket'], qz:'qz_health_3', ok:0,
+     why:'التراب بيتشال بالماية والصابون.', whyKey:'why_health_3'}
   ],
   values: [
-    {q:'صاحبك وقع، تعمل إيه؟', opts:['أساعده','أضغط عليه'], keys:['ch_help','ch_tap'], ok:0,
-     why:'مساعدة الناس من أجمل الصفات.'},
-    {q:'صاحبك بيحكي وإنت عايز تحكي؟', opts:['أستنى دوري','أضغط عليه'], keys:['ch_wait_turn','ch_tap'], ok:0,
-     why:'اللي يستنى دوره بيبقى مؤدب.'},
-    {q:'حاجة وقعت من إيد ماما؟', opts:['أساعده','أستنى دوري'], keys:['ch_help','ch_wait_turn'], ok:0,
-     why:'نساعد بعض في البيت.'}
+    {q:'صاحبك وقع، تعمل إيه؟', opts:['أساعده','أضغط عليه'], optKeys:['opt_help','opt_tap'], qz:'qz_values_1', ok:0,
+     why:'مساعدة الناس من أجمل الصفات.', whyKey:'why_values_1'},
+    {q:'صاحبك بيحكي وإنت عايز تحكي؟ تعمل إيه؟', opts:['أستنى دوري','أضغط عليه'], optKeys:['opt_wait_turn','opt_tap'], qz:'qz_values_2', ok:0,
+     why:'اللي يستنى دوره بيبقى مؤدب.', whyKey:'why_values_2'},
+    {q:'حاجة وقعت من إيد ماما؟ تعمل إيه؟', opts:['أساعده','أستنى دوري'], optKeys:['opt_help','opt_wait_turn'], qz:'qz_values_3', ok:0,
+     why:'نساعد بعض في البيت.', whyKey:'why_values_3'}
   ],
   env: [
-    {q:'لقيت كيس على الأرض في الجنينة؟', opts:['أحطه في السلة','أضغط عليه'], keys:['ch_basket','ch_tap'], ok:0,
-     why:'الجنينة تفضل نضيفة لو شيلنا اللي فيها.'},
-    {q:'الورق القديم تعمله إيه؟', opts:['أحطه في السلة','أرميه في الزبالة'], keys:['ch_basket','ch_trash'], ok:0,
-     why:'السلة أحسن، الورق بيتعاد استخدامه.'},
-    {q:'شوفت حاجة مكسورة في الشارع؟', opts:['أقول لماما','أضغط عليه'], keys:['ch_tell_mama','ch_tap'], ok:0,
-     why:'نقول لكبير، عشان مفيش حد يتأذى.'}
+    {q:'لقيت كيس على الأرض في الجنينة؟ تعمل إيه؟', opts:['أحطه في السلة','أضغط عليه'], optKeys:['opt_basket','opt_tap'], qz:'qz_env_1', ok:0,
+     why:'الجنينة تفضل نضيفة لو شيلنا اللي فيها.', whyKey:'why_env_1'},
+    {q:'الورق القديم تعمله إيه؟', opts:['أحطه في السلة','أرميه في الزبالة'], optKeys:['opt_basket','opt_trash'], qz:'qz_env_2', ok:0,
+     why:'السلة أحسن، الورق بيتعاد استخدامه.', whyKey:'why_env_2'},
+    {q:'شوفت حاجة مكسورة في الشارع؟ تعمل إيه؟', opts:['أقول لماما','أضغط عليه'], optKeys:['opt_tell_mama','opt_tap'], qz:'qz_env_3', ok:0,
+     why:'نقول لكبير، عشان مفيش حد يتأذى.', whyKey:'why_env_3'}
   ]
 };
 
+function quizSeqOf(q){
+  var seq = [];
+  if (q.qz) seq.push(q.qz);
+  if (q.optKeys) seq = seq.concat(q.optKeys);
+  return seq;
+}
+function quizSay(keys){
+  if (typeof speakCancel === 'function') speakCancel();
+  if (typeof speakSeq === 'function') speakSeq(keys);
+}
 function maybeQuiz(domain){
   if (S.quiz || S.screen !== 'play') return;
   if (S.t < L.quizCool) return;
   var bank = QUESTIONS[domain];
   if (!bank) return;
   var q = bank[Math.floor(Math.random()*bank.length)];
-  S.quiz = { q:q, domain:domain, wrong:-1, t:0, busy:false };
+  S.quiz = { q:q, domain:domain, wrong:-1, t:0, busy:false, done:false };
   L.quizCool = S.t + 14;
   sfx('tap');
-  if (typeof say === 'function') say('question');
-  if (typeof speakSeq === 'function' && q.keys) setTimeout(function(){ speakSeq(q.keys); }, 900);
+  var seq = quizSeqOf(q);
+  if (seq.length) quizSay(seq);
+  else if (typeof say === 'function') say('question');
 }
 function answerQuiz(idx){
   if (!S.quiz || S.quiz.busy) return;
   var z = S.quiz, q = z.q;
   z.busy = true;
-  if (q.keys && q.keys[idx] && typeof playVoice === 'function') playVoice(q.keys[idx]);
-  setTimeout(function(){ resolveQuiz(idx, q); }, 650);
+  if (typeof speakCancel === 'function') speakCancel();
+  var k = (q.optKeys && q.optKeys[idx]) || (q.keys && q.keys[idx]);
+  var go = function(){ resolveQuiz(idx, q); };
+  if (k && typeof voiceThen === 'function') voiceThen(k, go);
+  else setTimeout(go, 420);
 }
 function resolveQuiz(idx, q){
   if (!S.quiz || S.quiz.q !== q) return;
+  var z = S.quiz;
   if (idx === q.ok){
-    addXP(S.quiz.domain, 3);
+    addXP(z.domain, 3);
     S.stars++;
     burst(W/2, H*0.42, 18, ['#FFC23C','#FFFFFF','#7ED47C'], {max:300, up:120});
     sfx('deed');
-    S.quiz = null;
+    z.done = true; z.busy = true;
     saveGame();
+    var shut = function(){ if (S.quiz === z){ S.quiz = null; saveGame(); } };
+    if (q.whyKey && typeof voiceThen === 'function') voiceThen(q.whyKey, shut);
+    else setTimeout(shut, 1600);
   } else {
-    S.quiz.wrong = idx;
-    S.quiz.busy = false;
+    z.wrong = idx;
+    z.busy = false;
     sfx('click');
     if (typeof say === 'function') say('wrong');
   }
 }
+function drawSpeaker(cx, cy, r){
+  circle(cx, cy, r, '#EEF3FA');
+  var s = r/22;
+  ctx.save();
+  ctx.fillStyle = '#2E3A59'; ctx.strokeStyle = '#2E3A59';
+  ctx.lineWidth = 4; ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(cx-9*s, cy-5*s); ctx.lineTo(cx-3*s, cy-5*s); ctx.lineTo(cx+3*s, cy-12*s);
+  ctx.lineTo(cx+3*s, cy+12*s); ctx.lineTo(cx-3*s, cy+5*s); ctx.lineTo(cx-9*s, cy+5*s);
+  ctx.closePath(); ctx.fill();
+  ctx.beginPath(); ctx.arc(cx+3*s, cy, 9*s, -0.95, 0.95); ctx.stroke();
+  ctx.beginPath(); ctx.arc(cx+3*s, cy, 15*s, -0.95, 0.95); ctx.stroke();
+  ctx.restore();
+}
 function drawQuiz(){
   var z = S.quiz; if (!z) return;
-  var t = clamp(z.t/0.22, 0, 1);
   var w = W-36, x0 = 18, h = 252, y0 = 198;
-  ctx.save();
-  ctx.globalAlpha = 1;
+  ctx.save(); ctx.globalAlpha = 1;
   shadowOn(18,'rgba(46,58,89,.20)',8);
   fillRR(x0, y0, w, h, 30, '#FFFFFF'); shadowOff();
   var d = DOMAIN_BY[z.domain];
   fillRR(x0+18, y0+16, measure(d.name,19,700)+36, 36, 18, d.color);
   txt(d.name, x0+36+measure(d.name,19,700)/2, y0+34, 19, 700, '#FFFFFF');
-  txt('سؤال صغير', x0+w-20, y0+34, 20, 700, '#8A99B5', 'right');
-  ctx.globalAlpha = 1;
-  wrapDraw(z.q.q, x0+w/2, y0+86, w-64, 29, 700, '#2E3A59', 38);
-  var n = z.q.opts.length, bh = 78, by = y0+h-bh-16;
-  var bw = (w - 2*14 - 2*14) / 2;
-  for (var i=0;i<n;i++){
-    var bx = x0 + 14 + (n-1-i)*(bw+14);
-    var wrong = (z.wrong === i);
-    if (wrong){
-      fillRR(bx, by, bw, bh, 26, '#F2F5FA');
-      strokeRR(bx, by, bw, bh, 26, '#FF9AAE', 3);
-      txt(z.q.opts[i], bx+bw/2, by+bh/2, 24, 700, '#8A99B5');
-    } else {
-      shadowOn(8,'rgba(46,58,89,.16)',3);
-      fillRR(bx, by, bw, bh, 26, '#4DB6AC'); shadowOff();
-      txt(z.q.opts[i], bx+bw/2, by+bh/2, 24, 700, '#FFFFFF');
+  if (z.done){
+    // answered: the reason stays up while it is spoken
+    fillRR(x0+w-64, y0+12, 48, 48, 24, '#E7F7E4');
+    ctx.strokeStyle = '#3F9C4B'; ctx.lineWidth = 6; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(x0+w-52, y0+36); ctx.lineTo(x0+w-43, y0+45); ctx.lineTo(x0+w-28, y0+27); ctx.stroke();
+    var aw = w-56;
+    fillRR(x0+28, y0+66, aw, 54, 27, '#E7F7E4');
+    strokeRR(x0+28, y0+66, aw, 54, 27, '#7ED47C', 3);
+    var asz = 24; while (measure(z.q.opts[z.q.ok], asz, 700) > aw-40 && asz > 15) asz--;
+    txt(z.q.opts[z.q.ok], x0+w/2, y0+93, asz, 700, '#2F6B52');
+    var wsz = 22;
+    while (wsz > 16 && wrapLines(z.q.why, w-56, wsz, 700).length > 3) wsz -= 2;
+    wrapDraw(z.q.why, x0+w/2, y0+156, w-56, wsz, 700, '#2F6B52', wsz+8);
+  } else {
+    drawSpeaker(x0+w-40, y0+34, 22);
+    (function(seq){ addBtn('qsay', x0+w-66, y0+8, 56, 56, function(){ sfx('tap'); quizSay(seq); }); })(quizSeqOf(z.q));
+    var qsz = 27;
+    while (qsz > 19 && wrapLines(z.q.q, w-56, qsz, 700).length > 2) qsz -= 2;
+    wrapDraw(z.q.q, x0+w/2, y0+84, w-56, qsz, 700, '#2E3A59', qsz+9);
+    var n = z.q.opts.length, bh = 74, by = y0+h-bh-16;
+    var bw = (w - 2*14 - 2*14) / 2;
+    for (var i=0;i<n;i++){
+      var bx = x0 + 14 + (n-1-i)*(bw+14);
+      var wrong = (z.wrong === i);
+      if (wrong){
+        fillRR(bx, by, bw, bh, 26, '#F2F5FA');
+        strokeRR(bx, by, bw, bh, 26, '#FF9AAE', 3);
+        txt(z.q.opts[i], bx+bw/2, by+bh/2, 24, 700, '#8A99B5');
+      } else {
+        shadowOn(8,'rgba(46,58,89,.16)',3);
+        fillRR(bx, by, bw, bh, 26, '#4DB6AC'); shadowOff();
+        txt(z.q.opts[i], bx+bw/2, by+bh/2, 24, 700, '#FFFFFF');
+      }
+      (function(k,bxx){ addBtn('q'+k, bxx, by, bw, bh, function(){ answerQuiz(k); }); })(i,bx);
     }
-    (function(k,bxx){ addBtn('q'+k, bxx, by, bw, bh, function(){ answerQuiz(k); }); })(i,bx);
+    if (z.wrong >= 0) txt('مش ده... جرّب تاني', x0+w/2, by-16, 19, 700, '#C2185B');
   }
-  if (z.wrong >= 0) txt('مش ده... جرّب تاني', x0+w/2, by-16, 19, 700, '#C2185B');
   ctx.restore();
 }
 
@@ -1885,13 +1932,16 @@ function loadLearning(){
   } catch(e){}
 }
 
+// preload the quiz voices so a question speaks the moment it appears
+setTimeout(function(){ try{ if (typeof loadGroup === 'function') loadGroup('quiz'); }catch(e){} }, 900);
+
 // ============================================================
 //  the speaking companion + voice
 // ============================================================
 // Pre-recorded Egyptian Arabic lines live in VOICE as data URIs.
 // build.py merges /downloads/game/bayti/voices.json into this object.
 var VOICE = {};
-var KEYGROUP = {"drink": "core", "read": "core", "play": "core", "hello": "core", "shower": "core", "sleep": "core", "tidy": "core", "eat": "core", "dishes": "core", "wash": "core", "tv": "core", "wrong": "core", "draw": "core", "swing": "core", "night": "core", "done": "core", "rest": "core", "bravo": "core", "water": "core", "question": "core", "ui_dash": "core", "ui_quran": "core", "ui_days": "core", "ui_lock": "core", "ui_sound": "core", "ui_mute": "core", "ui_back": "core", "ui_other": "core", "salat_fajr": "core", "salat_dhuhr": "core", "salat_asr": "core", "salat_maghrib": "core", "salat_isha": "core", "salat_go": "core", "salat_pray": "core", "salat_done": "core", "ch_tap": "house", "ch_help": "house", "ch_tell_mama": "house", "ch_wait_turn": "house", "ch_trash": "house", "ch_basket": "house", "ch_wash": "house", "ch_read": "house", "prog_room": "house", "prog_new": "house", "prog_grew": "house", "pillars": "house", "pillar_shahada": "house", "pillar_salat": "house", "pillar_zakat": "house", "pillar_sawm": "house", "pillar_hajj": "house", "shahada_1": "house", "shahada_2": "house", "shahada_3": "house", "zakat_1": "house", "zakat_2": "house", "zakat_3": "house", "sawm_1": "house", "sawm_2": "house", "sawm_3": "house", "hajj_1": "house", "hajj_2": "house", "hajj_3": "house", "game_sort": "house", "game_place": "house", "game_pairs": "house", "game_match": "house", "game_count": "house", "game_bubbles": "house", "mission": "house", "sticker": "house", "album": "house", "tomorrow": "house", "ch_thirsty": "house", "ch_play": "house", "npc_m1": "house", "npc_m2": "house", "npc_m3": "house", "npc_m4": "house", "npc_m5": "house", "npc_m6": "house", "npc_m7": "house", "npc_m8": "house", "npc_m9": "house", "npc_b1": "house", "npc_b2": "house", "npc_b3": "house", "npc_b4": "house", "npc_b5": "house", "npc_b6": "house", "npc_b7": "house", "npc_b8": "house", "npc_r1": "house", "npc_r2": "house", "npc_r3": "house", "npc_r4": "house", "npc_r5": "house", "npc_r6": "house", "npc_r7": "house", "npc_s1": "house", "npc_s2": "house", "npc_s3": "house", "npc_s4": "house", "npc_s5": "house", "npc_s6": "house", "npc_m10": "house", "npc_m11": "house", "npc_b9": "house", "npc_s7": "house", "d01": "family", "d02": "family", "d03": "family", "d04": "family", "d05": "family", "d06": "family", "d07": "family", "d08": "family", "d09": "family", "d10": "family", "d11": "family", "d12": "family", "d13": "family", "d14": "family", "d15": "family", "d16": "family", "d17": "family", "d18": "family", "d19": "family", "d20": "family", "d21": "family", "d22": "family", "d23": "family", "d24": "family", "d25": "family", "d26": "family", "d27": "family", "d28": "family", "d29": "family", "d30": "family", "d31": "family", "d32": "family", "d33": "family", "d34": "family", "d35": "family", "d36": "family", "d37": "family", "d38": "family", "d39": "family", "d40": "family", "d41": "family", "d42": "family", "d43": "family", "d44": "family", "d45": "family", "d46": "family", "d47": "family", "d48": "family", "d49": "family", "d50": "family", "d51": "family", "d52": "family", "d53": "family", "d54": "family", "d55": "family", "d56": "family", "d57": "family", "d58": "family", "d59": "family", "d60": "family", "d61": "family", "d62": "family", "d63": "family", "d64": "family", "d65": "family", "d66": "family", "d67": "family", "d68": "family", "d69": "family", "d70": "family", "d71": "family", "d72": "family", "d73": "family", "d74": "family", "d75": "family", "d76": "family", "d77": "family", "d78": "family", "d79": "family", "d80": "family", "quran_start": "quran", "quran_pick": "quran", "quran_listen": "quran", "quran_repeat": "quran", "quran_next": "quran", "quran_bravo": "quran", "quran_stop": "quran", "001001": "quran", "001002": "quran", "001003": "quran", "001004": "quran", "001005": "quran", "001006": "quran", "001007": "quran", "103001": "quran", "103002": "quran", "103003": "quran", "105001": "quran", "105002": "quran", "105003": "quran", "105004": "quran", "105005": "quran", "106001": "quran", "106002": "quran", "106003": "quran", "106004": "quran", "107001": "quran", "107002": "quran", "107003": "quran", "107004": "quran", "107005": "quran", "107006": "quran", "107007": "quran", "108001": "quran", "108002": "quran", "108003": "quran", "109001": "quran", "109002": "quran", "109003": "quran", "109004": "quran", "109005": "quran", "109006": "quran", "110001": "quran", "110002": "quran", "110003": "quran", "112001": "quran", "112002": "quran", "112003": "quran", "112004": "quran", "113001": "quran", "113002": "quran", "113003": "quran", "113004": "quran", "113005": "quran", "114001": "quran", "114002": "quran", "114003": "quran", "114004": "quran", "114005": "quran", "114006": "quran", "093001": "quran", "093002": "quran", "093003": "quran", "093004": "quran", "093005": "quran", "093006": "quran", "093007": "quran", "093008": "quran", "093009": "quran", "093010": "quran", "093011": "quran", "094001": "quran", "094002": "quran", "094003": "quran", "094004": "quran", "094005": "quran", "094006": "quran", "094007": "quran", "094008": "quran", "095001": "quran", "095002": "quran", "095003": "quran", "095004": "quran", "095005": "quran", "095006": "quran", "095007": "quran", "095008": "quran", "097001": "quran", "097002": "quran", "097003": "quran", "097004": "quran", "097005": "quran", "100001": "quran", "100002": "quran", "100003": "quran", "100004": "quran", "100005": "quran", "100006": "quran", "100007": "quran", "100008": "quran", "100009": "quran", "100010": "quran", "100011": "quran", "101001": "quran", "101002": "quran", "101003": "quran", "101004": "quran", "101005": "quran", "101006": "quran", "101007": "quran", "101008": "quran", "101009": "quran", "101010": "quran", "101011": "quran", "102001": "quran", "102002": "quran", "102003": "quran", "102004": "quran", "102005": "quran", "102006": "quran", "102007": "quran", "102008": "quran", "104001": "quran", "104002": "quran", "104003": "quran", "104004": "quran", "104005": "quran", "104006": "quran", "104007": "quran", "104008": "quran", "104009": "quran", "111001": "quran", "111002": "quran", "111003": "quran", "111004": "quran", "111005": "quran", "adam_1": "stories", "adam_2": "stories", "adam_3": "stories", "adam_4": "stories", "adam_5": "stories", "adam_6": "stories", "nuh_1": "stories", "nuh_2": "stories", "nuh_3": "stories", "nuh_4": "stories", "ibrahim_1": "stories", "ibrahim_2": "stories", "ibrahim_3": "stories", "ibrahim_4": "stories", "ibrahim_5": "stories", "ibrahim_6": "stories", "ibrahim_7": "stories", "nuh_5": "stories", "nuh_6": "stories", "yusuf_1": "stories", "yusuf_2": "stories", "yusuf_3": "stories", "yusuf_4": "stories", "yusuf_5": "stories", "yusuf_6": "stories", "yusuf_7": "stories", "ltr_01": "reading", "ltr_02": "reading", "ltr_03": "reading", "ltr_04": "reading", "ltr_05": "reading", "ltr_06": "reading", "ltr_07": "reading", "ltr_08": "reading", "ltr_09": "reading", "ltr_10": "reading", "ltr_11": "reading", "ltr_12": "reading", "ltr_13": "reading", "ltr_14": "reading", "ltr_15": "reading", "ltr_16": "reading", "ltr_17": "reading", "ltr_18": "reading", "ltr_19": "reading", "ltr_20": "reading", "ltr_21": "reading", "ltr_22": "reading", "ltr_23": "reading", "ltr_24": "reading", "ltr_25": "reading", "ltr_26": "reading", "ltr_27": "reading", "ltr_28": "reading", "wrd_01": "reading", "wrd_02": "reading", "wrd_03": "reading", "wrd_04": "reading", "wrd_05": "reading", "wrd_06": "reading", "wrd_07": "reading", "wrd_08": "reading", "wrd_09": "reading", "wrd_10": "reading", "wrd_11": "reading", "wrd_12": "reading", "wrd_13": "reading", "wrd_14": "reading", "wrd_15": "reading", "wrd_16": "reading", "wrd_17": "reading", "wrd_18": "reading", "wrd_19": "reading", "wrd_20": "reading", "snt_01": "reading", "snt_02": "reading", "snt_03": "reading", "snt_04": "reading", "snt_05": "reading", "snt_06": "reading", "snt_07": "reading", "snt_08": "reading", "cons_01": "cons", "cons_02": "cons", "cons_03": "cons", "cons_04": "cons", "cons_05": "cons", "cons_06": "cons", "cons_07": "cons", "cons_08": "cons", "cons_09": "cons", "d81": "scene9", "d82": "scene9", "d83": "scene9", "d84": "scene9", "d85": "scene9", "d86": "scene9", "d87": "scene9", "d88": "scene9", "d89": "scene9", "d90": "scene9b", "d91": "scene9b", "d92": "scene9b", "adhan": "adhan", "sd_01": "sadaqah", "sd_02": "sadaqah", "sd_03": "sadaqah", "sd_04": "sadaqah", "sd_05": "sadaqah", "sd_06": "sadaqah", "rw_01": "prizes", "rw_02": "prizes", "rw_03": "prizes", "rw_04": "prizes", "rw_05": "prizes"};
+var KEYGROUP = {"drink": "core", "read": "core", "play": "core", "hello": "core", "shower": "core", "sleep": "core", "tidy": "core", "eat": "core", "dishes": "core", "wash": "core", "tv": "core", "wrong": "core", "draw": "core", "swing": "core", "night": "core", "done": "core", "rest": "core", "bravo": "core", "water": "core", "question": "core", "ui_dash": "core", "ui_quran": "core", "ui_days": "core", "ui_lock": "core", "ui_sound": "core", "ui_mute": "core", "ui_back": "core", "ui_other": "core", "salat_fajr": "core", "salat_dhuhr": "core", "salat_asr": "core", "salat_maghrib": "core", "salat_isha": "core", "salat_go": "core", "salat_pray": "core", "salat_done": "core", "ch_tap": "house", "ch_help": "house", "ch_tell_mama": "house", "ch_wait_turn": "house", "ch_trash": "house", "ch_basket": "house", "ch_wash": "house", "ch_read": "house", "prog_room": "house", "prog_new": "house", "prog_grew": "house", "pillars": "house", "pillar_shahada": "house", "pillar_salat": "house", "pillar_zakat": "house", "pillar_sawm": "house", "pillar_hajj": "house", "shahada_1": "house", "shahada_2": "house", "shahada_3": "house", "zakat_1": "house", "zakat_2": "house", "zakat_3": "house", "sawm_1": "house", "sawm_2": "house", "sawm_3": "house", "hajj_1": "house", "hajj_2": "house", "hajj_3": "house", "game_sort": "house", "game_place": "house", "game_pairs": "house", "game_match": "house", "game_count": "house", "game_bubbles": "house", "mission": "house", "sticker": "house", "album": "house", "tomorrow": "house", "ch_thirsty": "house", "ch_play": "house", "npc_m1": "house", "npc_m2": "house", "npc_m3": "house", "npc_m4": "house", "npc_m5": "house", "npc_m6": "house", "npc_m7": "house", "npc_m8": "house", "npc_m9": "house", "npc_b1": "house", "npc_b2": "house", "npc_b3": "house", "npc_b4": "house", "npc_b5": "house", "npc_b6": "house", "npc_b7": "house", "npc_b8": "house", "npc_r1": "house", "npc_r2": "house", "npc_r3": "house", "npc_r4": "house", "npc_r5": "house", "npc_r6": "house", "npc_r7": "house", "npc_s1": "house", "npc_s2": "house", "npc_s3": "house", "npc_s4": "house", "npc_s5": "house", "npc_s6": "house", "npc_m10": "house", "npc_m11": "house", "npc_b9": "house", "npc_s7": "house", "d01": "family", "d02": "family", "d03": "family", "d04": "family", "d05": "family", "d06": "family", "d07": "family", "d08": "family", "d09": "family", "d10": "family", "d11": "family", "d12": "family", "d13": "family", "d14": "family", "d15": "family", "d16": "family", "d17": "family", "d18": "family", "d19": "family", "d20": "family", "d21": "family", "d22": "family", "d23": "family", "d24": "family", "d25": "family", "d26": "family", "d27": "family", "d28": "family", "d29": "family", "d30": "family", "d31": "family", "d32": "family", "d33": "family", "d34": "family", "d35": "family", "d36": "family", "d37": "family", "d38": "family", "d39": "family", "d40": "family", "d41": "family", "d42": "family", "d43": "family", "d44": "family", "d45": "family", "d46": "family", "d47": "family", "d48": "family", "d49": "family", "d50": "family", "d51": "family", "d52": "family", "d53": "family", "d54": "family", "d55": "family", "d56": "family", "d57": "family", "d58": "family", "d59": "family", "d60": "family", "d61": "family", "d62": "family", "d63": "family", "d64": "family", "d65": "family", "d66": "family", "d67": "family", "d68": "family", "d69": "family", "d70": "family", "d71": "family", "d72": "family", "d73": "family", "d74": "family", "d75": "family", "d76": "family", "d77": "family", "d78": "family", "d79": "family", "d80": "family", "quran_start": "quran", "quran_pick": "quran", "quran_listen": "quran", "quran_repeat": "quran", "quran_next": "quran", "quran_bravo": "quran", "quran_stop": "quran", "001001": "quran", "001002": "quran", "001003": "quran", "001004": "quran", "001005": "quran", "001006": "quran", "001007": "quran", "103001": "quran", "103002": "quran", "103003": "quran", "105001": "quran", "105002": "quran", "105003": "quran", "105004": "quran", "105005": "quran", "106001": "quran", "106002": "quran", "106003": "quran", "106004": "quran", "107001": "quran", "107002": "quran", "107003": "quran", "107004": "quran", "107005": "quran", "107006": "quran", "107007": "quran", "108001": "quran", "108002": "quran", "108003": "quran", "109001": "quran", "109002": "quran", "109003": "quran", "109004": "quran", "109005": "quran", "109006": "quran", "110001": "quran", "110002": "quran", "110003": "quran", "112001": "quran", "112002": "quran", "112003": "quran", "112004": "quran", "113001": "quran", "113002": "quran", "113003": "quran", "113004": "quran", "113005": "quran", "114001": "quran", "114002": "quran", "114003": "quran", "114004": "quran", "114005": "quran", "114006": "quran", "093001": "quran", "093002": "quran", "093003": "quran", "093004": "quran", "093005": "quran", "093006": "quran", "093007": "quran", "093008": "quran", "093009": "quran", "093010": "quran", "093011": "quran", "094001": "quran", "094002": "quran", "094003": "quran", "094004": "quran", "094005": "quran", "094006": "quran", "094007": "quran", "094008": "quran", "095001": "quran", "095002": "quran", "095003": "quran", "095004": "quran", "095005": "quran", "095006": "quran", "095007": "quran", "095008": "quran", "097001": "quran", "097002": "quran", "097003": "quran", "097004": "quran", "097005": "quran", "100001": "quran", "100002": "quran", "100003": "quran", "100004": "quran", "100005": "quran", "100006": "quran", "100007": "quran", "100008": "quran", "100009": "quran", "100010": "quran", "100011": "quran", "101001": "quran", "101002": "quran", "101003": "quran", "101004": "quran", "101005": "quran", "101006": "quran", "101007": "quran", "101008": "quran", "101009": "quran", "101010": "quran", "101011": "quran", "102001": "quran", "102002": "quran", "102003": "quran", "102004": "quran", "102005": "quran", "102006": "quran", "102007": "quran", "102008": "quran", "104001": "quran", "104002": "quran", "104003": "quran", "104004": "quran", "104005": "quran", "104006": "quran", "104007": "quran", "104008": "quran", "104009": "quran", "111001": "quran", "111002": "quran", "111003": "quran", "111004": "quran", "111005": "quran", "adam_1": "stories", "adam_2": "stories", "adam_3": "stories", "adam_4": "stories", "adam_5": "stories", "adam_6": "stories", "nuh_1": "stories", "nuh_2": "stories", "nuh_3": "stories", "nuh_4": "stories", "ibrahim_1": "stories", "ibrahim_2": "stories", "ibrahim_3": "stories", "ibrahim_4": "stories", "ibrahim_5": "stories", "ibrahim_6": "stories", "ibrahim_7": "stories", "nuh_5": "stories", "nuh_6": "stories", "yusuf_1": "stories", "yusuf_2": "stories", "yusuf_3": "stories", "yusuf_4": "stories", "yusuf_5": "stories", "yusuf_6": "stories", "yusuf_7": "stories", "ltr_01": "reading", "ltr_02": "reading", "ltr_03": "reading", "ltr_04": "reading", "ltr_05": "reading", "ltr_06": "reading", "ltr_07": "reading", "ltr_08": "reading", "ltr_09": "reading", "ltr_10": "reading", "ltr_11": "reading", "ltr_12": "reading", "ltr_13": "reading", "ltr_14": "reading", "ltr_15": "reading", "ltr_16": "reading", "ltr_17": "reading", "ltr_18": "reading", "ltr_19": "reading", "ltr_20": "reading", "ltr_21": "reading", "ltr_22": "reading", "ltr_23": "reading", "ltr_24": "reading", "ltr_25": "reading", "ltr_26": "reading", "ltr_27": "reading", "ltr_28": "reading", "wrd_01": "reading", "wrd_02": "reading", "wrd_03": "reading", "wrd_04": "reading", "wrd_05": "reading", "wrd_06": "reading", "wrd_07": "reading", "wrd_08": "reading", "wrd_09": "reading", "wrd_10": "reading", "wrd_11": "reading", "wrd_12": "reading", "wrd_13": "reading", "wrd_14": "reading", "wrd_15": "reading", "wrd_16": "reading", "wrd_17": "reading", "wrd_18": "reading", "wrd_19": "reading", "wrd_20": "reading", "snt_01": "reading", "snt_02": "reading", "snt_03": "reading", "snt_04": "reading", "snt_05": "reading", "snt_06": "reading", "snt_07": "reading", "snt_08": "reading", "cons_01": "cons", "cons_02": "cons", "cons_03": "cons", "cons_04": "cons", "cons_05": "cons", "cons_06": "cons", "cons_07": "cons", "cons_08": "cons", "cons_09": "cons", "d81": "scene9", "d82": "scene9", "d83": "scene9", "d84": "scene9", "d85": "scene9", "d86": "scene9", "d87": "scene9", "d88": "scene9", "d89": "scene9", "d90": "scene9b", "d91": "scene9b", "d92": "scene9b", "adhan": "adhan", "sd_01": "sadaqah", "sd_02": "sadaqah", "sd_03": "sadaqah", "sd_04": "sadaqah", "sd_05": "sadaqah", "sd_06": "sadaqah", "rw_01": "prizes", "rw_02": "prizes", "rw_03": "prizes", "rw_04": "prizes", "rw_05": "prizes", "qz_env_1": "quiz", "qz_env_2": "quiz", "qz_env_3": "quiz", "qz_health_1": "quiz", "qz_health_2": "quiz", "qz_health_3": "quiz", "qz_values_1": "quiz", "qz_values_2": "quiz", "qz_values_3": "quiz", "why_env_1": "quiz", "why_env_2": "quiz", "why_env_3": "quiz", "why_health_1": "quiz", "why_health_2": "quiz", "why_health_3": "quiz", "why_values_1": "quiz", "why_values_2": "quiz", "why_values_3": "quiz", "opt_basket": "quiz", "opt_help": "quiz", "opt_read_book": "quiz", "opt_tap": "quiz", "opt_tell_mama": "quiz", "opt_trash": "quiz", "opt_wait_turn": "quiz", "opt_wash": "quiz"};
 var KEYGROUP = (typeof KEYGROUP !== 'undefined') ? KEYGROUP : {};
 var GROUPS = {};
 function groupOf(key){ return KEYGROUP[key] || 'core'; }
@@ -2000,9 +2050,23 @@ LINES.sawm_1='الصوم: بنصوم من الفجر للمغرب'; LINES.sawm_3
 LINES.hajj_3='خلصنا الأركان الخمسة'; LINES.sticker='خد ستيكر جديد'; LINES.album='افتكر الستيكرات بتاعتك';
 LINES.mission='مهمة النهاردة'; LINES.tomorrow='بكرة في حاجة جديدة';
 LINES.prog_room='فتحنا مكان جديد'; LINES.prog_new='حاجة جديدة فتحت'; LINES.prog_grew='كبرت شوية';
+var SPEAK_GEN = 0;
+function speakCancel(){ SPEAK_GEN++; }
+function voiceThen(key, cb){
+  var next = function(){ if (cb) setTimeout(cb, 240); };
+  if (muted || !key){ next(); return; }
+  var play = function(src){
+    if (!src || muted){ next(); return; }
+    audioPlay(src, next, key);
+  };
+  if (VOICE[key]) play(VOICE[key]);
+  else ensureKey(key, function(){ play(VOICE[key]); });
+}
 function speakSeq(keys, done){
+  var gen = ++SPEAK_GEN;
   var i = 0;
   function next(){
+    if (gen !== SPEAK_GEN) return;
     if (i >= keys.length){ if (done) done(); return; }
     var k = keys[i++], src = VOICE[k], line = LINES[k] || '';
     if (line){
@@ -2010,15 +2074,17 @@ function speakSeq(keys, done){
       if (S.buddy) S.buddy.hop = 1;
     }
     if (muted){ setTimeout(next, 1100); return; }
+    var step = function(){ if (gen === SPEAK_GEN) setTimeout(next, 180); };
     if (!src){
       ensureKey(k, function(){
         var s2 = VOICE[k];
+        if (gen !== SPEAK_GEN) return;
         if (!s2 || muted){ setTimeout(next, 400); return; }
-        audioPlay(s2, function(){ setTimeout(next, 180); }, k);
+        audioPlay(s2, step, k);
       });
       return;
     }
-    audioPlay(src, function(){ setTimeout(next, 180); }, k);
+    audioPlay(src, step, k);
   }
   next();
 }
