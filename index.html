@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- build 1217-1214 -->
+<!-- build 1217-1234 -->
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
@@ -3856,13 +3856,60 @@ function bookState(){
   return L.books;
 }
 function bookUnlocked(i){ return i <= (bookState().done || 0); }
+// ============================================================
+//  the stories library: pick a prophet, hear the whole story
+// ============================================================
+var BOOK_GEN = 0;
+var STORY_PIC = {
+  adam: function(x,y,s){          // a garden with a tree and a little figure
+    circle(x-26*s, y-14*s, 22*s, '#57BE68');
+    circle(x-10*s, y-24*s, 18*s, '#63C46F');
+    fillRR(x-40*s, y+6*s, 80*s, 8*s, 4*s, '#8FD08A');
+    ctx.strokeStyle='#8A6A3E'; ctx.lineWidth=6*s; ctx.lineCap='round';
+    ctx.beginPath(); ctx.moveTo(x+22*s, y+4*s); ctx.lineTo(x+22*s, y-26*s); ctx.stroke();
+    circle(x+22*s, y-34*s, 16*s, '#4FAE60');
+    circle(x+22*s, y-44*s, 12*s, '#63C46F');
+  },
+  nuh: function(x,y,s){           // a boat riding the waves
+    ctx.fillStyle='#4FC3F7';
+    ctx.beginPath(); ctx.arc(x-30*s, y+6*s, 12*s, Math.PI, 0); ctx.fill();
+    ctx.beginPath(); ctx.arc(x, y+6*s, 12*s, Math.PI, 0); ctx.fill();
+    ctx.beginPath(); ctx.arc(x+30*s, y+6*s, 12*s, Math.PI, 0); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(x-36*s, y-6*s); ctx.lineTo(x+36*s, y-6*s);
+    ctx.lineTo(x+24*s, y+8*s); ctx.lineTo(x-24*s, y+8*s); ctx.closePath();
+    ctx.fillStyle='#C08B4E'; ctx.fill();
+    fillRR(x-2*s, y-40*s, 5*s, 34*s, 2*s, '#8A6A3E');
+    ctx.beginPath(); ctx.moveTo(x+3*s, y-38*s); ctx.lineTo(x+26*s, y-22*s); ctx.lineTo(x+3*s, y-10*s); ctx.closePath();
+    ctx.fillStyle='#FFFFFF'; ctx.fill();
+  },
+  ibrahim: function(x,y,s){       // a star and a moon over a cool fire
+    drawStar(x-22*s, y-30*s, 13*s, '#FFC23C', '#F2A600', 0);
+    circle(x+22*s, y-34*s, 13*s, '#FFE082');
+    circle(x+28*s, y-40*s, 11*s, '#FFFFFF');
+    ctx.beginPath(); ctx.ellipse(x, y+8*s, 30*s, 12*s, 0, 0, Math.PI*2);
+    ctx.fillStyle='#FFCC80'; ctx.fill();
+    ctx.beginPath(); ctx.ellipse(x, y+6*s, 16*s, 7*s, 0, 0, Math.PI*2);
+    ctx.fillStyle='#FFE0B2'; ctx.fill();
+  },
+  yusuf: function(x,y,s){         // a well with a bucket
+    fillRR(x-24*s, y-22*s, 48*s, 26*s, 6*s, '#9E9E9E');
+    fillRR(x-20*s, y-18*s, 40*s, 18*s, 4*s, '#616161');
+    fillRR(x-28*s, y-30*s, 56*s, 10*s, 5*s, '#BDBDBD');
+    ctx.strokeStyle='#8D6E63'; ctx.lineWidth=3*s;
+    ctx.beginPath(); ctx.moveTo(x-14*s, y-30*s); ctx.lineTo(x-14*s, y-48*s); ctx.stroke();
+    ctx.beginPath(); ctx.arc(x-14*s, y-48*s, 5*s, 0, Math.PI*2); ctx.stroke();
+    fillRR(x-20*s, y-58*s, 12*s, 10*s, 3*s, '#C08B4E');
+  }
+};
+
 function openShelf(){ S.screen = 'shelf'; S.book = null; sfx('tap'); }
 function closeShelf(){ stopStoryAudio(); S.screen = 'play'; saveLearning(); }
-function stopStoryAudio(){ if (typeof audioStopAll === 'function') audioStopAll(); }
+function stopStoryAudio(){ BOOK_GEN++; if (typeof audioStopAll === 'function') audioStopAll(); }
+
 function openBook(i){
-  if (!bookUnlocked(i)) { sfx('tap'); return; }
   var b = bookState();
-  S.book = {idx:i, page: b.page[STORIES[i].id] || 0, t:0};
+  S.book = {idx:i, page: b.page[STORIES[i].id] || 0, t:0, done:false};
+  if (S.book.page >= STORIES[i].pages.length) S.book.page = 0;
   S.screen = 'book';
   playBookPage();
 }
@@ -3870,73 +3917,99 @@ function playBookPage(){
   var bk = S.book; if (!bk) return;
   var st = STORIES[bk.idx], pg = st.pages[bk.page];
   if (!pg) return;
-  ensureKey(pg.k, function(){
+  var token = ++BOOK_GEN;
+  var go = function(){
+    if (token !== BOOK_GEN) return;
     if (!S.book || S.book.idx !== bk.idx || S.book.page !== bk.page) return;
-    if (typeof muted === 'undefined' || !muted) audioPlay(VOICE[pg.k], null, pg.k);
-  });
+    if (typeof muted !== 'undefined' && muted) return;
+    var src = VOICE[pg.k];
+    if (!src) return;
+    audioPlay(src, function(){
+      if (token !== BOOK_GEN) return;
+      if (!S.book || S.book.idx !== bk.idx || S.book.page !== bk.page) return;
+      // let the page sit for a moment, then carry on to the next one by itself
+      setTimeout(function(){
+        if (token !== BOOK_GEN) return;
+        if (!S.book || S.book.idx !== bk.idx || S.book.page !== bk.page) return;
+        if (S.book.done) return;
+        if (bk.page + 1 < st.pages.length) bookNext();
+        else finishStory();
+      }, 1100);
+    }, pg.k);
+  };
+  if (VOICE[pg.k]) go();
+  else ensureKey(pg.k, go);
 }
 function bookNext(){
   var bk = S.book; if (!bk) return;
   var st = STORIES[bk.idx];
   if (bk.page + 1 < st.pages.length){
     bk.page++;
+    bk.done = false;
     bookState().page[st.id] = bk.page;
     saveLearning();
     sfx('tap');
     playBookPage();
-  } else {
-    var b = bookState();
-    b.page[st.id] = 0;
-    if (b.done <= bk.idx) b.done = bk.idx + 1;
-    saveLearning();
-    stopStoryAudio();
-    burst(W/2, H*0.4, 20, ['#FFC23C','#FFFFFF','#7ED47C'], {max:300, up:140});
-    S.book = null;
-    S.screen = 'shelf';
-    speakSeq(['prog_new']);
-  }
+  } else finishStory();
+}
+function finishStory(){
+  var bk = S.book; if (!bk || bk.done) return;
+  var st = STORIES[bk.idx], b = bookState();
+  bk.done = true;
+  b.page[st.id] = 0;
+  if (b.done <= bk.idx) b.done = bk.idx + 1;
+  saveLearning();
+  stopStoryAudio();
+  burst(W/2, H*0.42, 22, ['#FFC23C','#FFFFFF','#7ED47C'], {max:300, up:140});
+  sfx('win');
+  if (typeof voiceThen === 'function') voiceThen('bravo');
+}
+function restartStory(){
+  var bk = S.book; if (!bk) return;
+  bk.page = 0; bk.done = false;
+  bookState().page[STORIES[bk.idx].id] = 0;
+  saveLearning();
+  sfx('tap');
+  playBookPage();
 }
 function drawShelf(){
   var g = ctx.createLinearGradient(0,0,0,H);
   g.addColorStop(0,'#FFF9F1'); g.addColorStop(1,'#FBEFDF');
   ctx.fillStyle = g; ctx.fillRect(0,0,W,H);
   fillRR(0,0,W,132,0,'#FFFFFF');
-  txt('رف الكتب', W/2, 54, 38, 700, '#7A4A2A');
-  txt('قصص الأنبياء، صفحة صفحة', W/2, 100, 21, 500, '#A97B52');
+  txt('مكتبة القصص', W/2, 54, 38, 700, '#7A4A2A');
+  txt('اختار قصة واسمعها كلها', W/2, 100, 21, 500, '#A97B52');
   var cbx = 56, cby = 54;
   circle(cbx, cby, 30, '#F7E7D4');
-  ctx.strokeStyle = '#7A4A2A'; ctx.lineWidth = 6; ctx.lineCap = 'round';
+  ctx.strokeStyle='#7A4A2A'; ctx.lineWidth=6; ctx.lineCap='round';
   ctx.beginPath(); ctx.moveTo(cbx-9,cby-9); ctx.lineTo(cbx+9,cby+9);
   ctx.moveTo(cbx+9,cby-9); ctx.lineTo(cbx-9,cby+9); ctx.stroke();
-  addBtn('shelfclose', cbx-40, cby-40, 80, 80, function(){ closeShelf(); say('ui_lock'); });
+  addBtn('shelfclose', cbx-40, cby-40, 80, 80, function(){ closeShelf(); });
 
-  var n = STORIES.length, bw = 130, gap = 26;
-  var totalW = n*bw + (n-1)*gap;
-  var x0 = W/2 - totalW/2;
-  // shelf board
-  fillRR(40, 700, W-80, 26, 12, '#C08B4E');
-  fillRR(40, 726, W-80, 16, 8, '#A9743C');
+  var n = STORIES.length, cols = 2, cw = 296, chh = 250, gapx = 24, gapy = 22;
+  var gx0 = (W - cols*cw - gapx)/2, gy0 = 176;
+  var b = bookState();
   for (var i=0;i<n;i++){
-    var x = x0 + i*(bw+gap), y = 700 - 250;
-    var open = bookUnlocked(i);
-    var b = bookState();
-    var pageNow = b.page[STORIES[i].id] || 0;
+    var col = i % cols, row = Math.floor(i/cols);
+    var x = gx0 + col*(cw+gapx), y = gy0 + row*(chh+gapy);
+    var tint = ['#8E6BB5','#3E7CB1','#E58BB0','#7ED47C'][i%4];
+    ctx.save(); shadowOn(12,'rgba(122,74,42,.16)',5);
+    fillRR(x, y, cw, chh, 26, '#FFFFFF'); shadowOff(); ctx.restore();
+    fillRR(x, y, cw, 84, 26, tint);
+    fillRR(x, y+60, cw, 24, 0, tint);
+    var nm = STORIES[i].title;
+    var nsz = 26;
+    while (nsz > 17 && measure(nm, nsz, 700) > cw-40) nsz--;
+    txt(nm, x+cw/2, y+50, nsz, 700, '#FFFFFF');
+    // picture of the story
+    ctx.save(); ctx.translate(x+cw/2, y+152); STORY_PIC[STORIES[i].id](0,0,1.55); ctx.restore();
     var doneBook = (b.done || 0) > i;
-    var col = ['#8E6BB5','#3E7CB1','#7ED47C','#E58BB0'][i%4];
-    fillRR(x, y, bw, 250, 14, open ? col : '#D8D2CA');
-    fillRR(x+10, y+18, bw-20, 8, 4, 'rgba(255,255,255,.5)');
-    fillRR(x+10, y+40, bw-20, 150, 8, 'rgba(255,255,255,.16)');
-    var nm = STORIES[i].title.split(' ')[0];
-    txt(nm, x+bw/2, y+120, 26, 700, open ? '#FFFFFF' : '#F2EFEA');
-    if (open){
-      txt('صفحة ' + (pageNow+1) + ' من ' + STORIES[i].pages.length, x+bw/2, y+160, 16, 500, 'rgba(255,255,255,.9)');
-      if (doneBook) drawStar(x+bw/2, y+210, 16, '#FFD54F', null, 0);
-    } else {
-      txt('مقفول', x+bw/2, y+150, 18, 700, '#B9B2A8');
-    }
-    (function(ii){ addBtn('book'+ii, x, y, bw, 250, function(){ openBook(ii); }); })(i);
+    var pages = STORIES[i].pages.length;
+    txt(doneBook ? 'خلصتها · ' + pages + ' صفحات' : pages + ' صفحات', x+cw/2, y+chh-34, 18, 700, doneBook ? '#2F6B52' : '#A97B52');
+    if (doneBook) drawStar(x+cw-32, y+24, 14, '#FFD54F', '#F2A600', 0);
+    (function(ii){ addBtn('book'+ii, x, y, cw, chh, function(){ openBook(ii); }); })(i);
   }
-  if (!bookUnlocked(1)) txt('خلّص الكتاب الأول عشان اللي بعده يتفتح', W/2, 800, 20, 500, '#A97B52');
+  txt('كل قصة بتتقرا لوحدها صفحة ورا صفحة', W/2, H-56, 19, 500, '#A97B52');
 }
 function drawBook(){
   var bk = S.book; if (!bk) return;
@@ -3946,27 +4019,53 @@ function drawBook(){
   g.addColorStop(0,'#FFFDF7'); g.addColorStop(1,'#FBF3E4');
   ctx.fillStyle = g; ctx.fillRect(0,0,W,H);
   fillRR(0,0,W,132,0,'#FFFFFF');
-  txt(st.title, W/2, 54, 32, 700, '#7A4A2A');
-  txt('صفحة ' + (bk.page+1) + ' من ' + st.pages.length, W/2, 100, 20, 500, '#A97B52');
+  txt(st.title, W/2, 52, 32, 700, '#7A4A2A');
+  txt('صفحة ' + (bk.page+1) + ' من ' + st.pages.length, W/2, 96, 20, 500, '#A97B52');
   var cbx = 56, cby = 54;
   circle(cbx, cby, 30, '#F7E7D4');
-  ctx.strokeStyle = '#7A4A2A'; ctx.lineWidth = 6; ctx.lineCap = 'round';
+  ctx.strokeStyle='#7A4A2A'; ctx.lineWidth=6; ctx.lineCap='round';
   ctx.beginPath(); ctx.moveTo(cbx-9,cby-9); ctx.lineTo(cbx+9,cby+9);
   ctx.moveTo(cbx+9,cby-9); ctx.lineTo(cbx-9,cby+9); ctx.stroke();
   addBtn('bookclose', cbx-40, cby-40, 80, 80, function(){ stopStoryAudio(); S.book=null; S.screen='shelf'; saveLearning(); });
 
-  fillRR(40, 170, W-80, H-470, 34, '#FFFFFF');
-  strokeRR(40, 170, W-80, H-470, 34, '#EADBC4', 5);
-  wrapDraw(pg.t, W/2, 250, W-150, 30, 700, '#4E3A28', 48);
+  // the page: the sheet is only as tall as the words on it, and sits in the middle
+  var psz = 34, lines = wrapLines(pg.t, W-170, psz, 700);
+  while (psz > 24 && lines.length > 5){ psz -= 1; lines = wrapLines(pg.t, W-170, psz, 700); }
+  var lh = psz+18;
+  var ph = lines.length*lh + 104;
+  var areaTop = 156, areaBot = H-306;
+  var top = areaTop + Math.max(0, (areaBot - areaTop - ph)/2);
+  fillRR(40, top, W-80, ph, 34, '#FFFFFF');
+  strokeRR(40, top, W-80, ph, 34, '#EADBC4', 5);
+  wrapDraw(pg.t, W/2, top + 70, W-170, psz, 700, '#4E3A28', lh);
 
-  var dy = H - 250;
+  // where we are in the story
+  var dy = areaBot + 18;
   for (var i=0;i<st.pages.length;i++){
-    circle(W/2 - (st.pages.length-1)*14 + i*28, dy - 60, i===bk.page?7:5, i<=bk.page?'#C08B4E':'#E7D9C4');
+    circle(W/2 - (st.pages.length-1)*15 + i*30, dy, i===bk.page?8:6, i<=bk.page?'#C08B4E':'#E7D9C4');
   }
-  var nb = W-120, nx = 60, ny = H-190, nh = 100;
-  fillRR(nx, ny, nb, nh, 40, '#C08B4E');
-  txt(bk.page+1 < st.pages.length ? 'الصفحة اللي بعدها' : 'خلّصت الكتاب', W/2, ny+52, 28, 700, '#FFFFFF');
-  addBtn('booknext', nx, ny, nb, nh, function(){ bookNext(); });
+
+  var by = H - 250;
+  if (bk.done){
+    fillRR(60, by, W-120, 76, 38, '#E7F7E4');
+    txt('خلصت القصة كلها', W/2, by+40, 26, 700, '#2F6B52');
+    var w1 = (W-160)/2;
+    fillRR(60, by+100, w1, 84, 40, '#C08B4E');
+    txt('اسمعها تاني', 60+w1/2, by+142, 24, 700, '#FFFFFF');
+    addBtn('bookrestart', 60, by+100, w1, 84, function(){ restartStory(); });
+    fillRR(W-60-w1, by+100, w1, 84, 40, '#8A99B5');
+    txt('اقفل', W-60-w1/2, by+142, 24, 700, '#FFFFFF');
+    addBtn('bookdone', W-60-w1, by+100, w1, 84, function(){ stopStoryAudio(); S.book=null; S.screen='shelf'; saveLearning(); });
+  } else {
+    // listen again + next page
+    var w2 = (W-160)/2;
+    fillRR(60, by+100, w2, 84, 40, '#F0E4D0');
+    txt('اسمع تاني', 60+w2/2, by+142, 24, 700, '#7A4A2A');
+    addBtn('bookagain', 60, by+100, w2, 84, function(){ playBookPage(); });
+    fillRR(W-60-w2, by+100, w2, 84, 40, '#C08B4E');
+    txt(bk.page+1 < st.pages.length ? 'الصفحة اللي بعدها' : 'خلصت القصة', W-60-w2/2, by+142, 23, 700, '#FFFFFF');
+    addBtn('booknext', W-60-w2, by+100, w2, 84, function(){ bookNext(); });
+  }
 }
 
 // ============================================================
