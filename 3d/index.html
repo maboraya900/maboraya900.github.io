@@ -20,6 +20,18 @@
   #hint{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:5;
     background:rgba(20,32,54,.82);color:#fff;font-size:13px;padding:8px 14px;border-radius:18px;
     pointer-events:none;white-space:nowrap}
+  #pad{position:fixed;right:14px;bottom:16px;z-index:6;display:grid;
+    grid-template-columns:repeat(3,52px);grid-template-rows:repeat(3,52px);gap:6px}
+  #pad button{width:52px;height:52px;border:0;border-radius:16px;background:rgba(255,255,255,.92);
+    color:#2E4A6B;font-size:22px;font-weight:800;box-shadow:0 5px 14px rgba(0,0,0,.22);
+    -webkit-tap-highlight-color:transparent;touch-action:none;padding:0}
+  #pad button:active{background:#7ED0C4;color:#fff}
+  #pad .sp{visibility:hidden}
+  #actbtn{position:fixed;right:14px;bottom:184px;z-index:6;border:0;border-radius:18px;
+    background:#FFD54F;color:#4A3200;font:800 15px 'Noto Kufi Arabic',sans-serif;
+    padding:12px 18px;box-shadow:0 6px 18px rgba(0,0,0,.28);display:none;
+    -webkit-tap-highlight-color:transparent;touch-action:none}
+  #actbtn:active{background:#FFC107}
   #back{position:fixed;left:10px;bottom:46px;z-index:6;background:rgba(255,255,255,.92);color:#2E4A6B;
     font-size:12px;font-weight:700;padding:7px 12px;border-radius:14px;text-decoration:none}
   #fps{position:fixed;left:10px;top:10px;z-index:6;color:#9ff;font:700 12px monospace;display:none}
@@ -33,7 +45,13 @@
 <body>
 <canvas id="c"></canvas>
 <div id="hud"></div>
-<div id="hint">دوس على الأرض عشان يوسف يمشي · دوس على السرير أو الكتاب أو الدولاب</div>
+<div id="hint">حرّك يوسف بالأسهم أو الأزرار · ولما يقرّب من حاجة دوس عليها</div>
+<div id="pad">
+  <button class="sp"></button><button data-dir="fwd">▲</button><button class="sp"></button>
+  <button data-dir="left">◀</button><button class="sp"></button><button data-dir="right">▶</button>
+  <button class="sp"></button><button data-dir="back">▼</button><button class="sp"></button>
+</div>
+<button id="actbtn"></button>
 <a id="back" href="../">اللعبة القديمة</a>
 <div id="fps"></div>
 <div id="toast"></div>
@@ -263,6 +281,62 @@ const st = {target:new THREE.Vector2(0,1.2), walking:false, act:null, actT:0, ac
 const SPEED = 1.55;
 function placeKid(x,z){ kid.position.set(x,0,z); }
 
+// ====== عوائق الأوضة (تقريبية) ======
+const SOLIDS = [
+  {x:-2.05,z:-1.10,hw:1.15,hd:1.00},  // السرير
+  {x: 2.50,z:-1.35,hw:0.70,hd:0.50},  // الدولاب
+  {x:-1.55,z: 1.50,hw:0.80,hd:0.45},  // المكتب
+  {x:-1.55,z: 2.25,hw:0.38,hd:0.38},  // الكرسي
+  {x: 1.55,z: 1.60,hw:0.65,hd:0.36}   // المكتبة
+];
+function blocked(x,z){
+  if (Math.abs(x) > ROOM.w/2-0.42 || Math.abs(z) > ROOM.d/2-0.42) return true;
+  for (const s of SOLIDS){
+    if (Math.abs(x-s.x) < s.hw+0.26 && Math.abs(z-s.z) < s.hd+0.26) return true;
+  }
+  return false;
+}
+// ====== علامة التفاعل ======
+const marker = new THREE.Mesh(
+  new THREE.TorusGeometry(0.24, 0.055, 8, 22),
+  new THREE.MeshBasicMaterial({color:0xFFD54F})
+);
+marker.rotation.x = -Math.PI/2; marker.visible = false; scene.add(marker);
+INTERACTIVE.forEach(o => {
+  const b = new THREE.Box3().setFromObject(o);
+  o.userData.markY = Math.min(b.max.y + 0.30, 2.6);
+});
+let nearObj = null;
+const actBtn = document.getElementById('actbtn');
+const REACH = 1.25;
+
+// ====== التحكم: كيبورد + أزرار ======
+const keys = {};
+const KEYMAP = {arrowup:'fwd', w:'fwd', '^':'fwd', arrowdown:'back', s:'back',
+  arrowleft:'left', a:'left', arrowright:'right', d:'right'};
+addEventListener('keydown', e => {
+  const k = KEYMAP[(e.key||'').toLowerCase()];
+  if (k){ keys[k] = true; e.preventDefault(); }
+}, {passive:false});
+addEventListener('keyup', e => {
+  const k = KEYMAP[(e.key||'').toLowerCase()];
+  if (k){ keys[k] = false; e.preventDefault(); }
+}, {passive:false});
+const hold = {fwd:false, back:false, left:false, right:false};
+document.querySelectorAll('#pad button[data-dir]').forEach(b => {
+  const d = b.dataset.dir;
+  const on = e => { e.preventDefault(); hold[d] = true; try{b.setPointerCapture(e.pointerId);}catch(_){} };
+  const off = e => { hold[d] = false; };
+  b.addEventListener('pointerdown', on);
+  b.addEventListener('pointerup', off);
+  b.addEventListener('pointercancel', off);
+  b.addEventListener('pointerleave', off);
+});
+actBtn.addEventListener('pointerdown', e => {
+  e.preventDefault();
+  if (nearObj) startAct(nearObj);
+});
+
 function walkTo(x,z,cb){
   st.target.set(x,z); st.walking = true; st.afterWalk = cb || null;
 }
@@ -386,7 +460,27 @@ function tick(){
   const dt = Math.min(clock.getDelta(), 0.12);
   st.t += dt;
   // مشي
-  if (st.walking && !st.act){
+  let ix = 0, iz = 0;
+  if (keys.fwd) iz += 1; if (keys.back) iz -= 1;
+  if (keys.left) ix -= 1; if (keys.right) ix += 1;
+  if (hold.fwd) iz += 1; if (hold.back) iz -= 1;
+  if (hold.left) ix -= 1; if (hold.right) ix += 1;
+  if ((ix || iz) && !st.act){
+    st.walking = false; st.afterWalk = null;
+    const fx = -Math.sin(cam.yaw), fz = -Math.cos(cam.yaw);
+    const rx = -fz, rz = fx;
+    let mx = fx*iz + rx*ix, mz = fz*iz + rz*ix;
+    const ml = Math.hypot(mx, mz) || 1; mx /= ml; mz /= ml;
+    const nx = kid.position.x + mx*SPEED*dt, nz = kid.position.z + mz*SPEED*dt;
+    if (!blocked(nx, kid.position.z)) kid.position.x = nx;
+    if (!blocked(kid.position.x, nz)) kid.position.z = nz;
+    kid.rotation.y = Math.atan2(mx, mz);
+    st.phase += dt*9;
+    const sw = Math.sin(st.phase)*0.55;
+    legL.rotation.x = sw; legR.rotation.x = -sw;
+    armL.rotation.x = -sw*0.7; armR.rotation.x = sw*0.7;
+    kid.position.y = Math.abs(Math.sin(st.phase))*0.035;
+  } else if (st.walking && !st.act){
     const dx = st.target.x - kid.position.x, dz = st.target.y - kid.position.z;
     const d = Math.hypot(dx, dz);
     if (d < 0.06){
@@ -425,6 +519,22 @@ function tick(){
     }
   }
   if (toastT > 0){ toastT -= dt; if (toastT <= 0) toastEl.style.opacity = 0; }
+  // أقرب حاجة نقدر نعملها
+  nearObj = null; let bestD = REACH;
+  for (const o of INTERACTIVE){
+    const p = new THREE.Vector3(); o.getWorldPosition(p);
+    const d = Math.hypot(p.x - kid.position.x, p.z - kid.position.z);
+    if (d < bestD){ bestD = d; nearObj = o; }
+  }
+  if (nearObj && !st.act){
+    const p = new THREE.Vector3(); nearObj.getWorldPosition(p);
+    marker.visible = true;
+    marker.position.set(p.x, (nearObj.userData.markY || 1.6) + Math.sin(st.t*3)*0.06, p.z);
+    actBtn.textContent = nearObj.userData.label;
+    actBtn.style.display = 'block';
+  } else {
+    marker.visible = false; actBtn.style.display = 'none';
+  }
   applyCam(dt);
   renderer.render(scene, camera);
   fpsAcc += dt; fpsN++;
@@ -445,6 +555,10 @@ window.__p3d = {
   fps: () => fpsShown,
   act: (name) => { const o = INTERACTIVE.find(x => x.userData.act === name); if (o) startAct(o); },
   walk: (x,z) => walkTo(x,z),
+  hold: (d,v) => { hold[d] = !!v; },
+  pos: () => ({x:kid.position.x, z:kid.position.z}),
+  near: () => nearObj ? nearObj.userData.act : null,
+  tap: () => { if (nearObj) startAct(nearObj); },
   meters: () => ({...S.meters}),
   ready: true,
   tris: () => renderer.info.render.triangles,
