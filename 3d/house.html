@@ -47,6 +47,11 @@
     transition:opacity .3s;pointer-events:none}
   #roombtn{position:fixed;left:10px;bottom:58px;z-index:6;border:0;border-radius:14px;background:rgba(255,255,255,.94);
     color:#2E4A6B;font:800 12px 'Noto Kufi Arabic',sans-serif;padding:8px 12px;display:none;box-shadow:0 4px 14px rgba(0,0,0,.2)}
+  #strip{position:fixed;left:0;right:0;top:104px;z-index:6;display:none;gap:6px;padding:0 8px;
+    overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch;box-sizing:border-box}
+  #strip button{flex:0 0 auto;border:0;border-radius:12px;background:rgba(255,255,255,.92);color:#2E4A6B;
+    font:800 11px 'Noto Kufi Arabic',sans-serif;padding:6px 10px;box-shadow:0 3px 10px rgba(0,0,0,.16)}
+  #strip button.on{background:#FFD54F;color:#4A3200}
   #rlabel{position:fixed;left:50%;top:74px;transform:translateX(-50%);z-index:5;background:rgba(20,32,54,.8);color:#fff;
     font:700 12px 'Noto Kufi Arabic',sans-serif;padding:6px 12px;border-radius:14px;pointer-events:none;white-space:nowrap}
   #load{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;z-index:9;
@@ -62,6 +67,7 @@
 <a id="back" href="./index.html">أوضة النوم</a>
 <button id="roombtn">البيت كله</button>
 <div id="rlabel">الدور الأرضي</div>
+<div id="strip"></div>
 <div id="toast"></div>
 <div id="load">بيتحمّل...</div>
 <script type="importmap">
@@ -135,13 +141,13 @@ const H = ROOM.h;
 const LIFT = {level:0, y:0};
 // [id, الاسم, الدور, x0, x1, لون الأرضية, لون الحيطة, لون الحرف]
 const ROOMS = {
-  kitchen:{name:'المطبخ', level:0, x0:-4.4, x1:-2.2, cx:-3.3, floor:0xE8C88E, wall:0xF7E7C6, line:0xCDA96A, r:2.2},
-  living: {name:'القعدة', level:0, x0:-2.2, x1:0.0,  cx:-1.1, floor:0xC9835F, wall:0xF1D8C8, line:0xA96A4A, r:2.2},
-  play:   {name:'اللعب',  level:0, x0:0.0,  x1:2.2,  cx:1.1,  floor:0xC9B6E8, wall:0xEEE7F9, line:0xA48FCB, r:2.2},
-  garden: {name:'الجنينة',level:0, x0:2.2,  x1:4.4,  cx:3.3,  floor:0x8FCB6B, wall:0xE4F4D2, line:0x6FA34D, r:2.2},
-  bedroom:{name:'النوم',  level:1, x0:-4.4, x1:-2.2, cx:-3.3, floor:0xD9AE7C, wall:0xF4E4D0, line:0xB98A5A, r:2.2},
-  bath:   {name:'الحمام', level:1, x0:-2.2, x1:0.0,  cx:-1.1, floor:0xC9E6F2, wall:0xE6F6FB, line:0x8FBFD0, r:2.2},
-  prayer: {name:'ركن الصلاة', level:1, x0:0.0, x1:2.2, cx:1.1, floor:0xB9C6E8, wall:0xE6EAF7, line:0x8A9BC9, r:2.2}
+  kitchen:{name:'المطبخ', level:0, x0:-4.4, x1:-2.2, cx:-3.3, floor:0xE8C88E, wall:0xF7E7C6, line:0xCDA96A, spot:[-3.30,-1.30], r:2.2},
+  living: {name:'القعدة', level:0, x0:-2.2, x1:0.0,  cx:-1.1, floor:0xC9835F, wall:0xF1D8C8, line:0xA96A4A, spot:[-1.10,0.00], r:2.2},
+  play:   {name:'اللعب',  level:0, x0:0.0,  x1:2.2,  cx:1.1,  floor:0xC9B6E8, wall:0xEEE7F9, line:0xA48FCB, spot:[1.10,0.00], r:2.2},
+  garden: {name:'الجنينة',level:0, x0:2.2,  x1:4.4,  cx:3.3,  floor:0x8FCB6B, wall:0xE4F4D2, line:0x6FA34D, spot:[2.45,0.90], r:2.2},
+  bedroom:{name:'النوم',  level:1, x0:-4.4, x1:-2.2, cx:-3.3, floor:0xD9AE7C, wall:0xF4E4D0, line:0xB98A5A, spot:[-3.30,0.90], r:2.2},
+  bath:   {name:'الحمام', level:1, x0:-2.2, x1:0.0,  cx:-1.1, floor:0xC9E6F2, wall:0xE6F6FB, line:0x8FBFD0, spot:[-1.10,0.00], r:2.2},
+  prayer: {name:'ركن الصلاة', level:1, x0:0.0, x1:2.2, cx:1.1, floor:0xB9C6E8, wall:0xE6EAF7, line:0x8A9BC9, spot:[1.10,0.00], r:2.2}
 };
 const ROOM_LIST = Object.keys(ROOMS);
 
@@ -678,6 +684,15 @@ function fitDist(r){
   const hf = 2*Math.atan(Math.tan(vf/2)*camera.aspect);
   return r / Math.sin(Math.min(vf, hf)/2) * 1.02;
 }
+// تقريب الأوضة: يملأ الشاشة بالأوضة وبس
+function roomFit(){
+  const vf = camera.fov*Math.PI/180;
+  const hf = 2*Math.atan(Math.tan(vf/2)*camera.aspect);
+  const halfW = 1.22, halfH = 1.18;
+  const dW = halfW / Math.sin(hf/2);
+  const dH = halfH / Math.sin(vf/2);
+  return Math.max(4.2, Math.max(dW, dH) * 1.02);
+}
 function applyCam(dt){
   const portrait = innerHeight > innerWidth;
   const wantFov = portrait ? 58 : 50;
@@ -687,10 +702,10 @@ function applyCam(dt){
     cam.wDist = fitDist(4.6) * cam.zoom;
   } else {
     const R = ROOMS[cam.focus];
-    cam.wTx = R.cx; cam.wTy = R.level*H + 0.95; cam.wTz = 0.15;
-    cam.wDist = fitDist(2.5) * cam.zoom;
+    cam.wTx = R.cx; cam.wTy = R.level*H + 0.95; cam.wTz = 0.0;
+    cam.wDist = roomFit() * cam.zoom;
   }
-  const k = 1 - Math.exp(-dt*3.4);
+  const k = 1 - Math.exp(-dt*4.2);
   cam.tx += (cam.wTx - cam.tx)*k;
   cam.ty += (cam.wTy - cam.ty)*k;
   cam.tz += (cam.wTz - cam.tz)*k;
@@ -704,12 +719,16 @@ function applyCam(dt){
 function focusRoom(id){
   if (!ROOMS[id]) return;
   cam.mode = 'room'; cam.focus = id; cam.zoom = 1;
+  cam.pitch = 0.16; cam.yaw = 0.0;
   const b = document.getElementById('roombtn'); if (b) b.style.display = 'block';
+  const st2 = document.getElementById('strip'); if (st2) st2.style.display = 'flex';
+  document.querySelectorAll('#strip button').forEach(x => x.classList.toggle('on', x.dataset.room === id));
 }
 function houseView(){
   route = null;
   cam.mode = 'house'; cam.focus = null; cam.zoom = 1;
   const b = document.getElementById('roombtn'); if (b) b.style.display = 'none';
+  const st2 = document.getElementById('strip'); if (st2) st2.style.display = 'none';
 }
 function roomAt(x, z, lvl){
   for (const id of ROOM_LIST){
@@ -726,31 +745,64 @@ function updateRoomLabel(){
   el.textContent = (LIFT.level === 0 ? 'الدور الأرضي · ' : 'الدور الأول · ') + nm;
 }
 
-// ====== الروتين: دوس على أوضة → الكاميرا تقرّب ويوسف يروحها ======
+// ====== مسار يوسف للأوضة اللي اتضغطت ======
 let route = null;
+function doorWaypoints(fromX, toX){
+  const wps = [];
+  const doors = [-2.2, 0.0, 2.2];
+  const list = fromX < toX ? doors : doors.slice().reverse();
+  for (const d of list){
+    if ((fromX < d && toX > d) || (fromX > d && toX < d)) wps.push([d, 0.90]);
+  }
+  return wps;
+}
 function gotoRoom(id){
   if (!ROOMS[id]) return;
   focusRoom(id);
   const R = ROOMS[id];
-  if (R.level === LIFT.level){ route = {id, t:0}; walkTo(R.cx, 0.55); }
-  else { route = null; toast('الأوضة دي فوق · خُد السلم'); }
+  if (R.level !== LIFT.level){
+    route = {id, phase:'stair', i:0, wps:[[3.30, LIFT.level === 0 ? 1.72 : -1.40]], t:0};
+    toast('يوسف طالع الأوضة');
+  } else {
+    const wps = [];
+    if (LIFT.level === 1 && kid.position.x > 2.1) wps.push([2.00, -1.35], [1.70, 0.90]);
+    for (const w of doorWaypoints(kid.position.x, R.cx)) wps.push(w);
+    wps.push(R.spot || [R.cx, 0.90]);
+    route = {id, phase:'walk', i:0, wps, t:0};
+  }
 }
 function routeTick(dt){
   if (!route) return;
   route.t += dt;
   const R = ROOMS[route.id];
-  if (R.level === LIFT.level){
-    const here = Math.abs(kid.position.x - R.cx) < 0.7 && Math.abs(kid.position.z - 0.55) < 0.9;
-    if (here && !st.act){ route = null; return; }
-    if (!st.act && !st.walking && route.t > 1.2) walkTo(R.cx, 0.55);
-  } else if (!st.act && !st.walking && route.t > 1.2 && LIFT.level !== R.level){
-    walkTo(3.30, LIFT.level === 0 ? 1.72 : -1.86);
+  if (route.t > 25){ route = null; return; }
+  if (st.act) return;                       // سايب السلم أو فعل يخلّص
+  if (route.phase === 'stair'){
+    if (LIFT.level === R.level){
+      const wps = [];
+      if (LIFT.level === 1 && kid.position.x > 2.1) wps.push([2.00, -1.35], [1.70, 0.90]);
+      for (const w of doorWaypoints(kid.position.x, R.cx)) wps.push(w);
+      wps.push(R.spot || [R.cx, 0.90]);
+      route = {id: route.id, phase:'walk', i:0, wps, t:route.t};
+      return;
+    }
+    if (!st.walking){
+      const w = route.wps[0];
+      if (Math.hypot(kid.position.x - w[0], kid.position.z - w[1]) < 0.35) return;  // مستني السلم
+      walkTo(w[0], w[1]);
+    }
+    return;
   }
-  if (route.t > 20) route = null;
+  const w = route.wps[route.i];
+  if (!w){ route = null; return; }
+  const d = Math.hypot(kid.position.x - w[0], kid.position.z - w[1]);
+  if (d < 0.45){ route.i++; if (route.i >= route.wps.length) route = null; return; }
+  if (!st.walking) walkTo(w[0], w[1]);
 }
 
 // ====== اللمس ======
 document.getElementById('roombtn').addEventListener('pointerdown', e => { e.preventDefault(); houseView(); });
+(function(){ const strip = document.getElementById('strip'); ROOM_LIST.forEach(id => { const b = document.createElement('button'); b.textContent = ROOMS[id].name; b.dataset.room = id; b.addEventListener('pointerdown', e => { e.preventDefault(); gotoRoom(id); }); strip.appendChild(b); }); })();
 const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
 let drag = null;
 canvas.addEventListener('pointerdown', e => {
@@ -774,11 +826,9 @@ canvas.addEventListener('pointerup', e => {
   const hits = ray.intersectObjects(INTERACTIVE.concat([floor]), true);
   if (!hits.length) return;
   let o = hits[0].object;
-  if (cam.mode === 'house'){
-    let ro = o;
-    while (ro && !ro.userData.room) ro = ro.parent;
-    if (ro && ro.userData.room && ro.userData.room !== 'landing'){ gotoRoom(ro.userData.room); return; }
-  }
+  let ro = o;
+  while (ro && !ro.userData.room) ro = ro.parent;
+  if (ro && ro.userData.room && ro.userData.room !== 'landing' && ro.userData.room !== cam.focus){ gotoRoom(ro.userData.room); return; }
   while (o && !o.userData.act && o !== floor) o = o.parent;
   if (o && o.userData.act){
     walkAndAct(o);
