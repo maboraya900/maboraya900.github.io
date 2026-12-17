@@ -192,6 +192,7 @@ box(.74, 1.9, .06, 0xbf8557, -.4, 1.05, .34, wardrobe);
 box(.74, 1.9, .06, 0xbf8557, .4, 1.05, .34, wardrobe);
 cyl(.035,.035,.18, 0xffd98a, -.1, 1.05, .38, wardrobe, 10);
 cyl(.035,.035,.18, 0xffd98a, .1, 1.05, .38, wardrobe, 10);
+tag(rug, 'tidy', 'رتّب');
 tag(wardrobe, 'tidy', 'رتّب');
 
 // شباك في الحيطة اللي ورا
@@ -318,6 +319,8 @@ function boxDist(o){
 // نقطة وقوف برّه الأثاث، أقرب حاجة للطفل
 function approachPoint(o){
   const b = o.userData.box; const c = new THREE.Vector3(); b.getCenter(c);
+  // حاجة مفروشة على الأرض (سجادة): نقف عليها مش جانبها
+  if (b.max.y - b.min.y < 0.35) return [c.x, c.z];
   const rx = (b.max.x-b.min.x)/2, rz = (b.max.z-b.min.z)/2;
   let best = null, bestD = 1e9;
   for (let i = 0; i < 24; i++){
