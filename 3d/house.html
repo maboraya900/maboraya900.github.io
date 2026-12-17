@@ -404,7 +404,7 @@ const SPEED = 1.55;
 const POSES = {
   sleep: {p:[-3.55, 0.63, -1.00], rx:-Math.PI/2, ry:0, a:[-3.55, 0.35]},
   read:  {p:[-2.55, 0, 1.95], rx:0, ry:Math.PI, a:[-2.55, 1.95]},
-  tidy:  {p:[-3.40, 0, 0.35], rx:0, ry:0, a:[-3.40, 0.35]},
+  tidy:  {p:[-3.25, 0, 0.55], rx:0, ry:0, a:[-3.25, 0.55]},
   eat:   {p:[-2.60, 0, 0.30], rx:0, ry:-Math.PI/2, a:[-2.60, 0.30]},
   stairs:{p:[3.30, 0, 1.60], rx:0, ry:Math.PI, a:[3.30, 1.60]}
 };
@@ -414,6 +414,10 @@ const STRIDE = 7.4;        // عشان رجليه تمشي مع السرعة ب�
 function placeKid(x,z){ kid.position.set(x,0,z); }
 
 // ====== عوائق الأوضة (تقريبية) ======
+function objLevel(o){
+  const b = o.userData.box; if (!b) return LIFT.level;
+  return Math.round(((b.min.y + b.max.y)/2) / H);
+}
 const SOLIDS = [
   [ // الدور الأرضي
     {x:-4.10,z:0.50,hw:0.32,hd:1.00}, {x:-4.10,z:1.75,hw:0.30,hd:0.32},
@@ -521,6 +525,7 @@ actBtn.addEventListener('pointerdown', e => { e.preventDefault(); if (nearObj) s
 
 function boxDist(o){
   const d = o.userData.bd; if (!d) return 99;
+  if (objLevel(o) !== LIFT.level) return 99;
   const x = kid.position.x, z = kid.position.z;
   if (!isFinite(x) || !isFinite(z)) return 99;
   // السجادة كبيرة ومفرشة: نحسبها من نصّها، مش من حدودها
@@ -549,6 +554,7 @@ function walkTo(x,z,cb){
   st.pendingAct = null;
 }
 function walkAndAct(o){
+  if (objLevel(o) !== LIFT.level){ toast('الحاجة دي في الدور التاني · اطلع السلم الأول'); return; }
   st.pendingAct = o; st.focus = o;
   const pose = POSES[o.userData.act];
   const t = pose ? pose.a : approachPoint(o);
@@ -566,7 +572,7 @@ function startAct(obj){
   const pose = POSES[name];
   const hintEl = document.getElementById('hint'); if (hintEl) hintEl.style.display = 'none';
   // لو لسه بعيد، يمشي الأول لحد الأثاث وبعدين يعمل الفعل
-  if (pose && Math.hypot(kid.position.x-pose.a[0], kid.position.z-pose.a[1]) > 0.30){
+  if (pose && Math.hypot(kid.position.x-pose.a[0], kid.position.z-pose.a[1]) > 0.48){
     st.act = name; st.actPhase = 'walk'; st.actObj = obj; st.actT = 0;
     st.focus = obj;
     walkTo(pose.a[0], pose.a[1], () => beginPose(name));
