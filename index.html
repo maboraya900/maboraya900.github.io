@@ -478,7 +478,7 @@ function sparkle(x,y,r,color,rot){
 //  the house: six places, camera follows the child
 // ============================================================
 var ROOM_W = 620, ROOM_N = 7, WORLD_W = ROOM_W*ROOM_N;
-var CHILD_NAME = 'أنا';          // ← the child's name lives here (single place to change)
+var CHILD_NAME = 'يوسف';          // ← the child's name lives here (single place to change)
 
 function houseLayout(){
   var top = Math.round(H*0.32), floorY = H-150;
@@ -2809,7 +2809,7 @@ function drawPillar(){
 //  family dialogue - 7 scenes, 70 recorded lines, no scolding
 // ============================================================
 var DIALOG = [
- {who:'ماما', look:{hijab:'#8E6BB5', shirt:'#C86A96', pants:'#7A4A66', scale:0.62},
+ {who:'نور', look:{hijab:'#8E6BB5', shirt:'#C86A96', pants:'#7A4A66', scale:0.62},
   open:{k:'d01', t:'يا حبيبي، تعالى ساعدني أشيل الحاجة دي'},
   opts:[{k:'d02', t:'نعم يا ماما، أنا جاي', good:1},
         {k:'d03', t:'مش دلوقتي، أنا بلعب'}],
@@ -2821,7 +2821,7 @@ var DIALOG = [
   fix:{k:'d51', t:'تعالى أساعدك يا ماما'},
   fixYes:{k:'d52', t:'إنت جيت! تعالى نشيلها سوا، إنت قوّيتني'}},
 
- {who:'أخوه', look:{shirt:'#7ED47C', pants:'#3B4A6B', scale:0.55},
+ {who:'أنس', look:{shirt:'#7ED47C', pants:'#3B4A6B', scale:0.55},
   open:{k:'d08', t:'هات اللعبة دي، أنا عايز ألعب بيها'},
   opts:[{k:'d09', t:'خدها، العب إنت الأول', good:1},
         {k:'d10', t:'دي لعبتي، أنا بلعب بيها'}],
@@ -2833,7 +2833,7 @@ var DIALOG = [
   fix:{k:'d54', t:'خد اللعبة، تعالى نلعب سوا'},
   fixYes:{k:'d55', t:'يا سلام! إنت أحلى أخ'}},
 
- {who:'أخته', look:{shirt:'#FFB1A0', pants:'#7A4A66', long:true, scale:0.55},
+ {who:'ليان', look:{shirt:'#FFB1A0', pants:'#7A4A66', long:true, scale:0.55},
   open:{k:'d15', t:'عايزة ألعب معاك، ممكن؟'},
   opts:[{k:'d16', t:'تعالى نلعب سوا', good:1},
         {k:'d17', t:'أنا بلعب لوحدي دلوقتي'}],
@@ -2845,7 +2845,7 @@ var DIALOG = [
   fix:{k:'d57', t:'تعالى نلعب سوا'},
   fixYes:{k:'d58', t:'فرحتيني! تعالى نلعب بالعروسة'}},
 
- {who:'بابا', look:{shirt:'#3E7CB1', pants:'#2E3A59', beard:true, scale:0.64},
+ {who:'محمود', look:{shirt:'#3E7CB1', pants:'#2E3A59', beard:true, scale:0.64},
   open:{k:'d22', t:'أنا جيت من الشغل، إزيك يا حبيبي؟'},
   opts:[{k:'d23', t:'الحمد لله، وحشتني يا بابا', good:1},
         {k:'d24', t:'أنا بلعب، مش فاضي دلوقتي'}],
@@ -2857,7 +2857,7 @@ var DIALOG = [
   fix:{k:'d60', t:'تعالى نقعد سوا يا بابا'},
   fixYes:{k:'d61', t:'تعالى في حضني، وحشتني'}},
 
- {who:'ماما', look:{hijab:'#8E6BB5', shirt:'#C86A96', pants:'#7A4A66', scale:0.62},
+ {who:'نور', look:{hijab:'#8E6BB5', shirt:'#C86A96', pants:'#7A4A66', scale:0.62},
   open:{k:'d29', t:'أنا بتطبخ، عايز تساعدني؟'},
   opts:[{k:'d30', t:'أيوه، أنا هحط الحاجات على السفرة', good:1},
         {k:'d31', t:'لأ، أنا هروح ألعب'}],
@@ -2869,7 +2869,7 @@ var DIALOG = [
   fix:{k:'d63', t:'أنا هحط الحاجات على السفرة يا ماما'},
   fixYes:{k:'d64', t:'إنت ساعدتني! دلوقتي الأكل جاهز، يلا ناكل مع بعض'}},
 
- {who:'بابا', look:{shirt:'#3E7CB1', pants:'#2E3A59', beard:true, scale:0.64},
+ {who:'محمود', look:{shirt:'#3E7CB1', pants:'#2E3A59', beard:true, scale:0.64},
   open:{k:'d36', t:'يلا نصلي مع بعض يا حبيبي'},
   opts:[{k:'d37', t:'يلا، أنا جاهز', good:1},
         {k:'d38', t:'أنا بلعب، بعدين'}],
@@ -2881,7 +2881,7 @@ var DIALOG = [
   fix:{k:'d66', t:'أستنى يا بابا، أنا جاي أصلي معاك'},
   fixYes:{k:'d67', t:'تعالى يا حبيبي، ربنا يخليك ليّا'}},
 
- {who:'أخوه', look:{shirt:'#7ED47C', pants:'#3B4A6B', scale:0.55},
+ {who:'أنس', look:{shirt:'#7ED47C', pants:'#3B4A6B', scale:0.55},
   open:{k:'d43', t:'أنا آسف، خدت لعبتك من غير ما أستأذن'},
   opts:[{k:'d44', t:'مفيش مشكلة، خدها العب', good:1},
         {k:'d45', t:'أنا زعلان منك'}],
@@ -2893,7 +2893,7 @@ var DIALOG = [
   fix:{k:'d69', t:'تعالى نلعب سوا يا أخويا'},
   fixYes:{k:'d70', t:'إنت أحلى أخ، يلا نلعب'}},
 
- {who:'ماما', look:{hijab:'#8E6BB5', shirt:'#C86A96', pants:'#7A4A66', scale:0.62},
+ {who:'نور', look:{hijab:'#8E6BB5', shirt:'#C86A96', pants:'#7A4A66', scale:0.62},
   open:{k:'d71', t:'أيوه يا مدام، أيوه سامعاكي... آه آه'},
   pre:[{k:'d72', t:'ماما... ماما... عايز أقولك حاجة', who:'k'},
        {k:'d73', t:'استنى شوية يا حبيبي، أنا على التليفون'}],
@@ -3256,13 +3256,13 @@ function drawPerson(x, y, o){
   ctx.restore();
 }
 var FAMILY_NPC = [
-  {id:'mama', name:'ماما', room:2, off:210, look:{hijab:'#8E6BB5', shirt:'#C86A96', pants:'#7A4A66', long:false},
+  {id:'mama', name:'نور', room:2, off:210, look:{hijab:'#8E6BB5', shirt:'#C86A96', pants:'#7A4A66', long:false},
    lines:['npc_m1','npc_m2','npc_m3','npc_m4','npc_m5','npc_m6','npc_m7','npc_m8','npc_m9','npc_m10','npc_m11']},
-  {id:'baba', name:'بابا', room:3, off:336, look:{shirt:'#3E7CB1', pants:'#2E3A59', beard:true},
+  {id:'baba', name:'محمود', room:3, off:336, look:{shirt:'#3E7CB1', pants:'#2E3A59', beard:true},
    lines:['npc_b1','npc_b2','npc_b3','npc_b4','npc_b5','npc_b6','npc_b7','npc_b8','npc_b9']},
-  {id:'bro',  name:'أخوه', room:5, off:170, look:{shirt:'#7ED47C', pants:'#3B4A6B', scale:0.82},
+  {id:'bro',  name:'أنس', room:5, off:170, look:{shirt:'#7ED47C', pants:'#3B4A6B', scale:0.82},
    lines:['npc_r1','npc_r2','npc_r3','npc_r4','npc_r5','npc_r6','npc_r7']},
-  {id:'sis',  name:'أخته', room:5, off:470, look:{shirt:'#FFB1A0', pants:'#7A4A66', long:true, scale:0.8},
+  {id:'sis',  name:'ليان', room:5, off:470, look:{shirt:'#FFB1A0', pants:'#7A4A66', long:true, scale:0.8},
    lines:['npc_s1','npc_s2','npc_s3','npc_s4','npc_s5','npc_s6','npc_s7']}
 ];
 var NPCS = null;
