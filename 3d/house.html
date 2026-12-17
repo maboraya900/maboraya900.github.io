@@ -707,6 +707,7 @@ function focusRoom(id){
   const b = document.getElementById('roombtn'); if (b) b.style.display = 'block';
 }
 function houseView(){
+  route = null;
   cam.mode = 'house'; cam.focus = null; cam.zoom = 1;
   const b = document.getElementById('roombtn'); if (b) b.style.display = 'none';
 }
@@ -731,9 +732,8 @@ function gotoRoom(id){
   if (!ROOMS[id]) return;
   focusRoom(id);
   const R = ROOMS[id];
-  if (R.level === LIFT.level){ route = {id, t:0}; walkTo(R.cx, 0.55); return; }
-  route = {id, t:0};
-  walkTo(3.30, LIFT.level === 0 ? 1.72 : -1.86);
+  if (R.level === LIFT.level){ route = {id, t:0}; walkTo(R.cx, 0.55); }
+  else { route = null; toast('الأوضة دي فوق · خُد السلم'); }
 }
 function routeTick(dt){
   if (!route) return;
