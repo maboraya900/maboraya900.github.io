@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- build 1217-1003 -->
+<!-- build 1217-1007 -->
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
@@ -587,6 +587,35 @@ function drawBookshelf(x, fy){
     }
   }
 }
+function drawDoor(x, fy, openT){
+  var ang = clamp(openT||0, 0, 1) * 1.15;
+  fillRR(x-52, fy-232, 104, 232, 6, '#C9A96A');
+  fillRR(x-46, fy-226, 92, 226, 4, '#E8F1F8');
+  ctx.save();
+  ctx.translate(x-46, fy-113); ctx.rotate(-ang); ctx.translate(-(x-46), -(fy-113));
+  fillRR(x-46, fy-226, 88, 226, 4, '#C98B5E');
+  fillRR(x-38, fy-214, 72, 92, 4, '#D9A87C');
+  fillRR(x-38, fy-108, 72, 96, 4, '#D9A87C');
+  circle(x+30, fy-118, 7, '#FFC23C');
+  ctx.restore();
+  if (ang < 0.15) circle(x+30, fy-118, 7, '#FFC23C');
+}
+
+function drawPlate(x, y, pct){
+  // pct: 1 = full plate, 0 = finished
+  ctx.save(); ctx.globalAlpha = 0.18; ell(x, y+6, 46, 12, '#1B2A44'); ctx.restore();
+  ell(x, y, 46, 15, '#FFFFFF');
+  ell(x, y-2, 34, 10, '#F2F7FC');
+  if (pct > 0.02){
+    var h = 4 + 16*pct, w = 10 + 20*pct;
+    ell(x, y-4-h*0.4, w, h, '#FFE39A');
+    ell(x-6, y-6-h*0.5, w*0.5, h*0.6, '#FFC23C');
+    circle(x+7, y-8-h*0.4, 4*pct+2, '#7ED47C');
+  } else {
+    for (var i=0;i<3;i++) circle(x-12+i*12, y-3, 2.2, '#E4C79A');
+  }
+}
+
 function drawSink(x, fy, running){
   propShadow(x, fy, 96);
   fillRR(x-46, fy-126, 92, 126, 10, '#F2F7FC');
@@ -729,12 +758,13 @@ function drawTree(x, fy){
   circle(x+6, fy-266, 42, '#7EDB84');
   circle(x-30, fy-210, 8, '#FF8A65'); circle(x+34, fy-232, 8, '#FF8A65');
 }
-function drawFlowers(x, fy, watered){
+function drawFlowers(x, fy, watered, grow){
   for (var i=0;i<4;i++){
+    var gs = 1 + Math.min(1.2, (grow||0)*0.18);
     var fx = x + i*30;
     ctx.strokeStyle = watered ? '#57BE68' : '#B08A4F'; ctx.lineWidth=5; ctx.lineCap='round';
     ctx.beginPath(); ctx.moveTo(fx, fy); ctx.lineTo(fx, fy-42-(i%2)*10); ctx.stroke();
-    circle(fx, fy-46-(i%2)*10, 10, watered ? ['#FF7BA9','#FFD54F','#FF8A65','#FFFFFF'][i] : '#C9A96A');
+    circle(fx, fy-46-(i%2)*10, 10*gs, watered ? ['#FF7BA9','#FFD54F','#FF8A65','#FFFFFF'][i] : '#C9A96A');
     circle(fx, fy-46-(i%2)*10, 3.5, '#FFF3C4');
   }
 }
@@ -988,7 +1018,8 @@ function drawRoomBack(room, camX, hour, fx){
     fillRR(r.x+260, r.y+64, 110, 70, 7, '#EAF3FF');
     drawStar(r.x+315, r.y+100, 22, '#FFC23C', null, 0);
     drawSofa(r.x+50, fy);
-    drawTV(r.x+400, fy, hour>=18 || fx.tv);
+    drawTV(r.x+400, fy, (hour>=18 || fx.tv) && !(S.fx.tvOffDay === S.day && !fx.tv));
+    drawDoor(r.x+566, fy, S.fx.door ? clamp((ACTS.door.dur - S.fx.door)/0.7, 0, 1) : 0);
     fillRR(r.x+r.w-70, fy-120, 54, 60, 10, '#C98B5E');
     circle(r.x+r.w-43, fy-140, 26, '#57BE68'); circle(r.x+r.w-62, fy-124, 18, '#6BCE74');
     ell(r.x+r.w*0.45, fy+24, r.w*0.3, 20, '#BFD4FF');
@@ -1055,7 +1086,7 @@ function drawRoomBack(room, camX, hour, fx){
     // bushes
     circle(r.x+150, fy-26, 32, '#4FAE60'); circle(r.x+184, fy-14, 22, '#6BCE74');
     circle(r.x+580, fy-22, 26, '#4FAE60');
-    drawFlowers(r.x+236, fy, fx.water);
+    drawFlowers(r.x+236, fy, fx.water, S.plantGrow||0);
     drawFlowers(r.x+46, fy, true);
     drawSwing(r.x+440, fy);
     ctx.save(); ctx.translate(r.x+336, fy-6); drawWateringCan(ctx,0,-18,0.9); ctx.restore();
@@ -1140,6 +1171,10 @@ function drawRoomFront(room, camX, hour, fx){
   }
   if (r.id==='kitchen'){
     fillRR(r.x+330, fy-58, 200, 14, 7, '#D9A87C');      // table front edge
+    var foodPct = 1;
+    if (S.act && S.act.act === 'eat') foodPct = clamp(1 - S.actT/ACTS.eat.dur, 0, 1);
+    else if (S.fx && S.fx.ateDay === S.day) foodPct = 0;
+    drawPlate(r.x+430, fy-62, foodPct);
   } else if (r.id==='bedroom'){
     fillRR(r.x+12, fy-52, 300, 12, 6, '#E8DFCC');        // bed footboard
   } else if (r.id==='bathroom'){
@@ -1159,7 +1194,7 @@ var S = {
   stars:0, done:{},
   kid:null, objs:[], parts:[], floats:[], fx:{},
   cam:0, screen:'play', cardT:0, hint:'', hintT:0,
-  coins:0, hearts:0, helps:[], sad:null, sadT:0,
+  coins:0, hearts:0, helps:[], sad:null, sadT:0, plantGrow:0,
   act:null, actT:0, saveT:0
 };
 
@@ -1178,7 +1213,8 @@ var ACTS = {
   draw:   {dur:2.4, meter:{mood:22, clean:-4}, txt:'رسمت حاجة حلوة'},
   water:  {dur:2.0, meter:{mood:14, clean:6}, txt:'سقيت الزرع'},
   swing:  {dur:2.4, meter:{mood:30, energy:-10}, txt:'اتونست أوي'},
-  pray:   {dur:4.6, meter:{mood:12, energy:6}, txt:'صليت'}
+  pray:   {dur:4.6, meter:{mood:12, energy:6}, txt:'صليت'},
+  door:   {dur:1.8, meter:{mood:6}, txt:'فتحت الباب ودخلت'}
 };
 
 function houseObjects(){
@@ -1194,6 +1230,7 @@ function houseObjects(){
     {id:'eat',   room:2, x:r[2].x+480, stand:r[2].x+322, label:'كل',         act:'eat'},
     {id:'rest',  room:3, x:r[3].x+180, stand:r[3].x+330, label:'استريح',     act:'rest'},
     {id:'tv',    room:3, x:r[3].x+470, stand:r[3].x+352, label:'اتفرج',      act:'tv'},
+    {id:'door',  room:3, x:r[3].x+566, stand:r[3].x+524, label:'افتح الباب',  act:'door'},
     {id:'pray',  room:4, x:r[4].x+350, stand:r[4].x+322, label:'صلّي',       act:'pray'},
     {id:'play',  room:5, x:r[5].x+120, stand:r[5].x+210, label:'العب',       act:'play'},
     {id:'draw',  room:5, x:r[5].x+320, stand:r[5].x+450, label:'ارسم',       act:'draw', minLevel:2},
@@ -1245,12 +1282,14 @@ function startAct(o){
   S.kid.state='idle'; S.kid.sx=1.08; S.kid.sy=0.92;
   sfx(o.act==='sleep'?'sleepy':(o.act==='swing'||o.act==='play'?'jump':'pick'));
   if (o.act==='wash' || o.act==='dishes') S.fx.sink = 2.0;
-  if (o.act==='shower') S.fx.shower = 2.8;
+  if (o.act==='shower') S.fx.shower = ACTS.shower.dur*0.6;
   if (o.act==='drink' || o.act==='eat') S.fx.fridge = 1.8;
   if (o.act==='sleep') S.fx.bed = 3.0;
   if (o.act==='water') S.fx.water = 2.2;
   if (o.act==='tv') S.fx.tv = 2.0;
   if (o.act==='eat') S.fx.eat = 2.4;
+  if (o.act==='eat') S.fx.ateDay = null;
+  if (o.act==='door') S.fx.door = ACTS.door.dur;
   if (ACT_LINE[o.act]) say(ACT_LINE[o.act]);
 }
 
@@ -1265,6 +1304,9 @@ function finishAct(){
   sfx('deed');
   say('bravo');
   if (o.act==='dishes') S.fx.dishesDone = true;
+  if (o.act==='eat') S.fx.ateDay = S.day;
+  if (o.act==='tv') S.fx.tvOffDay = S.day;
+  if (o.act==='water') S.plantGrow = (S.plantGrow||0) + 1;
   if (o.act==='pray' && typeof onPrayDone === 'function') onPrayDone();
   if (typeof missionTick === 'function') missionTick(o.act);
   L.doneCount = (L.doneCount||0) + 1;
@@ -1305,7 +1347,7 @@ function saveGame(){
   try {
     localStorage.setItem('bayti.save', JSON.stringify({
       hour:S.hour, day:S.day, meters:S.meters, stars:S.stars, done:S.done,
-      coins:S.coins||0, hearts:S.hearts||0, helps:S.helps||[],
+      coins:S.coins||0, hearts:S.hearts||0, helps:S.helps||[], plantGrow:S.plantGrow||0,
       x:S.kid?S.kid.x:150, screen:'play'
     }));
   } catch(e){}
@@ -1318,7 +1360,7 @@ function loadGame(){
     S.day = d.day||1;
     if (d.meters) for (var k in d.meters) if (S.meters[k]!=null) S.meters[k]=clamp(d.meters[k],0,100);
     S.stars = d.stars||0;
-    S.coins = d.coins||0; S.hearts = d.hearts||0; S.helps = d.helps||[];
+    S.coins = d.coins||0; S.hearts = d.hearts||0; S.helps = d.helps||[]; S.plantGrow = d.plantGrow||0;
     S.done = d.done||{};
     if (S.kid && d.x) S.kid.x = clamp(d.x, 40, WORLD_W-40);
     S.cam = clamp(S.kid.x - W*0.42, 0, WORLD_W-W);
@@ -4108,6 +4150,11 @@ function drawKid(){
     ctx.translate(kid.x, kid.y); ctx.rotate(lean); ctx.scale(sx2, sy2); ctx.translate(-kid.x, -kid.y);
     drawHero(kid.x, kid.y, {facing:1, state:'idle', phase:kid.phase, t:S.t, sx:1, sy:1, blink:false});
     ctx.restore();
+  } else if (S.act && S.act.act==='swing'){
+    ctx.save();
+    ctx.translate(kid.x, kid.y); ctx.scale(1.05, 0.86); ctx.translate(-kid.x, -kid.y);
+    drawHero(kid.x, kid.y-6, {facing:kid.facing, state:'idle', phase:kid.phase, t:S.t, sx:1, sy:1, blink:false});
+    ctx.restore();
   } else {
     drawHero(kid.x, kid.y, {facing:kid.facing, state:kid.state, phase:kid.phase, t:S.t,
       sx:kid.sx, sy:kid.sy, blink:(S.act && S.act.act==='sleep')});
@@ -4136,6 +4183,22 @@ function drawActFx(){
   if (!S.act) return;
   var kid = S.kid, a = S.act.act, t = S.actT;
   var hx = kid.x, hy = kid.y-200;
+  if (a==='wash'){
+    // soap bubbles at his hands, then clean shiny hands
+    for (var b=0;b<9;b++){
+      var bp=(t*0.9+b*0.13)%1;
+      ctx.save(); ctx.globalAlpha=0.85*(1-bp*0.7);
+      circle(hx+Math.sin(b*2.1+t*3)*26, hy-30-bp*54, 4+bp*5, 'rgba(255,255,255,.95)');
+      ctx.restore();
+    }
+    if (S.actT > ACTS.wash.dur*0.55){
+      for (var q2=0;q2<4;q2++){
+        ctx.save(); ctx.globalAlpha=0.9;
+        sparkle(hx-20+q2*14, hy-24+Math.sin(S.t*6+q2)*6, 6, '#B3E5FC', S.t*3+q2);
+        ctx.restore();
+      }
+    }
+  }
   if (a==='wash' || a==='dishes' || a==='shower'){
     var n = a==='shower' ? 12 : 8;
     for (var i=0;i<n;i++){
@@ -4144,7 +4207,21 @@ function drawActFx(){
       circle(hx + Math.sin(i*2.2+t*4)*(a==='shower'?60:38), hy - p*(a==='shower'?120:90), 6+p*8, 'rgba(255,255,255,.95)');
       ctx.restore();
     }
-  } else if (a==='read' || a==='draw'){
+  } else if (a==='read'){
+    var bx2 = kid.x + (kid.facing>0? 26 : -26), by2 = kid.y - 168;
+    ctx.save();
+    fillRR(bx2-34, by2-22, 68, 44, 6, '#FFFFFF');
+    fillRR(bx2-30, by2-18, 28, 36, 4, '#F7F1E4');
+    fillRR(bx2+2, by2-18, 28, 36, 4, '#F7F1E4');
+    ctx.fillStyle = '#C9A96A'; ctx.fillRect(bx2-2, by2-22, 4, 44);
+    ctx.restore();
+    for (var j0=0;j0<5;j0++){
+      var q0=(t*0.9+j0*0.17)%1;
+      ctx.save(); ctx.globalAlpha=1-q0;
+      sparkle(hx+Math.cos(j0*2+t*2)*44, hy-q0*60, 8, '#FFFFFF', t*2+j0);
+      ctx.restore();
+    }
+  } else if (a==='draw'){
     for (var j=0;j<5;j++){
       var q=(t*0.9+j*0.17)%1;
       ctx.save(); ctx.globalAlpha=1-q;
@@ -4173,6 +4250,15 @@ function drawActFx(){
       var s4=(t*1.4+w*0.12)%1;
       ctx.save(); ctx.globalAlpha=0.8*(1-s4);
       circle(kid.x + 60 + Math.sin(w)*20, kid.y-150 + s4*120, 4, '#4FC3F7');
+      ctx.restore();
+    }
+  } else if (a==='shower' && (S.fx.shower||0) <= 0){
+    var tx2 = kid.x + (kid.facing>0? 34 : -34);
+    fillRR(tx2-26, kid.y-190, 52, 40, 8, '#FFFFFF');
+    fillRR(tx2-26, kid.y-190, 52, 12, 6, '#B3E5FC');
+    for (var dz=0; dz<4; dz++){
+      ctx.save(); ctx.globalAlpha = 0.6 + 0.4*Math.sin(S.t*7+dz);
+      circle(tx2-14+dz*10, kid.y-150+Math.sin(S.t*5+dz)*10, 4, '#B3E5FC');
       ctx.restore();
     }
   } else if (a==='sleep'){
