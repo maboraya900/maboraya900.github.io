@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- build 1217-1940 -->
+<!-- build 1217-1946 -->
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
@@ -87,28 +87,23 @@ function viewBox(){
   }
   return {w: Math.max(240, vw), h: Math.max(320, vh)};
 }
-var ROT = false, CVW = 0, CVH = 0;
+var ROT = false, LAND = false, CVW = 0, CVH = 0;
 function resize(){
   var b = viewBox(), vw = b.w, vh = b.h;
-  var sw, sh;
-  if (vw > vh * 1.02){
-    // الموبايل ماسكه بالعرض: بنلف الشاشة تلفة كاملة عشان اللعبة تملأ الشاشة كلها
-    ROT = true; sw = vh; sh = vw;
-    stage.style.transform = 'rotate(90deg)';
-    stage.classList.remove('phone');
-  } else {
-    ROT = false; sw = vw; sh = vh;
-    stage.style.transform = 'none';
-    stage.classList.remove('phone');
-  }
-  sw = Math.max(1, Math.round(sw)); sh = Math.max(1, Math.round(sh));
+  var sw = Math.max(1, Math.round(vw)), sh = Math.max(1, Math.round(vh));
   stage.style.width = sw+'px'; stage.style.height = sh+'px';
+  stage.style.transform = 'none';
+  stage.classList.remove('phone');
   CVW = sw; CVH = sh;
   dpr = Math.min(window.devicePixelRatio||1, 2.5);
   cv.width = Math.max(1, Math.round(sw*dpr));
   cv.height = Math.max(1, Math.round(sh*dpr));
   cv.style.width = sw+'px'; cv.style.height = sh+'px';
-  H = W * (sh/sw);
+  // التصميم: في الطولي العرض 720 والطول على حسب الشاشة، وفي الأفقي الطول 720 والعرض على حسب الشاشة
+  var aspect = sw / sh;
+  if (aspect > 1.02){ LAND = true; H = 720; W = Math.round(720 * aspect); }
+  else { LAND = false; W = 720; H = Math.round(720 / aspect); }
+  if (typeof onLayout === 'function') onLayout();
 }
 var _rzT = 0;
 function queueResize(){ clearTimeout(_rzT); _rzT = setTimeout(resize, 60); }
@@ -3614,28 +3609,35 @@ function famDone(){
 }
 
 // ---------------- screen ----------------
-function famBubble(text, by, y){
-  var sz = 27, maxW = W - 150;
+function famBubble(text, by, y, geo){
+  var sz = 27;
+  var gx = (geo && geo.x0 != null) ? geo.x0 : 40;
+  var gw = (geo && geo.w != null) ? geo.w : (W - 80);
+  var maxW = gw - 70;
   var lines = wrapLines(text || '', maxW, sz, 700);
   var h = 56 + lines.length * 40;
-  if (h < 170) h = 170;
+  if (h < (geo ? 130 : 170)) h = (geo ? 130 : 170);
   var col = (by === 'k') ? '#FFF4EC' : '#FFFFFF';
   var edge = (by === 'k') ? '#FFB98A' : '#EFD8E6';
-  fillRR(40, y, W - 80, h, 30, col);
-  strokeRR(40, y, W - 80, h, 30, edge, 4);
+  fillRR(gx, y, gw, h, 30, col);
+  strokeRR(gx, y, gw, h, 30, edge, 4);
   var cy = y + h/2 - (lines.length - 1) * 20;
-  for (var i=0;i<lines.length;i++) txt(lines[i], W/2, cy + i*40, sz, 700, '#4E2E3E');
+  for (var i=0;i<lines.length;i++) txt(lines[i], gx + gw/2, cy + i*40, sz, 700, '#4E2E3E');
   return h;
 }
 function drawFamily(){
   var g = ctx.createLinearGradient(0,0,0,H);
   g.addColorStop(0,'#FFF7FB'); g.addColorStop(1,'#FDEDF5');
   ctx.fillStyle = g; ctx.fillRect(0,0,W,H);
+  var LANDf = (typeof LAND !== 'undefined' && LAND);
   fillRR(0,0,W,132,0,'#FFFFFF');
-  txt('مع العيلة', W/2, 54, 38, 700, '#8A3E63');
+  txt('مع العيلة', W/2, LANDf ? 50 : 54, 38, 700, '#8A3E63');
   var f = S.family;
   var scn = f ? (f.idx + 1) : (((L.family && L.family.i) || 0) % DIALOG.length) + 1;
-  txt('مشهد ' + scn + ' من ' + DIALOG.length, W/2, 100, 21, 500, '#A26B87');
+  txt('مشهد ' + scn + ' من ' + DIALOG.length, W/2, LANDf ? 94 : 100, 21, 500, '#A26B87');
+  // في الأفقي: الكلام فوق ناحية اليمين، والخيارات في عمود على الشمال
+  var cxP = LANDf ? Math.round(W*0.70) : W/2;
+  var fcolX = 60, fcolW = LANDf ? Math.round(W*0.42) - 60 : W - 120;
   var cbx = 56, cby = 54;
   circle(cbx, cby, 30, '#FBE6F0');
   ctx.strokeStyle = '#8A3E63'; ctx.lineWidth = 6; ctx.lineCap = 'round';
@@ -3651,7 +3653,8 @@ function drawFamily(){
   if (!f) return;
   scn = DIALOG[f.idx];
 
-  famBubble(f.said, f.saidBy, 150);
+  if (LANDf) famBubble(f.said, f.saidBy, 140, {x0: Math.round(W*0.455), w: W - Math.round(W*0.455) - 60});
+  else famBubble(f.said, f.saidBy, 150);
 
   var sad = (f.phase === 'hurt' || f.phase === 'cons' || f.phase === 'hurt2' || f.phase === 'beat' || f.phase === 'repair');
   var look = {};
@@ -3659,35 +3662,35 @@ function drawFamily(){
   look.scale = (scn.look.scale || 0.6) * 1.36;
   look.sad = sad && f.phase !== 'doc'; look.tired = sad && f.phase !== 'doc';
   var noButtons = (f.phase === 'hurt' || f.phase === 'cons' || f.phase === 'hurt2' || f.phase === 'beat');
-  var feetY = noButtons ? 880 : 760;
-  if (sad) drawConsArt(f.idx, W/2 - 104, feetY, look.scale);
+  var feetY = LANDf ? (noButtons ? H - 150 : H - 170) : (noButtons ? 880 : 760);
+  if (sad) drawConsArt(f.idx, cxP - 104, feetY, look.scale);
   var feet = feetY;
   var isDoc = (f.phase === 'doc');
   if (isDoc){
-    drawPerson(W/2 - 104, feet, {shirt:'#FFFFFF', pants:'#2E3A59', scale:0.86, glasses:true});
+    drawPerson(cxP - 104, feet, {shirt:'#FFFFFF', pants:'#2E3A59', scale:0.86, glasses:true});
     ctx.save(); ctx.strokeStyle='#2E3A59'; ctx.lineWidth=4; ctx.lineCap='round';
-    ctx.beginPath(); ctx.arc(W/2-104, feet-196, 20, 0.15, Math.PI-0.15); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(W/2-104-18, feet-186); ctx.lineTo(W/2-104-24, feet-150); ctx.stroke();
-    circle(W/2-104-24, feet-146, 8, '#8A99B5');
+    ctx.beginPath(); ctx.arc(cxP-104, feet-196, 20, 0.15, Math.PI-0.15); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(cxP-104-18, feet-186); ctx.lineTo(cxP-104-24, feet-150); ctx.stroke();
+    circle(cxP-104-24, feet-146, 8, '#8A99B5');
     ctx.restore();
   } else {
-    drawPerson(W/2 - 104, feet, look);
+    drawPerson(cxP - 104, feet, look);
   }
-  drawPerson(W/2 + 104, feet, {shirt:'#FF8A65', pants:'#3B4A6B', scale:0.74});
+  drawPerson(cxP + 104, feet, {shirt:'#FF8A65', pants:'#3B4A6B', scale:0.74});
   if (sad && f.idx === 8){
     var kidHead = feet - 238*0.74;
-    circle(W/2+104-20, kidHead-6, 12, '#F7D9C4');
+    circle(cxP+104-20, kidHead-6, 12, '#F7D9C4');
     ctx.save(); ctx.strokeStyle='#C8664C'; ctx.lineWidth=3; ctx.lineCap='round';
-    ctx.beginPath(); ctx.moveTo(W/2+104+34, kidHead-40); ctx.lineTo(W/2+104+46, kidHead-52);
-    ctx.moveTo(W/2+104+40, kidHead-26); ctx.lineTo(W/2+104+56, kidHead-30); ctx.stroke(); ctx.restore();
+    ctx.beginPath(); ctx.moveTo(cxP+104+34, kidHead-40); ctx.lineTo(cxP+104+46, kidHead-52);
+    ctx.moveTo(cxP+104+40, kidHead-26); ctx.lineTo(cxP+104+56, kidHead-30); ctx.stroke(); ctx.restore();
   }
 
   var nl = (f.phase === 'doc') ? 'الدكتور' : scn.who, wl = measure(nl, 18, 700) + 28;
-  fillRR(W/2-104-wl/2, feet + 20, wl, 34, 17, 'rgba(255,255,255,.95)');
-  txt(nl, W/2-104, feet + 37, 18, 700, '#8A3E63');
+  fillRR(cxP-104-wl/2, feet + 20, wl, 34, 17, 'rgba(255,255,255,.95)');
+  txt(nl, cxP-104, feet + 37, 18, 700, '#8A3E63');
   var nl2 = CHILD_NAME, wl2 = measure(nl2, 18, 700) + 28;
-  fillRR(W/2+104-wl2/2, feet + 20, wl2, 34, 17, 'rgba(255,255,255,.95)');
-  txt(nl2, W/2+104, feet + 37, 18, 700, '#8A5A3A');
+  fillRR(cxP+104-wl2/2, feet + 20, wl2, 34, 17, 'rgba(255,255,255,.95)');
+  txt(nl2, cxP+104, feet + 37, 18, 700, '#8A5A3A');
 
   if (f.phase === 'beat'){
     for (var d=0; d<3; d++){
@@ -3698,29 +3701,33 @@ function drawFamily(){
   }
 
   if (f.phase === 'pick'){
+    var obx = LANDf ? fcolX : 60, obw = LANDf ? fcolW : (W - 120);
+    var ob0 = LANDf ? 150 : 850, obh = LANDf ? 116 : 112, obstep = LANDf ? 128 : 126;
+    var osz = LANDf ? 23 : 26;
     for (var i=0;i<scn.opts.length;i++){
       var o = scn.opts[i];
-      var by = 850 + i*126, bw = W - 120, bx = 60, bh = 112;
+      var by = ob0 + i*obstep, bw = obw, bx = obx, bh = obh;
       fillRR(bx, by, bw, bh, 30, '#FFFFFF');
       strokeRR(bx, by, bw, bh, 30, '#F0D8E4', 4);
-      var lines = wrapLines(o.t, bw - 50, 26, 700);
-      var ty = by + bh/2 - (lines.length-1)*16;
-      for (var j=0;j<lines.length;j++) txt(lines[j], bx+bw/2, ty + j*32, 26, 700, '#4E2E3E');
+      var lines = wrapLines(o.t, bw - 50, osz, 700);
+      var ty = by + bh/2 - (lines.length-1)*(osz*0.62);
+      for (var j=0;j<lines.length;j++) txt(lines[j], bx+bw/2, ty + j*(osz*1.24), osz, 700, '#4E2E3E');
       (function(ii){ addBtn('famopt'+ii, bx, by, bw, bh, function(){ famPick(ii); sfx('tap'); }); })(i);
     }
-    var lw = 260, lx = W/2 - lw/2, ly = 850 + scn.opts.length*126 + 10;
+    var lw = LANDf ? fcolW : 260, lx = LANDf ? fcolX : W/2 - lw/2;
+    var ly = ob0 + scn.opts.length*obstep + 10;
     fillRR(lx, ly, lw, 78, 26, '#F7EAF1');
-    txt('أمشي دلوقتي', W/2, ly + 40, 24, 700, '#8A3E63');
+    txt('أمشي دلوقتي', lx + lw/2, ly + 40, 24, 700, '#8A3E63');
     addBtn('famleave', lx, ly, lw, 78, function(){
       famLeave(); S.screen = 'play'; sfx('tap');
     });
   } else if (f.phase === 'repair'){
-    var rw = W - 160, rx = 80, ry = 860, rh = 124;
+    var rw = LANDf ? fcolW : W - 160, rx = LANDf ? fcolX : 80, ry = LANDf ? 170 : 860, rh = LANDf ? 210 : 124;
     fillRR(rx, ry, rw, rh, 34, '#8ED49A');
     strokeRR(rx, ry, rw, rh, 34, '#57BE68', 5);
-    var rl = wrapLines(scn.fix.t, rw - 50, 27, 700);
+    var rl = wrapLines(scn.fix.t, rw - 50, LANDf ? 24 : 27, 700);
     var rty = ry + rh/2 - (rl.length-1)*17;
-    for (var j2=0;j2<rl.length;j2++) txt(rl[j2], rx+rw/2, rty + j2*34, 27, 700, '#1F4A2C');
+    for (var j2=0;j2<rl.length;j2++) txt(rl[j2], rx+rw/2, rty + j2*34, LANDf ? 24 : 27, 700, '#1F4A2C');
     addBtn('famfix', rx, ry, rw, rh, function(){ famFix(); sfx('tap'); });
   } else if (f.phase === 'done'){
     var nw = W - 120, nx = 60, ny = H - 190, nh = 100;
@@ -4308,10 +4315,13 @@ function drawShelf(){
   addBtn('shelfclose', cbx-40, cby-40, 80, 80, function(){ closeShelf(); });
 
   var n = STORIES.length, cols = 2, cw = 296, chh = 250, gapx = 24, gapy = 22;
+  if (typeof LAND !== 'undefined' && LAND){
+    cw = 300; chh = 222; gapx = 22; gapy = 16; cols = 3;
+  }
   var rows = Math.ceil(n/cols);
   var gridH = rows*chh + (rows-1)*gapy;
-  var gy0 = 168 + Math.max(0, (H - 100 - 168 - gridH)/2);
-  var gx0 = (W - cols*cw - gapx)/2;
+  var gy0 = 150 + Math.max(0, (H - 70 - 150 - gridH)/2);
+  var gx0 = (W - cols*cw - (cols-1)*gapx)/2;
   var b = bookState();
   for (var i=0;i<n;i++){
     var col = i % cols, row = Math.floor(i/cols);
@@ -4326,10 +4336,12 @@ function drawShelf(){
     while (nsz > 17 && measure(nm, nsz, 700) > cw-40) nsz--;
     txt(nm, x+cw/2, y+50, nsz, 700, '#FFFFFF');
     // picture of the story
-    ctx.save(); ctx.translate(x+cw/2, y+152); STORY_PIC[STORIES[i].id](0,0,1.55); ctx.restore();
+    var picS = (typeof LAND !== 'undefined' && LAND) ? 1.15 : 1.55;
+    var picY = (typeof LAND !== 'undefined' && LAND) ? 128 : 152;
+    ctx.save(); ctx.translate(x+cw/2, y+picY); STORY_PIC[STORIES[i].id](0,0,picS); ctx.restore();
     var doneBook = (b.done || 0) > i;
     var pages = STORIES[i].pages.length;
-    txt(doneBook ? 'خلصتها · ' + pages + ' صفحات' : pages + ' صفحات', x+cw/2, y+chh-34, 18, 700, doneBook ? '#2F6B52' : '#A97B52');
+    txt(doneBook ? 'خلصتها · ' + pages + ' صفحات' : pages + ' صفحات', x+cw/2, y+chh-30, 18, 700, doneBook ? '#2F6B52' : '#A97B52');
     if (doneBook) drawStar(x+cw-32, y+24, 14, '#FFD54F', '#F2A600', 0);
     (function(ii){ addBtn('book'+ii, x, y, cw, chh, function(){
       var tk = STORIES[ii].title_k;
@@ -5444,13 +5456,16 @@ function drawDrawRoom(){
   var g = ctx.createLinearGradient(0,0,0,H);
   g.addColorStop(0,'#FFFDF6'); g.addColorStop(1,'#F4ECDC');
   ctx.fillStyle = g; ctx.fillRect(0,0,W,H);
-  fillRR(0,0,W,132,0,'#FFFFFF');
-  txt('أوضة الرسم', W/2, 50, 36, 700, '#2E4A6B');
-  txt('اختار ترسم إيه، وارسم بإيدك', W/2, 94, 20, 500, '#6B87A8');
+  var LANDD = (typeof LAND !== 'undefined' && LAND);
+  var HB = LANDD ? 126 : 132;
+  fillRR(0,0,W,HB,0,'#FFFFFF');
+  txt('أوضة الرسم', W/2, LANDD ? 46 : 50, 36, 700, '#2E4A6B');
+  txt('اختار ترسم إيه، وارسم بإيدك', W/2, LANDD ? 88 : 94, 20, 500, '#6B87A8');
   // بودي قاعد معاه في الأوضة
   if (typeof drawCat === 'function'){
     ctx.save();
-    ctx.translate(W-78, 104); ctx.scale(0.62, 0.62);
+    if (typeof LAND !== 'undefined' && LAND){ ctx.translate(W-66, 64); ctx.scale(0.46, 0.46); }
+    else { ctx.translate(W-78, 104); ctx.scale(0.62, 0.62); }
     drawCat(ctx, 0, 0, 1, S.t*1.6);
     ctx.restore();
   }
@@ -5463,7 +5478,7 @@ function drawDrawRoom(){
 
   // what shall we draw
   var oy = Math.max(0, (H - 1090)/2);
-  var gy = 104 + oy, gcols = 8, ggap = 6, gh = 52, gstep = gh+6;
+  var gy = LANDD ? 138 : 104 + oy, gcols = 8, ggap = 6, gh = LANDD ? 48 : 52, gstep = gh+6;
   var gw = (W-88-(gcols-1)*ggap)/gcols;
   for (var i=0;i<DRAW_GUIDES.length;i++){
     var gx2 = 44 + (i%gcols)*(gw+ggap), gyy = gy + Math.floor(i/gcols)*gstep;
@@ -5480,11 +5495,67 @@ function drawDrawRoom(){
     }); })(DRAW_GUIDES[i]);
   }
 
+  if (LANDD){
+    // ---- landscape: ورقة الرسم على اليمين، والألوان والأزرار في عمود على الشمال ----
+    var availY0 = 254, availH = H - availY0 - 26;
+    var sc3 = Math.min((W - 44 - 44 - 420) / DRAW_W, availH / DRAW_H);
+    sc3 = Math.max(0.22, sc3);
+    var sw3 = Math.round(DRAW_W*sc3), sh3 = Math.round(DRAW_H*sc3);
+    var sx3 = W - 44 - sw3, sy3 = Math.round(availY0 + (availH - sh3)/2);
+    DRAW_RECT = {x:sx3, y:sy3, w:sw3, h:sh3, sc:sc3};
+    ctx.save(); shadowOn(16,'rgba(46,58,89,.18)',6);
+    fillRR(sx3, sy3, sw3, sh3, 22, '#FFFFFF'); shadowOff(); ctx.restore();
+    ctx.save();
+    ctx.beginPath(); rr(sx3, sy3, sw3, sh3, 22); ctx.clip();
+    if (sh.guide !== 'free') guideArt(ctx, sh.guide, sx3, sy3, sw3, sh3);
+    paintStrokes(ctx, sh.strokes, sx3, sy3, sc3);
+    if (sh.cur) paintStrokes(ctx, [sh.cur], sx3, sy3, sc3);
+    ctx.restore();
+    strokeRR(sx3, sy3, sw3, sh3, 22, '#E3D6BE', 4);
+
+    // العمود الشمال: ألوان تحت بعضها لفوق، وتحتهم الأزرار
+    var colW = Math.min(660, sx3 - 44 - 70);
+    var colX = Math.round(44 + Math.max(0, (sx3 - 44 - 70 - colW)/2));
+    var cw3 = 60, cgap = 10;
+    var cspan = DRAW_COLORS.length*cw3 + (DRAW_COLORS.length-1)*cgap;
+    var cx3 = colX + Math.round((colW - cspan)/2);
+    var cy3 = 258;
+    for (var c2=0;c2<DRAW_COLORS.length;c2++){
+      var cxx3 = cx3 + c2*(cw3+cgap);
+      if (sh.color === DRAW_COLORS[c2]){
+        circle(cxx3+cw3/2, cy3+30, 32, '#FFFFFF');
+        strokeRR(cxx3+2, cy3, cw3-4, 60, 30, '#2E4A6B', 3);
+      }
+      circle(cxx3+cw3/2, cy3+30, 24, DRAW_COLORS[c2]);
+      (function(idx){ addBtn('dc'+idx, cxx3, cy3, cw3, 60, function(){
+        sheetNow().color = DRAW_COLORS[idx];
+        if (typeof sfx === 'function') sfx('tap');
+      }); })(c2);
+    }
+    var ty3 = 360, th3 = 92, tgap = 14;
+    fillRR(colX, ty3, colW, th3, 26, '#F0E4D0');
+    txt('امسح', colX+colW/2, ty3+th3/2+1, 26, 700, '#7A4A2A');
+    addBtn('dundo', colX, ty3, colW, th3, function(){ if(typeof sayName==='function') sayName('ui_undo'); drawUndo(); });
+    fillRR(colX, ty3+th3+tgap, colW, th3, 26, '#F7D9C4');
+    txt('جديد', colX+colW/2, ty3+th3+tgap+th3/2+1, 26, 700, '#8A5A3A');
+    addBtn('dclear', colX, ty3+th3+tgap, colW, th3, function(){ if(typeof sayName==='function') sayName('ui_clear'); drawClear(); });
+    fillRR(colX, ty3+2*(th3+tgap), colW, th3, 26, '#4DB6AC');
+    txt('علّقها', colX+colW/2, ty3+2*(th3+tgap)+th3/2+1, 26, 700, '#FFFFFF');
+    addBtn('dkeep', colX, ty3+2*(th3+tgap), colW, th3, function(){ if(typeof sayName==='function') sayName('ui_keep'); keepDrawing(); });
+    return;
+  }
+
   // the sheet
   var sw = W-88;
   var sc = sw / DRAW_W;
+  if (typeof LAND !== 'undefined' && LAND){
+    var maxH = H - 232 - 250;
+    var sc2 = Math.min((W-88)/DRAW_W, maxH/DRAW_H);
+    sc = Math.max(0.25, sc2);
+    sw = Math.round(DRAW_W * sc);
+  }
   var shh = Math.round(DRAW_H * sc);
-  var sx = 44, sy = 232 + oy;
+  var sx = Math.round((W - sw)/2), sy = 232 + oy;
   DRAW_RECT = {x:sx, y:sy, w:sw, h:shh, sc:sc};
   ctx.save(); shadowOn(16,'rgba(46,58,89,.18)',6);
   fillRR(sx, sy, sw, shh, 22, '#FFFFFF'); shadowOff(); ctx.restore();
@@ -5780,18 +5851,20 @@ function drawTaste(){
   }
 
   var pr = TASTE[t.i];
-  var cw = (W-88-22)/2;
-  var chh = Math.max(520, Math.min(900, H - 178 - 230));
+  var LANDT = (typeof LAND!=='undefined' && LAND);
+  var cw = Math.min((W-88-22)/2, LANDT ? 560 : 400);
+  var chh = Math.max(300, Math.min(900, H - 178 - 230));
   var cy = 178 + Math.max(0, (H - 178 - 230 - chh)/2);
-  var xs = [44, 44+cw+22];
+  var xs0 = Math.round((W - (2*cw + 22))/2);
+  var xs = [xs0, xs0+cw+22];
   var cards = [pr.a, pr.b];
   for (var s=0;s<2;s++){
     var x = xs[s], o = cards[s];
     ctx.save(); shadowOn(16,'rgba(122,74,42,.16)',6);
     fillRR(x, cy, cw, chh, 32, '#FFFFFF'); shadowOff(); ctx.restore();
     strokeRR(x, cy, cw, chh, 32, '#EADBC4', 4);
-    tasteArt(o.art, x + cw/2, cy + chh*0.40, 1.5);
-    txt(o.n, x + cw/2, cy + chh - 110, 46, 700, '#4E3A28');
+    tasteArt(o.art, x + cw/2, cy + chh*(LANDT ? 0.36 : 0.40), LANDT ? 1.12 : 1.5);
+    txt(o.n, x + cw/2, cy + chh - (LANDT ? 54 : 110), LANDT ? 42 : 46, 700, '#4E3A28');
     (function(side){ addBtn('taste_'+side, x, cy, cw, chh, function(){ tastePick(side); }); })(s===0?'a':'b');
   }
   txt('دوس على اللي بتحبه', W/2, cy + chh + 60, 24, 500, '#A97B52');
@@ -6390,13 +6463,6 @@ function render(){
 
 // ---------------- input ----------------
 function toLogical(e){
-  if (typeof ROT !== 'undefined' && ROT){
-    // الشاشة ملفوفة 90 درجة: بنحوّل مكان اللمسة للمكان الصح في اللعبة
-    var cx = window.innerWidth/2, cy = window.innerHeight/2;
-    var lx = CVW/2 + (e.clientY - cy);
-    var ly = CVH/2 + (cx - e.clientX);
-    return { x: lx/CVW*W, y: ly/CVH*H };
-  }
   var r=cv.getBoundingClientRect();
   return { x:(e.clientX-r.left)/r.width*W, y:(e.clientY-r.top)/r.height*H };
 }
@@ -6501,7 +6567,7 @@ window.__bayti = {
   use:function(i){ S.kid.pending=S.objs[i]; },
   startAct:function(i){ startAct(S.objs[i]); },
   nearest:function(){ var n=nearestObj(); return n?n.id:null; },
-  rect:function(){ var r=cv.getBoundingClientRect(); return {x:r.left,y:r.top,w:r.width,h:r.height,rot:(typeof ROT!=='undefined'&&ROT),cw:(typeof CVW!=='undefined'?CVW:r.width),ch:(typeof CVH!=='undefined'?CVH:r.height)}; },
+  rect:function(){ var r=cv.getBoundingClientRect(); return {x:r.left,y:r.top,w:r.width,h:r.height,rot:false,land:(typeof LAND!=='undefined'&&LAND),cw:W,ch:H}; },
   getH:function(){ return H; },
   btns:function(){ return BTNS.map(function(b){return {id:b.id,x:b.x,y:b.y,w:b.w,h:b.h};}); },
   setHour:function(h){ S.hour=h; },
