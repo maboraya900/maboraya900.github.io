@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- build 1217-1049 -->
+<!-- build 1217-1101 -->
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
@@ -1327,6 +1327,7 @@ function finishAct(){
   var dom = ACTION_DOMAIN[o.act];
   if (dom){ addXP(dom, 2); saveLearning(); }
   S.act = null;
+  if (o.act==='swing' && S.kid) S.kid.x = clamp(o.x - 62, 40, WORLD_W-40);
   if (o.act === 'sleep'){
     var dayStars = (S.starsToday||0), dayActs = 0, dayNum = S.day;
     for (var dk in S.done) if (S.done[dk]) dayActs++;
@@ -1607,40 +1608,35 @@ function resolveQuiz(idx, q){
 }
 function drawQuiz(){
   var z = S.quiz; if (!z) return;
-  var t = clamp(z.t/0.25, 0, 1);
+  var t = clamp(z.t/0.22, 0, 1);
+  var w = W-36, x0 = 18, h = 262, y0 = 150;
   ctx.save();
-  ctx.globalAlpha = 0.45*t; ctx.fillStyle='#16233C'; ctx.fillRect(0,0,W,H); ctx.globalAlpha=1;
-  var cw=620, chh=470, cx=W/2, cy=H*0.44;
-  var s=0.9+0.1*easeOut(t);
-  ctx.translate(cx,cy); ctx.scale(s,s); ctx.translate(-cx,-cy);
-  fillRR(cx-cw/2, cy-chh/2, cw, chh, 38, '#FFFFFF');
+  ctx.globalAlpha = 1;
+  shadowOn(18,'rgba(46,58,89,.20)',8);
+  fillRR(x0, y0, w, h, 30, '#FFFFFF'); shadowOff();
   var d = DOMAIN_BY[z.domain];
-  fillRR(cx-cw/2+28, cy-chh/2+26, measure(d.name,22,700)+44, 42, 21, d.color);
-  txt(d.name, cx-cw/2+50+measure(d.name,22,700)/2, cy-chh/2+48, 22, 700, '#FFFFFF');
-  txt('سؤال صغير', cx, cy-chh/2+112, 34, 700, '#2E3A59');
-  wrapDraw(z.q.q, cx, cy-chh/2+172, cw-80, 30, 700, '#3E4E6E', 44);
-  var n = z.q.opts.length, oy = cy-chh/2+286;
+  fillRR(x0+18, y0+16, measure(d.name,19,700)+36, 36, 18, d.color);
+  txt(d.name, x0+36+measure(d.name,19,700)/2, y0+34, 19, 700, '#FFFFFF');
+  txt('سؤال صغير', x0+w-20, y0+34, 20, 700, '#8A99B5', 'right');
+  ctx.globalAlpha = 1;
+  wrapDraw(z.q.q, x0+w/2, y0+86, w-64, 29, 700, '#2E3A59', 38);
+  var n = z.q.opts.length, bh = 78, by = y0+h-bh-16;
+  var bw = (w - 2*14 - 2*14) / 2;
   for (var i=0;i<n;i++){
-    var bw = n===2 ? 250 : 176;
-    var bx = cx + (n*bw + (n-1)*16)/2 - (i+1)*bw - i*16;
+    var bx = x0 + 14 + (n-1-i)*(bw+14);
     var wrong = (z.wrong === i);
-    var col = wrong ? '#E0E6EF' : '#4DB6AC';
-    ctx.save();
     if (wrong){
-      ctx.globalAlpha=0.9; fillRR(bx, oy, bw, 82, 41, '#F2F5FA');
-      strokeRR(bx, oy, bw, 82, 41, '#FF9AAE', 3);
-      txt(z.q.opts[i], bx+bw/2, oy+41, 26, 700, '#8A99B5');
+      fillRR(bx, by, bw, bh, 26, '#F2F5FA');
+      strokeRR(bx, by, bw, bh, 26, '#FF9AAE', 3);
+      txt(z.q.opts[i], bx+bw/2, by+bh/2, 24, 700, '#8A99B5');
     } else {
-      shadowOn(10,'rgba(46,58,89,.18)',4);
-      fillRR(bx, oy, bw, 82, 41, col); shadowOff();
-      txt(z.q.opts[i], bx+bw/2, oy+41, 26, 700, '#FFFFFF');
+      shadowOn(8,'rgba(46,58,89,.16)',3);
+      fillRR(bx, by, bw, bh, 26, '#4DB6AC'); shadowOff();
+      txt(z.q.opts[i], bx+bw/2, by+bh/2, 24, 700, '#FFFFFF');
     }
-    ctx.restore();
-    (function(k){ addBtn('q'+k, bx, oy, bw, 82, function(){ answerQuiz(k); }); })(i);
+    (function(k,bxx){ addBtn('q'+k, bxx, by, bw, bh, function(){ answerQuiz(k); }); })(i,bx);
   }
-  if (z.wrong >= 0){
-    txt('مش ده... جرّب تاني، إنت هتعرفها', cx, cy+chh/2-74, 24, 700, '#C2185B');
-  }
+  if (z.wrong >= 0) txt('مش ده... جرّب تاني', x0+w/2, by-16, 19, 700, '#C2185B');
   ctx.restore();
 }
 
@@ -1848,7 +1844,9 @@ function drawReward(){
     circle(cx-cw/2+70, yy+23, 15, '#7ED47C');
     ctx.strokeStyle = '#FFFFFF'; ctx.lineWidth = 4; ctx.lineCap = 'round';
     ctx.beginPath(); ctx.moveTo(cx-cw/2+63, yy+23); ctx.lineTo(cx-cw/2+69, yy+30); ctx.lineTo(cx-cw/2+78, yy+16); ctx.stroke();
-    txt(list[i], cx+16, yy+24, 21, 700, '#2E3A59', 'right');
+    var gsz = 21, gmax = cw-230;
+    while (gsz > 15 && measure(list[i], gsz, 700) > gmax) gsz--;
+    txt(list[i], cx+cw/2-56, yy+24, gsz, 700, '#2E3A59', 'right');
   }
   // closing words + button, anchored to the bottom of the card
   var ky = T + chh - 200;
@@ -4072,48 +4070,44 @@ function drawSadArt(kind, cx, cy, t){
   }
 }
 function drawSadaqah(){
-  ctx.save();
-  ctx.globalAlpha = 0.55; ctx.fillStyle = '#16233C'; ctx.fillRect(0,0,W,H); ctx.globalAlpha = 1;
   var sad = S.sad || {i:sadIdx(), phase:'ask', msg:''};
   var it = SADAQAH[sad.i];
-  var t = clamp((S.sadT||0)/0.35, 0, 1), sc = 0.9 + 0.1*easeOut(t);
-  var cx = W/2, cy = H*0.46, cw = 580, chh = 690, T = cy-chh/2;
-  ctx.translate(cx,cy); ctx.scale(sc,sc); ctx.translate(-cx,-cy);
-  fillRR(cx-cw/2, T, cw, chh, 40, '#FFFFFF');
-  ctx.save(); rr(cx-cw/2, T, cw, 132, 40); ctx.clip();
-  fillRR(cx-cw/2, T, cw, 132, 40, '#4DB6AC'); ctx.restore();
-  txt('حد محتاج مساعدة', cx, T+66, 32, 700, '#FFFFFF');
-  // art panel
-  fillRR(cx-cw/2+36, T+156, cw-72, 250, 26, '#F4F9FD');
-  drawSadArt(it.kind, cx, T+268, S.t);
-  txt(it.who, cx, T+432, 26, 700, '#2E3A59');
-  // coins row
-  drawCoin(cx-96, T+478, 15, 'ق');
-  txt('معاك ' + (S.coins||0) + ' قرش · محتاج ' + it.need, cx+18, T+478, 20, 700, '#6B7A99');
+  var t = clamp((S.sadT||0)/0.22, 0, 1);
+  var w = W-36, x0 = 18, h = 276, y0 = 150;
+  ctx.save();
+  ctx.globalAlpha = 1;
+  shadowOn(18,'rgba(46,58,89,.20)',8);
+  fillRR(x0, y0, w, h, 30, '#FFFFFF'); shadowOff();
+  var hw = measure('حد محتاج مساعدة',20,700)+36;
+  fillRR(x0+18, y0+16, hw, 36, 18, '#4DB6AC');
+  txt('حد محتاج مساعدة', x0+18+hw/2, y0+34, 20, 700, '#FFFFFF');
+  drawCoin(x0+w-40, y0+34, 15, 'ق');
+  txt('معاك ' + (S.coins||0), x0+w-62, y0+35, 20, 700, '#6B7A99', 'right');
+  ctx.globalAlpha = 1;
+  txt(it.who, x0+w/2, y0+92, 27, 700, '#2E3A59');
   if (sad.phase === 'done'){
-    heartPath(cx, T+530, 34); ctx.fillStyle = '#FF7BA9'; ctx.fill();
-    txt('برافو يا ' + CHILD_NAME + '، ساعدته!', cx, T+578, 24, 700, '#2F6B52');
-    txt('قلبك كبير · معاك ' + (S.hearts||0) + ' قلب', cx, T+608, 18, 500, '#8A99B5');
-    var bx0 = cx-150, by0 = T+chh-104;
-    ctx.save(); shadowOn(14,'rgba(46,58,89,.25)',6);
-    fillRR(bx0, by0+6, 300, 82, 41, '#3E9E95'); shadowOff();
-    fillRR(bx0, by0, 300, 82, 41, '#4DB6AC');
-    txt('تمام', bx0+150, by0+41, 30, 700, '#FFFFFF'); ctx.restore();
-    addBtn('sadok', bx0, by0, 300, 88, function(){ closeSadaqah(); });
+    txt('برافو يا ' + CHILD_NAME + '، ساعدته! · معاك ' + (S.hearts||0) + ' قلب', x0+w/2, y0+146, 21, 700, '#2F6B52');
+    var bw0 = 280, bx0 = x0+(w-bw0)/2, by0 = y0+h-100;
+    ctx.save(); shadowOn(12,'rgba(46,58,89,.22)',5);
+    fillRR(bx0, by0+5, bw0, 78, 39, '#3E9E95'); shadowOff();
+    fillRR(bx0, by0, bw0, 78, 39, '#4DB6AC');
+    txt('تمام', bx0+bw0/2, by0+39, 28, 700, '#FFFFFF'); ctx.restore();
+    addBtn('sadok', bx0, by0, bw0, 86, function(){ closeSadaqah(); });
   } else {
-    if (sad.msg) txt(sad.msg, cx, T+528, 19, 700, '#C2185B');
-    var bw = 250, gap = 16;
-    var b1x = cx - bw - gap/2, b2x = cx + gap/2, byy = T+chh-108;
+    txt('محتاج ' + it.need + ' قروش، وتقدر تساعد', x0+w/2, y0+146, 21, 700, '#6B7A99');
+    if (sad.msg) txt(sad.msg, x0+w/2, y0+180, 19, 700, '#C2185B');
     var can = (S.coins||0) >= it.need;
+    var bh = 78, by = y0+h-bh-16, bw = (w - 3*14)/2;
+    var bxRight = x0+w-14-bw, bxLeft = x0+14;
     ctx.save(); if (!can) ctx.globalAlpha = 0.55;
-    shadowOn(12,'rgba(46,58,89,.22)',5);
-    fillRR(b1x, byy, bw, 84, 42, can ? '#4CAF50' : '#B9C6DA'); shadowOff();
-    txt('ساعده', b1x+bw/2, byy+42, 28, 700, '#FFFFFF');
+    shadowOn(10,'rgba(46,58,89,.20)',4);
+    fillRR(bxRight, by, bw, bh, 26, can ? '#4CAF50' : '#B9C6DA'); shadowOff();
+    txt('ساعده', bxRight+bw/2, by+bh/2, 26, 700, '#FFFFFF');
     ctx.restore();
-    addBtn('sadhelp', b1x, byy, bw, 90, function(){ sadaqahHelp(); });
-    fillRR(b2x, byy, bw, 84, 42, '#EEF3FA');
-    txt('مش دلوقتي', b2x+bw/2, byy+42, 26, 700, '#6B7A99');
-    addBtn('sadskip', b2x, byy, bw, 90, function(){ closeSadaqah(true); });
+    addBtn('sadhelp', bxRight, by, bw, bh, function(){ sadaqahHelp(); });
+    fillRR(bxLeft, by, bw, bh, 26, '#EEF3FA');
+    txt('مش دلوقتي', bxLeft+bw/2, by+bh/2, 24, 700, '#6B7A99');
+    addBtn('sadskip', bxLeft, by, bw, bh, function(){ closeSadaqah(true); });
   }
   ctx.restore();
 }
@@ -4578,7 +4572,7 @@ function render(){
   ctx.clearRect(0,0,W,H);
   BTNS.length = 0;
   if (S.screen==='reward'){ drawReward(); return; }
-  if (S.screen==='sadaqah'){ drawSadaqah(); return; }
+  if (S.screen==='sadaqah'){ drawWorld(); drawSadaqah(); return; }
   if (S.screen==='dash'){ drawDash(); return; }
   if (S.screen==='quran'){ drawQuran(); return; }
   if (S.screen==='pillars'){ drawPillars(); return; }
