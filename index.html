@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- build 1217-2053 -->
+<!-- build 1217-2057 -->
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
@@ -6327,8 +6327,8 @@ function drawSit(){
   txt(nl2, geo.scx+110, fx+34, 17, 700, '#8A5A3A');
   }
   sitArt(sit.art, geo.scx, geo.artY, geo.land?1.1:1.15);
-  if (happy){ drawStar(geo.scx+110, fx-268, 18, '#FFC23C', null, 0); }
-  if (sad){ txt('☹', geo.scx-110, fx-238, 30, 700, '#C8664C'); }
+  if (happy){ drawStar(geo.scx+110, fx - Math.round(geo.ps*238) - 34, 18, '#FFC23C', null, 0); }
+  if (sad){ txt('☹', geo.scx-110, fx - Math.round(geo.ps*238) - 28, 30, 700, '#C8664C'); }
 
   var by = geo.by;
   var oh = geo.land?100:150, ostep = geo.land?112:170;
