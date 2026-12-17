@@ -167,20 +167,27 @@ var AC=null, master=null, musicGain=null, sfxGain=null, muted=false;
 
 // --- one voice channel: a new line always stops the one before it ---
 var NOW_AUDIO = null;
+var audioCache = {};
 function audioStopAll(){
   if (NOW_AUDIO){
     var a = NOW_AUDIO; NOW_AUDIO = null;
     try { a.onended = null; a.pause(); a.currentTime = 0; } catch(e){}
   }
 }
-function audioPlay(src, onEnd){
+function audioPlay(src, onEnd, cacheKey){
   audioStopAll();
   if (!src){ if (onEnd) setTimeout(onEnd, 60); return null; }
-  var a = null;
-  try { a = new Audio(src); } catch(e){ if (onEnd) setTimeout(onEnd, 60); return null; }
+  var a = (cacheKey && audioCache[cacheKey]) ? audioCache[cacheKey] : null;
+  if (!a){
+    try { a = new Audio(src); } catch(e){ if (onEnd) setTimeout(onEnd, 60); return null; }
+    if (cacheKey) audioCache[cacheKey] = a;
+  }
   NOW_AUDIO = a;
   a.onended = function(){ if (NOW_AUDIO === a) NOW_AUDIO = null; if (onEnd) onEnd(); };
-  try { a.play().catch(function(){ if (NOW_AUDIO === a) NOW_AUDIO = null; if (onEnd) onEnd(); }); }
+  try {
+    a.currentTime = 0;
+    a.play().catch(function(){ if (NOW_AUDIO === a) NOW_AUDIO = null; if (onEnd) onEnd(); });
+  }
   catch(e){ if (NOW_AUDIO === a) NOW_AUDIO = null; if (onEnd) onEnd(); }
   return a;
 }
@@ -1711,12 +1718,11 @@ var LINES = {
   done:    'خلصنا النهاردة!'
 };
 
-var audioCache = {};
 function playVoice(key){
   if (muted) return false;
   var src = VOICE[key];
   if (!src) return false;
-  audioPlay(src);
+  audioPlay(src, null, key);
   return true;
 }
 
@@ -1779,7 +1785,7 @@ function speakSeq(keys, done){
       if (S.buddy) S.buddy.hop = 1;
     }
     if (!src || muted){ setTimeout(next, 1100); return; }
-    audioPlay(src, function(){ setTimeout(next, 180); });
+    audioPlay(src, function(){ setTimeout(next, 180); }, k);
   }
   next();
 }
@@ -2137,7 +2143,7 @@ function playAyah(s,a){
       setTimeout(function(){ if (QS.playing === a){ qBump(s,a); QS.playing = -1; QS.audio = null; } }, 3000);
       return;
     }
-    var au = audioPlay(src, function(){ qBump(s,a); QS.playing = -1; QS.audio = null; });
+    var au = audioPlay(src, function(){ qBump(s,a); QS.playing = -1; QS.audio = null; }, qKey(s,a));
     QS.audio = au;
   }
   // the prompt plays first, then the ayah - never together
@@ -2840,17 +2846,17 @@ var DIALOG = [
   fixYes:{k:'d70', t:'إنت أحلى أخ، يلا نلعب'}},
 
  {who:'ماما', look:{hijab:'#8E6BB5', shirt:'#C86A96', pants:'#7A4A66', scale:0.62},
-  open:{k:'d71', t:'ماما على التليفون'},
-  pre:[{k:'d72', t:'بينادي ماما', who:'k'},
-       {k:'d73', t:'ماما بتقول: استنى شوية'}],
-  opts:[{k:'d74', t:'أستنى شوية', good:1},
-        {k:'d75', t:'أزعّق'}],
-  good:{k:'d76', t:'ماما خلّصت المكالمة'},
-  bad:{k:'d77', t:'ماما لسه بتتكلم، مش سامعاه'},
-  bad2:{k:'d78', t:'قعد لوحده زعلان'},
-  hurt:{k:'d77', t:'ماما لسه بتتكلم، مش سامعاه'},
-  fix:{k:'d79', t:'أستنى يا ماما'},
-  fixYes:{k:'d80', t:'ماما سمعته وردت عليه'}}
+  open:{k:'d71', t:'أيوه يا مدام، أيوه سامعاكي... آه آه'},
+  pre:[{k:'d72', t:'ماما... ماما... عايز أقولك حاجة', who:'k'},
+       {k:'d73', t:'استنى شوية يا حبيبي، أنا على التليفون'}],
+  opts:[{k:'d74', t:'ماشي يا ماما، أنا هستنى', good:1},
+        {k:'d75', t:'إنتي مش بتسمعيني! أنا زعلان'}],
+  good:{k:'d76', t:'خلاص يا حبيبي، قفلت. تعالى قولي، أنا سامعاك'},
+  bad:{k:'d77', t:'أيوه يا مدام... آه... آه'},
+  bad2:{k:'d78', t:'خلاص، أنا هقعد في أوضتي لوحدي'},
+  hurt:{k:'d77', t:'أيوه يا مدام... آه... آه'},
+  fix:{k:'d79', t:'ماما... أنا آسف، بس وحشتني'},
+  fixYes:{k:'d80', t:'تعالى في حضني يا حبيبي، أنا آسفة إني سبتك، إنت أهم من أي تليفون'}}
 ];
 
 var FAM_T = null;
@@ -2876,7 +2882,7 @@ function famLine(line, by, cb){
   }
   var done = false;
   function go(){ if (done) return; done = true; famStop(); cb(); }
-  var a = audioPlay(VOICE[line.k], function(){ FAM_T = setTimeout(go, 240); });
+  var a = audioPlay(VOICE[line.k], function(){ FAM_T = setTimeout(go, 240); }, line.k);
   f.audio = a;
   FAM_T = setTimeout(go, 16000);
 }
@@ -3559,7 +3565,11 @@ function drawNewDay(){
   ctx.restore();
 }
 
+var __lastDraw = 0, __minGap = 21;
 function render(){
+  var __now = (typeof performance!=='undefined' && performance.now) ? performance.now() : Date.now();
+  if (__now - __lastDraw < __minGap) return;
+  __lastDraw = __now;
   var s=cv.width/W;
   ctx.setTransform(s,0,0,s,0,0);
   ctx.clearRect(0,0,W,H);
