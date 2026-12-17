@@ -102,7 +102,7 @@ function saveAll(){
 
 // ====== المشهد ======
 const canvas = document.getElementById('c');
-const renderer = new THREE.WebGLRenderer({canvas, antialias:true, powerPreference:'high-performance'});
+const renderer = new THREE.WebGLRenderer({canvas, antialias:true, powerPreference:'high-performance', preserveDrawingBuffer:true});
 renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.5));
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -114,7 +114,7 @@ scene.background = new THREE.Color(night ? 0x101a30 : 0x9fd4ef);
 scene.fog = new THREE.Fog(night ? 0x101a30 : 0x9fd4ef, 14, 26);
 
 const camera = new THREE.PerspectiveCamera(52, 1, 0.1, 60);
-const ROOM = {w:6.4, d:5.2, h:3.4};
+const ROOM = {w:6.4, d:5.2, h:4.5};
 
 // أرضية خشب
 const floorMat = new THREE.MeshStandardMaterial({color:0xd8b98d, roughness:.85, metalness:0});
@@ -153,6 +153,10 @@ const mat = (c, r=.8, m=0) => new THREE.MeshStandardMaterial({color:c, roughness
 const ceil = new THREE.Mesh(new THREE.PlaneGeometry(ROOM.w, ROOM.d), mat(0xf6ece2,.96));
 ceil.rotation.x = Math.PI/2; ceil.position.set(0, ROOM.h, 0);
 ceil.receiveShadow = false; ceil.castShadow = false; scene.add(ceil);
+// أرضية واسعة تحت الأوضة عشان ما يبانش الفراغ حوالين الجدران
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(30,30), mat(0xdccbb4,.98));
+ground.rotation.x = -Math.PI/2; ground.position.set(0,-.21,0); ground.receiveShadow = true; scene.add(ground);
+
 
 function box(w,h,d,color,x,y,z,parent,rough){
   const g = new THREE.Mesh(new THREE.BoxGeometry(w,h,d), mat(color, rough==null?.8:rough));
@@ -268,10 +272,25 @@ torso.position.y = .95; torso.castShadow = true; kid.add(torso);
 const head = sph(.2, SKIN, 0, 1.33, 0, kid);
 const hair = new THREE.Mesh(new THREE.SphereGeometry(.212,16,12,0,Math.PI*2,0,Math.PI*.62), mat(HAIR,.9));
 hair.position.y = 1.35; hair.castShadow = true; kid.add(hair);
-sph(.028, 0x2b2b33, -.075, 1.35, .18, kid);
-sph(.028, 0x2b2b33, .075, 1.35, .18, kid);
-const smile = new THREE.Mesh(new THREE.TorusGeometry(.055,.012,6,10,Math.PI), mat(0xc8664c,.9));
-smile.position.set(0,1.27,.19); smile.rotation.z = Math.PI; kid.add(smile);
+// عيون بيضاء + بؤبؤ
+const eyeL = sph(.046, 0xffffff, -.082, 1.35, .172, kid);
+const eyeR = sph(.046, 0xffffff,  .082, 1.35, .172, kid);
+sph(.023, 0x2b2b33, -.082, 1.35, .206, kid);
+sph(.023, 0x2b2b33,  .082, 1.35, .206, kid);
+sph(.008, 0xffffff, -.072, 1.365, .222, kid);
+sph(.008, 0xffffff,  .092, 1.365, .222, kid);
+const smile = new THREE.Mesh(new THREE.TorusGeometry(.072,.016,6,12,Math.PI), mat(0xb5513c,.9));
+smile.position.set(0,1.255,.20); smile.rotation.z = Math.PI; kid.add(smile);
+const mouthO = new THREE.Mesh(new THREE.SphereGeometry(.034,10,8), mat(0xb5513c,.9));
+mouthO.position.set(0,1.245,.205); mouthO.visible = false; kid.add(mouthO);
+function setFace(mode){
+  const closed = mode === 'sleep';
+  eyeL.scale.y = eyeR.scale.y = closed ? 0.16 : 1;
+  smile.visible = !closed;
+  mouthO.visible = closed;
+  smile.scale.setScalar(mode === 'read' ? 1.2 : 1);
+  head.rotation.x = mode === 'read' ? 0.16 : 0;
+}
 function limb(len, r, color, x, y, isLeg){
   const g = new THREE.Group(); g.position.set(x, y, 0);
   const m = new THREE.Mesh(new THREE.CapsuleGeometry(r, len, 5, 10), mat(color,.85));
@@ -389,6 +408,7 @@ function startAct(obj){
   const a = ACTS[obj.userData.act]; if (!a) return;
   if (boxDist(obj) > 2.20){ toast('قرب من ' + obj.userData.label + ' الأول'); return; }
   st.act = obj.userData.act; st.actT = 0; st.actObj = obj;
+  setFace(st.act === 'sleep' ? 'sleep' : st.act === 'read' ? 'read' : 'idle');
   toast(obj.userData.label + ' ...');
 }
 function finishAct(){
@@ -404,6 +424,7 @@ function finishAct(){
     S.done = {}; S.starsToday = 0;
     setNight(false);
   }
+  setFace('idle');
   toast(a.txt + '  ⭐');
   updateHUD(); saveAll();
   st.act = null; st.actT = 0; st.actObj = null;
@@ -418,10 +439,12 @@ function setNight(v){
 }
 
 // ====== الكاميرا: دوران + متابعة ======
-const cam = {yaw:Math.PI*0.06, pitch:0.34, dist:5.6, tx:0, ty:1.05, tz:0};
+const cam = {yaw:Math.PI*0.06, pitch:0.44, dist:8.2, tx:0, ty:1.10, tz:0};
 function applyCam(dt){
   const portrait = innerHeight > innerWidth;
-  const base = portrait ? 5.5 : 6.2;
+  const base = portrait ? 8.8 : 6.2;
+  const wantFov = portrait ? 64 : 52;
+  if (Math.abs(camera.fov - wantFov) > 0.01){ camera.fov = wantFov; camera.updateProjectionMatrix(); }
   cam.dist += (base - cam.dist) * Math.min(1, dt*3);
   cam.tx += (kid.position.x*.55 - cam.tx) * Math.min(1, dt*2.2);
   cam.tz += (kid.position.z*.55 - cam.tz) * Math.min(1, dt*2.2);
@@ -494,7 +517,9 @@ if (window.visualViewport){ visualViewport.addEventListener('resize', resize); }
 resize();
 document.getElementById('load').style.display = 'none';
 
+let paused = false;
 function tick(){
+  if (paused){ requestAnimationFrame(tick); return; }
   const dt = Math.min(clock.getDelta(), 0.12);
   st.t += dt;
   if (!isFinite(kid.position.x) || !isFinite(kid.position.z)){ kid.position.set(0, 0, 1.2); st.walking = false; }
@@ -528,7 +553,7 @@ function tick(){
     st.lastX = kid.position.x; st.lastZ = kid.position.z;
     if (d < Math.max(0.09, SPEED*dt*1.6) || stuck || st.walkT > 6){
       st.walking = false; st.walkT = 0;
-      kid.position.x = st.target.x; kid.position.z = st.target.z;
+      kid.position.x = st.target.x; kid.position.z = st.target.y;
       const cb = st.afterWalk; st.afterWalk = null;
       if (cb){
         const want = INTERACTIVE.find(x => x.userData.act);
@@ -594,7 +619,7 @@ function tick(){
   requestAnimationFrame(tick);
 }
 placeKid(0, 1.2);
-kid.rotation.y = Math.PI;   // يبدأ ووشّه للكاميرا
+kid.rotation.y = 0;   // يبدأ ووشّه للكاميرا
 updateHUD();
 requestAnimationFrame(tick);
 
@@ -614,6 +639,7 @@ window.__p3d = {
   tap: () => { if (nearObj) startAct(nearObj); },
   meters: () => ({...S.meters}),
   ready: true,
+  pause: (v) => { paused = !!v; },
   tris: () => renderer.info.render.triangles,
   calls: () => renderer.info.render.calls
 };
