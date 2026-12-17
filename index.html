@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- build 1217-1915 -->
+<!-- build 1217-1940 -->
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
@@ -6316,6 +6316,24 @@ function drawControls(){
   var fs=30; while (measure(lab,fs,700)>ar*1.7 && fs>15) fs--;
   txt(lab, ax, ay+2, fs, 700, '#FFFFFF');
   addBtn('action', ax-ar-6, ay-ar-6, (ar+6)*2, (ar+6)*2, function(){});
+
+  // مكتبة القصص: زرار ظاهر على طول، دوسة واحدة وتفتح
+  var lx2 = W/2 + 20, ly2 = H - 80, lr = 58;
+  ctx.save(); shadowOn(16,'rgba(46,58,89,.30)',7);
+  circle(lx2, ly2, lr, '#C08B4E'); shadowOff();
+  circle(lx2, ly2, lr-9, '#D09B5E');
+  ctx.restore();
+  ctx.fillStyle = '#FFFFFF';
+  fillRR(lx2-27, ly2-34, 24, 40, 5, '#FFFFFF');
+  fillRR(lx2+3, ly2-34, 24, 40, 5, '#FFF1DA');
+  ctx.strokeStyle = '#C08B4E'; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.moveTo(lx2, ly2-34); ctx.lineTo(lx2, ly2+6); ctx.stroke();
+  txt('قصص', lx2, ly2+26, 22, 700, '#FFFFFF');
+  addBtn('library', lx2-lr-6, ly2-lr-6, (lr+6)*2, (lr+6)*2, function(){
+    if (typeof sayName === 'function') sayName('ui_shelf');
+    if (typeof sfx === 'function') sfx('tap');
+    openShelf();
+  });
 }
 
 function drawNewDay(){
