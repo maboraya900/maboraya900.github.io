@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- build 1217-1711 -->
+<!-- build 1217-1716 -->
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
@@ -1775,18 +1775,24 @@ function drawDash(){
     addBtn('rewardrow', 24, y, W-48, 92, function(){ openReward(false); });
     y += 100;
   }
-  // bookshelf
+  // bookshelf + reading room, side by side
   if (y + 92 <= H - 16){
-    fillRR(24, y, W-48, 92, 30, '#C08B4E');
-    txt('رف الكتب', W/2, y+46, 27, 700, '#FFFFFF');
-    addBtn('shelfrow', 24, y, W-48, 92, function(){ openShelf(); });
+    var half = (W-48-16)/2;
+    fillRR(24, y, half, 92, 30, '#C08B4E');
+    txt('رف الكتب', 24+half/2, y+46, 25, 700, '#FFFFFF');
+    addBtn('shelfrow', 24, y, half, 92, function(){ openShelf(); });
+    fillRR(24+half+16, y, half, 92, 30, '#2E4A6B');
+    txt('أوضة القراءة', 24+half+16+half/2, y+46, 23, 700, '#FFFFFF');
+    addBtn('readrow', 24+half+16, y, half, 92, function(){ openRead(); });
     y += 100;
   }
-  // reading room
+  // what the father reads about him
   if (y + 92 <= H - 16){
-    fillRR(24, y, W-48, 92, 30, '#2E4A6B');
-    txt('أوضة القراءة', W/2, y+46, 27, 700, '#FFFFFF');
-    addBtn('readrow', 24, y, W-48, 92, function(){ openRead(); });
+    ctx.save(); shadowOn(12,'rgba(46,58,89,.18)',5);
+    fillRR(24, y, W-48, 92, 30, '#8E6BB5'); shadowOff(); ctx.restore();
+    txt('اختيارات يوسف', W-44, y+34, 26, 700, '#FFFFFF', 'right');
+    txt('حاجة البابا يقراها', W-44, y+66, 17, 500, 'rgba(255,255,255,.92)', 'right');
+    addBtn('profrow', 24, y, W-48, 92, function(){ openProfile(); });
     y += 100;
   }
   // day log
@@ -5374,6 +5380,379 @@ function drawHangingArt(x, y, w, h){
 }
 
 // ============================================================
+//  اختيارات يوسف — بيختار من صورتين، والصورة بتتكتب للبابا
+//  كل كلمة هنا بصوت مسجّل موجود أصلاً (مفيش صوت جهاز)
+// ============================================================
+var TRAIT_NAME = {move:'الحركة', calm:'الهدوء', warm:'الحُب والقرب', story:'الحكايات', make:'الإبداع'};
+
+var TASTE = [
+ {a:{n:'شمس', k:'wrd_09', art:'sun',   tr:{move:2}},
+  b:{n:'قمر', k:'wrd_10', art:'moon',  tr:{calm:2}}},
+ {a:{n:'قطة', k:'wrd_11', art:'cat',   tr:{warm:2}},
+  b:{n:'كلب', k:'wrd_12', art:'dog',   tr:{move:1, warm:1}}},
+ {a:{n:'كتاب', k:'wrd_17', art:'book', tr:{story:2}},
+  b:{n:'قلم', k:'wrd_18', art:'pen',   tr:{make:2}}},
+ {a:{n:'سمكة', k:'wrd_03', art:'fish', tr:{calm:2}},
+  b:{n:'فيل', k:'wrd_04', art:'eleph', tr:{move:2}}},
+ {a:{n:'وردة', k:'wrd_02', art:'rose', tr:{make:1, calm:1}},
+  b:{n:'ماء', k:'wrd_13', art:'water', tr:{move:1, warm:1}}},
+ {a:{n:'بيت', k:'wrd_08', art:'house', tr:{calm:1, warm:1}},
+  b:{n:'باب', k:'wrd_05', art:'door',  tr:{move:2}}},
+ {a:{n:'ماما', k:'wrd_06', art:'mama', tr:{warm:2}},
+  b:{n:'بابا', k:'wrd_07', art:'baba', tr:{warm:1, move:1}}}
+];
+
+var TASTE_SAY = [
+  {tr:'move', head:'يوسف بيحب الحاجة اللي بتتحرك',
+   body:'بيختار الجري واللعب برة والباب اللي يودّي لمكان جديد. ده مش شقاوة: جسمه بيفكر بالحركة. لو لقيته مش قادر يقعد، طلّعه عشر دقايق يجري، وبعدها هيقعد معاك ساكت ومرتاح.',
+   tip:'جرب معاه: امشوا للبقالة سوا وهو يعدّ الخطوات.'},
+  {tr:'calm', head:'يوسف بيختار الهادي',
+   body:'بياخد وقته يبص ويلاحظ قبل ما يتكلم. الهدوء ده مش خوف ولا زهق، ده طريقته إنه يفهم الحاجة الأول. ما تستعجلوش بالكلام، اسأله وسيبه يفكر.',
+   tip:'جرب معاه: اقعدوا خمس دقايق تبصوا على السما من غير كلام.'},
+  {tr:'warm', head:'يوسف بيدوّر على الحُب',
+   body:'بيختار اللي فيه دفء وقرب. بيقرا وشوش الناس بسرعة، ولو حس إن حد زعلان بيروح له. ده أقوى حاجة عنده، ومحتاج إنك تقوله إنك شايفه.',
+   tip:'جرب معاه: قوله «إنت بتحب تخلي الناس مبسوطة» وسيبه يحكي.'},
+  {tr:'story', head:'يوسف بيحب الحكاية',
+   body:'بيختار الكتاب والكلام. الحكاية عنده مش تسلية، دي طريقة يفهم بيها الدنيا. لو حكيتهوله حاجة، هيفتكرها أسبوع.',
+   tip:'جرب معاه: خلّيه هو اللي يحكي لك حكاية من دمّه.'},
+  {tr:'make', head:'يوسف بيحب يعمل بإيده',
+   body:'بيختار القلم والوردة والحاجة اللي تتعمل. بيبان مبسوط لما يطلع من إيده شيء مش موجود. لو خرب بيت ورقة، ده كان بيجرب.',
+   tip:'جرب معاه: ادّيه ورقة وقلم واتفقوا يرسم حاجة واحدة كل يوم.'}
+];
+
+function tasteState(){
+  if (!S.taste) S.taste = {i:0, picks:[], done:false, wait:0};
+  return S.taste;
+}
+function openTaste(){
+  S.screen = 'taste';
+  S.taste = {i:0, picks:[], done:false, wait:0};
+  if (typeof speakCancel === 'function') speakCancel();
+  if (typeof say === 'function') say('hello');
+  if (typeof sfx === 'function') sfx('tap');
+  tasteSayRound();
+}
+function closeTaste(){
+  S.screen = 'play'; S.taste = null;
+  if (typeof saveGame === 'function') saveGame();
+  if (typeof sfx === 'function') sfx('tap');
+}
+function tasteSayRound(){
+  var t = tasteState();
+  var pr = TASTE[t.i];
+  if (!pr) return;
+  if (typeof speakSeq === 'function') speakSeq([pr.a.k, pr.b.k]);
+}
+function tastePick(side){
+  var t = tasteState();
+  var pr = TASTE[t.i];
+  if (!pr || t.wait) return;
+  var pick = (side === 'a') ? pr.a : pr.b;
+  t.picks.push({n:pick.n, k:pick.k, other:(side==='a'?pr.b.n:pr.a.n)});
+  if (typeof sayName === 'function') sayName(pick.k);
+  if (typeof sfx === 'function') sfx('tap');
+  t.wait = 1;
+  setTimeout(function(){
+    var s2 = tasteState();
+    s2.wait = 0;
+    s2.i++;
+    if (s2.i >= TASTE.length){ tasteFinish(); }
+    else { tasteSayRound(); }
+  }, 900);
+}
+function tasteTraits(){
+  var t = tasteState(), sc = {move:0, calm:0, warm:0, story:0, make:0};
+  for (var i=0;i<t.picks.length;i++){
+    var k = t.picks[i].k;
+    for (var p=0;p<TASTE.length;p++){
+      var pr = TASTE[p], o = (pr.a.k===k) ? pr.a : (pr.b.k===k ? pr.b : null);
+      if (o){ for (var tr in o.tr) sc[tr] += o.tr[tr]; break; }
+    }
+  }
+  return sc;
+}
+function tasteFinish(){
+  var t = tasteState();
+  t.done = true;
+  var sc = tasteTraits();
+  var order = ['move','calm','warm','story','make'].sort(function(x,y){ return sc[y]-sc[x]; });
+  var picked = null;
+  for (var i=0;i<t.picks.length;i++){
+    if (t.picks[i].n === 'ماما') picked = 'ماما';
+    if (t.picks[i].n === 'بابا') picked = 'بابا';
+  }
+  L.taste = {at: Date.now(), picks: t.picks.slice(), score: sc, order: order, who: picked};
+  if (typeof saveLearning === 'function') saveLearning();
+  if (typeof saveGame === 'function') saveGame();
+  if (typeof speakSeq === 'function') speakSeq(['bravo']);
+}
+
+// ---------- the icons ----------
+function tasteArt(id, cx, cy, s){
+  ctx.save(); ctx.translate(cx, cy); ctx.scale(s, s);
+  if (id === 'sun'){
+    ctx.strokeStyle = '#F2A600'; ctx.lineWidth = 9; ctx.lineCap = 'round';
+    for (var i=0;i<12;i++){ var a=i*Math.PI/6;
+      ctx.beginPath(); ctx.moveTo(Math.cos(a)*62, Math.sin(a)*62); ctx.lineTo(Math.cos(a)*88, Math.sin(a)*88); ctx.stroke(); }
+    circle(0, 0, 52, '#FFC02E'); circle(-16, -16, 18, '#FFD966');
+  } else if (id === 'moon'){
+    circle(0, 0, 62, '#F2C14E');
+    circle(34, -16, 54, '#FFFFFF');
+    circle(-40, -44, 7, '#FFF3C4'); circle(18, 44, 6, '#FFF3C4');
+  } else if (id === 'cat'){
+    ctx.fillStyle = '#E9A24B';
+    ctx.beginPath(); ctx.moveTo(-58,-38); ctx.lineTo(-30,-92); ctx.lineTo(-8,-46); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(58,-38); ctx.lineTo(30,-92); ctx.lineTo(8,-46); ctx.closePath(); ctx.fill();
+    circle(0, 0, 60, '#F2B45E');
+    circle(-22, -8, 8, '#3A2A1A'); circle(22, -8, 8, '#3A2A1A');
+    ctx.fillStyle = '#C2703A';
+    ctx.beginPath(); ctx.moveTo(-9, 14); ctx.lineTo(9, 14); ctx.lineTo(0, 26); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = '#C2703A'; ctx.lineWidth = 4; ctx.lineCap='round';
+    ctx.beginPath(); ctx.moveTo(-46, 12); ctx.lineTo(-84, 4); ctx.moveTo(-46, 22); ctx.lineTo(-84, 26);
+    ctx.moveTo(46, 12); ctx.lineTo(84, 4); ctx.moveTo(46, 22); ctx.lineTo(84, 26); ctx.stroke();
+  } else if (id === 'dog'){
+    circle(0, 4, 58, '#B98A5E');
+    ctx.fillStyle = '#8C6440';
+    ctx.beginPath(); ctx.ellipse(-58, -6, 20, 44, 0.25, 0, Math.PI*2); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(58, -6, 20, 44, -0.25, 0, Math.PI*2); ctx.fill();
+    circle(-22, -8, 8, '#2E2A26'); circle(22, -8, 8, '#2E2A26');
+    circle(0, 30, 15, '#4A3728');
+    ctx.fillStyle = '#E06C6C';
+    ctx.beginPath(); ctx.ellipse(0, 50, 14, 10, 0, 0, Math.PI); ctx.fill();
+  } else if (id === 'book'){
+    fillRR(-64, -52, 60, 108, 8, '#3E7CB1');
+    fillRR(4, -52, 60, 108, 8, '#5B9BD5');
+    fillRR(-8, -56, 16, 116, 6, '#2E4A6B');
+    ctx.strokeStyle = '#EAF3FF'; ctx.lineWidth = 5;
+    for (var j=0;j<3;j++){ ctx.beginPath(); ctx.moveTo(-54, -26+j*30); ctx.lineTo(-16, -26+j*30); ctx.stroke(); }
+  } else if (id === 'pen'){
+    ctx.fillStyle = '#F2C14E';
+    ctx.beginPath(); ctx.moveTo(-16,-70); ctx.lineTo(16,-70); ctx.lineTo(16, 44); ctx.lineTo(-16, 44); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#E39A2B';
+    ctx.beginPath(); ctx.moveTo(-16, 44); ctx.lineTo(16, 44); ctx.lineTo(0, 78); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#3E7CB1';
+    ctx.beginPath(); ctx.moveTo(-16,-70); ctx.lineTo(16,-70); ctx.lineTo(16,-92); ctx.lineTo(-16,-92); ctx.closePath(); ctx.fill();
+  } else if (id === 'fish'){
+    ctx.fillStyle = '#EF8A3C';
+    ctx.beginPath(); ctx.ellipse(-10, 0, 62, 40, 0, 0, Math.PI*2); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(48, 0); ctx.lineTo(90, -34); ctx.lineTo(90, 34); ctx.closePath(); ctx.fill();
+    circle(-42, -8, 7, '#3A2A1A');
+    ctx.strokeStyle = '#C86A2A'; ctx.lineWidth = 5;
+    ctx.beginPath(); ctx.arc(-6, 4, 26, -0.6, 0.6); ctx.stroke();
+  } else if (id === 'eleph'){
+    circle(0, -6, 58, '#9AA7BB');
+    ctx.fillStyle = '#7E8CA3';
+    ctx.beginPath(); ctx.ellipse(-58, -18, 26, 34, 0, 0, Math.PI*2); ctx.fill();
+    ctx.strokeStyle = '#9AA7BB'; ctx.lineWidth = 22; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(34, 26); ctx.quadraticCurveTo(62, 62, 40, 86); ctx.stroke();
+    circle(-20, -18, 7, '#2E2A26'); circle(20, -18, 7, '#2E2A26');
+  } else if (id === 'rose'){
+    ctx.strokeStyle = '#4E8B4A'; ctx.lineWidth = 10; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(0, 40); ctx.lineTo(0, 86); ctx.stroke();
+    ctx.fillStyle = '#5BA35A';
+    ctx.beginPath(); ctx.moveTo(0, 62); ctx.lineTo(-34, 40); ctx.lineTo(0, 30); ctx.closePath(); ctx.fill();
+    circle(-34, -18, 30, '#E0607F'); circle(34, -18, 30, '#E0607F');
+    circle(0, -46, 30, '#EC7C97'); circle(0, 6, 30, '#EC7C97');
+    circle(0, -18, 20, '#F4A7B9');
+  } else if (id === 'water'){
+    ctx.fillStyle = '#4FA8E0';
+    ctx.beginPath();
+    ctx.moveTo(0, -74);
+    ctx.bezierCurveTo(46, -18, 58, 8, 58, 26);
+    ctx.arc(0, 26, 58, 0, Math.PI);
+    ctx.bezierCurveTo(-58, 8, -46, -18, 0, -74);
+    ctx.closePath(); ctx.fill();
+    ctx.save(); ctx.globalAlpha = 0.5; circle(-18, 22, 12, '#FFFFFF'); ctx.restore();
+  } else if (id === 'house'){
+    fillRR(-58, -6, 116, 84, 8, '#F0DFC0');
+    ctx.fillStyle = '#C8693F';
+    ctx.beginPath(); ctx.moveTo(-72, -6); ctx.lineTo(0, -72); ctx.lineTo(72, -6); ctx.closePath(); ctx.fill();
+    fillRR(-16, 26, 32, 52, 6, '#8C6440');
+    fillRR(-46, 8, 22, 22, 4, '#7FB6E0'); fillRR(24, 8, 22, 22, 4, '#7FB6E0');
+  } else if (id === 'door'){
+    fillRR(-48, -70, 96, 150, 10, '#A9784E');
+    fillRR(-34, -54, 68, 60, 6, '#C79A6B');
+    fillRR(-34, 16, 68, 50, 6, '#C79A6B');
+    circle(30, 6, 7, '#F2C14E');
+  } else if (id === 'mama' || id === 'baba'){
+    var isM = (id === 'mama');
+    ctx.fillStyle = isM ? '#8E6BB5' : '#3E7CB1';
+    ctx.beginPath(); ctx.ellipse(0, 54, 56, 44, 0, Math.PI, 0); ctx.fill();
+    if (isM){ ctx.beginPath(); ctx.ellipse(0, -12, 46, 50, 0, 0, Math.PI*2); ctx.fill(); }
+    circle(0, isM ? -12 : -6, 34, '#F0C9A0');
+    if (!isM){
+      ctx.fillStyle = '#5A4632';
+      ctx.beginPath(); ctx.arc(0, 24, 30, 0.15, Math.PI-0.15); ctx.fill();
+      ctx.beginPath(); ctx.arc(0, -6, 34, Math.PI, 0); ctx.fill();
+    } else {
+      ctx.fillStyle = '#8E6BB5';
+      ctx.beginPath(); ctx.arc(0, -18, 40, Math.PI, 0); ctx.fill();
+    }
+    circle(-11, isM ? -14 : -8, 5, '#2E2A26'); circle(11, isM ? -14 : -8, 5, '#2E2A26');
+  }
+  ctx.restore();
+}
+
+// ---------- the child's screen ----------
+function drawTaste(){
+  var t = tasteState();
+  var g = ctx.createLinearGradient(0,0,0,H);
+  g.addColorStop(0,'#FFFDF7'); g.addColorStop(1,'#F6EEDD');
+  ctx.fillStyle = g; ctx.fillRect(0,0,W,H);
+  fillRR(0,0,W,132,0,'#FFFFFF');
+  txt('إيه اللي بتحبه؟', W/2, 50, 34, 700, '#7A4A2A');
+  txt(t.done ? 'خلصنا' : ('اختيار ' + (t.i+1) + ' من ' + TASTE.length), W/2, 96, 20, 500, '#A97B52');
+  var cbx = 56, cby = 54;
+  circle(cbx, cby, 30, '#F7E7D4');
+  ctx.strokeStyle='#7A4A2A'; ctx.lineWidth=6; ctx.lineCap='round';
+  ctx.beginPath(); ctx.moveTo(cbx-9,cby-9); ctx.lineTo(cbx+9,cby+9);
+  ctx.moveTo(cbx+9,cby-9); ctx.lineTo(cbx-9,cby+9); ctx.stroke();
+  addBtn('tclose', cbx-40, cby-40, 80, 80, function(){ closeTaste(); });
+
+  if (t.done){
+    // the end: praise, then it is written down for baba
+    ctx.save(); shadowOn(18,'rgba(122,74,42,.14)',6);
+    fillRR(48, 200, W-96, 560, 34, '#FFFFFF'); shadowOff(); ctx.restore();
+    strokeRR(48, 200, W-96, 560, 34, '#EADBC4', 5);
+    for (var i2=0;i2<t.picks.length;i2++){
+      var row = (i2 < 4) ? 0 : 1;
+      var inRow = (i2 < 4) ? i2 : (i2 - 4);
+      var nInRow = (row === 0) ? 4 : 3;
+      var px = W/2 + (inRow - (nInRow-1)/2) * 128;
+      var py = 320 + row * 132;
+      circle(px, py, 58, '#FFF6E6');
+      var o2 = null;
+      for (var q=0;q<TASTE.length;q++){
+        if (TASTE[q].a.k===t.picks[i2].k) o2 = TASTE[q].a;
+        if (TASTE[q].b.k===t.picks[i2].k) o2 = TASTE[q].b;
+      }
+      ctx.save();
+      ctx.beginPath(); ctx.arc(px, py, 56, 0, Math.PI*2); ctx.clip();
+      if (o2) tasteArt(o2.art, px, py, 0.62);
+      ctx.restore();
+      ctx.beginPath(); ctx.arc(px, py, 57, 0, Math.PI*2);
+      ctx.strokeStyle = '#EADBC4'; ctx.lineWidth = 3; ctx.stroke();
+    }
+    txt('كتبنا اختياراتك', W/2, 620, 32, 700, '#7A4A2A');
+    txt('بابا هيشوفها', W/2, 668, 25, 500, '#A97B52');
+    fillRR(60, 800, W-120, 100, 46, '#4DB6AC');
+    txt('تمام', W/2, 852, 32, 700, '#FFFFFF');
+    addBtn('tasteok', 60, 800, W-120, 100, function(){ closeTaste(); });
+    fillRR(60, 920, W-120, 92, 42, '#F0E4D0');
+    txt('شوف اللي كتبناه', W/2, 968, 26, 700, '#7A4A2A');
+    addBtn('tasteprof', 60, 920, W-120, 92, function(){ openProfile(); });
+    txt('تقدر تلعبها تاني كل ما تحب', W/2, 1080, 20, 500, '#C0A88A');
+    if (typeof drawCat === 'function'){
+      ctx.save(); ctx.translate(W/2, H-96); ctx.scale(1.9, 1.9);
+      drawCat(ctx, 0, 0, 1, S.t*1.6); ctx.restore();
+    }
+    return;
+  }
+
+  var pr = TASTE[t.i];
+  var cw = (W-88-22)/2, chh = 760, cy = 178;
+  var xs = [44, 44+cw+22];
+  var cards = [pr.a, pr.b];
+  for (var s=0;s<2;s++){
+    var x = xs[s], o = cards[s];
+    ctx.save(); shadowOn(16,'rgba(122,74,42,.16)',6);
+    fillRR(x, cy, cw, chh, 32, '#FFFFFF'); shadowOff(); ctx.restore();
+    strokeRR(x, cy, cw, chh, 32, '#EADBC4', 4);
+    tasteArt(o.art, x + cw/2, cy + 300, 1.5);
+    txt(o.n, x + cw/2, cy + chh - 120, 46, 700, '#4E3A28');
+    (function(side){ addBtn('taste_'+side, x, cy, cw, chh, function(){ tastePick(side); }); })(s===0?'a':'b');
+  }
+  txt('دوس على اللي بتحبه', W/2, cy + chh + 60, 24, 500, '#A97B52');
+  txt('بابا هيشوف اللي اخترته', W/2, H - 70, 19, 500, '#A97B52');
+}
+
+// ---------- the father's page ----------
+function profileData(){ return L.taste || null; }
+function openProfile(){
+  S.screen = 'profile'; S.prof = {pg:0};
+  if (typeof speakCancel === 'function') speakCancel();
+  if (typeof sfx === 'function') sfx('tap');
+}
+function closeProfile(){ S.screen = 'play'; S.prof = null; if (typeof sfx === 'function') sfx('tap'); }
+
+function drawProfile(){
+  var g = ctx.createLinearGradient(0,0,0,H);
+  g.addColorStop(0,'#FFFDF7'); g.addColorStop(1,'#FBF3E4');
+  ctx.fillStyle = g; ctx.fillRect(0,0,W,H);
+  fillRR(0,0,W,132,0,'#FFFFFF');
+  txt('اختيارات يوسف', W/2, 50, 34, 700, '#2E4A6B');
+  var d = profileData();
+  txt(d ? 'صورة من لعبه، مش امتحان' : 'لسه مفيش حاجة', W/2, 96, 19, 500, '#6B87A8');
+  var cbx = 56, cby = 54;
+  circle(cbx, cby, 30, '#EEF3FA');
+  ctx.strokeStyle='#2E4A6B'; ctx.lineWidth=6; ctx.lineCap='round';
+  ctx.beginPath(); ctx.moveTo(cbx-9,cby-9); ctx.lineTo(cbx+9,cby+9);
+  ctx.moveTo(cbx+9,cby-9); ctx.lineTo(cbx-9,cby+9); ctx.stroke();
+  addBtn('pclose', cbx-40, cby-40, 80, 80, function(){ closeProfile(); });
+
+  if (!d){
+    fillRR(44, 200, W-88, 300, 30, '#FFFFFF');
+    strokeRR(44, 200, W-88, 300, 30, '#EADBC4', 4);
+    wrapDraw('يوسف لسه ما لعبش اللعبة دي. خدها معاه ٣ دقايق، وهو بيختار من صورتين، وكل كلمة بتتقال بصوت مسجّل.', W/2, 300, W-150, 24, 500, '#4E3A28', 36);
+    fillRR(60, 540, W-120, 96, 44, '#4DB6AC');
+    txt('يلا نلعب', W/2, 590, 30, 700, '#FFFFFF');
+    addBtn('pstart', 60, 540, W-120, 96, function(){ openTaste(); });
+    return;
+  }
+
+  var pg = (S.prof && S.prof.pg) || 0;
+  var y = 168;
+  if (pg === 0){
+    // what he picked
+    txt('اللي اختاره', W-44, y, 24, 700, '#7A4A2A', 'right');
+    y += 34;
+    for (var i=0;i<d.picks.length;i++){
+      var p = d.picks[i];
+      fillRR(44, y, W-88, 62, 20, i%2 ? '#FFFFFF' : '#FFF8EC');
+      txt(p.n, W-70, y+32, 24, 700, '#2E3A2F', 'right');
+      txt('قبل ' + p.other, 70, y+32, 20, 500, '#A97B52', 'left');
+      y += 68;
+    }
+    y += 10;
+    var when = new Date(d.at);
+    txt('اللعبة دي اتلعبت ' + when.getDate() + '/' + (when.getMonth()+1) + '/' + when.getFullYear(), W/2, y+10, 18, 500, '#A97B52');
+    fillRR(44, y+70, W-88, 130, 28, '#FFFFFF');
+    strokeRR(44, y+70, W-88, 130, 28, '#EADBC4', 4);
+    txt('أكتر حاجة باينة', W/2, y+108, 19, 500, '#A97B52');
+    txt(TRAIT_NAME[d.order[0]], W/2, y+156, 34, 700, '#7A4A2A');
+    fillRR(60, H-190, W-120, 92, 44, '#2E4A6B');
+    txt('اللي باين منه', W/2, H-144, 27, 700, '#FFFFFF');
+    addBtn('pnext', 60, H-190, W-120, 92, function(){ S.prof.pg = 1; });
+    return;
+  }
+
+  // what it shows, warm and without labels
+  var top = d.order[0], second = d.order[1];
+  var t1 = TASTE_SAY.filter(function(x){ return x.tr === top; })[0] || TASTE_SAY[0];
+  var t2 = TASTE_SAY.filter(function(x){ return x.tr === second; })[0] || TASTE_SAY[1];
+  var bw = W-140;
+  var l1 = wrapLines(t1.body, bw, 21, 500), h1 = 76 + l1.length*31;
+  fillRR(44, y, W-88, h1, 26, '#FFFFFF');
+  strokeRR(44, y, W-88, h1, 26, '#EADBC4', 4);
+  txt(t1.head, W-70, y+42, 25, 700, '#7A4A2A', 'right');
+  wrapDraw(t1.body, W/2, y+88, bw, 21, 500, '#4E3A28', 31);
+  y += h1 + 20;
+  var l2 = wrapLines(t2.body, bw, 20, 500), h2 = 74 + l2.length*30;
+  fillRR(44, y, W-88, h2, 26, '#FFF8EC');
+  txt(t2.head, W-70, y+40, 24, 700, '#2E4A6B', 'right');
+  wrapDraw(t2.body, W/2, y+84, bw, 20, 500, '#3E4A5A', 30);
+  y += h2 + 40;
+  wrapDraw(t1.tip, W/2, y, W-150, 18, 700, '#2F6B52', 26);
+  wrapDraw(t2.tip, W/2, y+66, W-150, 18, 700, '#2F6B52', 26);
+  if (d.who) txt('النهاردة اختار ' + d.who + ' الأول — ده مش بعاد عن التاني.', W/2, y+140, 18, 500, '#A97B52');
+  txt('ده ملخص اختياراته في اللعبة، مش اختبار ولا تشخيص.', W/2, H-190, 17, 500, '#8A99B5');
+  txt('اختياراته بتتغير كل يوم.', W/2, H-166, 17, 500, '#8A99B5');
+  fillRR(60, H-120, W-120, 84, 42, '#F0E4D0');
+  txt('رجوع', W/2, H-78, 26, 700, '#7A4A2A');
+  addBtn('pprev', 60, H-120, W-120, 84, function(){ S.prof.pg = 0; });
+}
+
+// ============================================================
 //  draw, hud, controls, input
 // ============================================================
 var BTNS = [];
@@ -5842,6 +6221,8 @@ function render(){
   if (S.screen==='family'){ drawFamily(); return; }
   if (S.screen==='shelf'){ drawShelf(); return; }
   if (S.screen==='book'){ drawBook(); return; }
+  if (S.screen==='taste'){ drawTaste(); return; }
+  if (S.screen==='profile'){ drawProfile(); return; }
   if (S.screen==='read'){ drawRead(); return; }
   drawWorld(); drawHUD(); drawControls();
   if (S.screen==='newday') drawNewDay();
