@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- build 1217-1026 -->
+<!-- build 1217-1043 -->
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
@@ -438,7 +438,7 @@ function drawWateringCan(g,x,y,s){
   g.restore();
 }
 function drawCat(g,x,y,s,swish){
-  g.save(); g.scale(s||1,s||1);
+  g.save(); g.translate(x,y); g.scale(s||1,s||1);
   ell(0,10,20,7,'rgba(0,0,0,.15)');
   ell(0,0,19,15,'#F5A65B');
   circle(15,-10,12,'#F5A65B');
@@ -773,10 +773,12 @@ function drawSwing(x, fy){
   ctx.beginPath(); ctx.moveTo(x, fy); ctx.lineTo(x+18, fy-210); ctx.stroke();
   ctx.beginPath(); ctx.moveTo(x+120, fy); ctx.lineTo(x+102, fy-210); ctx.stroke();
   ctx.beginPath(); ctx.moveTo(x+14, fy-212); ctx.lineTo(x+106, fy-212); ctx.stroke();
+  var bob = (S.act && S.act.act==='swing') ? Math.sin(S.t*2.2)*5 : 0;
   ctx.strokeStyle='#C9B79C'; ctx.lineWidth=4;
-  ctx.beginPath(); ctx.moveTo(x+40, fy-210); ctx.lineTo(x+40, fy-140); ctx.stroke();
-  ctx.beginPath(); ctx.moveTo(x+80, fy-210); ctx.lineTo(x+80, fy-140); ctx.stroke();
-  fillRR(x+26, fy-142, 68, 14, 6, '#FF8A65');
+  ctx.beginPath(); ctx.moveTo(x+22, fy-210); ctx.lineTo(x+16, fy-150+bob); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(x+98, fy-210); ctx.lineTo(x+104, fy-150+bob); ctx.stroke();
+  fillRR(x+8, fy-154+bob, 104, 20, 9, '#E8623A');
+  fillRR(x+8, fy-154+bob, 104, 7, 4, '#FF9B7A');
 }
 function drawFence(x, fy, w){
   for (var i=0;i<Math.ceil(w/46);i++){
@@ -1025,7 +1027,8 @@ function drawRoomBack(room, camX, hour, fx){
       var catx = r.x + 566 - 40 - ct*90;
       drawCat(ctx, catx, fy - 14, 1.0, S.t*2);
     }
-    fillRR(r.x+516, fy-6, 100, 12, 6, '#C9B79C');
+    fillRR(r.x+502, fy-13, 130, 26, 11, '#8A6A46');
+    fillRR(r.x+510, fy-9, 114, 18, 8, '#B98F62');
     fillRR(r.x+r.w-70, fy-120, 54, 60, 10, '#C98B5E');
     circle(r.x+r.w-43, fy-140, 26, '#57BE68'); circle(r.x+r.w-62, fy-124, 18, '#6BCE74');
     ell(r.x+r.w*0.45, fy+24, r.w*0.3, 20, '#BFD4FF');
@@ -1061,7 +1064,7 @@ function drawRoomBack(room, camX, hour, fx){
     fillRR(r.x+436, fy-26, 24, 24, 5, '#FFD54F');
     fillRR(r.x+466, fy-38, 26, 26, 5, '#7E9CFF');
     circle(r.x+540, fy-26, 22, '#FF8A65'); circle(r.x+540, fy-26, 8, '#FFFFFF');
-    drawCat(ctx, r.x+596, fy-16, 1.0, S.t*2);
+    drawCat(ctx, r.x+352, fy-16, 1.0, S.t*2);
     circle(r.x+90, fy-24, 20, '#4DD0E1'); circle(r.x+90, fy-24, 7, '#FFFFFF');
     drawBunting(r.x+18, r.y+14, 390, 7);
     drawPinboard(r.x+56, r.y+252, 120, 100);
@@ -1201,7 +1204,7 @@ var S = {
   stars:0, done:{},
   kid:null, objs:[], parts:[], floats:[], fx:{},
   cam:0, screen:'play', cardT:0, hint:'', hintT:0,
-  coins:0, hearts:0, helps:[], sad:null, sadT:0, plantGrow:0, starsToday:0, quietT:0, sadDue:false,
+  coins:0, hearts:0, helps:[], sad:null, sadT:0, plantGrow:0, starsToday:0, quietT:0, sadDue:false, quizDue:null,
   act:null, actT:0, saveT:0
 };
 
@@ -1246,11 +1249,11 @@ function houseObjects(){
     {id:'g_sort',    room:5, x:r[5].x+300, stand:r[5].x+180, label:'لعبة الفرز', game:'sort'},
     {id:'g_pairs',   room:5, x:r[5].x+520, stand:r[5].x+400, label:'لعبة الأزواج', game:'pairs'},
     {id:'npc_mama', room:2, x:r[2].x+210, stand:r[2].x+120, label:'ماما', npc:'mama'},
-    {id:'npc_baba', room:3, x:r[3].x+150, stand:r[3].x+236, label:'بابا', npc:'baba'},
+    {id:'npc_baba', room:3, x:r[3].x+262, stand:r[3].x+340, label:'بابا', npc:'baba'},
     {id:'npc_bro',  room:5, x:r[5].x+170, stand:r[5].x+260, label:'أخوه', npc:'bro'},
     {id:'npc_sis',  room:5, x:r[5].x+470, stand:r[5].x+380, label:'أخته', npc:'sis'},
     {id:'water', room:6, x:r[6].x+236, stand:r[6].x+170, label:'اسقي الزرع', act:'water'},
-    {id:'swing', room:6, x:r[6].x+300, stand:r[6].x+240, label:'اتونس',      act:'swing', minLevel:2}
+    {id:'swing', room:6, x:r[6].x+440, stand:r[6].x+500, hit:125, label:'اتونس',      act:'swing', minLevel:2}
   ];
 }
 
@@ -1315,7 +1318,7 @@ function finishAct(){
   if (o.act==='eat') S.fx.ateDay = S.day;
   if (o.act==='tv') S.fx.tvOffDay = S.day;
   if (o.act==='door') S.fx.doorCat = 4.2;
-  if (o.act==='shower') S.fx.dryT = 2.0;
+  if (o.act==='shower') S.fx.dryT = 3.4;
   if (o.act==='water') S.plantGrow = (S.plantGrow||0) + 1;
   if (o.act==='pray' && typeof onPrayDone === 'function') onPrayDone();
   if (typeof missionTick === 'function') missionTick(o.act);
@@ -1325,20 +1328,22 @@ function finishAct(){
   if (dom){ addXP(dom, 2); saveLearning(); }
   S.act = null;
   if (o.act === 'sleep'){
+    var dayStars = (S.starsToday||0), dayActs = 0, dayNum = S.day;
+    for (var dk in S.done) if (S.done[dk]) dayActs++;
     S.hour = 7; S.day++;
     S.meters.energy = 100;
     S.meters.food = clamp(S.meters.food-14,0,100);
     S.meters.bath = clamp(S.meters.bath-30,0,100);
     S.done = {}; S.fx = {}; S.starsToday = 0;
-    recordDay();
-    if (typeof openReward === 'function'){ openReward(true); }
+    recordDay(dayStars, dayActs, dayNum);
+    if (typeof openReward === 'function'){ openReward(true, dayStars, dayActs); }
     else { S.screen = 'newday'; S.cardT = 0; }
     sfx('win');
   }
   saveGame();
   S.quietT = 0;
   if (o.act!=='sleep' && !helpedToday() && (S.coins||0) >= sadForToday().need && Math.random() < 0.35) S.sadDue = true;
-  if (dom && o.act!=='sleep' && Math.random() < 0.55) maybeQuiz(dom);
+  if (dom && o.act!=='sleep' && Math.random() < 0.55) S.quizDue = dom;
 }
 
 function burst(x,y,n,colors,opt){
@@ -1457,9 +1462,10 @@ function update(dt){
   if (S.screen === 'play'){
     updateKid(dt); updateMeters(dt); updateFx(dt); updateBuddy(dt);
     if (typeof growthCheck === 'function') growthCheck();
-    if (!S.act && S.screen === 'play' && !S.quiz && !S.game && !S.pillar){
+    if (!S.act && S.screen === 'play' && !S.quiz && !S.game && !S.pillar && !S.kid.pending && S.kid.state !== 'walk'){
       S.quietT = (S.quietT||0) + dt;
       if (S.sadDue && S.quietT > 3 && typeof openSadaqah === 'function'){ S.sadDue = false; openSadaqah(); }
+      else if (S.quizDue && S.quietT > 4.5 && typeof maybeQuiz === 'function'){ var qd = S.quizDue; S.quizDue = null; maybeQuiz(qd); }
     }
     if (S.grow && S.grow.t > 0) S.grow.t -= dt;
     if (typeof buddyTick === 'function') buddyTick(dt);
@@ -1734,7 +1740,7 @@ function drawDash(){
         var yy2 = y + 32 + h*44;
         fillRR(24, yy2, W-48, 38, 19, '#FFFFFF');
         txt('يوم ' + rec.day, 44, yy2+19, 19, 700, '#2E3A59', 'left');
-        txt(rec.stars + ' نجوم · ' + rec.total + ' نقطة تعلّم', W-44, yy2+19, 19, 500, '#6B7A99', 'right');
+        txt(rec.stars + ' نجوم · ' + (rec.acts||0) + ' حاجة', W-44, yy2+19, 19, 500, '#6B7A99', 'right');
       }
     }
   }
@@ -1764,21 +1770,21 @@ function drawDomainIcon(kind,x,y,s){
 }
 
 // ---------- مكافأة آخر اليوم ----------
-function houseGains(){
+function houseGains(actsIn){
   var st = growthStage(), out = [];
   if (st >= 2) out.push('نور جديدة في أوضتك');
   if (st >= 3) out.push('الجنينة كبرت والقطة جت');
   if (st >= 4) out.push('حاجات جديدة في البيت');
   if (L.mission && L.mission.day === S.day && L.mission.done) out.push('مهمة النهاردة خلصت');
-  var todayActs = 0; for (var k2 in S.done) if (S.done[k2]) todayActs++;
+  var todayActs = 0; if (actsIn != null) todayActs = actsIn; else for (var k2 in S.done) if (S.done[k2]) todayActs++;
   if (todayActs) out.push('عملت ' + todayActs + ' حاجة في البيت النهاردة');
   if (L.stickers && L.stickers.length) out.push('معاك ' + L.stickers.length + ' ستيكر');
   return out.slice(0, 3);
 }
-function openReward(fromDayEnd){
-  var gains = houseGains();
-  var todayStars = (S.starsToday != null ? S.starsToday : S.stars);
-  var todayActs = 0; for (var dk in S.done) if (S.done[dk]) todayActs++;
+function openReward(fromDayEnd, dayStarsIn, dayActsIn){
+  var gains = houseGains(dayActsIn);
+  var todayStars = (dayStarsIn != null ? dayStarsIn : (S.starsToday != null ? S.starsToday : S.stars));
+  var todayActs = 0; if (dayActsIn != null) todayActs = dayActsIn; else for (var dk in S.done) if (S.done[dk]) todayActs++;
   var dnum = fromDayEnd ? Math.max(1, S.day-1) : S.day;
   S.reward = {day:dnum, stars:todayStars, acts:todayActs, gains:gains, level:levelOf(), next: fromDayEnd ? 'newday' : 'play'};
   S.rewardT = 0;
@@ -1858,10 +1864,10 @@ function drawReward(){
   ctx.restore();
 }
 
-function recordDay(){
+function recordDay(dayStars, dayActs, dayNum){
   var total = 0;
   for (var k in L.xp) total += L.xp[k];
-  L.history.push({day:S.day, stars:S.stars, total:total, xp:JSON.parse(JSON.stringify(L.xp))});
+  L.history.push({day:(dayNum!=null?dayNum:S.day), stars:(dayStars!=null?dayStars:S.stars), acts:(dayActs!=null?dayActs:0), total:total, xp:JSON.parse(JSON.stringify(L.xp))});
   if (L.history.length > 30) L.history.shift();
   saveLearning();
 }
@@ -3610,7 +3616,7 @@ function drawPerson(x, y, o){
 var FAMILY_NPC = [
   {id:'mama', name:'نور', room:2, off:210, look:{hijab:'#8E6BB5', shirt:'#C86A96', pants:'#7A4A66', long:false},
    lines:['npc_m1','npc_m2','npc_m3','npc_m4','npc_m5','npc_m6','npc_m7','npc_m8','npc_m9','npc_m10','npc_m11']},
-  {id:'baba', name:'محمود', room:3, off:336, look:{shirt:'#3E7CB1', pants:'#2E3A59', beard:true},
+  {id:'baba', name:'محمود', room:3, off:262, look:{shirt:'#3E7CB1', pants:'#2E3A59', beard:true},
    lines:['npc_b1','npc_b2','npc_b3','npc_b4','npc_b5','npc_b6','npc_b7','npc_b8','npc_b9']},
   {id:'bro',  name:'أنس', room:5, off:170, look:{shirt:'#7ED47C', pants:'#3B4A6B', scale:0.82},
    lines:['npc_r1','npc_r2','npc_r3','npc_r4','npc_r5','npc_r6','npc_r7']},
@@ -3635,7 +3641,7 @@ function npcUpdate(dt){
       var L = houseLayout();
       var cyc = Math.floor(n.t/45) % 2;
       n.room = cyc ? 3 : 2;
-      n.x = L.rooms[n.room].x + (cyc ? 300 : 210);
+      n.x = L.rooms[n.room].x + (cyc ? 140 : 210);
     }
   }
 }
@@ -4153,6 +4159,27 @@ function drawKid(){
     }
     return;
   }
+  if (S.act && S.act.act === 'swing'){
+    // he sits on the swing seat: body on the plank, legs hanging down
+    var Ls = houseLayout();
+    var seatX = S.act.x + 60;
+    var plankY = Ls.floorY - 144 + Math.sin(S.t*2.2)*5;
+    var sc2 = 1.55;
+    ctx.save(); ctx.globalAlpha = 0.20; ell(seatX, Ls.floorY-6, 44, 11, '#1B2A44'); ctx.restore();
+    ctx.save();
+    ctx.translate(seatX, plankY); ctx.scale(sc2, sc2*0.86);
+    drawHero(0, 0, {facing:1, state:'idle', phase:0, t:S.t, sx:1, sy:1, blink:false});
+    ctx.restore();
+    ctx.save();
+    ctx.translate(seatX, plankY); ctx.scale(sc2, sc2);
+    fillRR(-17, -40, 34, 44, 11, '#3E5A8A');
+    fillRR(-15, -26, 12, 116, 6, '#3E5A8A');
+    fillRR(3, -26, 12, 116, 6, '#3E5A8A');
+    fillRR(-15, 84, 13, 17, 6, '#F7C9A3');
+    fillRR(2, 84, 13, 17, 6, '#F7C9A3');
+    ctx.restore();
+    return;
+  }
   ctx.save();
   var sc = 1.55;
   ctx.translate(kid.x, kid.y); ctx.scale(sc,sc); ctx.translate(-kid.x, -kid.y);
@@ -4168,17 +4195,6 @@ function drawKid(){
     ctx.translate(kid.x, kid.y); ctx.rotate(lean); ctx.scale(sx2, sy2); ctx.translate(-kid.x, -kid.y);
     drawHero(kid.x, kid.y, {facing:1, state:'idle', phase:kid.phase, t:S.t, sx:1, sy:1, blink:false});
     ctx.restore();
-  } else if (S.act && S.act.act==='swing'){
-    var Ls = houseLayout();
-    var seatX = S.act.x + 60, seatY = Ls.floorY - 138 + Math.sin(S.t*2.2)*5;
-    ctx.save(); ctx.globalAlpha = 0.18; ell(seatX, Ls.floorY-4, 30, 8, '#1B2A44'); ctx.restore();
-    ctx.save();
-    ctx.translate(seatX, seatY); ctx.scale(1.0, 0.82); ctx.translate(-seatX, -seatY);
-    drawHero(seatX, seatY + 6, {facing:1, state:'idle', phase:0, t:S.t, sx:1, sy:1, blink:false});
-    ctx.restore();
-    // legs hanging off the seat
-    fillRR(seatX-10, seatY+6, 20, 30, 8, '#3E5A8A');
-    circle(seatX-4, seatY+38, 7, '#F7C9A3'); circle(seatX+8, seatY+38, 7, '#F7C9A3');
   } else {
     drawHero(kid.x, kid.y, {facing:kid.facing, state:kid.state, phase:kid.phase, t:S.t,
       sx:kid.sx, sy:kid.sy, blink:(S.act && S.act.act==='sleep')});
@@ -4601,13 +4617,14 @@ function onDown(e){
   }
   activeBtn=null;
   if (S.quiz || S.game || S.pillar) return;
+  S.quietT = 0;
   if (S.screen!=='play') return;
   var L=houseLayout();
   // tap a prop: walk there and use it
   for (var i=0;i<S.objs.length;i++){
     var o=S.objs[i];
     var r=L.rooms[o.room];
-    if (Math.abs(p.x-(o.x-S.cam))<78 && p.y>r.floorY-330 && p.y<r.floorY+40){
+    if (Math.abs(p.x-(o.x-S.cam))<(o.hit||78) && p.y>r.floorY-330 && p.y<r.floorY+40){
       S.kid.pending=o; sfx('tap'); return;
     }
   }
