@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- build 1217-1155 -->
+<!-- build 1217-1208 -->
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
@@ -1113,6 +1113,7 @@ function drawRoomBack(room, camX, hour, fx){
     ell(r.x+r.w*0.4, fy+24, r.w*0.34, 18, '#63C46F');
   }
   if (typeof drawGrowth === 'function') drawGrowth(r, hour);
+  if (typeof drawPrizesInRoom === 'function') drawPrizesInRoom(r);
   ctx.restore();
 
   var lt = lightTint(hour);
@@ -1336,7 +1337,9 @@ function finishAct(){
     S.meters.energy = 100;
     S.meters.food = clamp(S.meters.food-14,0,100);
     S.meters.bath = clamp(S.meters.bath-30,0,100);
+    var doneSnap = {}; for (var dk2 in S.done) doneSnap[dk2] = !!S.done[dk2];
     S.done = {}; S.fx = {}; S.starsToday = 0;
+    S.doneToday = doneSnap;
     recordDay(dayStars, dayActs, dayNum);
     if (typeof openReward === 'function'){ openReward(true, dayStars, dayActs); }
     else { S.screen = 'newday'; S.cardT = 0; }
@@ -1611,6 +1614,7 @@ function resolveQuiz(idx, q){
   var z = S.quiz;
   if (idx === q.ok){
     addXP(z.domain, 3);
+    L.quizSolved = (L.quizSolved||0) + 1;
     S.stars++;
     burst(W/2, H*0.42, 18, ['#FFC23C','#FFFFFF','#7ED47C'], {max:300, up:120});
     sfx('deed');
@@ -1775,7 +1779,11 @@ function drawDash(){
   }
   // day log
   if (y + 34 <= H - 12){
-    txt('سجل الأيام', W/2, y+14, 24, 700, '#2E3A59');
+    txt('سجل الأيام', 44, y+14, 22, 700, '#2E3A59', 'left');
+    var cpw = 156;
+    fillRR(W-44-cpw, y-8, cpw, 44, 22, '#FFF1D6');
+    txt('اللي كسبته', W-44-cpw/2, y+14, 19, 700, '#8A6A00');
+    addBtn('collrow', W-44-cpw, y-8, cpw, 44, function(){ openCollection(); });
     if (!L.history.length){
       txt('لسه مفيش أيام مسجّلة', W/2, y+46, 20, 500, '#8A99B5');
     } else {
@@ -1831,7 +1839,9 @@ function openReward(fromDayEnd, dayStarsIn, dayActsIn){
   var todayStars = (dayStarsIn != null ? dayStarsIn : (S.starsToday != null ? S.starsToday : S.stars));
   var todayActs = 0; if (dayActsIn != null) todayActs = dayActsIn; else for (var dk in S.done) if (dk!=='sleep' && S.done[dk]) todayActs++;
   var dnum = fromDayEnd ? Math.max(1, S.day-1) : S.day;
-  S.reward = {day:dnum, stars:todayStars, acts:todayActs, gains:gains, level:levelOf(), next: fromDayEnd ? 'newday' : 'play'};
+  var aw = (typeof awardDay === 'function') ? awardDay(dnum) : {prize:null, badges:[]};
+  S.reward = {day:dnum, stars:todayStars, acts:todayActs, gains:gains, level:levelOf(),
+              prize:aw.prize, badges:aw.badges, next: fromDayEnd ? 'newday' : 'play'};
   S.rewardT = 0;
   L.rewards = L.rewards || [];
   var rec = null;
@@ -1861,7 +1871,7 @@ function drawReward(){
   ctx.globalAlpha = 0.55; ctx.fillStyle = '#16233C'; ctx.fillRect(0,0,W,H); ctx.globalAlpha = 1;
   var r = S.reward || {day:S.day, stars:S.stars, gains:houseGains(), next:'play'};
   var t = clamp((S.rewardT||0)/0.35, 0, 1), sc = 0.9 + 0.1*easeOut(t);
-  var cx = W/2, cy = H*0.48, cw = 580, chh = 760;
+  var cx = W/2, cy = H*0.48, cw = 580, chh = 1010;
   var T = cy - chh/2;
   ctx.translate(cx,cy); ctx.scale(sc,sc); ctx.translate(-cx,-cy);
   fillRR(cx-cw/2, T, cw, chh, 40, '#FFFFFF');
@@ -1881,14 +1891,47 @@ function drawReward(){
   drawStar(sx0+26, T+276, 26, '#FFC23C', null, 0);
   txt(String(r.stars), sx0+60, T+276, 52, 700, '#2E3A59', 'left');
   txt('نجمة', sx0+60+numW+12, T+282, 23, 700, '#6B7A99', 'left');
+
+  // ---- today's prize: it is the thing he keeps in the house ----
+  var pn = cw-80;
+  fillRR(cx-pn/2, T+318, pn, 150, 30, '#FFF6DC');
+  strokeRR(cx-pn/2, T+318, pn, 150, 30, '#FFD98A', 3);
+  var prize = r.prize || (typeof prizeFor === 'function' ? prizeFor(r.day) : null);
+  if (prize && prize.draw){
+    ctx.save();
+    ctx.translate(cx+pn/2-104, T+318+138);
+    ctx.scale(1.35,1.35);
+    prize.draw(0,0);
+    ctx.restore();
+    txt('جايزة النهاردة', cx+pn/2-196, T+362, 20, 700, '#8A6A00', 'right');
+    var pnsz = 30;
+    while (pnsz > 17 && measure(prize.name, pnsz, 700) > pn-260) pnsz--;
+    txt(prize.name, cx+pn/2-196, T+400, pnsz, 700, '#5A3E00', 'right');
+    txt('بقت في البيت', cx+pn/2-196, T+432, 17, 500, '#A9842E', 'right');
+  }
+
+  // ---- the day's badges ----
+  var bl = r.badges || [];
+  txt('شارات النهاردة', cx, T+500, 21, 700, '#2E3A59');
+  var chipW = (pn - 16)/3, chipH = 44;
+  for (var b=0;b<bl.length && b<6;b++){
+    var bc = b % 3, br = Math.floor(b/3);
+    var bx2 = cx-pn/2 + bc*(chipW+8), by2 = T+516 + br*(chipH+8);
+    fillRR(bx2, by2, chipW, chipH, 22, '#EFF6EC');
+    drawStar(bx2+24, by2+22, 12, '#FFC23C', '#F2A600', 0);
+    var bn = DAY_BADGE_BY[bl[b]] ? DAY_BADGE_BY[bl[b]].name : '';
+    var bsz = 17;
+    while (bsz > 11 && measure(bn, bsz, 700) > chipW-58) bsz--;
+    txt(bn, bx2+chipW-12, by2+23, bsz, 700, '#2F6B52', 'right');
+  }
+
   // what he gained
-  txt('اللي كسبته في البيت', cx, T+346, 23, 700, '#2E3A59');
+  txt('اللي كسبته في البيت', cx, T+648, 23, 700, '#2E3A59');
   var list = (r.gains && r.gains.length) ? r.gains : ['لسه في حاجات كتير مستنياك'];
   if (list.length > 3) list = list.slice(0,3);
-  var rowTop = T+372, rowArea = 172, bh = list.length*52 - 6;
-  var startY = rowTop + Math.max(0, (rowArea - bh)/2);
+  var rowTop = T+672;
   for (var i=0;i<list.length;i++){
-    var yy = startY + i*52;
+    var yy = rowTop + i*52;
     fillRR(cx-cw/2+40, yy, cw-80, 46, 23, '#F2F7FB');
     circle(cx-cw/2+70, yy+23, 15, '#7ED47C');
     ctx.strokeStyle = '#FFFFFF'; ctx.lineWidth = 4; ctx.lineCap = 'round';
@@ -1897,10 +1940,9 @@ function drawReward(){
     while (gsz > 15 && measure(list[i], gsz, 700) > gmax) gsz--;
     txt(list[i], cx+cw/2-56, yy+24, gsz, 700, '#2E3A59', 'right');
   }
-  // closing words + button, anchored to the bottom of the card
-  var ky = T + chh - 200;
-  txt('شاطر يا ' + CHILD_NAME + '، كل يوم بتكبر حاجة حلوة', cx, ky, 23, 700, '#2F6B52');
-  txt('المكافأة محفوظة في لوحة التعلّم', cx, ky+32, 18, 500, '#8A99B5');
+  // closing words + buttons, anchored to the bottom of the card
+  txt('شاطر يا ' + CHILD_NAME + '، كل يوم بتكبر حاجة حلوة', cx, T+852, 23, 700, '#2F6B52');
+  txt('الجوايز والشارات محفوظة في «اللي كسبته»', cx, T+880, 18, 500, '#8A99B5');
   var bx = cx-150, by = T + chh - 116;
   ctx.save(); shadowOn(14,'rgba(46,58,89,.25)',6);
   fillRR(bx, by+6, 300, 82, 41, '#3E9E95'); shadowOff();
@@ -1908,6 +1950,8 @@ function drawReward(){
   txt('كمّل', bx+150, by+41, 32, 700, '#FFFFFF');
   ctx.restore();
   addBtn('rewardok', bx, by, 300, 88, function(){ closeReward(); });
+  // the prize panel opens the collection
+  addBtn('rewardprize', cx-pn/2, T+318, pn, 150, function(){ if (typeof openCollection === 'function') openCollection(); });
   ctx.restore();
 }
 
@@ -1919,7 +1963,7 @@ function recordDay(dayStars, dayActs, dayNum){
   saveLearning();
 }
 function saveLearning(){
-  try { localStorage.setItem('bayti.learning', JSON.stringify({xp:L.xp, history:L.history, quran:L.quran||null, rewards:L.rewards||[]})); } catch(e){}
+  try { localStorage.setItem('bayti.learning', JSON.stringify({xp:L.xp, history:L.history, quran:L.quran||null, rewards:L.rewards||[], prizes:L.prizes||[], badges:L.badges||[], quizSolved:L.quizSolved||0, gamesWon:L.gamesWon||0})); } catch(e){}
 }
 function loadLearning(){
   try {
@@ -1929,6 +1973,10 @@ function loadLearning(){
     L.history = d.history || [];
     if (d.quran) L.quran = d.quran;
     L.rewards = d.rewards || [];
+    L.prizes = d.prizes || [];
+    L.badges = d.badges || [];
+    L.quizSolved = d.quizSolved || 0;
+    L.gamesWon = d.gamesWon || 0;
   } catch(e){}
 }
 
@@ -2839,6 +2887,7 @@ function gameWin(){
   g.done = true; g.winT = 0;
   S.stars++;
   L.doneCount = (L.doneCount||0) + 1;
+  L.gamesWon = (L.gamesWon||0) + 1;
   addSticker();
   say('bravo');
   saveLearning();
@@ -4193,6 +4242,339 @@ function drawSadaqah(){
 }
 
 // ============================================================
+//  daily prizes and the badges that come with a finished day
+//  one prize a day, in order, never the same two days running
+// ============================================================
+var PRIZE_SLOTS = 4;          // a shelf holds four prizes
+var SHELF_TOP = 322;          // shelf height above the floor line
+
+// every prize draws itself inside a box ~96 wide, bottom-centre at (x,y)
+var PRIZES = [
+  // ---------- bedroom ----------
+  {id:'pillow', name:'مخدة جديدة', room:'bedroom', draw:function(x,y){
+    fillRR(x-42, y-46, 84, 46, 18, '#B39DDB');
+    fillRR(x-36, y-41, 72, 37, 14, '#D1C4E9');
+    ctx.strokeStyle='#9C86C8'; ctx.lineWidth=3; ctx.lineCap='round';
+    ctx.beginPath(); ctx.moveTo(x-22,y-24); ctx.lineTo(x+22,y-24); ctx.stroke();
+    circle(x-42, y-46, 6, '#B39DDB'); circle(x+42, y-46, 6, '#B39DDB');
+    circle(x-42, y, 6, '#B39DDB'); circle(x+42, y, 6, '#B39DDB');
+  }},
+  {id:'lamp', name:'أباجورة', room:'bedroom', draw:function(x,y){
+    fillRR(x-14, y-14, 28, 14, 4, '#8D6E63');
+    fillRR(x-6, y-40, 12, 28, 3, '#A1887F');
+    ctx.beginPath(); ctx.moveTo(x-30,y-40); ctx.lineTo(x+30,y-40); ctx.lineTo(x+20,y-74); ctx.lineTo(x-20,y-74); ctx.closePath();
+    ctx.fillStyle='#FFD54F'; ctx.fill();
+    ctx.save(); ctx.globalAlpha=0.35; circle(x, y-58, 26, '#FFE082'); ctx.restore();
+  }},
+  {id:'teddy', name:'دبدوب', room:'bedroom', draw:function(x,y){
+    circle(x-18, y-52, 11, '#A1887F'); circle(x+18, y-52, 11, '#A1887F');
+    circle(x, y-40, 20, '#BCAAA4');
+    fillRR(x-22, y-24, 44, 24, 12, '#A1887F');
+    circle(x-7, y-44, 3, '#3E2723'); circle(x+7, y-44, 3, '#3E2723');
+    circle(x, y-35, 3.5, '#5D4037');
+  }},
+  // ---------- bathroom ----------
+  {id:'duck', name:'بطة صفرا', room:'bathroom', draw:function(x,y){
+    ctx.save(); ctx.globalAlpha=0.5; ctx.fillStyle='#7FD3EA';
+    ctx.beginPath(); ctx.ellipse(x, y-6, 34, 8, 0, 0, Math.PI*2); ctx.fill(); ctx.restore();
+    ctx.beginPath(); ctx.ellipse(x, y-20, 28, 16, 0, 0, Math.PI*2); ctx.fillStyle='#FFD54F'; ctx.fill();
+    circle(x+18, y-42, 12, '#FFD54F');
+    ctx.beginPath(); ctx.moveTo(x+28,y-42); ctx.lineTo(x+42,y-38); ctx.lineTo(x+28,y-34); ctx.closePath();
+    ctx.fillStyle='#FF9800'; ctx.fill();
+    circle(x+21, y-45, 2.4, '#3E2723');
+  }},
+  {id:'towel', name:'منشفة جديدة', room:'bathroom', draw:function(x,y){
+    fillRR(x-30, y-56, 60, 56, 8, '#4FC3F7');
+    fillRR(x-30, y-56, 60, 14, 7, '#29B6F6');
+    fillRR(x-30, y-22, 60, 12, 6, '#B3E5FC');
+  }},
+  {id:'brush', name:'فرشاية أسنان', room:'bathroom', draw:function(x,y){
+    fillRR(x-6, y-54, 12, 44, 6, '#FF7BA9');
+    fillRR(x-10, y-60, 20, 14, 6, '#FFFFFF');
+    ctx.strokeStyle='#B0BEC5'; ctx.lineWidth=3;
+    for (var i=0;i<4;i++){ ctx.beginPath(); ctx.moveTo(x-8+i*5, y-60); ctx.lineTo(x-8+i*5, y-66); ctx.stroke(); }
+  }},
+  // ---------- kitchen ----------
+  {id:'pot', name:'حلة جديدة', room:'kitchen', draw:function(x,y){
+    fillRR(x-30, y-44, 60, 34, 8, '#90A4AE');
+    fillRR(x-32, y-50, 64, 10, 5, '#B0BEC5');
+    circle(x, y-56, 6, '#78909C');
+    fillRR(x-42, y-34, 12, 8, 4, '#78909C'); fillRR(x+30, y-34, 12, 8, 4, '#78909C');
+  }},
+  {id:'fruit', name:'سلة فواكه', room:'kitchen', draw:function(x,y){
+    circle(x-14, y-34, 11, '#EF5350'); circle(x+2, y-38, 12, '#FFB300'); circle(x+16, y-33, 10, '#66BB6A');
+    ctx.beginPath(); ctx.moveTo(x-30,y-26); ctx.lineTo(x+30,y-26); ctx.lineTo(x+22,y); ctx.lineTo(x-22,y); ctx.closePath();
+    ctx.fillStyle='#C8A165'; ctx.fill();
+    ctx.strokeStyle='#A98247'; ctx.lineWidth=3;
+    for (var i=1;i<4;i++){ ctx.beginPath(); ctx.moveTo(x-28+i*14, y-26); ctx.lineTo(x-22+i*11, y); ctx.stroke(); }
+  }},
+  {id:'clock', name:'ساعة مطبخ', room:'kitchen', draw:function(x,y){
+    circle(x, y-40, 30, '#FFF3E0'); circle(x, y-40, 26, '#FFFFFF');
+    ctx.strokeStyle='#E07A5F'; ctx.lineWidth=4; circle(x, y-40, 30, 'rgba(0,0,0,0)');
+    ctx.beginPath(); ctx.arc(x, y-40, 30, 0, Math.PI*2); ctx.stroke();
+    ctx.strokeStyle='#37474F'; ctx.lineWidth=3; ctx.lineCap='round';
+    ctx.beginPath(); ctx.moveTo(x, y-40); ctx.lineTo(x, y-56); ctx.moveTo(x, y-40); ctx.lineTo(x+12, y-34); ctx.stroke();
+  }},
+  {id:'cup', name:'كوباية جديدة', room:'kitchen', draw:function(x,y){
+    fillRR(x-20, y-46, 40, 46, 10, '#FFFFFF');
+    fillRR(x-20, y-46, 40, 12, 8, '#EF9A9A');
+    ctx.strokeStyle='#FFFFFF'; ctx.lineWidth=6; ctx.beginPath(); ctx.arc(x+26, y-26, 12, -1.2, 1.2); ctx.stroke();
+    ctx.save(); ctx.globalAlpha=0.3; ctx.strokeStyle='#B0BEC5'; ctx.lineWidth=3;
+    ctx.beginPath(); ctx.moveTo(x-6,y-58); ctx.lineTo(x-6,y-50); ctx.stroke(); ctx.restore();
+  }},
+  // ---------- living room ----------
+  {id:'rug', name:'سجادة جديدة', room:'living', draw:function(x,y){
+    ctx.beginPath(); ctx.ellipse(x, y-10, 52, 18, 0, 0, Math.PI*2); ctx.fillStyle='#9575CD'; ctx.fill();
+    ctx.beginPath(); ctx.ellipse(x, y-10, 38, 12, 0, 0, Math.PI*2); ctx.fillStyle='#B39DDB'; ctx.fill();
+    ctx.beginPath(); ctx.ellipse(x, y-10, 20, 6, 0, 0, Math.PI*2); ctx.fillStyle='#D1C4E9'; ctx.fill();
+  }},
+  {id:'mirror', name:'مراية', room:'living', draw:function(x,y){
+    fillRR(x-26, y-74, 52, 74, 26, '#C8A165');
+    fillRR(x-20, y-68, 40, 62, 20, '#CFE9F0');
+    ctx.save(); ctx.globalAlpha=0.6; ctx.strokeStyle='#FFFFFF'; ctx.lineWidth=4;
+    ctx.beginPath(); ctx.moveTo(x-10,y-56); ctx.lineTo(x+4,y-30); ctx.stroke(); ctx.restore();
+  }},
+  {id:'wallstar', name:'نجمة على الحيطة', room:'living', draw:function(x,y){
+    drawStar(x, y-46, 34, '#FFC23C', '#F2A600', 0);
+  }},
+  {id:'painting', name:'لوحة جديدة', room:'living', draw:function(x,y){
+    fillRR(x-34, y-70, 68, 56, 6, '#C8A165');
+    fillRR(x-28, y-64, 56, 44, 4, '#E3F2FD');
+    circle(x+8, y-52, 8, '#FFD54F');
+    ctx.fillStyle='#7ED47C'; ctx.beginPath(); ctx.moveTo(x-28,y-24); ctx.quadraticCurveTo(x-6,y-50,x+10,y-26); ctx.lineTo(x-28,y-20); ctx.closePath(); ctx.fill();
+  }},
+  // ---------- playroom ----------
+  {id:'car', name:'عربية', room:'playroom', draw:function(x,y){
+    fillRR(x-34, y-30, 68, 22, 10, '#EF5350');
+    fillRR(x-20, y-44, 40, 18, 9, '#FFCDD2');
+    circle(x-18, y-8, 10, '#37474F'); circle(x+18, y-8, 10, '#37474F');
+    circle(x-18, y-8, 4, '#B0BEC5'); circle(x+18, y-8, 4, '#B0BEC5');
+  }},
+  {id:'ball', name:'كورة', room:'playroom', draw:function(x,y){
+    circle(x, y-26, 26, '#FFFFFF');
+    ctx.save();
+    ctx.beginPath(); ctx.arc(x, y-26, 26, 0, Math.PI*2); ctx.clip();
+    ctx.fillStyle='#4FC3F7'; ctx.fillRect(x-26, y-26, 26, 26);
+    ctx.fillStyle='#FF7BA9'; ctx.fillRect(x, y-52, 26, 26);
+    ctx.restore();
+    ctx.strokeStyle='#37474F'; ctx.lineWidth=3;
+    ctx.beginPath(); ctx.arc(x, y-26, 26, 0, Math.PI*2); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(x, y-52); ctx.lineTo(x, y); ctx.stroke();
+    circle(x, y-26, 5, '#FFFFFF');
+  }},
+  {id:'drum', name:'طبل', room:'playroom', draw:function(x,y){
+    fillRR(x-28, y-42, 56, 42, 8, '#EF9A9A');
+    fillRR(x-28, y-46, 56, 12, 6, '#FFFFFF');
+    ctx.strokeStyle='#B0BEC5'; ctx.lineWidth=3;
+    ctx.beginPath(); ctx.moveTo(x-20,y-34); ctx.lineTo(x+20,y-10); ctx.moveTo(x+20,y-34); ctx.lineTo(x-20,y-10); ctx.stroke();
+    ctx.strokeStyle='#8D6E63'; ctx.lineWidth=4; ctx.beginPath(); ctx.moveTo(x+22,y-70); ctx.lineTo(x+34,y-50); ctx.stroke();
+  }},
+  {id:'tent', name:'خيمة صغيرة', room:'playroom', draw:function(x,y){
+    ctx.beginPath(); ctx.moveTo(x-44, y); ctx.lineTo(x, y-64); ctx.lineTo(x+44, y); ctx.closePath();
+    ctx.fillStyle='#66BB6A'; ctx.fill();
+    ctx.beginPath(); ctx.moveTo(x-16, y); ctx.lineTo(x, y-34); ctx.lineTo(x+16, y); ctx.closePath();
+    ctx.fillStyle='#2E7D32'; ctx.fill();
+  }},
+  // ---------- garden ----------
+  {id:'plant', name:'زرعة في الجنينة', room:'garden', draw:function(x,y){
+    fillRR(x-18, y-24, 36, 24, 6, '#C8A165');
+    ctx.strokeStyle='#2F8F4C'; ctx.lineWidth=4; ctx.beginPath(); ctx.moveTo(x, y-24); ctx.lineTo(x, y-52); ctx.stroke();
+    circle(x-12, y-52, 12, '#57BE68'); circle(x+12, y-48, 11, '#4FAE60'); circle(x, y-64, 12, '#63C46F');
+  }},
+  {id:'cactus', name:'صبار', room:'garden', draw:function(x,y){
+    fillRR(x-14, y-18, 28, 18, 4, '#D08B5B');
+    fillRR(x-9, y-58, 18, 44, 9, '#66BB6A');
+    fillRR(x-22, y-48, 14, 10, 5, '#66BB6A'); fillRR(x-22, y-52, 8, 16, 4, '#66BB6A');
+    fillRR(x+8, y-40, 14, 10, 5, '#66BB6A'); fillRR(x+14, y-46, 8, 16, 4, '#66BB6A');
+  }},
+  {id:'bird', name:'عصفورة', room:'garden', draw:function(x,y){
+    fillRR(x-30, y-64, 60, 5, 2, '#8D6E63');
+    ctx.beginPath(); ctx.ellipse(x, y-50, 20, 16, 0, 0, Math.PI*2); ctx.fillStyle='#4FC3F7'; ctx.fill();
+    circle(x+16, y-58, 10, '#4FC3F7');
+    ctx.beginPath(); ctx.moveTo(x+24,y-58); ctx.lineTo(x+34,y-54); ctx.lineTo(x+24,y-50); ctx.closePath();
+    ctx.fillStyle='#FFB300'; ctx.fill();
+    circle(x+18, y-60, 2.2, '#263238');
+    ctx.beginPath(); ctx.moveTo(x-6,y-48); ctx.lineTo(x+8,y-48); ctx.lineTo(x+2,y-34); ctx.closePath();
+    ctx.fillStyle='#29B6F6'; ctx.fill();
+  }},
+  {id:'kite', name:'طيّارة ورق', room:'garden', draw:function(x,y){
+    ctx.strokeStyle='#8D6E63'; ctx.lineWidth=2;
+    ctx.beginPath(); ctx.moveTo(x, y-70); ctx.quadraticCurveTo(x-14, y-40, x, y-16); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(x, y-70); ctx.lineTo(x+22, y-56); ctx.lineTo(x, y-42); ctx.lineTo(x-22, y-56); ctx.closePath();
+    ctx.fillStyle='#FF7BA9'; ctx.fill();
+    ctx.strokeStyle='#E91E63'; ctx.lineWidth=2; ctx.stroke();
+  }}
+];
+var PRIZE_BY = {};
+for (var pi=0; pi<PRIZES.length; pi++) PRIZE_BY[PRIZES[pi].id] = PRIZES[pi];
+
+var DAY_BADGES = [
+  {id:'full', name:'يوم كامل'},
+  {id:'pray', name:'صلّى في وقته'},
+  {id:'help', name:'ساعد ماما'},
+  {id:'read', name:'قرا كتاب'},
+  {id:'game', name:'حلّ لعبة'}
+];
+var DAY_BADGE_BY = {};
+for (var bi=0; bi<DAY_BADGES.length; bi++) DAY_BADGE_BY[DAY_BADGES[bi].id] = DAY_BADGES[bi];
+
+function prizeFor(dayNum){
+  var n = Math.max(1, dayNum || 1);
+  return PRIZES[(n-1) % PRIZES.length];
+}
+function dayBadges(dayNum){
+  var out = [];
+  var dn = (dayNum != null) ? dayNum : S.day;
+  var done = (S.doneToday && Object.keys(S.doneToday).length) ? S.doneToday : (S.done || {});
+  var finished = (S.hour >= 21) || !!S.dayEnded || !!(S.doneToday && S.doneToday.sleep);
+  if (finished) out.push('full');
+  if (done.pray) out.push('pray');
+  if (done.dishes) out.push('help');
+  if (done.read) out.push('read');
+  if ((L.quizSolved || 0) > 0 || (L.gamesWon || 0) > 0) out.push('game');
+  if (!out.length) out.push('full');
+  return out;
+}
+function awardDay(dayNum){
+  L.prizes = L.prizes || [];
+  L.badges = L.badges || [];
+  var p = prizeFor(dayNum);
+  var have = false;
+  for (var i=0;i<L.prizes.length;i++) if (L.prizes[i].id === p.id) have = true;
+  if (!have) L.prizes.push({day:dayNum, id:p.id});
+  var got = dayBadges(dayNum);
+  for (var b=0;b<got.length;b++){
+    var seen = false;
+    for (var j=0;j<L.badges.length;j++) if (L.badges[j].id === got[b]) seen = true;
+    if (!seen) L.badges.push({day:dayNum, id:got[b]});
+  }
+  saveLearning();
+  return {prize:p, badges:got};
+}
+function prizesInRoom(roomId){
+  var out = [];
+  if (!L.prizes) return out;
+  for (var i=0;i<L.prizes.length;i++){
+    var p = PRIZE_BY[L.prizes[i].id];
+    if (p && p.room === roomId) out.push(p);
+  }
+  return out;
+}
+function drawPrizesInRoom(r){
+  var list = prizesInRoom(r.id);
+  if (!list.length) return;
+  var n = Math.min(list.length, PRIZE_SLOTS);
+  var fy = r.floorY;
+  if (r.id === 'garden'){
+    for (var i=0;i<n;i++){
+      var gx = r.x + 268 + i*92;
+      ctx.save(); ctx.globalAlpha = 0.16; ctx.fillStyle = '#1B5E20';
+      ctx.beginPath(); ctx.ellipse(gx, fy+4, 26, 6, 0, 0, Math.PI*2); ctx.fill(); ctx.restore();
+      list[i].draw(gx, fy+2);
+    }
+    return;
+  }
+  var top = fy - SHELF_TOP;
+  var sw = 24 + n*104, sx = r.x + 310 - sw/2;
+  ctx.save(); ctx.globalAlpha = 0.10; ctx.fillStyle = '#000000';
+  ctx.fillRect(sx+8, top+16, sw-16, 10); ctx.restore();
+  fillRR(sx+18, top+10, 14, 30, 5, '#9A7A52');
+  fillRR(sx+sw-32, top+10, 14, 30, 5, '#9A7A52');
+  fillRR(sx, top+2, sw, 12, 6, '#B98F62');
+  fillRR(sx, top-5, sw, 11, 5, '#C8A165');
+  ctx.save(); ctx.globalAlpha = 0.35; ctx.fillStyle = '#FFFFFF';
+  ctx.fillRect(sx+6, top-4, sw-12, 3); ctx.restore();
+  for (var k=0;k<n;k++){
+    list[k].draw(sx + 64 + k*104, top - 3);
+  }
+}
+
+// ---------- «اللي كسبته» ----------
+function openCollection(){
+  S.collectionFrom = S.screen;
+  S.screen = 'collection';
+  S.collT = 0;
+  S.collPage = 0;
+  if (typeof sfx === 'function') sfx('tap');
+  if (typeof say === 'function') say('ui_collect');
+}
+function closeCollection(){
+  S.screen = (S.collectionFrom && S.collectionFrom !== 'collection') ? S.collectionFrom : 'play';
+  if (typeof sfx === 'function') sfx('tap');
+  saveGame();
+}
+function drawCollection(){
+  var g = ctx.createLinearGradient(0,0,0,H);
+  g.addColorStop(0,'#FFF9EC'); g.addColorStop(1,'#FFE9C9');
+  ctx.fillStyle=g; ctx.fillRect(0,0,W,H);
+  fillRR(0,0,W,132,0,'#FFFFFF');
+  txt('اللي كسبته', W/2, 54, 40, 700, '#2E3A59');
+  txt('جوايزك وشاراتك كلها هنا', W/2, 100, 22, 500, '#6B7A99');
+  var cbx = 56, cby = 54;
+  circle(cbx, cby, 30, '#F2F7FB');
+  ctx.strokeStyle='#2E3A59'; ctx.lineWidth=6; ctx.lineCap='round';
+  ctx.beginPath(); ctx.moveTo(cbx-9,cby-9); ctx.lineTo(cbx+9,cby+9);
+  ctx.moveTo(cbx+9,cby-9); ctx.lineTo(cbx-9,cby+9); ctx.stroke();
+  addBtn('collclose', cbx-40, cby-40, 80, 80, function(){ closeCollection(); });
+
+  var prizes = L.prizes || [], badges = L.badges || [];
+  var perPage = 12, pages = Math.max(1, Math.ceil(prizes.length/perPage));
+  var pg = Math.min(S.collPage||0, pages-1);
+  // prizes grid
+  txt('الجوايز (' + prizes.length + ')', W-44, 176, 24, 700, '#2E3A59', 'right');
+  var cols = 4, cw2 = 144, ch2 = 150, gx0 = (W - cols*cw2 - (cols-1)*12)/2, gy0 = 200;
+  for (var i=0;i<perPage;i++){
+    var col = i % cols, row = Math.floor(i/cols);
+    var bx = gx0 + col*(cw2+12), by = gy0 + row*(ch2+12);
+    var it = prizes[pg*perPage + i];
+    fillRR(bx, by, cw2, ch2, 26, it ? '#FFFFFF' : '#F6F1E7');
+    if (it){
+      var p = PRIZE_BY[it.id];
+      if (p){ ctx.save(); ctx.translate(bx+cw2/2, by+ch2-42); ctx.scale(0.84,0.84); p.draw(0,0); ctx.restore(); }
+      var nsz = 16;
+      while (nsz > 11 && measure(p ? p.name : '', nsz, 700) > cw2-14) nsz--;
+      txt(p ? p.name : '', bx+cw2/2, by+ch2-14, nsz, 700, '#2E3A59');
+    } else {
+      circle(bx+cw2/2, by+ch2/2, 18, '#EDE4D4');
+      txt('؟', bx+cw2/2, by+ch2/2+1, 24, 700, '#C9B99A');
+    }
+  }
+  // pages: arrows either side of the grid
+  if (pages > 1){
+    var ay = gy0 + 3*(ch2+12)/2 + 30;
+    ctx.save(); ctx.globalAlpha = (pg>0)?1:0.28;
+    circle(30, ay, 22, '#FFFFFF');
+    ctx.strokeStyle='#8A6A00'; ctx.lineWidth=5; ctx.lineCap='round'; ctx.lineJoin='round';
+    ctx.beginPath(); ctx.moveTo(36, ay-9); ctx.lineTo(25, ay); ctx.lineTo(36, ay+9); ctx.stroke();
+    ctx.restore();
+    if (pg>0) addBtn('collprev', 8, ay-22, 44, 44, function(){ S.collPage = pg-1; sfx('tap'); });
+    ctx.save(); ctx.globalAlpha = (pg<pages-1)?1:0.28;
+    circle(W-30, ay, 22, '#FFFFFF');
+    ctx.strokeStyle='#8A6A00'; ctx.lineWidth=5; ctx.lineCap='round'; ctx.lineJoin='round';
+    ctx.beginPath(); ctx.moveTo(W-36, ay-9); ctx.lineTo(W-25, ay); ctx.lineTo(W-36, ay+9); ctx.stroke();
+    ctx.restore();
+    if (pg<pages-1) addBtn('collnext', W-52, ay-22, 44, 44, function(){ S.collPage = pg+1; sfx('tap'); });
+    txt('صفحة ' + (pg+1) + ' من ' + pages, 44, 176, 18, 700, '#A9842E', 'left');
+  }
+  var bTop = gy0 + 3*(ch2+12) + 16;
+  txt('الشارات (' + badges.length + ')', W-44, bTop, 24, 700, '#2E3A59', 'right');
+  var chipW = (W-88-3*10)/4, chipH = 92;
+  for (var b=0;b<8;b++){
+    var bc = b % 4, br = Math.floor(b/4);
+    var cx3 = 44 + bc*(chipW+10), cy3 = bTop + 24 + br*(chipH+10);
+    var bit = badges[b];
+    fillRR(cx3, cy3, chipW, chipH, 22, bit ? '#FFF6DC' : '#F6F1E7');
+    var bx3 = cx3 + chipW/2;
+    drawStar(bx3, cy3+34, 20, bit ? '#FFC23C' : '#E4DAC6', bit ? '#F2A600' : null, 0);
+    var bname = bit ? DAY_BADGE_BY[bit.id].name : '';
+    var bsz = 16;
+    while (bsz > 11 && measure(bname || '؟', bsz, 700) > chipW-12) bsz--;
+    txt(bit ? bname : '؟', bx3, cy3+chipH-22, bsz, 700, bit ? '#5A3E00' : '#C9B99A');
+  }
+  txt('كل يوم بتكسب جايزة جديدة وشارة', W/2, H-56, 20, 500, '#8A99B5');
+}
+
+// ============================================================
 //  draw, hud, controls, input
 // ============================================================
 var BTNS = [];
@@ -4655,6 +5037,7 @@ function render(){
   if (S.screen==='dash'){ drawDash(); return; }
   if (S.screen==='quran'){ drawQuran(); return; }
   if (S.screen==='pillars'){ drawPillars(); return; }
+  if (S.screen==='collection'){ drawCollection(); return; }
   if (S.screen==='stickers'){ drawAlbum(); return; }
   if (S.screen==='family'){ drawFamily(); return; }
   if (S.screen==='shelf'){ drawShelf(); return; }
