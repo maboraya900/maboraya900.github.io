@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- build 1217-1716 -->
+<!-- build 1217-1720 -->
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
@@ -5691,12 +5691,17 @@ function drawProfile(){
   addBtn('pclose', cbx-40, cby-40, 80, 80, function(){ closeProfile(); });
 
   if (!d){
-    fillRR(44, 200, W-88, 300, 30, '#FFFFFF');
-    strokeRR(44, 200, W-88, 300, 30, '#EADBC4', 4);
-    wrapDraw('يوسف لسه ما لعبش اللعبة دي. خدها معاه ٣ دقايق، وهو بيختار من صورتين، وكل كلمة بتتقال بصوت مسجّل.', W/2, 300, W-150, 24, 500, '#4E3A28', 36);
-    fillRR(60, 540, W-120, 96, 44, '#4DB6AC');
-    txt('يلا نلعب', W/2, 590, 30, 700, '#FFFFFF');
-    addBtn('pstart', 60, 540, W-120, 96, function(){ openTaste(); });
+    fillRR(44, 230, W-88, 320, 30, '#FFFFFF');
+    strokeRR(44, 230, W-88, 320, 30, '#EADBC4', 4);
+    wrapDraw('يوسف لسه ما لعبش اللعبة دي. خدها معاه ٣ دقايق، وهو بيختار من صورتين، وكل كلمة بتتقال بصوت مسجّل.', W/2, 340, W-150, 24, 500, '#4E3A28', 38);
+    fillRR(60, 620, W-120, 100, 46, '#4DB6AC');
+    txt('يلا نلعب', W/2, 672, 32, 700, '#FFFFFF');
+    addBtn('pstart', 60, 620, W-120, 100, function(){ openTaste(); });
+    txt('اللي بيتكتب هنا ليك إنت، ومحدش تاني بيشوفه.', W/2, 800, 19, 500, '#A97B52');
+    if (typeof drawCat === 'function'){
+      ctx.save(); ctx.translate(W/2, H-140); ctx.scale(1.9, 1.9);
+      drawCat(ctx, 0, 0, 1, S.t*1.6); ctx.restore();
+    }
     return;
   }
 
