@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- build 1217-0959 -->
+<!-- build 1217-1003 -->
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
@@ -4069,6 +4069,30 @@ function shadeColor(hex,amt){
 
 function drawKid(){
   var kid = S.kid;
+  if (S.act && S.act.act === 'sleep'){
+    // he lies on the bed, blanket over him, light off
+    var L0 = houseLayout(), rr0 = L0.rooms[S.act.room] || roomOf(kid.x);
+    var bx = S.act.x - 20, byy = rr0.floorY - 92;
+    ctx.save();
+    ctx.globalAlpha = 0.18; ell(bx+40, byy+34, 96, 14, '#1B2A44'); ctx.restore();
+    ctx.save();
+    ctx.translate(bx, byy); ctx.rotate(-Math.PI/2); ctx.scale(1.15,1.15); ctx.translate(-bx, -byy);
+    drawHero(bx, byy+40, {facing:1, state:'idle', phase:0, t:S.t, sx:1, sy:1, blink:true});
+    ctx.restore();
+    // blanket
+    fillRR(bx-26, byy-6, 150, 44, 16, '#9EC5E8');
+    fillRR(bx-26, byy-6, 150, 12, 6, '#7FB3DE');
+    // pillow
+    fillRR(bx-40, byy+2, 34, 26, 10, '#FFFFFF');
+    // zzz
+    for (var z=0; z<3; z++){
+      var zt = (S.t*0.45 + z*0.33) % 1;
+      ctx.save(); ctx.globalAlpha = 1-zt;
+      txt('z', bx+20+zt*46, byy-40-zt*70, 22+zt*14, 700, '#8FA3BF');
+      ctx.restore();
+    }
+    return;
+  }
   ctx.save();
   var sc = 1.55;
   ctx.translate(kid.x, kid.y); ctx.scale(sc,sc); ctx.translate(-kid.x, -kid.y);
@@ -4102,6 +4126,13 @@ function drawKid(){
 }
 
 function drawActFx(){
+  if (S.act && S.act.act === 'sleep'){
+    var L2 = houseLayout(), rr2 = L2.rooms[S.act.room] || roomOf(S.kid.x);
+    ctx.save();
+    ctx.fillStyle = 'rgba(10,16,40,.55)';
+    ctx.fillRect(rr2.x - S.cam, rr2.y, rr2.w, rr2.h);
+    ctx.restore();
+  }
   if (!S.act) return;
   var kid = S.kid, a = S.act.act, t = S.actT;
   var hx = kid.x, hy = kid.y-200;
