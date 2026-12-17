@@ -304,11 +304,34 @@ const marker = new THREE.Mesh(
 marker.rotation.x = -Math.PI/2; marker.visible = false; scene.add(marker);
 INTERACTIVE.forEach(o => {
   const b = new THREE.Box3().setFromObject(o);
+  o.userData.box = b;
   o.userData.markY = Math.min(b.max.y + 0.30, 2.6);
 });
+// مسافة من صندوق الحاجة مش من نقطة الأصل
+function boxDist(o){
+  const b = o.userData.box; if (!b) return 99;
+  const x = kid.position.x, z = kid.position.z;
+  const cx = Math.max(b.min.x, Math.min(x, b.max.x));
+  const cz = Math.max(b.min.z, Math.min(z, b.max.z));
+  return Math.hypot(x-cx, z-cz);
+}
+// نقطة وقوف برّه الأثاث، أقرب حاجة للطفل
+function approachPoint(o){
+  const b = o.userData.box; const c = new THREE.Vector3(); b.getCenter(c);
+  const rx = (b.max.x-b.min.x)/2, rz = (b.max.z-b.min.z)/2;
+  let best = null, bestD = 1e9;
+  for (let i = 0; i < 24; i++){
+    const a = i/24*Math.PI*2;
+    const px = c.x + Math.sin(a)*(rx+0.72), pz = c.z + Math.cos(a)*(rz+0.72);
+    if (blocked(px, pz)) continue;
+    const d = Math.hypot(px-kid.position.x, pz-kid.position.z);
+    if (d < bestD){ bestD = d; best = [px, pz]; }
+  }
+  return best || [c.x, c.z + rz + 0.9];
+}
 let nearObj = null;
 const actBtn = document.getElementById('actbtn');
-const REACH = 1.25;
+const REACH = 0.95;
 
 // ====== التحكم: كيبورد + أزرار ======
 const keys = {};
@@ -339,6 +362,13 @@ actBtn.addEventListener('pointerdown', e => {
 
 function walkTo(x,z,cb){
   st.target.set(x,z); st.walking = true; st.afterWalk = cb || null;
+  st.walkT = 0; st.lastX = kid.position.x; st.lastZ = kid.position.z;
+  st.pendingAct = null;
+}
+function walkAndAct(o){
+  st.pendingAct = o;
+  const [tx,tz] = approachPoint(o);
+  walkTo(tx, tz, () => { st.pendingAct = null; startAct(o); });
 }
 function nearestFree(x,z){
   // نوقف الطفل قبل الأثاث مش جواه
@@ -347,6 +377,7 @@ function nearestFree(x,z){
 
 function startAct(obj){
   const a = ACTS[obj.userData.act]; if (!a) return;
+  if (boxDist(obj) > 1.35){ toast('قرب من ' + obj.userData.label + ' الأول'); return; }
   st.act = obj.userData.act; st.actT = 0; st.actObj = obj;
   toast(obj.userData.label + ' ...');
 }
@@ -415,9 +446,7 @@ canvas.addEventListener('pointerup', e => {
   let o = hits[0].object;
   while (o && !o.userData.act && o !== floor) o = o.parent;
   if (o && o.userData.act){
-    const p = new THREE.Vector3(); o.getWorldPosition(p);
-    const [tx,tz] = nearestFree(p.x*0.72 + kid.position.x*0.1, p.z + 1.0);
-    walkTo(tx, tz, () => startAct(o));
+    walkAndAct(o);
   } else if (hits[0].object === floor){
     const [tx,tz] = nearestFree(hits[0].point.x, hits[0].point.z);
     walkTo(tx, tz);
@@ -483,9 +512,18 @@ function tick(){
   } else if (st.walking && !st.act){
     const dx = st.target.x - kid.position.x, dz = st.target.y - kid.position.z;
     const d = Math.hypot(dx, dz);
-    if (d < 0.06){
-      st.walking = false;
-      const cb = st.afterWalk; st.afterWalk = null; if (cb) cb();
+    st.walkT = (st.walkT || 0) + dt;
+    const stuck = st.walkT > 1.0 && d > 0.10 &&
+      Math.hypot(kid.position.x - (st.lastX||0), kid.position.z - (st.lastZ||0)) < 0.02;
+    st.lastX = kid.position.x; st.lastZ = kid.position.z;
+    if (d < 0.06 || stuck || st.walkT > 6){
+      st.walking = false; st.walkT = 0;
+      const cb = st.afterWalk; st.afterWalk = null;
+      if (cb){
+        const want = INTERACTIVE.find(x => x.userData.act);
+        if (st.pendingAct && boxDist(st.pendingAct) > 1.35) { st.pendingAct = null; toast('قرب شوية من الحاجة'); }
+        else cb();
+      }
     } else {
       const vx = dx/d, vz = dz/d;
       kid.position.x += vx*SPEED*dt; kid.position.z += vz*SPEED*dt;
@@ -522,8 +560,7 @@ function tick(){
   // أقرب حاجة نقدر نعملها
   nearObj = null; let bestD = REACH;
   for (const o of INTERACTIVE){
-    const p = new THREE.Vector3(); o.getWorldPosition(p);
-    const d = Math.hypot(p.x - kid.position.x, p.z - kid.position.z);
+    const d = boxDist(o);
     if (d < bestD){ bestD = d; nearObj = o; }
   }
   if (nearObj && !st.act){
@@ -555,6 +592,8 @@ window.__p3d = {
   fps: () => fpsShown,
   act: (name) => { const o = INTERACTIVE.find(x => x.userData.act === name); if (o) startAct(o); },
   walk: (x,z) => walkTo(x,z),
+  go: (name) => { const o = INTERACTIVE.find(x => x.userData.act === name); if (o) walkAndAct(o); },
+  dist: (name) => { const o = INTERACTIVE.find(x => x.userData.act === name); return o ? +boxDist(o).toFixed(2) : -1; },
   hold: (d,v) => { hold[d] = !!v; },
   pos: () => ({x:kid.position.x, z:kid.position.z}),
   near: () => nearObj ? nearObj.userData.act : null,
