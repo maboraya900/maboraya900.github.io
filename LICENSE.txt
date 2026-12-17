@@ -1,0 +1,22 @@
+Adhan clip for the kids game
+============================
+
+File: adhan_cc0_muezzin_mono24k.mp3
+
+Source page (Wikimedia Commons)
+  https://commons.wikimedia.org/wiki/File:The_Adhan_-_Muslim_Call_to_Prayer_-_Aaqib_Azeez.mp3
+
+Original file downloaded from
+  https://upload.wikimedia.org/wikipedia/commons/7/7d/The_Adhan_-_Muslim_Call_to_Prayer_-_Aaqib_Azeez.mp3
+
+License
+  CC0 1.0 Universal (Public Domain Dedication)
+  https://creativecommons.org/publicdomain/zero/1.0/
+  Declared on the Commons file page by the uploader, user Atcovi, as own work,
+  file date 2020-12-23. No attribution is required. Commercial use is allowed.
+
+Changes made for the game
+  Converted to mono, 24000 Hz, MP3 64 kbps, gain -3 dB (headroom).
+  Trimmed: no. Content unchanged.
+
+Downloaded and converted on 2026-12-17.
