@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- build 1217-1101 -->
+<!-- build 1217-1108 -->
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
@@ -1364,7 +1364,7 @@ function saveGame(){
   try {
     localStorage.setItem('bayti.save', JSON.stringify({
       hour:S.hour, day:S.day, meters:S.meters, stars:S.stars, done:S.done,
-      coins:S.coins||0, hearts:S.hearts||0, helps:S.helps||[], plantGrow:S.plantGrow||0,
+      coins:S.coins||0, hearts:S.hearts||0, helps:S.helps||[], plantGrow:S.plantGrow||0, starsToday:S.starsToday||0,
       x:S.kid?S.kid.x:150, screen:'play'
     }));
   } catch(e){}
@@ -1378,6 +1378,7 @@ function loadGame(){
     if (d.meters) for (var k in d.meters) if (S.meters[k]!=null) S.meters[k]=clamp(d.meters[k],0,100);
     S.stars = d.stars||0;
     S.coins = d.coins||0; S.hearts = d.hearts||0; S.helps = d.helps||[]; S.plantGrow = d.plantGrow||0;
+    S.starsToday = d.starsToday||0;
     S.done = d.done||{};
     if (S.kid && d.x) S.kid.x = clamp(d.x, 40, WORLD_W-40);
     S.cam = clamp(S.kid.x - W*0.42, 0, WORLD_W-W);
@@ -1457,7 +1458,7 @@ function updateParts(dt){
 }
 function update(dt){
   S.t += dt; S.dt = dt;
-  if (S.quiz){ S.quiz.t += dt; updateParts(dt); updateBuddy(dt); return; }
+  if (S.quiz) S.quiz.t += dt;
   if (S.game){ if (typeof updateGame === 'function') updateGame(dt); updateParts(dt); return; }
   if (S.pillar){ if (typeof updatePillar === 'function') updatePillar(dt); updateParts(dt); return; }
   if (S.screen === 'play'){
@@ -4009,14 +4010,13 @@ function addCoins(n){
 }
 function openSadaqah(){
   S.sad = {i:sadIdx(), phase: helpedToday() ? 'done' : 'ask', msg:''};
-  S.screen = 'sadaqah';
   S.sadT = 0;
   sfx('tap');
   if (helpedToday()) say('sd_02'); else say('sd_01');
 }
 function closeSadaqah(skipped){
   if (skipped && !helpedToday()) say('sd_05');
-  S.sad = null; S.screen = 'play';
+  S.sad = null;
   sfx('tap'); saveGame();
 }
 function sadaqahHelp(){
@@ -4572,7 +4572,6 @@ function render(){
   ctx.clearRect(0,0,W,H);
   BTNS.length = 0;
   if (S.screen==='reward'){ drawReward(); return; }
-  if (S.screen==='sadaqah'){ drawWorld(); drawSadaqah(); return; }
   if (S.screen==='dash'){ drawDash(); return; }
   if (S.screen==='quran'){ drawQuran(); return; }
   if (S.screen==='pillars'){ drawPillars(); return; }
@@ -4583,6 +4582,7 @@ function render(){
   if (S.screen==='read'){ drawRead(); return; }
   drawWorld(); drawHUD(); drawControls();
   if (S.screen==='newday') drawNewDay();
+  if (S.sad) drawSadaqah();
   if (S.quiz) drawQuiz();
   if (S.game) drawGame();
   if (S.pillar) drawPillar();
@@ -4611,8 +4611,9 @@ function onDown(e){
     return;
   }
   activeBtn=null;
-  if (S.quiz || S.game || S.pillar) return;
+  if (S.game || S.pillar) return;
   S.quietT = 0;
+  if ((S.quiz || S.sad) && p.x > 12 && p.x < W-12 && p.y > 144 && p.y < 150+286) return;
   if (S.screen!=='play') return;
   var L=houseLayout();
   // tap a prop: walk there and use it
