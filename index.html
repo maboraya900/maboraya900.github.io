@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- build 1217-2027 -->
+<!-- build 1217-2053 -->
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
@@ -15,15 +15,12 @@ html{margin:0;padding:0;height:100%;width:100%;overflow:hidden;
   background:radial-gradient(circle at 50% 20%,#2b3f63 0%,#101a2e 70%);
   -webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;
   touch-action:none;font-family:'HeroAr',sans-serif;overscroll-behavior:none}
-body{margin:0;padding:0;overflow:hidden;position:fixed;inset:0;width:100%;height:100%;
-  height:100vh;height:100dvh;display:flex;align-items:center;justify-content:center;
-  box-sizing:border-box;
-  padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
-  padding-left:env(safe-area-inset-left,0px);padding-right:env(safe-area-inset-right,0px);
+body{margin:0;padding:0;overflow:hidden;position:fixed;left:0;top:0;right:0;bottom:0;width:100%;height:100%;
+  display:block;box-sizing:border-box;
   background:radial-gradient(circle at 50% 20%,#2b3f63 0%,#101a2e 70%);
   -webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;
   touch-action:none;overscroll-behavior:none}
-#stage{position:relative;overflow:hidden;background:#8FD8F5;box-shadow:0 18px 70px rgba(0,0,0,.6);transform-origin:50% 50%;flex:none}
+#stage{position:fixed;left:0;top:0;overflow:hidden;background:#8FD8F5;transform-origin:0 0;margin:0}
 #stage.phone{border-radius:30px}
 canvas{display:block;width:100%;height:100%;touch-action:none}
 #boot{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
@@ -74,23 +71,25 @@ var TAU = Math.PI*2;
 var dpr = 1;
 
 // المقاس بياخد الشاشة كلها: من غير سكرول، ومن غير ما الكلام يدخل تحت الشريط أو النوتش
+// المقاس = المساحة اللي الطفل شايفها فعلًا. بنقيس الـvisualViewport نفسه
+// وبنثبّت الكانفس على أول الصفحة، عشان مايحصلش قص من فوق ولا من تحت في أي متصفح.
 function viewBox(){
-  var cs = getComputedStyle(document.body);
-  var pl = parseFloat(cs.paddingLeft) || 0, pr = parseFloat(cs.paddingRight) || 0;
-  var pt = parseFloat(cs.paddingTop) || 0, pb = parseFloat(cs.paddingBottom) || 0;
-  var r = document.body.getBoundingClientRect();
-  var vw = Math.floor(r.width - pl - pr), vh = Math.floor(r.height - pt - pb);
   var vv = window.visualViewport;
-  if (vv){
-    vw = Math.min(vw, Math.floor(vv.width));
-    vh = Math.min(vh, Math.floor(vv.height));
+  var vw, vh, ox = 0, oy = 0;
+  if (vv && vv.width && vv.height){
+    vw = Math.floor(vv.width); vh = Math.floor(vv.height);
+    ox = Math.round(vv.offsetLeft || 0); oy = Math.round(vv.offsetTop || 0);
+  } else {
+    vw = Math.floor(window.innerWidth || document.documentElement.clientWidth || 360);
+    vh = Math.floor(window.innerHeight || document.documentElement.clientHeight || 640);
   }
-  return {w: Math.max(240, vw), h: Math.max(320, vh)};
+  return {w: Math.max(240, vw), h: Math.max(320, vh), ox: ox, oy: oy};
 }
 var ROT = false, LAND = false, CVW = 0, CVH = 0;
 function resize(){
   var b = viewBox(), vw = b.w, vh = b.h;
   var sw = Math.max(1, Math.round(vw)), sh = Math.max(1, Math.round(vh));
+  stage.style.left = (b.ox||0)+'px'; stage.style.top = (b.oy||0)+'px';
   stage.style.width = sw+'px'; stage.style.height = sh+'px';
   stage.style.transform = 'none';
   stage.classList.remove('phone');
@@ -114,6 +113,10 @@ if (window.visualViewport){
   window.visualViewport.addEventListener('resize', queueResize);
   window.visualViewport.addEventListener('scroll', queueResize);
 }
+setInterval(function(){
+  var b = viewBox();
+  if (b.w !== CVW || b.h !== CVH) resize();
+}, 500);
 document.addEventListener('gesturestart', function(e){ e.preventDefault(); }, {passive:false});
 document.addEventListener('dblclick', function(e){ e.preventDefault(); }, {passive:false});
 
@@ -204,30 +207,85 @@ var AC=null, master=null, musicGain=null, sfxGain=null, muted=false;
 
 // --- one voice channel: a new line always stops the one before it ---
 var NOW_AUDIO = null;
-var audioCache = {};
+// عنصر صوت واحد بنستخدمه لكل الكلام. المتصفحات على الموبايل (وخصوصًا
+// جوه التطبيقات) بتمنع تشغيل الصوت لو اتطلب من غير لمسة من الطفل،
+// فبنفتح الصوت أول لمسة وبعدها بنعيد استخدام نفس العنصر.
+var A_EL = null, AUDIO_UNLOCKED = false, PENDING_SRC = null, PENDING_CB = null;
+var SILENT_WAV = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAgD4AAAB9AAACABAAZGF0YQAAAAA=';
+function audioEl(){
+  if (!A_EL){
+    try {
+      A_EL = new Audio();
+      A_EL.preload = 'auto';
+      A_EL.setAttribute('playsinline', '');
+      A_EL.setAttribute('webkit-playsinline', '');
+    } catch(e){ A_EL = null; }
+  }
+  return A_EL;
+}
 function audioStopAll(){
   if (NOW_AUDIO){
     var a = NOW_AUDIO; NOW_AUDIO = null;
-    try { a.onended = null; a.pause(); a.currentTime = 0; } catch(e){}
+    try { a.onended = null; a.pause(); } catch(e){}
+  }
+}
+function audioUnlock(){
+  if (AUDIO_UNLOCKED) return;
+  AUDIO_UNLOCKED = true;
+  var a = audioEl();
+  if (a){
+    try {
+      a.src = SILENT_WAV;
+      var p = a.play();
+      if (p && p.then) p.then(function(){ try{ a.pause(); }catch(e){} }).catch(function(){});
+    } catch(e){}
+  }
+  // نجهّز أصوات البيت والقصص بدري، عشان أول دوسة تلاقي الصوت جاهز
+  try {
+    if (typeof loadGroup === 'function'){ loadGroup('core'); loadGroup('house'); loadGroup('stories'); }
+  } catch(e){}
+  // لو كان فيه كلام اتطلب قبل الفتح، شغّله دلوقتي
+  if (PENDING_SRC){
+    var src = PENDING_SRC, cb = PENDING_CB; PENDING_SRC = null; PENDING_CB = null;
+    audioPlay(src, cb, null);
   }
 }
 function audioPlay(src, onEnd, cacheKey){
   audioStopAll();
   if (!src){ if (onEnd) setTimeout(onEnd, 60); return null; }
-  var a = (cacheKey && audioCache[cacheKey]) ? audioCache[cacheKey] : null;
+  var a = audioEl();
   if (!a){
-    try { a = new Audio(src); } catch(e){ if (onEnd) setTimeout(onEnd, 60); return null; }
-    if (cacheKey) audioCache[cacheKey] = a;
+    if (onEnd) setTimeout(onEnd, 60);
+    return null;
   }
+  try { a.onended = null; a.pause(); } catch(e){}
   NOW_AUDIO = a;
   a.onended = function(){ if (NOW_AUDIO === a) NOW_AUDIO = null; if (onEnd) onEnd(); };
   try {
+    if (a.src !== src) a.src = src;
     a.currentTime = 0;
-    a.play().catch(function(){ if (NOW_AUDIO === a) NOW_AUDIO = null; if (onEnd) onEnd(); });
+  } catch(e){}
+  try {
+    var pr = a.play();
+    if (pr && pr.then){
+      pr.then(function(){ PENDING_SRC = null; PENDING_CB = null; }).catch(function(err){
+        // المتصفح رفض التشغيل من غير لمسة: نحتفظ بالكلام لحد أول لمسة
+        PENDING_SRC = src; PENDING_CB = onEnd;
+        if (NOW_AUDIO === a) NOW_AUDIO = null;
+      });
+    }
+  } catch(e){
+    PENDING_SRC = src; PENDING_CB = onEnd;
+    if (NOW_AUDIO === a) NOW_AUDIO = null;
   }
-  catch(e){ if (NOW_AUDIO === a) NOW_AUDIO = null; if (onEnd) onEnd(); }
   return a;
 }
+try {
+  document.addEventListener('pointerdown', audioUnlock, true);
+  document.addEventListener('touchstart', audioUnlock, true);
+  document.addEventListener('click', audioUnlock, true);
+  document.addEventListener('keydown', audioUnlock, true);
+} catch(e){}
 var musicTimer=null, nextNoteTime=0, step16=0;
 
 function ac(){
@@ -4209,9 +4267,14 @@ function playShort(i){
   var go = function(){
     if (token !== BOOK_GEN) return;
     if (!S.book || !S.book.listen) return;
-    if (typeof muted !== 'undefined' && muted) return;
+    if (typeof muted !== 'undefined' && muted){ S.book.playing = false; return; }
     var src = VOICE[keys[i]];
-    if (!src) return;
+    if (!src){
+      // الجزء ده مش متسجل: نعدّي للي بعده بدل ما الصوت يقف من غير ما الطفل يفهم
+      if (i + 1 < keys.length) playShort(i + 1);
+      else { S.book.playing = false; S.book.li = 0; }
+      return;
+    }
     audioPlay(src, function(){
       if (token !== BOOK_GEN || !S.book || !S.book.listen) return;
       setTimeout(function(){
@@ -4224,11 +4287,12 @@ function playShort(i){
   };
   if (VOICE[keys[i]]) go(); else ensureKey(keys[i], go);
 }
-function startListen(){
+function startListen(resume){
   var bk = S.book; if (!bk) return;
   stopStoryAudio();
-  bk.listen = true; bk.li = 0; bk.playing = true;
-  playShort(0);
+  bk.listen = true; bk.playing = true;
+  if (resume && bk.li > 0) playShort(bk.li);
+  else { bk.li = 0; playShort(0); }
 }
 function stopListen(){
   var bk = S.book; if (!bk) return;
@@ -4267,17 +4331,29 @@ function drawListen(){
   ctx.globalAlpha = 1;
 
   txt('مقطع ' + (bk.li+1) + ' من ' + keys.length, W/2, cy + 210, 24, 700, '#7A4A2A');
-  txt('دي النسخة الصوتية القصيرة', W/2, cy + 250, 19, 500, '#A97B52');
+  txt(bk.playing ? 'بيتشغل' : (bk.li === 0 && !bk.started ? 'دوس اسمع' : 'واقف'), W/2, cy + 250, 19, 500, '#A97B52');
 
-  var w2 = (W-160)/2, by = H - 250;
-  fillRR(60, by+100, w2, 84, 40, '#F0E4D0');
-  txt(bk.playing ? 'وقف' : 'كمّل', 60+w2/2, by+142, 25, 700, '#7A4A2A');
-  addBtn('bookpause', 60, by+100, w2, 84, function(){
-    if (S.book.playing){ stopListen(); } else { startListen(); }
+  // نقط التقدم: كل مقطع نقطة، والنقطة اللي بتتشغل بتكبر
+  var dn = keys.length, dr = Math.min(14, (W-160)/(dn*2.6));
+  var dx0 = W/2 - (dn-1)*(dr*1.6);
+  for (var di=0; di<dn; di++){
+    var on = di < bk.li || (di === bk.li && bk.playing);
+    var rr2 = (di === bk.li) ? dr*1.25 : dr;
+    circle(dx0 + di*(dr*3.2), cy + 300, rr2, on ? '#C08B4E' : 'rgba(192,139,78,.28)');
+  }
+
+  var w3 = (W-120-32)/3, by = H - 250, bw3 = w3;
+  fillRR(60, by+100, bw3, 84, 40, '#4DB6AC');
+  txt('اسمع', 60+bw3/2, by+142, 25, 700, '#FFFFFF');
+  addBtn('bookplay', 60, by+100, bw3, 84, function(){ S.book.started = true; startListen(false); });
+  fillRR(60+bw3+16, by+100, bw3, 84, 40, '#F0E4D0');
+  txt(bk.playing ? 'وقف' : 'كمّل', 60+bw3+16+bw3/2, by+142, 25, 700, '#7A4A2A');
+  addBtn('bookpause', 60+bw3+16, by+100, bw3, 84, function(){
+    if (S.book.playing){ stopListen(); } else { S.book.started = true; startListen(true); }
   });
-  fillRR(W-60-w2, by+100, w2, 84, 40, '#8A99B5');
-  txt('اقرا', W-60-w2/2, by+142, 25, 700, '#FFFFFF');
-  addBtn('bookread', W-60-w2, by+100, w2, 84, function(){
+  fillRR(60+2*(bw3+16), by+100, bw3, 84, 40, '#8A99B5');
+  txt('الصفحة', 60+2*(bw3+16)+bw3/2, by+142, 23, 700, '#FFFFFF');
+  addBtn('bookread', 60+2*(bw3+16), by+100, bw3, 84, function(){
     stopListen(); S.book.listen = false; playBookPage();
   });
 }
@@ -6300,11 +6376,12 @@ function sitProgress(geo, y){
   var st = sitNow(), sit = SIT_BY[st.sid], v = VALUE_BY[sit.val] || {name:'', color:'#4DB6AC'};
   var vs = valStat(sit.val);
   fillRR(geo.colX, y, geo.colW, 92, 24, 'rgba(255,255,255,.85)');
-  txt('جرّبنا ' + seen + ' موقف من ' + SITS.length, geo.colX+geo.colW-22, y+30, 19, 700, '#4E6A52', 'right');
-  var bw = geo.colW - 260, bx = geo.colX+22;
-  fillRR(bx, y+48, bw, 16, 8, 'rgba(46,58,89,.12)');
-  if (vs.tries) fillRR(bx, y+48, Math.max(8, bw*(vs.good/vs.tries)), 16, 8, v.color);
-  txt(vs.tries ? (v.name + ': ' + vs.good + ' من ' + vs.tries) : (v.name + ': لسه'), geo.colX+geo.colW-22, y+72, 16, 700, '#6B7A99', 'right');
+  txt('مواقف جربتها: ' + seen + ' من ' + SITS.length, geo.colX+geo.colW-22, y+28, 18, 700, '#4E6A52', 'right');
+  var bw = geo.colW - 300, bx = geo.colX+22;
+  fillRR(bx, y+44, bw, 16, 8, 'rgba(46,58,89,.12)');
+  if (vs.tries) fillRR(bx, y+44, Math.max(8, bw*(vs.good/vs.tries)), 16, 8, v.color);
+  txt('القيمة دي: ' + v.name, geo.colX+geo.colW-22, y+56, 16, 700, '#6B7A99', 'right');
+  txt(vs.tries ? (vs.good + ' من ' + vs.tries) : 'لسه متجرّبتش', geo.colX+geo.colW-22, y+78, 16, 700, vs.tries ? v.color : '#A0AEC0', 'right');
 }
 
 function drawVals(){
@@ -6967,10 +7044,12 @@ window.__bayti = {
   openGame:openGame, closeGame:closeGame, openPillar:openPillar, closePillar:closePillar, growthStage:growthStage, addSticker:addSticker,
   adhan:function(){ return {on:adhanOn(), loading:ADHAN.loading, el:!!ADHAN.el}; },
   adhanStop:adhanStop,
-  start:function(){ ac(); musicStart(); }
+  start:function(){ ac(); musicStart(); },
+  audio:function(){ var a = (typeof audioEl==='function')?audioEl():null; return a?{paused:a.paused,ct:a.currentTime,dur:a.duration,err:a.error?a.error.code:null}:null; },
+  audioUnlocked:function(){ return (typeof AUDIO_UNLOCKED!=='undefined')&&AUDIO_UNLOCKED; }
 };
 })();
 </script>
-<script>if('serviceWorker' in navigator && location.protocol.indexOf('http')===0){ navigator.serviceWorker.register('sw.js').catch(function(){}); }</script>
+<script>(function(){try{if('serviceWorker' in navigator){navigator.serviceWorker.getRegistrations().then(function(rs){for(var i=0;i<rs.length;i++){rs[i].unregister();}}).catch(function(){});}if(window.caches&&caches.keys){caches.keys().then(function(ks){for(var i=0;i<ks.length;i++){caches.delete(ks[i]);}}).catch(function(){});}}catch(e){}})();</script>
 </body>
 </html>
