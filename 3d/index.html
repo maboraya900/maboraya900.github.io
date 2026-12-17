@@ -10,31 +10,33 @@
     font-family:'Noto Kufi Arabic','Tajawal',system-ui,sans-serif;
     -webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;touch-action:none}
   #c{position:fixed;left:0;top:0;width:100%;height:100%;display:block}
-  #hud{position:fixed;left:0;right:0;top:0;padding:6px 8px;display:flex;gap:6px;justify-content:center;
-    pointer-events:none;z-index:5}
-  .meter{background:rgba(255,255,255,.94);border-radius:12px;padding:4px 6px 5px;min-width:0;flex:1 1 0;max-width:88px;
-    box-shadow:0 4px 14px rgba(0,0,0,.18);text-align:center}
-  .meter b{display:block;font-size:11px;color:#2E4A6B;margin-bottom:3px;font-weight:700;white-space:nowrap}
+  #hud{position:fixed;left:0;right:0;top:0;padding:6px 8px 6px;display:flex;gap:5px;
+    justify-content:center;align-items:stretch;pointer-events:none;z-index:5;box-sizing:border-box;
+    max-width:100vw;overflow:hidden}
+  .meter{background:rgba(255,255,255,.94);border-radius:11px;padding:4px 4px 5px;min-width:0;flex:1 1 0;max-width:82px;
+    box-shadow:0 4px 14px rgba(0,0,0,.18);text-align:center;overflow:hidden}
+  .meter b{display:block;font-size:10px;color:#2E4A6B;margin-bottom:3px;font-weight:700;white-space:nowrap;
+    overflow:hidden;text-overflow:clip;letter-spacing:-.2px}
   .meter i{display:block;height:6px;border-radius:4px;background:rgba(46,58,89,.14);overflow:hidden}
   .meter i u{display:block;height:100%;width:50%;border-radius:4px;background:#4DB6AC;transition:width .35s}
-  #hint{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:5;
-    background:rgba(20,32,54,.82);color:#fff;font-size:13px;padding:8px 14px;border-radius:18px;
-    pointer-events:none;white-space:nowrap}
-  #pad{position:fixed;right:14px;bottom:16px;z-index:6;display:grid;
+  #hint{position:fixed;left:50%;bottom:272px;transform:translateX(-50%);z-index:5;
+    background:rgba(20,32,54,.82);color:#fff;font-size:12px;padding:7px 12px;border-radius:16px;
+    pointer-events:none;white-space:nowrap;max-width:calc(100vw - 24px);overflow:hidden;text-overflow:ellipsis}
+  @media (orientation:landscape){ #hint{bottom:12px;font-size:12px;max-width:calc(100vw - 220px)} #pad{bottom:12px} }
+  #pad{position:fixed;right:14px;bottom:24px;z-index:6;display:grid;
     grid-template-columns:repeat(3,52px);grid-template-rows:repeat(3,52px);gap:6px}
   #pad button{width:52px;height:52px;border:0;border-radius:16px;background:rgba(255,255,255,.92);
     color:#2E4A6B;font-size:22px;font-weight:800;box-shadow:0 5px 14px rgba(0,0,0,.22);
     -webkit-tap-highlight-color:transparent;touch-action:none;padding:0}
   #pad button:active{background:#7ED0C4;color:#fff}
   #pad .sp{visibility:hidden}
-  #actbtn{position:fixed;right:14px;bottom:184px;z-index:6;border:0;border-radius:18px;
+  #actbtn{position:fixed;right:14px;bottom:206px;z-index:6;border:0;border-radius:18px;
     background:#FFD54F;color:#4A3200;font:800 15px 'Noto Kufi Arabic',sans-serif;
     padding:12px 18px;box-shadow:0 6px 18px rgba(0,0,0,.28);display:none;
     -webkit-tap-highlight-color:transparent;touch-action:none}
   #actbtn:active{background:#FFC107}
-  #back{position:fixed;left:10px;bottom:46px;z-index:6;background:rgba(255,255,255,.92);color:#2E4A6B;
+  #back{position:fixed;left:10px;bottom:24px;z-index:6;background:rgba(255,255,255,.92);color:#2E4A6B;
     font-size:12px;font-weight:700;padding:7px 12px;border-radius:14px;text-decoration:none}
-  #fps{position:fixed;left:10px;top:10px;z-index:6;color:#9ff;font:700 12px monospace;display:none}
   #toast{position:fixed;left:50%;top:46%;transform:translate(-50%,-50%);z-index:7;color:#fff;
     background:rgba(20,32,54,.86);padding:10px 16px;border-radius:16px;font-size:15px;opacity:0;
     transition:opacity .3s;pointer-events:none}
@@ -45,7 +47,7 @@
 <body>
 <canvas id="c"></canvas>
 <div id="hud"></div>
-<div id="hint">حرّك يوسف بالأسهم أو الأزرار · ولما يقرّب من حاجة دوس عليها</div>
+<div id="hint">حرّك بالأسهم · قرّب من الحاجة ودوس</div>
 <div id="pad">
   <button class="sp"></button><button data-dir="fwd">▲</button><button class="sp"></button>
   <button data-dir="left">◀</button><button class="sp"></button><button data-dir="right">▶</button>
@@ -53,7 +55,6 @@
 </div>
 <button id="actbtn"></button>
 <a id="back" href="../">اللعبة القديمة</a>
-<div id="fps"></div>
 <div id="toast"></div>
 <div id="load">بيتحمّل...</div>
 <script type="importmap">
@@ -113,7 +114,7 @@ scene.background = new THREE.Color(night ? 0x101a30 : 0x9fd4ef);
 scene.fog = new THREE.Fog(night ? 0x101a30 : 0x9fd4ef, 14, 26);
 
 const camera = new THREE.PerspectiveCamera(52, 1, 0.1, 60);
-const ROOM = {w:6.4, d:5.2, h:3.0};
+const ROOM = {w:6.4, d:5.2, h:3.4};
 
 // أرضية خشب
 const floorMat = new THREE.MeshStandardMaterial({color:0xd8b98d, roughness:.85, metalness:0});
@@ -148,6 +149,11 @@ lamp.position.set(-1.6, 2.2, 1.4); scene.add(lamp);
 
 // ====== أدوات بناء ======
 const mat = (c, r=.8, m=0) => new THREE.MeshStandardMaterial({color:c, roughness:r, metalness:m});
+// سقف: يقفل السما الفاضية فوق الأوضة
+const ceil = new THREE.Mesh(new THREE.PlaneGeometry(ROOM.w, ROOM.d), mat(0xf6ece2,.96));
+ceil.rotation.x = Math.PI/2; ceil.position.set(0, ROOM.h, 0);
+ceil.receiveShadow = false; ceil.castShadow = false; scene.add(ceil);
+
 function box(w,h,d,color,x,y,z,parent,rough){
   const g = new THREE.Mesh(new THREE.BoxGeometry(w,h,d), mat(color, rough==null?.8:rough));
   g.position.set(x,y,z); g.castShadow = true; g.receiveShadow = true;
@@ -306,39 +312,19 @@ marker.rotation.x = -Math.PI/2; marker.visible = false; scene.add(marker);
 INTERACTIVE.forEach(o => {
   const b = new THREE.Box3().setFromObject(o);
   o.userData.box = b;
+  o.userData.bd = {cx:(b.min.x+b.max.x)/2, cz:(b.min.z+b.max.z)/2,
+                   hx:(b.max.x-b.min.x)/2, hz:(b.max.z-b.min.z)/2,
+                   flat:(b.max.y-b.min.y) < 0.35};
   o.userData.markY = Math.min(b.max.y + 0.30, 2.6);
 });
 // مسافة من صندوق الحاجة مش من نقطة الأصل
-function boxDist(o){
-  const b = o.userData.box; if (!b) return 99;
-  const x = kid.position.x, z = kid.position.z;
-  const cx = Math.max(b.min.x, Math.min(x, b.max.x));
-  const cz = Math.max(b.min.z, Math.min(z, b.max.z));
-  return Math.hypot(x-cx, z-cz);
-}
-// نقطة وقوف برّه الأثاث، أقرب حاجة للطفل
-function approachPoint(o){
-  const b = o.userData.box; const c = new THREE.Vector3(); b.getCenter(c);
-  // حاجة مفروشة على الأرض (سجادة): نقف عليها مش جانبها
-  if (b.max.y - b.min.y < 0.35) return [c.x, c.z];
-  const rx = (b.max.x-b.min.x)/2, rz = (b.max.z-b.min.z)/2;
-  let best = null, bestD = 1e9;
-  for (let i = 0; i < 24; i++){
-    const a = i/24*Math.PI*2;
-    const px = c.x + Math.sin(a)*(rx+0.72), pz = c.z + Math.cos(a)*(rz+0.72);
-    if (blocked(px, pz)) continue;
-    const d = Math.hypot(px-kid.position.x, pz-kid.position.z);
-    if (d < bestD){ bestD = d; best = [px, pz]; }
-  }
-  return best || [c.x, c.z + rz + 0.9];
-}
 let nearObj = null;
 const actBtn = document.getElementById('actbtn');
-const REACH = 0.95;
+const REACH = 1.55;
 
 // ====== التحكم: كيبورد + أزرار ======
 const keys = {};
-const KEYMAP = {arrowup:'fwd', w:'fwd', '^':'fwd', arrowdown:'back', s:'back',
+const KEYMAP = {arrowup:'fwd', w:'fwd', arrowdown:'back', s:'back',
   arrowleft:'left', a:'left', arrowright:'right', d:'right'};
 addEventListener('keydown', e => {
   const k = KEYMAP[(e.key||'').toLowerCase()];
@@ -350,26 +336,47 @@ addEventListener('keyup', e => {
 }, {passive:false});
 const hold = {fwd:false, back:false, left:false, right:false};
 document.querySelectorAll('#pad button[data-dir]').forEach(b => {
-  const d = b.dataset.dir;
-  const on = e => { e.preventDefault(); hold[d] = true; try{b.setPointerCapture(e.pointerId);}catch(_){} };
-  const off = e => { hold[d] = false; };
+  const dir = b.dataset.dir;
+  const on = e => { e.preventDefault(); hold[dir] = true; try{ b.setPointerCapture(e.pointerId); }catch(_){} };
+  const off = () => { hold[dir] = false; };
   b.addEventListener('pointerdown', on);
   b.addEventListener('pointerup', off);
   b.addEventListener('pointercancel', off);
   b.addEventListener('pointerleave', off);
 });
-actBtn.addEventListener('pointerdown', e => {
-  e.preventDefault();
-  if (nearObj) startAct(nearObj);
-});
+actBtn.addEventListener('pointerdown', e => { e.preventDefault(); if (nearObj) startAct(nearObj); });
 
+function boxDist(o){
+  const d = o.userData.bd; if (!d) return 99;
+  const x = kid.position.x, z = kid.position.z;
+  if (!isFinite(x) || !isFinite(z)) return 99;
+  // السجادة كبيرة ومفرشة: نحسبها من نصّها، مش من حدودها
+  if (d.flat) return Math.hypot(x - d.cx, z - d.cz);
+  const cx = Math.max(d.cx-d.hx, Math.min(x, d.cx+d.hx));
+  const cz = Math.max(d.cz-d.hz, Math.min(z, d.cz+d.hz));
+  return Math.hypot(x-cx, z-cz);
+}
+// نقطة وقوف برّه الأثاث، أقرب حاجة للطفل
+function approachPoint(o){
+  const d = o.userData.bd; if (!d) return [0,0];
+  if (d.flat) return [d.cx, d.cz];
+  let best = null, bestD = 1e9;
+  for (let i = 0; i < 24; i++){
+    const a = i/24*Math.PI*2;
+    const px = d.cx + Math.sin(a)*(d.hx+0.72), pz = d.cz + Math.cos(a)*(d.hz+0.72);
+    if (blocked(px, pz)) continue;
+    const dd = Math.hypot(px-kid.position.x, pz-kid.position.z);
+    if (dd < bestD){ bestD = dd; best = [px, pz]; }
+  }
+  return best || [d.cx, d.cz + d.hz + 0.9];
+}
 function walkTo(x,z,cb){
   st.target.set(x,z); st.walking = true; st.afterWalk = cb || null;
   st.walkT = 0; st.lastX = kid.position.x; st.lastZ = kid.position.z;
   st.pendingAct = null;
 }
 function walkAndAct(o){
-  st.pendingAct = o;
+  st.pendingAct = o; st.focus = o;
   const [tx,tz] = approachPoint(o);
   walkTo(tx, tz, () => { st.pendingAct = null; startAct(o); });
 }
@@ -380,7 +387,7 @@ function nearestFree(x,z){
 
 function startAct(obj){
   const a = ACTS[obj.userData.act]; if (!a) return;
-  if (boxDist(obj) > 1.35){ toast('قرب من ' + obj.userData.label + ' الأول'); return; }
+  if (boxDist(obj) > 2.20){ toast('قرب من ' + obj.userData.label + ' الأول'); return; }
   st.act = obj.userData.act; st.actT = 0; st.actObj = obj;
   toast(obj.userData.label + ' ...');
 }
@@ -411,11 +418,11 @@ function setNight(v){
 }
 
 // ====== الكاميرا: دوران + متابعة ======
-const cam = {yaw:Math.PI*0.06, pitch:0.30, dist:6.6, tx:0, ty:1.0, tz:0};
+const cam = {yaw:Math.PI*0.06, pitch:0.34, dist:5.6, tx:0, ty:1.05, tz:0};
 function applyCam(dt){
   const portrait = innerHeight > innerWidth;
-  const base = portrait ? 7.2 : 6.2;
-  cam.dist += ((base + (portrait?1.2:0)) - cam.dist) * Math.min(1, dt*3);
+  const base = portrait ? 5.5 : 6.2;
+  cam.dist += (base - cam.dist) * Math.min(1, dt*3);
   cam.tx += (kid.position.x*.55 - cam.tx) * Math.min(1, dt*2.2);
   cam.tz += (kid.position.z*.55 - cam.tz) * Math.min(1, dt*2.2);
   const r = cam.dist, py = Math.sin(cam.pitch)*r;
@@ -476,8 +483,7 @@ function toast(msg){ toastEl.textContent = msg; toastEl.style.opacity = 1; toast
 // ====== الحلقة ======
 const clock = new THREE.Clock();
 let fpsAcc = 0, fpsN = 0, fpsShown = 0;
-const fpsEl = document.getElementById('fps');
-if (location.search.indexOf('fps') >= 0) fpsEl.style.display = 'block';
+
 function resize(){
   const w = innerWidth, h = innerHeight;
   renderer.setSize(w, h, false);
@@ -491,6 +497,7 @@ document.getElementById('load').style.display = 'none';
 function tick(){
   const dt = Math.min(clock.getDelta(), 0.12);
   st.t += dt;
+  if (!isFinite(kid.position.x) || !isFinite(kid.position.z)){ kid.position.set(0, 0, 1.2); st.walking = false; }
   // مشي
   let ix = 0, iz = 0;
   if (keys.fwd) iz += 1; if (keys.back) iz -= 1;
@@ -498,7 +505,7 @@ function tick(){
   if (hold.fwd) iz += 1; if (hold.back) iz -= 1;
   if (hold.left) ix -= 1; if (hold.right) ix += 1;
   if ((ix || iz) && !st.act){
-    st.walking = false; st.afterWalk = null;
+    st.walking = false; st.afterWalk = null; st.focus = null;
     const fx = -Math.sin(cam.yaw), fz = -Math.cos(cam.yaw);
     const rx = -fz, rz = fx;
     let mx = fx*iz + rx*ix, mz = fz*iz + rz*ix;
@@ -519,8 +526,9 @@ function tick(){
     const stuck = st.walkT > 1.0 && d > 0.10 &&
       Math.hypot(kid.position.x - (st.lastX||0), kid.position.z - (st.lastZ||0)) < 0.02;
     st.lastX = kid.position.x; st.lastZ = kid.position.z;
-    if (d < 0.06 || stuck || st.walkT > 6){
+    if (d < Math.max(0.09, SPEED*dt*1.6) || stuck || st.walkT > 6){
       st.walking = false; st.walkT = 0;
+      kid.position.x = st.target.x; kid.position.z = st.target.z;
       const cb = st.afterWalk; st.afterWalk = null;
       if (cb){
         const want = INTERACTIVE.find(x => x.userData.act);
@@ -562,7 +570,9 @@ function tick(){
   if (toastT > 0){ toastT -= dt; if (toastT <= 0) toastEl.style.opacity = 0; }
   // أقرب حاجة نقدر نعملها
   nearObj = null; let bestD = REACH;
-  for (const o of INTERACTIVE){
+  // لو اللاعب قرّب من حاجة معيّنة، هي الأولوية مش السجادة اللي تحت رجله
+  if (st.focus && boxDist(st.focus) <= 2.20) nearObj = st.focus;
+  if (!nearObj) for (const o of INTERACTIVE){
     const d = boxDist(o);
     if (d < bestD){ bestD = d; nearObj = o; }
   }
@@ -580,7 +590,6 @@ function tick(){
   fpsAcc += dt; fpsN++;
   if (fpsAcc >= 0.5){
     fpsShown = Math.round(fpsN/fpsAcc); fpsAcc = 0; fpsN = 0;
-    fpsEl.textContent = fpsShown + ' fps';
   }
   requestAnimationFrame(tick);
 }
@@ -595,7 +604,9 @@ window.__p3d = {
   fps: () => fpsShown,
   act: (name) => { const o = INTERACTIVE.find(x => x.userData.act === name); if (o) startAct(o); },
   walk: (x,z) => walkTo(x,z),
+  stand: (name) => { const o = INTERACTIVE.find(x => x.userData.act === name); if (o){ st.focus = o; const [tx,tz] = approachPoint(o); walkTo(tx,tz); } },
   go: (name) => { const o = INTERACTIVE.find(x => x.userData.act === name); if (o) walkAndAct(o); },
+  inv: () => INTERACTIVE.map(o => ({act:o.userData.act, label:o.userData.label, box:[o.userData.box.min.toArray().map(n=>+n.toFixed(2)), o.userData.box.max.toArray().map(n=>+n.toFixed(2))], flat:(o.userData.box.max.y-o.userData.box.min.y)<0.35})),
   dist: (name) => { const o = INTERACTIVE.find(x => x.userData.act === name); return o ? +boxDist(o).toFixed(2) : -1; },
   hold: (d,v) => { hold[d] = !!v; },
   pos: () => ({x:kid.position.x, z:kid.position.z}),
