@@ -307,7 +307,7 @@ box(0.55,1.60,0.90, 0xA9744B, -4.10,BY+0.80,1.35, scene);
 box(0.06,1.45,0.40, 0xBF8557, -3.81,BY+0.80,1.13, scene);
 box(0.06,1.45,0.40, 0xBF8557, -3.81,BY+0.80,1.57, scene);
 // مكتب + كرسي
-const desk2 = new THREE.Group(); desk2.position.set(-2.55,BY,1.55); scene.add(desk2);
+const desk2 = new THREE.Group(); desk2.position.set(-2.55,BY,1.30); scene.add(desk2);
 box(0.70,0.06,0.60, 0xC79A6B, 0,0.74,0, desk2);
 box(0.06,0.74,0.06, 0xA9744B, -0.28,0.37,-0.24, desk2);
 box(0.06,0.74,0.06, 0xA9744B, 0.28,0.37,-0.24, desk2);
@@ -316,7 +316,7 @@ box(0.06,0.74,0.06, 0xA9744B, 0.28,0.37,0.24, desk2);
 box(0.30,0.04,0.22, 0xffffff, 0,0.79,0.02, desk2);
 cyl(.05,.05,.10, 0x4DB6AC, 0.22,0.82,-0.12, desk2, 10);
 tag(desk2, 'read', 'اقرا', 'bedroom');
-box(0.42,0.42,0.42, 0xB98A5A, -2.55,BY+0.21,2.02, scene);
+box(0.42,0.42,0.42, 0xB98A5A, -2.55,BY+0.21,1.95, scene);
 // سجادة وألعاب
 const rugB = box(1.30,0.04,1.10, 0xE8B4C8, -3.40,BY+0.02,0.35, scene, .95);
 const toys = new THREE.Group(); toys.position.set(-3.40,BY+0.02,0.35); scene.add(toys);
@@ -403,7 +403,7 @@ const SPEED = 1.55;
 // وضعية كل فعل: مكانه واتجاهه بالظبط
 const POSES = {
   sleep: {p:[-3.55, 0.63, -1.00], rx:-Math.PI/2, ry:0, a:[-3.55, 0.35]},
-  read:  {p:[-2.55, 0, 2.02], rx:0, ry:Math.PI, a:[-2.55, 2.02]},
+  read:  {p:[-2.55, 0, 1.95], rx:0, ry:Math.PI, a:[-2.55, 1.95]},
   tidy:  {p:[-3.40, 0, 0.35], rx:0, ry:0, a:[-3.40, 0.35]},
   eat:   {p:[-2.60, 0, 0.30], rx:0, ry:-Math.PI/2, a:[-2.60, 0.30]},
   stairs:{p:[3.30, 0, 1.60], rx:0, ry:Math.PI, a:[3.30, 1.60]}
@@ -424,7 +424,7 @@ const SOLIDS = [
   ],
   [ // الدور الأول
     {x:-3.55,z:-1.00,hw:0.68,hd:0.98}, {x:-4.10,z:1.35,hw:0.30,hd:0.48},
-    {x:-2.55,z:1.55,hw:0.38,hd:0.32}, {x:-2.55,z:2.02,hw:0.24,hd:0.24},
+    {x:-2.55,z:1.30,hw:0.38,hd:0.30},
     {x:-1.60,z:1.55,hw:0.58,hd:0.40}, {x:-2.10,z:-1.60,hw:0.28,hd:0.30},
     {x:-0.45,z:-1.65,hw:0.20,hd:0.24},
     {x: 1.10,z:-1.85,hw:0.58,hd:0.22}, {x: 0.35,z:-0.20,hw:0.20,hd:0.20}
@@ -657,7 +657,7 @@ const cam = {yaw:Math.PI*0.10, pitch:0.36, dist:18, tx:0, ty:2.0, tz:0,
 function fitDist(r){
   const vf = camera.fov*Math.PI/180;
   const hf = 2*Math.atan(Math.tan(vf/2)*camera.aspect);
-  return r / Math.sin(Math.min(vf, hf)/2) * 1.06;
+  return r / Math.sin(Math.min(vf, hf)/2) * 1.02;
 }
 function applyCam(dt){
   const portrait = innerHeight > innerWidth;
@@ -665,7 +665,7 @@ function applyCam(dt){
   if (Math.abs(camera.fov - wantFov) > 0.01){ camera.fov = wantFov; camera.updateProjectionMatrix(); }
   if (cam.mode === 'house'){
     cam.wTx = 0; cam.wTy = 1.95; cam.wTz = 0.2;
-    cam.wDist = fitDist(5.4) * cam.zoom;
+    cam.wDist = fitDist(4.6) * cam.zoom;
   } else {
     const R = ROOMS[cam.focus];
     cam.wTx = R.cx; cam.wTy = R.level*H + 0.95; cam.wTz = 0.15;
