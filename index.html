@@ -2921,6 +2921,42 @@ var DIALOG = [
   cons:'cons_08'}
 ];
 
+
+// what the child sees at the consequence moment, drawn for each scene
+function drawConsArt(idx, px, fy, sc){
+  sc = sc || 0.84;
+  var headY = fy - 238*sc;
+  if (idx === 0){                     // mama and the heavy box
+    fillRR(px-74, fy-72, 62, 62, 8, '#C08B4E');
+    fillRR(px-74, fy-80, 62, 16, 6, '#A9743C');
+    fillRR(px-78, fy-46, 14, 22, 7, '#C08B4E');
+    circle(px-64, fy-44, 11, '#F7D9C4'); circle(px-44, fy-40, 11, '#F7D9C4');
+  } else if (idx === 1 || idx === 6){ // the toy left on the floor
+    fillRR(px+46, fy-40, 62, 26, 9, '#FF8A65');
+    fillRR(px+58, fy-58, 30, 20, 7, '#FFB74D');
+    circle(px+58, fy-14, 9, '#3B4A6B'); circle(px+96, fy-14, 9, '#3B4A6B');
+  } else if (idx === 2){              // the doll nobody played with
+    circle(px+62, fy-64, 17, '#E58BB0');
+    fillRR(px+50, fy-50, 24, 36, 9, '#C86A96');
+    circle(px+62, fy-70, 4, '#7A4A66');
+  } else if (idx === 3){              // baba's bag by the door
+    fillRR(px-78, fy-58, 50, 54, 9, '#3B4A6B');
+    ctx.save(); ctx.strokeStyle='#2E3A59'; ctx.lineWidth=4;
+    ctx.beginPath(); ctx.arc(px-53, fy-58, 13, Math.PI, 0); ctx.stroke(); ctx.restore();
+  } else if (idx === 4){              // the pot still on the stove
+    fillRR(px+34, fy-52, 56, 26, 10, '#8A99B5');
+    ell(px+62, fy-52, 30, 9, '#6B7A99');
+    ell(px+62, fy-26, 34, 8, '#B9C6D8');
+  } else if (idx === 5){              // the prayer mat, alone
+    ell(px+58, fy-12, 66, 15, '#7E9CFF');
+    fillRR(px+30, fy-22, 56, 10, 5, '#5F7FE0');
+  } else if (idx === 7){              // the phone at her ear
+    fillRR(px+30, headY-6, 20, 36, 6, '#2E3A59');
+    fillRR(px+33, headY-2, 14, 22, 3, '#8FD3F4');
+    circle(px+30, headY+18, 10, '#F7D9C4');
+  }
+}
+
 var CONS_TEXT = {
  cons_01:'ماما شالت الحاجة لوحدها. إيديها وجعتها، وهي زعلانة.',
  cons_02:'أنس قعد لوحده في الأوضة، ومفيش حد لعب معاه.',
@@ -3121,7 +3157,10 @@ function drawFamily(){
   for (var q in scn.look) look[q] = scn.look[q];
   look.scale = (scn.look.scale || 0.6) * 1.36;
   look.sad = sad; look.tired = sad;
-  var feet = 760;
+  var noButtons = (f.phase === 'hurt' || f.phase === 'cons' || f.phase === 'hurt2' || f.phase === 'beat');
+  var feetY = noButtons ? 880 : 760;
+  if (sad) drawConsArt(f.idx, W/2 - 104, feetY, look.scale);
+  var feet = feetY;
   drawPerson(W/2 - 104, feet, look);
   drawPerson(W/2 + 104, feet, {shirt:'#FF8A65', pants:'#3B4A6B', scale:0.74});
 
