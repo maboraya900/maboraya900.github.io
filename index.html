@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- build 1217-0728 -->
+<!-- build 1217-0737 -->
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
@@ -1397,6 +1397,8 @@ function update(dt){
   if (S.pillar){ if (typeof updatePillar === 'function') updatePillar(dt); updateParts(dt); return; }
   if (S.screen === 'play'){
     updateKid(dt); updateMeters(dt); updateFx(dt); updateBuddy(dt);
+    if (typeof growthCheck === 'function') growthCheck();
+    if (S.grow && S.grow.t > 0) S.grow.t -= dt;
     if (typeof buddyTick === 'function') buddyTick(dt);
     if (typeof npcUpdate === 'function') npcUpdate(dt);
     S.saveT += dt;
@@ -2354,6 +2356,20 @@ function drawQuran(){
 // ============================================================
 function totalXP(){ var t=0; for (var k in L.xp) t += L.xp[k]; return t; }
 function growthStage(){ var t = totalXP(); return t>=180?4 : t>=90?3 : t>=30?2 : 1; }
+
+// ---------- the house grows: announce it when a new stage opens ----------
+var STAGE_NEW = {2:'نور جديدة في أوضتك', 3:'الجنينة كبرت والقطة جت', 4:'حاجات جديدة في البيت'};
+function growthCheck(){
+  var st = growthStage();
+  if (S.lastStage == null){ S.lastStage = st; return; }
+  if (st > S.lastStage){
+    S.lastStage = st;
+    S.grow = {st:st, t:5.5};
+    if (typeof sfx === 'function') sfx('win');
+    if (typeof burst === 'function') burst(S.kid.x, S.kid.y-200, 26, ['#FFC23C','#FFFFFF','#7ED47C','#FF9EC4'], {max:340, up:180});
+    if (typeof say === 'function') say('prog_grew');
+  }
+}
 
 // ---------- things that appear as he grows ----------
 function drawGrowth(r, hour){
@@ -4044,6 +4060,16 @@ function drawHUD(){
     }
   }
   if (typeof drawMissionChip === 'function') drawMissionChip();
+  if (S.grow && S.grow.t > 0){
+    var ga = clamp(S.grow.t, 0, 1);
+    ctx.save(); ctx.globalAlpha = ga;
+    var gw = 320, gx = W/2-gw/2, gy = 306;
+    shadowOn(16,'rgba(46,58,89,.25)',6);
+    fillRR(gx, gy, gw, 66, 33, '#FFC23C'); shadowOff();
+    txt('البيت كبر!', W/2, gy+24, 24, 700, '#3A2A00');
+    txt(STAGE_NEW[S.grow.st] || '', W/2, gy+48, 16, 700, '#6B4E00');
+    ctx.restore();
+  }
   if (S.hintT>0){
     var hw=measure(S.hint,22,700)+40;
     ctx.save(); ctx.globalAlpha=clamp(S.hintT,0,1);
