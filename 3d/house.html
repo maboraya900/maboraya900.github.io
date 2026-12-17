@@ -230,8 +230,8 @@ for (let i = 0; i < 2; i++){
   }
   // حيطة بين ركن الصلاة والسطح الصغير (الدور الأول)
   if (i === 1){
-    box(0.14, H, 2.35, 0xF2ECE2, 2.2, y0+H/2, -0.95, scene);
-    box(0.14, H, 0.65, 0xF2ECE2, 2.2, y0+H/2, 1.85, scene);
+    box(0.14, H, 1.45, 0xF2ECE2, 2.2, y0+H/2, -0.38, scene);
+    box(0.14, H, 0.72, 0xF2ECE2, 2.2, y0+H/2, 1.81, scene);
     const landing = box(2.2, 0.05, ROOM.d-0.05, 0xCFC7B8, 3.3, y0+0.025, 0, scene, .9);
     landing.userData.room = 'landing';
   }
@@ -441,12 +441,12 @@ function blocked(x,z){
   // القواطيع: ممنوع تعدّيها إلا من باب
   const parts = lvl === 0 ? PARTS : [-2.2, 0.0, 2.2];
   for (const px of parts){
-    if (Math.abs(x - px) < 0.20 && !(z > DOOR_Z0 && z < DOOR_Z1)) return true;
+    if (Math.abs(x - px) < 0.20 && !(z > DOOR_Z0 && z < DOOR_Z1) && !(lvl === 1 && px > 2.0 && z < -1.10)) return true;
   }
   // جسم السلم في الدور الأرضي، وفتحة السلم في الدور الأول
   if (x > 2.62 && x < 3.98){
-    if (lvl === 0 && z < 1.52) return true;
-    if (lvl === 1 && z > -1.45) return true;
+    if (lvl === 0 && z < 1.40) return true;
+    if (lvl === 1 && z > -1.15) return true;
   }
   const list = SOLIDS[lvl] || [];
   for (const s of list){
@@ -597,7 +597,7 @@ function finishAct(){
     LIFT.level = clamp(LIFT.level + st.stairDir, 0, 1);
     LIFT.y = LIFT.level*H;
     kidLift.position.y = LIFT.y;
-    kid.position.set(3.30, 0, st.stairDir > 0 ? -1.78 : 1.55);
+    kid.position.set(3.30, 0, st.stairDir > 0 ? -1.40 : 1.48);
     kid.rotation.y = st.stairDir > 0 ? Math.PI : 0;
     legL.rotation.x = legR.rotation.x = 0;
     armL.rotation.x = armR.rotation.x = 0;
@@ -645,8 +645,8 @@ function checkStairs(dt){
   if (st.act) return;
   const inStair = kid.position.x > 2.45 && kid.position.x < 4.15;
   if (!inStair) return;
-  if (LIFT.level === 0 && kid.position.z > 1.50) startStairs(1);
-  else if (LIFT.level === 1 && kid.position.z < -1.42) startStairs(-1);
+  if (LIFT.level === 0 && kid.position.z > 1.55) startStairs(1);
+  else if (LIFT.level === 1 && kid.position.z < -1.68) startStairs(-1);
 }
 
 function setNight(v){
