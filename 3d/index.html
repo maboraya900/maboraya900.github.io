@@ -19,7 +19,7 @@
     overflow:hidden;text-overflow:clip;letter-spacing:-.2px}
   .meter i{display:block;height:6px;border-radius:4px;background:rgba(46,58,89,.14);overflow:hidden}
   .meter i u{display:block;height:100%;width:50%;border-radius:4px;background:#4DB6AC;transition:width .35s}
-  #hint{position:fixed;left:50%;bottom:272px;transform:translateX(-50%);z-index:5;
+  #hint{position:fixed;left:50%;bottom:300px;transform:translateX(-50%);z-index:5;
     background:rgba(20,32,54,.82);color:#fff;font-size:12px;padding:7px 12px;border-radius:16px;
     pointer-events:none;white-space:nowrap;max-width:calc(100vw - 24px);overflow:hidden;text-overflow:ellipsis}
   @media (orientation:landscape){ #hint{bottom:12px;font-size:12px;max-width:calc(100vw - 220px)} #pad{bottom:12px} }
@@ -67,7 +67,7 @@ import * as THREE from 'three';
 const ACTS = {
   sleep: {dur:3.0, meter:{energy:70, mood:10}, txt:'نمت كويس!'},
   read:  {dur:2.4, meter:{mood:18, energy:-4}, txt:'قرأت حكاية'},
-  tidy:  {dur:2.0, meter:{mood:22, clean:12}, txt:'أوضتك حلوة'}
+  tidy:  {dur:2.8, meter:{mood:22, clean:12}, txt:'أوضتك حلوة'}
 };
 const METERS = [
   ['food','أكل','#FF8A65'], ['mood','مزاج','#F06292'],
@@ -258,6 +258,19 @@ for (let i=0;i<4;i++) for (let b=0;b<6;b++){
 }
 tag(shelf, 'read', 'اقرا');
 
+// ====== ألعاب على السجادة + سلة ======
+const TOY_HOME = new THREE.Vector3(0.20, 0.02, 1.78);
+const TOY_BOX  = new THREE.Vector3(2.05, 0.30, 0.55);
+const toys = new THREE.Group(); toys.position.copy(TOY_HOME); toys.scale.setScalar(1.35); scene.add(toys);
+box(.17,.17,.17, 0xff8a65, 0,.09,0, toys);
+box(.15,.15,.15, 0x4db6ac, .24,.08,.12, toys);
+box(.13,.13,.21, 0xffc23c, -.18,.07,.18, toys);
+sph(.10, 0xf06292, .06,.10,-.18, toys);
+// سلة الألعاب
+const basket = new THREE.Group(); basket.position.set(2.05,0,0.55); scene.add(basket);
+cyl(.30,.24,.40, 0xc79a6b, 0,.20,0, basket, 14);
+box(.02,.06,.60, 0xa9744b, 0,.42,0, basket);
+
 // باب على الحيطة اليمين
 const doorG = new THREE.Group(); doorG.position.set(ROOM.w/2 - .12, 0, 1.2); scene.add(doorG);
 box(1.1, 2.1, .1, 0x8a5a3a, 0, 1.05, 0, doorG);
@@ -300,11 +313,22 @@ function limb(len, r, color, x, y, isLeg){
   kid.add(g); return g;
 }
 const legL = limb(.42,.075,PANTS,-.1,.62,true), legR = limb(.42,.075,PANTS,.1,.62,true);
+// كتاب في إيده وقت القراية
+const bookHand = new THREE.Group();
+const bk = new THREE.Mesh(new THREE.BoxGeometry(.26,.02,.34), mat(0xffffff,.85)); bk.castShadow = true; bookHand.add(bk);
+const bk2 = new THREE.Mesh(new THREE.BoxGeometry(.26,.02,.34), mat(0x4db6ac,.85)); bk2.position.y = -.025; bookHand.add(bk2);
+bookHand.position.set(0,1.06,.36); bookHand.rotation.x = -.75; bookHand.scale.setScalar(1.35); bookHand.visible = false; kid.add(bookHand);
 const armL = limb(.34,.06,SHIRT,-.26,1.06,false), armR = limb(.34,.06,SHIRT,.26,1.06,false);
 
 // ====== الحركة والتفاعل ======
 const st = {target:new THREE.Vector2(0,1.2), walking:false, act:null, actT:0, actObj:null, t:0, phase:0};
 const SPEED = 1.55;
+// وضعية كل فعل: مكانه واتجاهه بالظبط
+const POSES = {
+  sleep: {p:[-2.05, 0.86, -1.32], rx:-Math.PI/2, ry:0},
+  read:  {p:[-1.55, -0.13, 2.25], rx:0, ry:Math.PI - 0.45},
+  tidy:  {p:[0.20, 0, 1.02], rx:0, ry:0}
+};
 function placeKid(x,z){ kid.position.set(x,0,z); }
 
 // ====== عوائق الأوضة (تقريبية) ======
@@ -408,7 +432,13 @@ function startAct(obj){
   const a = ACTS[obj.userData.act]; if (!a) return;
   if (boxDist(obj) > 2.20){ toast('قرب من ' + obj.userData.label + ' الأول'); return; }
   st.act = obj.userData.act; st.actT = 0; st.actObj = obj;
+  st.home = {x:kid.position.x, y:kid.position.y, z:kid.position.z, ry:kid.rotation.y};
+  st.walking = false;
+  const pose = POSES[st.act];
+  if (pose){ kid.position.set(pose.p[0], pose.p[1], pose.p[2]); kid.rotation.x = pose.rx; kid.rotation.y = pose.ry; }
+  if (st.act === 'read') bookHand.visible = true;
   setFace(st.act === 'sleep' ? 'sleep' : st.act === 'read' ? 'read' : 'idle');
+  const hintEl = document.getElementById('hint'); if (hintEl) hintEl.style.display = 'none';
   toast(obj.userData.label + ' ...');
 }
 function finishAct(){
@@ -425,6 +455,11 @@ function finishAct(){
     setNight(false);
   }
   setFace('idle');
+  bookHand.visible = false;
+  kid.rotation.x = 0; kid.position.y = 0;
+  legL.rotation.x = legR.rotation.x = 0; armL.rotation.x = armR.rotation.x = 0;
+  if (st.act === 'tidy'){ toys.visible = false; }
+  if (st.home){ kid.position.x = st.home.x; kid.position.z = st.home.z; kid.rotation.y = st.home.ry; st.home = null; }
   toast(a.txt + '  ⭐');
   updateHUD(); saveAll();
   st.act = null; st.actT = 0; st.actObj = null;
@@ -579,16 +614,22 @@ function tick(){
   if (st.act){
     st.actT += dt;
     const a = ACTS[st.act];
+    const pose = POSES[st.act];
+    if (pose){ kid.position.set(pose.p[0], pose.p[1], pose.p[2]); kid.rotation.x = pose.rx; kid.rotation.y = pose.ry; }
     if (st.act === 'sleep'){
-      kid.rotation.x = Math.min(1.35, st.actT*1.6);
-      kid.position.y = Math.min(0.42, st.actT*0.5);
+      kid.position.y = pose.p[1] + Math.sin(st.t*2.2)*0.012;   // نفسه في النوم
     } else if (st.act === 'read'){
-      armR.rotation.x = -1.0 + Math.sin(st.t*6)*0.12;
+      armR.rotation.x = -1.15; armL.rotation.x = -1.05;
+      legL.rotation.x = legR.rotation.x = -1.30;               // قاعد على الكرسي
+      kid.rotation.y = pose.ry + Math.sin(st.t*1.4)*0.05;
     } else if (st.act === 'tidy'){
-      kid.rotation.y += dt*2.4;
+      const k = Math.min(1, st.actT/a.dur);
+      toys.position.lerp(TOY_BOX, Math.min(1, dt*1.1));
+      toys.scale.setScalar(Math.max(0.05, 1 - k));
+      armR.rotation.x = -1.4 + Math.sin(st.t*8)*0.25;
+      armL.rotation.x = -1.4 + Math.cos(st.t*8)*0.25;
     }
     if (st.actT >= a.dur){
-      kid.rotation.x = 0; kid.position.y = 0;
       finishAct();
     }
   }
@@ -620,6 +661,7 @@ function tick(){
 }
 placeKid(0, 1.2);
 kid.rotation.y = 0;   // يبدأ ووشّه للكاميرا
+if (S.done && S.done.tidy){ toys.visible = false; }
 updateHUD();
 requestAnimationFrame(tick);
 
