@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- build 1217-1452 -->
+<!-- build 1217-1711 -->
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
@@ -2143,6 +2143,13 @@ function voiceThen(key, cb){
   if (VOICE[key]) play(VOICE[key]);
   else ensureKey(key, function(){ play(VOICE[key]); });
 }
+// ينطق اسم الاختيار اللي الطفل داس عليه (بصوت مسجّل)
+function sayName(key){
+  if (!key || muted) return;
+  if (VOICE[key]){ playVoice(key); return; }
+  ensureKey(key, function(){ if (VOICE[key]) playVoice(key); });
+}
+
 function speakSeq(keys, done){
   var gen = ++SPEAK_GEN;
   var i = 0;
@@ -3898,45 +3905,119 @@ var READING = {
  sentences: [{k:'snt_01', t:'بَابَا فِي البَيْت'},{k:'snt_02', t:'مَامَا فِي المَطْبَخ'},{k:'snt_03', t:'بُودِي قِطَّة صَغِيرَة'},{k:'snt_04', t:'أَنَا أُحِبُّ مَامَا'},{k:'snt_05', t:'الشَّمْس طَالِعَة'},{k:'snt_06', t:'أَنَس يَلْعَب'},{k:'snt_07', t:'لَيَان تَقْرَأ'},{k:'snt_08', t:'أَنَا يُوسُف'}]
 };
 
+// القصص الموسّعة — كل سطر وجنبه الآية اللي هو منها (معتمدة من صاحب اللعبة 17/12)
+var STORIES = [
+ {id:"adam", title:"آدم عليه السلام", pages:[
+   {t:"ربنا قال للملايكة: أنا هخلّي في الأرض خليفة.", ref:"البقرة: 30"},
+   {t:"وربنا علّم آدم أسماء كل الحاجات اللي حواليه.", ref:"البقرة: 31"},
+   {t:"فلما آدم قال للملايكة الأسماء، ربنا قال: ما قلتلكم إني أعلم غيب السماوات والأرض؟", ref:"البقرة: 33"},
+   {t:"وربنا قال للملايكة: اسجدوا لآدم، فسجدوا كلهم.", ref:"البقرة: 34"},
+   {t:"إلا إبليس، رفض واستكبر وما سجدش.", ref:"طه: 116"},
+   {t:"وربنا قال لآدم وزوجته: اسكنوا الجنة وكلوا منها براحتكم.", ref:"البقرة: 35"},
+   {t:"وقال لهم: ما تقربوش من الشجرة دي.", ref:"الأعراف: 19"},
+   {t:"الشيطان وسوس لآدم وقاله: أوريك شجرة الخلد ومُلك ما يخلصش؟", ref:"طه: 120"},
+   {t:"فآدم وزوجته أكلوا من الشجرة، وآدم عصى ربه.", ref:"طه: 121"},
+   {t:"وربنا ناداهم وقال: ما نهيتكما عن الشجرة دي؟", ref:"الأعراف: 22"},
+   {t:"قالوا: يا ربنا، ظلمنا نفسنا، ولو ما غفرتلناش وارحمتناش هنبقى من الخاسرين.", ref:"الأعراف: 23"},
+   {t:"وآدم أخد من ربه كلمات، فربنا تاب عليه وقبل توبته.", ref:"البقرة: 37"},
+   {t:"وقال لهم: في الأرض هتعيشوا، وفيها هتموتوا، ومنها هتطلعوا.", ref:"الأعراف: 25"},
+   {t:"ووعدهم: اللي يمشي على هداي ما عليهوش خوف ولا هو هيزعل.", ref:"البقرة: 38"},
+ ]},
+ {id:"nuh", title:"نوح عليه السلام", pages:[
+   {t:"ربنا بعت نوح لقومه عشان ينذرهم قبل ما يجيهم عذاب أليم.", ref:"نوح: 1"},
+   {t:"نوح قال لهم: يا قوم، أنا ليكم نذير واضح.", ref:"نوح: 2"},
+   {t:"وقال لهم: اعبدوا ربنا واتقوه وأطيعوني.", ref:"نوح: 3"},
+   {t:"وفضل يدعوهم ليل ونهار.", ref:"نوح: 5"},
+   {t:"وكل ما دعاهم، حطوا صوابعهم في ودانيهم، وغطوا نفسهم هدومهم، ورفضوا واستكبروا.", ref:"نوح: 7"},
+   {t:"ربنا أوحى لنوح: ما فيش حد تاني من قومك هيؤمن غير اللي آمن خلاص، فما تحزنش على اللي بيعملوه.", ref:"هود: 36"},
+   {t:"ونوح قعد يصنع السفينة.", ref:"هود: 38"},
+   {t:"وكل ما عدّي عليه ناس من قومه كانوا يتريقوا عليه ويضحكوا.", ref:"هود: 38"},
+   {t:"ولما جاء أمر ربنا، قال لنوح: احمل في السفينة من كل نوع اتنين، وأهلك، واللي آمن معاك.", ref:"هود: 40"},
+   {t:"ونوح قال: اركبوا فيها باسم الله.", ref:"هود: 41"},
+   {t:"والسفينة مشيت بيهم في موج زي الجبال.", ref:"هود: 42"},
+   {t:"ونوح نادى ابنه: يا بني اركب معانا، وما تكنش مع الكافرين.", ref:"هود: 42"},
+   {t:"ابنه قاله: أنا هطلع على جبل يحميني من الماية.", ref:"هود: 43"},
+   {t:"نوح قاله: ما فيش حاجة تحمي النهاردة من أمر الله.", ref:"هود: 43"},
+   {t:"وربنا قال للأرض: ابلعي مايتك، وقال للسما: امتنعي، وغاض الماية، واستوت السفينة على الجودي.", ref:"هود: 44"},
+   {t:"وربنا نجّى نوح واللي معاه، وخلّى السفينة آية للعالمين.", ref:"العنكبوت: 15"},
+ ]},
+ {id:"ibrahim", title:"إبراهيم عليه السلام", pages:[
+   {t:"إبراهيم قال لأبوه وقومه: إيه دي التماثيل اللي أنتم قاعدين تعبدوها؟", ref:"الأنبياء: 52"},
+   {t:"قالوا: لقينا آباءنا بيعبدوها.", ref:"الأنبياء: 53"},
+   {t:"إبراهيم قال: أنتم وآباؤكم في ضلال واضح.", ref:"الأنبياء: 54"},
+   {t:"وقال: ربكم هو رب السماوات والأرض اللي خلقهم.", ref:"الأنبياء: 56"},
+   {t:"وبعدين إبراهيم كسّر الأصنام كلها، وساب الكبير بتاعهم بس.", ref:"الأنبياء: 58"},
+   {t:"الناس قالوا: مين عمل كده في آلهتنا؟", ref:"الأنبياء: 59"},
+   {t:"لاقوا واحد قال: سمعنا شاب اسمه إبراهيم بيتكلم عنهم.", ref:"الأنبياء: 60"},
+   {t:"جابوه وسألوه: إنت اللي عملت كده في آلهتنا يا إبراهيم؟", ref:"الأنبياء: 62"},
+   {t:"إبراهيم قال: لأ، كبيرهم هو اللي عمله، اسألوهم لو بينطقوا.", ref:"الأنبياء: 63"},
+   {t:"فرجعوا لبعضهم وقالوا: أنتم اللي ظالمين.", ref:"الأنبياء: 64"},
+   {t:"وبعدين قالوا: إنت عارف إن دول ما بينطقوش.", ref:"الأنبياء: 65"},
+   {t:"إبراهيم قال: فإزاي تعبدوا حاجة ما تنفعكمش ولا تضركم؟", ref:"الأنبياء: 66"},
+   {t:"قالوا: حرّقوه وانصروا آلهتكم.", ref:"الأنبياء: 68"},
+   {t:"فربنا قال: يا نار، كوني برد وسلام على إبراهيم.", ref:"الأنبياء: 69"},
+   {t:"أرادوا يعملوا له حاجة وحشة، فربنا خلّاهم هم الخاسرين.", ref:"الأنبياء: 70"},
+   {t:"وبعد كده إبراهيم وإسماعيل رفعوا قواعد البيت، ودعوا ربنا يتقبل منهم.", ref:"البقرة: 127"},
+ ]},
+ {id:"yusuf", title:"يوسف عليه السلام", pages:[
+   {t:"يوسف قال لأبوه: يا أبتِ، أنا شفت في المنام حداشر كوكب، والشمس والقمر ساجدين ليا.", ref:"يوسف: 4"},
+   {t:"أبوه قاله: يا بني، ما تحكيش حلمك لإخوتك عشان ما يعملوش فيك حاجة وحشة.", ref:"يوسف: 5"},
+   {t:"إخوته قالوا: يوسف وأخوه أحب لبابانا مننا.", ref:"يوسف: 8"},
+   {t:"واحد منهم قال: ما تقتلوش يوسف، رمّوه في البير.", ref:"يوسف: 10"},
+   {t:"ورموه في البير.", ref:"يوسف: 15"},
+   {t:"قالوا لأبيهم: إحنا كنا بنسابق، وسيبنا يوسف عند حاجتنا، فأكله الذئب.", ref:"يوسف: 17"},
+   {t:"وجابوا قميصه وعليه دم كدب.", ref:"يوسف: 18"},
+   {t:"وجاءت قافلة، وواحد منهم رمى دلوه في البير فلقى يوسف.", ref:"يوسف: 19"},
+   {t:"وملك مصر قال: أنا شايف في المنام سبع بقرات سمان بياكلهم سبع بقرات ضعاف.", ref:"يوسف: 43"},
+   {t:"يوسف فسّر الحلم: هتزرعوا سبع سنين، واللي تحصدوه سيبوه في سنبله.", ref:"يوسف: 47"},
+   {t:"والملك قال: جيبوه ليا، وقاله: إنت النهاردة عندنا مكانك أمين.", ref:"يوسف: 54"},
+   {t:"وبعد سنين، إخوته دخلوا عليه، فعرفهم وهما ما عرفوهوش.", ref:"يوسف: 58"},
+   {t:"وبعدين قالهم: أنا يوسف، وهذا أخويا.", ref:"يوسف: 90"},
+   {t:"وقال: ما فيش عتاب عليكم النهاردة.", ref:"يوسف: 92"},
+   {t:"ولما جاء البشير وحط القميص على وش أبوه، رجع بصير.", ref:"يوسف: 96"},
+   {t:"وجاء إخوته وأبوه، ودخلوا على يوسف مصر آمنين.", ref:"يوسف: 99"},
+ ]},
+ {id:"mousa", title:"موسى عليه السلام", pages:[
+   {t:"ربنا قال لموسى: روح لفرعون، لأنه تعدّى الحد.", ref:"طه: 24"},
+   {t:"وموسى كان ماشي هو وأهله، فشاف نار، فقال لهم: استنوا، أنا شايف نار.", ref:"طه: 10"},
+   {t:"فلما جه النار، ربنا ناداه: يا موسى.", ref:"طه: 11"},
+   {t:"ربنا سأله: إيه اللي في إيدك اليمين يا موسى؟", ref:"طه: 17"},
+   {t:"موسى قال: دي عصايا، بتتكي عليها، وبضرب بيها ورق الشجر لغنمي.", ref:"طه: 18"},
+   {t:"فرمى العصا، فبقت حية بتمشي.", ref:"طه: 20"},
+   {t:"ربنا قاله: خدها وما تخافش، هنرجعها زي ما كانت.", ref:"طه: 21"},
+   {t:"وموسى دعا: يا رب، اشرح لي صدري ويسّر لي أمري.", ref:"طه: 25"},
+   {t:"وربنا قال لموسى وهارون: روحوا لفرعون وقولوا له قول لين.", ref:"طه: 44"},
+   {t:"وربنا قال: ما تخافوش، أنا معاكم.", ref:"طه: 46"},
+   {t:"فرعون جمع السحرة في يوم معيّن.", ref:"الشعراء: 38"},
+   {t:"والسحرة رموا حبالهم وعصيهم، فخيّل لموسى من سحرهم إنها بتتحرك.", ref:"طه: 66"},
+   {t:"فموسى رمى عصاه، فبلعت كل اللي عملوه.", ref:"الشعراء: 45"},
+   {t:"والسحرة وقعوا ساجدين وقالوا: آمنا برب العالمين، رب موسى وهارون.", ref:"الشعراء: 47-48"},
+   {t:"وربنا أوحى لموسى: اضرب بعصاك البحر، فانفلق، وكل فرق بقى زي الجبل العظيم.", ref:"الشعراء: 63"},
+   {t:"وربنا نجّى موسى واللي معاه، وأغرق الآخرين.", ref:"الشعراء: 65-66"},
+ ]},
+ {id:"muhammad", title:"محمد ﷺ", pages:[
+   {t:"ربنا قال لنبينا محمد: اقرأ باسم ربك اللي خلق.", ref:"العلق: 1"},
+   {t:"وربنا علّم الإنسان بالقلم، وعلّمه حاجات ما كانش يعرفها.", ref:"العلق: 4-5"},
+   {t:"وربنا قاله: يا أيها المدثر، قم فأنذر.", ref:"المدثر: 1-2"},
+   {t:"وقاله: نظّف هدومك.", ref:"المدثر: 4"},
+   {t:"وربنا لقى النبي يتيم فآواه.", ref:"الضحى: 6"},
+   {t:"ولقاه تايه فهداه.", ref:"الضحى: 7"},
+   {t:"ولقاه فقير فأغناه.", ref:"الضحى: 8"},
+   {t:"وعشان كده قاله: اليتيم ما تقهرهوش.", ref:"الضحى: 9"},
+   {t:"والسايل ما تنهرهوش.", ref:"الضحى: 10"},
+   {t:"وربنا قال عنه: وإنك لعلى خلق عظيم.", ref:"القلم: 4"},
+   {t:"وربنا قال: وما أرسلناك إلا رحمة للعالمين.", ref:"الأنبياء: 107"},
+   {t:"وقاله: إنا أرسلناك شاهدا ومبشرا ونذيرا، وداعيا إلى الله بإذنه، وسراجا منيرا.", ref:"الأحزاب: 45-46"},
+   {t:"وقاله: اعلن اللي اتؤمر بيه.", ref:"الحجر: 94"},
+   {t:"وقال: ما كان محمد أبا أحد من رجالكم، ولكن رسول الله وخاتم النبيين.", ref:"الأحزاب: 40"},
+   {t:"ولما كان في الغار مع صاحبه قاله: لا تحزن، إن الله معنا.", ref:"التوبة: 40"},
+   {t:"ولما جاء نصر الله والفتح، والناس دخلوا في دين الله أفواج، قاله: سبّح بحمد ربك واستغفره.", ref:"النصر: 1-3"},
+ ]},
+];
+
 // ============================================================
 //  the bookshelf: prophet stories, page by page, read aloud
 // ============================================================
-var STORIES = [
- {id:'adam', title:'آدم عليه السلام', pages:[
-  {k:'adam_1', t:'كان في الأول مفيش حد على الأرض. ربنا خلق آدم، ونفخ فيه الروح، وبقى أول إنسان.'},
-  {k:'adam_2', t:'وعلّم آدم أسماء كل حاجة: الطير، والحيوانات، والشجر.'},
-  {k:'adam_3', t:'وقال للملايكة: اسجدوا لآدم، فسجدوا كلهم إلا إبليس، أبى واستكبر.'},
-  {k:'adam_4', t:'وسكن آدم وحواء الجنة، وقال لهم ربنا: كُلوا من كل حاجة، وما تقربوش الشجرة دي.'},
-  {k:'adam_5', t:'لكن الشيطان وسوس لهم، وأكلوا منها، فزعلوا جداً وقالوا: ربنا ظلمنا نفسنا، اغفر لنا وارحمنا.'},
-  {k:'adam_6', t:'فربنا غفر لهم، ونزلوا الأرض، وعاشوا فيها، وبقى عندهم ولاد.'},
- ]},
- {id:'nuh', title:'نوح عليه السلام', pages:[
-  {k:'nuh_1', t:'نوح فضل ينادي قومه سنين طويلة: يا قوم، اعبدوا ربنا، مفيش إله غيره.'},
-  {k:'nuh_2', t:'وكانوا يسخروا منه، ويحطوا إيديهم على ودانهم عشان ما يسمعوش.'},
-  {k:'nuh_3', t:'وما آمن معاه إلا قليل.'},
-  {k:'nuh_4', t:'فقال له ربنا: اصنع السفينة، واحمل فيها من كل زوجين اتنين، وأهلك اللي آمنوا معاك.'},
-  {k:'nuh_5', t:'والسفينة عدّت على الموج، والمطر نزل، واللي كفر غرق.'},
-  {k:'nuh_6', t:'ولما وقف المطر، السفينة رست على الجودي، ونزل نوح وأهله، وربنا بارك فيهم.'},
- ]},
- {id:'ibrahim', title:'إبراهيم عليه السلام', pages:[
-  {k:'ibrahim_1', t:'إبراهيم كان بيدوّر على رب حقيقي.'},
-  {k:'ibrahim_2', t:'بص للنجمة وقال: ده ربي؟ فلما غابت قال: لأ.'},
-  {k:'ibrahim_3', t:'وبص للقمر والشمس، وكلهم بيغيبوا، فقال: أنا مش هعبد حاجة بتغيب.'},
-  {k:'ibrahim_4', t:'وقال لقومه: إزاي تعبدوا حجر ما ينفعش ولا يضر؟ أنا بريء من اللي بتعبدوه.'},
-  {k:'ibrahim_5', t:'وكسر الأصنام كلها إلا الكبير، عشان يوريهم إنها ما تقدرش تدافع عن نفسها.'},
-  {k:'ibrahim_6', t:'وقالوا: حرّقوه! فربنا قال: يا نار، كوني برداً وسلاماً على إبراهيم.'},
-  {k:'ibrahim_7', t:'وطلع منها سالم، وسافر، وربنا بارك فيه وبارك في ولاده.'},
- ]},
- {id:'yusuf', title:'يوسف عليه السلام', pages:[
-  {k:'yusuf_1', t:'يوسف كان عنده إحدى عشر أخ، وأبوه يعقوب كان بيحبه.'},
-  {k:'yusuf_2', t:'حسده إخوته، ورموه في البير، وجه ناس طلّعوه وبيعوه في مصر.'},
-  {k:'yusuf_3', t:'كبر يوسف في بيت عزيز مصر، وبقى أمين وشديد.'},
-  {k:'yusuf_4', t:'واتهموه وهو بريء، ودخل السجن سنين، وهو صابر.'},
-  {k:'yusuf_5', t:'وفي السجن فسّر أحلام، ولما الملك حلم، فسّر له الحلم، فبقى مسؤول على خزاين مصر.'},
-  {k:'yusuf_6', t:'وجاء إخوته يطلبوا أكل، فعرفهم وسامحهم، وقال: ما تثريب عليكم، ربنا غفر لكم.'},
-  {k:'yusuf_7', t:'وجمع ربنا شمله بأبوه وأهله، وسجدوا شكراً لربنا.'},
- ]},
-];
 function bookState(){
   if (!L.books) L.books = {done:0, page:{}};
   return L.books;
@@ -3976,6 +4057,24 @@ var STORY_PIC = {
     ctx.fillStyle='#FFCC80'; ctx.fill();
     ctx.beginPath(); ctx.ellipse(x, y+6*s, 16*s, 7*s, 0, 0, Math.PI*2);
     ctx.fillStyle='#FFE0B2'; ctx.fill();
+  },
+  mousa: function(x,y,s){        // a staff and the sea opening
+    ctx.strokeStyle='#8D6E63'; ctx.lineWidth=8*s; ctx.lineCap='round';
+    ctx.beginPath(); ctx.moveTo(x-34*s, y+16*s); ctx.lineTo(x+30*s, y-34*s); ctx.stroke();
+    ctx.beginPath(); ctx.arc(x+34*s, y-40*s, 9*s, 0, Math.PI*2); ctx.stroke();
+    ctx.fillStyle='#4FC3F7';
+    ctx.beginPath(); ctx.moveTo(x-40*s, y+22*s); ctx.lineTo(x-16*s, y+22*s); ctx.lineTo(x-16*s, y-6*s); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(x+40*s, y+22*s); ctx.lineTo(x+16*s, y+22*s); ctx.lineTo(x+16*s, y-6*s); ctx.closePath(); ctx.fill();
+  },
+  muhammad: function(x,y,s){     // the cave light on the mountain
+    ctx.fillStyle='#8D9BB5';
+    ctx.beginPath(); ctx.moveTo(x-46*s, y+20*s); ctx.lineTo(x, y-42*s); ctx.lineTo(x+46*s, y+20*s); ctx.closePath(); ctx.fill();
+    ctx.fillStyle='#5A6880';
+    ctx.beginPath(); ctx.arc(x, y+2*s, 15*s, Math.PI, 0); ctx.fill();
+    ctx.fillStyle='#FFD54F';
+    circle(x+26*s, y-30*s, 8*s, '#FFD54F');
+    ctx.save(); ctx.globalAlpha=0.45;
+    circle(x+26*s, y-30*s, 16*s, '#FFE082'); ctx.restore();
   },
   yusuf: function(x,y,s){         // a well with a bucket
     fillRR(x-24*s, y-22*s, 48*s, 26*s, 6*s, '#9E9E9E');
@@ -4064,7 +4163,7 @@ function drawShelf(){
   ctx.fillStyle = g; ctx.fillRect(0,0,W,H);
   fillRR(0,0,W,132,0,'#FFFFFF');
   txt('مكتبة القصص', W/2, 54, 38, 700, '#7A4A2A');
-  txt('اختار قصة واسمعها كلها', W/2, 100, 21, 500, '#A97B52');
+  txt('اختار قصة ونقراها سوا', W/2, 100, 21, 500, '#A97B52');
   var cbx = 56, cby = 54;
   circle(cbx, cby, 30, '#F7E7D4');
   ctx.strokeStyle='#7A4A2A'; ctx.lineWidth=6; ctx.lineCap='round';
@@ -4107,6 +4206,9 @@ function drawBook(){
   fillRR(0,0,W,132,0,'#FFFFFF');
   txt(st.title, W/2, 52, 32, 700, '#7A4A2A');
   txt('صفحة ' + (bk.page+1) + ' من ' + st.pages.length, W/2, 96, 20, 500, '#A97B52');
+  var anyAudio = false;
+  for (var q=0;q<st.pages.length;q++){ if (VOICE[st.pages[q].k]){ anyAudio = true; break; } }
+  if (!anyAudio) txt('مكتوبة · اقراها لطفلك بصوتك', W/2, 120, 16, 500, '#B08A5E');
   var cbx = 56, cby = 54;
   circle(cbx, cby, 30, '#F7E7D4');
   ctx.strokeStyle='#7A4A2A'; ctx.lineWidth=6; ctx.lineCap='round';
@@ -4116,14 +4218,21 @@ function drawBook(){
 
   // the page: the sheet is only as tall as the words on it, and sits in the middle
   var psz = 34, lines = wrapLines(pg.t, W-170, psz, 700);
-  while (psz > 24 && lines.length > 5){ psz -= 1; lines = wrapLines(pg.t, W-170, psz, 700); }
+  while (psz > 24 && lines.length > 7){ psz -= 1; lines = wrapLines(pg.t, W-170, psz, 700); }
   var lh = psz+18;
-  var ph = lines.length*lh + 104;
+  var ph = lines.length*lh + 150;
   var areaTop = 156, areaBot = H-306;
   var top = areaTop + Math.max(0, (areaBot - areaTop - ph)/2);
   fillRR(40, top, W-80, ph, 34, '#FFFFFF');
   strokeRR(40, top, W-80, ph, 34, '#EADBC4', 5);
   wrapDraw(pg.t, W/2, top + 70, W-170, psz, 700, '#4E3A28', lh);
+  // الآية اللي السطر منها
+  if (pg.ref) txt('(' + pg.ref + ')', W-70, top + ph - 46, 20, 700, '#A97B52', 'right');
+  // a faint picture of the story fills the band above the words
+  if (top > 300 && STORY_PIC[st.id]){
+    ctx.save(); ctx.globalAlpha = 0.5;
+    ctx.translate(W/2, (150 + top)/2 + 10); STORY_PIC[st.id](0,0,1.35); ctx.restore();
+  }
 
   // where we are in the story
   var dy = areaBot + 18;
@@ -4146,8 +4255,13 @@ function drawBook(){
     // listen again + next page
     var w2 = (W-160)/2;
     fillRR(60, by+100, w2, 84, 40, '#F0E4D0');
-    txt('اسمع تاني', 60+w2/2, by+142, 24, 700, '#7A4A2A');
-    addBtn('bookagain', 60, by+100, w2, 84, function(){ playBookPage(); });
+    if (VOICE[pg.k]){
+      txt('اسمع تاني', 60+w2/2, by+142, 24, 700, '#7A4A2A');
+      addBtn('bookagain', 60, by+100, w2, 84, function(){ playBookPage(); });
+    } else {
+      txt('اقفل', 60+w2/2, by+142, 24, 700, '#7A4A2A');
+      addBtn('bookagain', 60, by+100, w2, 84, function(){ stopStoryAudio(); S.book=null; S.screen='shelf'; saveLearning(); });
+    }
     fillRR(W-60-w2, by+100, w2, 84, 40, '#C08B4E');
     txt(bk.page+1 < st.pages.length ? 'الصفحة اللي بعدها' : 'خلصت القصة', W-60-w2/2, by+142, 23, 700, '#FFFFFF');
     addBtn('booknext', W-60-w2, by+100, w2, 84, function(){ bookNext(); });
@@ -4880,12 +4994,20 @@ function drawFact(){
 //  أوضة الرسم: الطفل يختار يرسم إيه، ويرسم بإيده، ورسمته تتحفظ وتتعلّق
 // ============================================================
 var DRAW_GUIDES = [
-  {id:'sun',   name:'شمس'},
-  {id:'tree',  name:'شجرة'},
-  {id:'cat',   name:'قطة'},
-  {id:'house', name:'بيت'},
-  {id:'me',    name:'نفسي'},
-  {id:'free',  name:'على كيفي'}
+  {id:'sun',    name:'شمس',     key:'wrd_09'},
+  {id:'tree',   name:'شجرة',    key:null},
+  {id:'cat',    name:'قطة',     key:'wrd_11'},
+  {id:'house',  name:'بيت',     key:'wrd_08'},
+  {id:'rose',   name:'وردة',    key:'wrd_02'},
+  {id:'fish',   name:'سمكة',    key:'wrd_03'},
+  {id:'moon',   name:'قمر',     key:'wrd_10'},
+  {id:'dog',    name:'كلب',     key:'wrd_12'},
+  {id:'book',   name:'كتاب',    key:'wrd_17'},
+  {id:'pen',    name:'قلم',     key:'wrd_18'},
+  {id:'eleph',  name:'فيل',     key:'wrd_04'},
+  {id:'door',   name:'باب',     key:'wrd_05'},
+  {id:'me',     name:'نفسي',    key:null},
+  {id:'free',   name:'على كيفي', key:null}
 ];
 var DRAW_COLORS = ['#E53935','#FB8C00','#FFD54F','#43A047','#1E88E5','#8E24AA','#6D4C41','#000000'];
 var DRAW_W = 600, DRAW_H = 640;
@@ -4939,6 +5061,50 @@ function guideArt(g, id, x, y, w, h){
     g.beginPath(); g.rect(cx-130, cy-20, 260, 190); g.stroke();
     g.beginPath(); g.moveTo(cx-160, cy-20); g.lineTo(cx, cy-176); g.lineTo(cx+160, cy-20); g.stroke();
     g.beginPath(); g.rect(cx-36, cy+70, 72, 100); g.stroke();
+  } else if (id === 'rose'){
+    g.beginPath(); g.moveTo(cx, y+h-70); g.lineTo(cx, cy+30); g.stroke();
+    g.beginPath(); g.moveTo(cx, cy+96); g.lineTo(cx-56, cy+40); g.stroke();
+    g.beginPath(); g.moveTo(cx, cy+130); g.lineTo(cx+58, cy+66); g.stroke();
+    for (var i=0;i<6;i++){
+      var a2 = i*Math.PI/3;
+      g.beginPath(); g.arc(cx + Math.cos(a2)*58, cy - 24 + Math.sin(a2)*58, 50, 0, Math.PI*2); g.stroke();
+    }
+    g.beginPath(); g.arc(cx, cy - 24, 30, 0, Math.PI*2); g.stroke();
+  } else if (id === 'fish'){
+    g.beginPath(); g.ellipse(cx-20, cy, 140, 88, 0, 0, Math.PI*2); g.stroke();
+    g.beginPath(); g.moveTo(cx+112, cy); g.lineTo(cx+196, cy-70); g.lineTo(cx+196, cy+70); g.closePath(); g.stroke();
+    g.beginPath(); g.arc(cx-84, cy-24, 14, 0, Math.PI*2); g.stroke();
+  } else if (id === 'moon'){
+    g.beginPath(); g.arc(cx+10, cy-20, 140, Math.PI*0.35, Math.PI*1.65); g.stroke();
+    g.beginPath(); g.arc(cx+86, cy-20, 140, Math.PI*0.35, Math.PI*1.65); g.stroke();
+  } else if (id === 'dog'){
+    g.beginPath(); g.arc(cx, cy-6, 96, 0, Math.PI*2); g.stroke();
+    g.beginPath(); g.moveTo(cx-90, cy-60); g.lineTo(cx-126, cy-176); g.lineTo(cx-34, cy-104); g.stroke();
+    g.beginPath(); g.moveTo(cx+90, cy-60); g.lineTo(cx+126, cy-176); g.lineTo(cx+34, cy-104); g.stroke();
+    g.beginPath(); g.arc(cx-34, cy-20, 13, 0, Math.PI*2); g.stroke();
+    g.beginPath(); g.arc(cx+34, cy-20, 13, 0, Math.PI*2); g.stroke();
+    g.beginPath(); g.arc(cx, cy+34, 26, 0, Math.PI); g.stroke();
+  } else if (id === 'book'){
+    g.beginPath(); g.rect(cx-136, cy-100, 272, 200); g.stroke();
+    g.beginPath(); g.moveTo(cx, cy-100); g.lineTo(cx, cy+100); g.stroke();
+    for (var j=0;j<3;j++){
+      g.beginPath(); g.moveTo(cx-108, cy-46+j*46); g.lineTo(cx-30, cy-46+j*46); g.stroke();
+      g.beginPath(); g.moveTo(cx+30, cy-46+j*46); g.lineTo(cx+108, cy-46+j*46); g.stroke();
+    }
+  } else if (id === 'pen'){
+    g.beginPath(); g.moveTo(cx-56, cy+150); g.lineTo(cx+56, cy+150); g.lineTo(cx+42, cy+90); g.lineTo(cx-42, cy+90); g.closePath(); g.stroke();
+    g.beginPath(); g.moveTo(cx-40, cy+90); g.lineTo(cx+40, cy+90); g.lineTo(cx+40, cy-130); g.lineTo(cx-40, cy-130); g.closePath(); g.stroke();
+    g.beginPath(); g.moveTo(cx-40, cy-130); g.lineTo(cx, cy-186); g.lineTo(cx+40, cy-130); g.stroke();
+  } else if (id === 'eleph'){
+    g.beginPath(); g.ellipse(cx, cy-10, 130, 96, 0, 0, Math.PI*2); g.stroke();
+    g.beginPath(); g.arc(cx-120, cy+40, 54, 0, Math.PI*2); g.stroke();
+    g.beginPath(); g.moveTo(cx+96, cy+30); g.quadraticCurveTo(cx+150, cy+70, cx+118, cy+150); g.stroke();
+    g.beginPath(); g.moveTo(cx-60, cy+96); g.lineTo(cx-60, cy+156); g.stroke();
+    g.beginPath(); g.moveTo(cx+60, cy+96); g.lineTo(cx+60, cy+156); g.stroke();
+  } else if (id === 'door'){
+    g.beginPath(); g.rect(cx-96, cy-150, 192, 300); g.stroke();
+    g.beginPath(); g.rect(cx-70, cy-124, 140, 248); g.stroke();
+    g.beginPath(); g.arc(cx+42, cy+4, 14, 0, Math.PI*2); g.stroke();
   } else if (id === 'me'){
     g.beginPath(); g.arc(cx, cy-140, 68, 0, Math.PI*2); g.stroke();
     g.beginPath(); g.moveTo(cx, cy-72); g.lineTo(cx, cy+70); g.stroke();
@@ -5122,19 +5288,21 @@ function drawDrawRoom(){
   addBtn('dclose', cbx-40, cby-40, 80, 80, function(){ closeDrawRoom(); });
 
   // what shall we draw
-  var gy = 150, gw = (W-88-5*8)/6;
+  var gy = 104, gcols = 7, ggap = 7, gh = 54, gstep = gh+7;
+  var gw = (W-88-(gcols-1)*ggap)/gcols;
   for (var i=0;i<DRAW_GUIDES.length;i++){
-    var gx2 = 44 + i*(gw+8);
+    var gx2 = 44 + (i%gcols)*(gw+ggap), gyy = gy + Math.floor(i/gcols)*gstep;
     var on = (sh.guide === DRAW_GUIDES[i].id);
-    fillRR(gx2, gy, gw, 62, 18, on ? '#4DB6AC' : '#FFFFFF');
-    if (!on) strokeRR(gx2, gy, gw, 62, 18, '#DDE7F2', 2);
+    fillRR(gx2, gyy, gw, gh, 16, on ? '#4DB6AC' : '#FFFFFF');
+    if (!on) strokeRR(gx2, gyy, gw, gh, 16, '#DDE7F2', 2);
     var nsz = 15;
     while (nsz > 10 && measure(DRAW_GUIDES[i].name, nsz, 700) > gw-10) nsz--;
-    txt(DRAW_GUIDES[i].name, gx2+gw/2, gy+34, nsz, 700, on ? '#FFFFFF' : '#2E4A6B');
-    (function(id){ addBtn('dg'+id, gx2, gy, gw, 62, function(){
-      sheetNow().guide = id; sheetNow().saved = false;
+    txt(DRAW_GUIDES[i].name, gx2+gw/2, gyy+32, nsz, 700, on ? '#FFFFFF' : '#2E4A6B');
+    (function(gd){ addBtn('dg'+gd.id, gx2, gyy, gw, gh, function(){
+      sheetNow().guide = gd.id; sheetNow().saved = false;
+      if (typeof sayName === 'function') sayName(gd.key);
       if (typeof sfx === 'function') sfx('tap');
-    }); })(DRAW_GUIDES[i].id);
+    }); })(DRAW_GUIDES[i]);
   }
 
   // the sheet
