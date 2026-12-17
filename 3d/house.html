@@ -351,6 +351,19 @@ box(0.36,0.46,0.06, 0xF5F0E4, 1.95,BY+1.30,-1.98, scene);
 box(0.30,0.34,0.03, 0x7FA88C, 1.95,BY+1.30,-1.94, scene);
 box(0.34,0.16,0.34, 0xD9B98A, 0.35,BY+0.08,-0.20, scene);
 
+// ====== كل مجسم في البيت بيتنسب لأوضته (للضغط على الأوضة) ======
+scene.traverse(o => {
+  if (!o.isMesh || o.userData.room) return;
+  const p = new THREE.Vector3(); o.getWorldPosition(p);
+  const lvl = Math.floor((p.y + 0.25) / H);
+  for (const id of ROOM_LIST){
+    const R = ROOMS[id];
+    if (R.level === lvl && p.x >= R.x0 - 0.12 && p.x <= R.x1 + 0.12 && p.z > -ROOM.d/2 - 0.3 && p.z < ROOM.d/2 + 0.3){
+      o.userData.room = id; return;
+    }
+  }
+});
+
 // ====== يوسف 3D ======
 const kidLift = new THREE.Group(); scene.add(kidLift);
 const kid = new THREE.Group(); kidLift.add(kid);
@@ -712,6 +725,30 @@ function updateRoomLabel(){
   el.textContent = (LIFT.level === 0 ? 'الدور الأرضي · ' : 'الدور الأول · ') + nm;
 }
 
+// ====== الروتين: دوس على أوضة → الكاميرا تقرّب ويوسف يروحها ======
+let route = null;
+function gotoRoom(id){
+  if (!ROOMS[id]) return;
+  focusRoom(id);
+  const R = ROOMS[id];
+  if (R.level === LIFT.level){ route = {id, t:0}; walkTo(R.cx, 0.55); return; }
+  route = {id, t:0};
+  walkTo(3.30, LIFT.level === 0 ? 1.72 : -1.86);
+}
+function routeTick(dt){
+  if (!route) return;
+  route.t += dt;
+  const R = ROOMS[route.id];
+  if (R.level === LIFT.level){
+    const here = Math.abs(kid.position.x - R.cx) < 0.7 && Math.abs(kid.position.z - 0.55) < 0.9;
+    if (here && !st.act){ route = null; return; }
+    if (!st.act && !st.walking && route.t > 1.2) walkTo(R.cx, 0.55);
+  } else if (!st.act && !st.walking && route.t > 1.2 && LIFT.level !== R.level){
+    walkTo(3.30, LIFT.level === 0 ? 1.72 : -1.86);
+  }
+  if (route.t > 20) route = null;
+}
+
 // ====== اللمس ======
 document.getElementById('roombtn').addEventListener('pointerdown', e => { e.preventDefault(); houseView(); });
 const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
@@ -737,9 +774,11 @@ canvas.addEventListener('pointerup', e => {
   const hits = ray.intersectObjects(INTERACTIVE.concat([floor]), true);
   if (!hits.length) return;
   let o = hits[0].object;
-  let ro = o;
-  while (ro && !ro.userData.room) ro = ro.parent;
-  if (ro && ro.userData.room && ro.userData.room !== 'landing'){ focusRoom(ro.userData.room); }
+  if (cam.mode === 'house'){
+    let ro = o;
+    while (ro && !ro.userData.room) ro = ro.parent;
+    if (ro && ro.userData.room && ro.userData.room !== 'landing'){ gotoRoom(ro.userData.room); return; }
+  }
   while (o && !o.userData.act && o !== floor) o = o.parent;
   if (o && o.userData.act){
     walkAndAct(o);
@@ -925,6 +964,7 @@ function tick(){
     marker.visible = false; actBtn.style.display = 'none';
   }
   checkStairs(dt);
+  routeTick(dt);
   labelT += dt; if (labelT > 0.25){ labelT = 0; updateRoomLabel(); }
   applyCam(dt);
   renderer.render(scene, camera);
@@ -975,6 +1015,12 @@ window.__p3d = {
   cam: (y,p,z) => { if (y!=null) cam.yaw=y; if (p!=null) cam.pitch=p; if (z!=null) cam.zoom=z; },
   camState: () => ({mode:cam.mode, focus:cam.focus, yaw:+cam.yaw.toFixed(2), pitch:+cam.pitch.toFixed(2), dist:+cam.dist.toFixed(2), target:[+cam.tx.toFixed(2),+cam.ty.toFixed(2),+cam.tz.toFixed(2)]}),
   label: () => (document.getElementById('rlabel')||{}).textContent,
+  screenOf: (id) => { const R = ROOMS[id]; if (!R) return null; const v = new THREE.Vector3(R.cx, R.level*H + 0.7, 0.2); v.project(camera);
+    return {x: Math.round((v.x*0.5+0.5)*innerWidth), y: Math.round((-v.y*0.5+0.5)*innerHeight)}; },
+  tapAt: (x,y) => { const c = document.getElementById('c');
+    c.dispatchEvent(new PointerEvent('pointerdown',{clientX:x,clientY:y,bubbles:true,pointerId:1,isPrimary:true}));
+    c.dispatchEvent(new PointerEvent('pointerup',{clientX:x,clientY:y,bubbles:true,pointerId:1,isPrimary:true}));
+    return {x,y}; },
   rooms: () => ROOM_LIST.map(id => ({id, name:ROOMS[id].name, level:ROOMS[id].level, x0:ROOMS[id].x0, x1:ROOMS[id].x1})),
   ready: true,
   pause: (v) => { paused = !!v; },
