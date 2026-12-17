@@ -1629,6 +1629,12 @@ function drawDash(){
       if (got) drawStar(bx, by, 11, '#FFF3C4', null, 0);
     }
   }
+  var sy = top + DOMAINS.length*(rowH+gap) + 8;
+  if (sy + 96 < H - 20){
+    fillRR(24, sy, W-48, 92, 30, '#C08B4E');
+    txt('رف الكتب', W/2, sy+48, 27, 700, '#FFFFFF');
+    addBtn('shelfrow', 24, sy, W-48, 92, function(){ openShelf(); });
+  }
   // history
   var hy = top + DOMAINS.length*(rowH+gap) + 6;
   txt('سجل الأيام', W/2, hy+16, 26, 700, '#2E3A59');
@@ -1694,7 +1700,7 @@ function loadLearning(){
 // Pre-recorded Egyptian Arabic lines live in VOICE as data URIs.
 // build.py merges /downloads/game/bayti/voices.json into this object.
 var VOICE = {};
-var KEYGROUP = {"drink": "core", "read": "core", "play": "core", "hello": "core", "shower": "core", "sleep": "core", "tidy": "core", "eat": "core", "dishes": "core", "wash": "core", "tv": "core", "wrong": "core", "draw": "core", "swing": "core", "night": "core", "done": "core", "rest": "core", "bravo": "core", "water": "core", "question": "core", "ui_dash": "core", "ui_quran": "core", "ui_days": "core", "ui_lock": "core", "ui_sound": "core", "ui_mute": "core", "ui_back": "core", "ui_other": "core", "salat_fajr": "core", "salat_dhuhr": "core", "salat_asr": "core", "salat_maghrib": "core", "salat_isha": "core", "salat_go": "core", "salat_pray": "core", "salat_done": "core", "ch_tap": "house", "ch_help": "house", "ch_tell_mama": "house", "ch_wait_turn": "house", "ch_trash": "house", "ch_basket": "house", "ch_wash": "house", "ch_read": "house", "prog_room": "house", "prog_new": "house", "prog_grew": "house", "pillars": "house", "pillar_shahada": "house", "pillar_salat": "house", "pillar_zakat": "house", "pillar_sawm": "house", "pillar_hajj": "house", "shahada_1": "house", "shahada_2": "house", "shahada_3": "house", "zakat_1": "house", "zakat_2": "house", "zakat_3": "house", "sawm_1": "house", "sawm_2": "house", "sawm_3": "house", "hajj_1": "house", "hajj_2": "house", "hajj_3": "house", "game_sort": "house", "game_place": "house", "game_pairs": "house", "game_match": "house", "game_count": "house", "game_bubbles": "house", "mission": "house", "sticker": "house", "album": "house", "tomorrow": "house", "ch_thirsty": "house", "ch_play": "house", "npc_m1": "house", "npc_m2": "house", "npc_m3": "house", "npc_m4": "house", "npc_m5": "house", "npc_m6": "house", "npc_m7": "house", "npc_m8": "house", "npc_m9": "house", "npc_b1": "house", "npc_b2": "house", "npc_b3": "house", "npc_b4": "house", "npc_b5": "house", "npc_b6": "house", "npc_b7": "house", "npc_b8": "house", "npc_r1": "house", "npc_r2": "house", "npc_r3": "house", "npc_r4": "house", "npc_r5": "house", "npc_r6": "house", "npc_r7": "house", "npc_s1": "house", "npc_s2": "house", "npc_s3": "house", "npc_s4": "house", "npc_s5": "house", "npc_s6": "house", "npc_m10": "house", "npc_m11": "house", "npc_b9": "house", "npc_s7": "house", "d01": "family", "d02": "family", "d03": "family", "d04": "family", "d05": "family", "d06": "family", "d07": "family", "d08": "family", "d09": "family", "d10": "family", "d11": "family", "d12": "family", "d13": "family", "d14": "family", "d15": "family", "d16": "family", "d17": "family", "d18": "family", "d19": "family", "d20": "family", "d21": "family", "d22": "family", "d23": "family", "d24": "family", "d25": "family", "d26": "family", "d27": "family", "d28": "family", "d29": "family", "d30": "family", "d31": "family", "d32": "family", "d33": "family", "d34": "family", "d35": "family", "d36": "family", "d37": "family", "d38": "family", "d39": "family", "d40": "family", "d41": "family", "d42": "family", "d43": "family", "d44": "family", "d45": "family", "d46": "family", "d47": "family", "d48": "family", "d49": "family", "d50": "family", "d51": "family", "d52": "family", "d53": "family", "d54": "family", "d55": "family", "d56": "family", "d57": "family", "d58": "family", "d59": "family", "d60": "family", "d61": "family", "d62": "family", "d63": "family", "d64": "family", "d65": "family", "d66": "family", "d67": "family", "d68": "family", "d69": "family", "d70": "family", "d71": "family", "d72": "family", "d73": "family", "d74": "family", "d75": "family", "d76": "family", "d77": "family", "d78": "family", "d79": "family", "d80": "family", "quran_start": "quran", "quran_pick": "quran", "quran_listen": "quran", "quran_repeat": "quran", "quran_next": "quran", "quran_bravo": "quran", "quran_stop": "quran", "001001": "quran", "001002": "quran", "001003": "quran", "001004": "quran", "001005": "quran", "001006": "quran", "001007": "quran", "103001": "quran", "103002": "quran", "103003": "quran", "105001": "quran", "105002": "quran", "105003": "quran", "105004": "quran", "105005": "quran", "106001": "quran", "106002": "quran", "106003": "quran", "106004": "quran", "107001": "quran", "107002": "quran", "107003": "quran", "107004": "quran", "107005": "quran", "107006": "quran", "107007": "quran", "108001": "quran", "108002": "quran", "108003": "quran", "109001": "quran", "109002": "quran", "109003": "quran", "109004": "quran", "109005": "quran", "109006": "quran", "110001": "quran", "110002": "quran", "110003": "quran", "112001": "quran", "112002": "quran", "112003": "quran", "112004": "quran", "113001": "quran", "113002": "quran", "113003": "quran", "113004": "quran", "113005": "quran", "114001": "quran", "114002": "quran", "114003": "quran", "114004": "quran", "114005": "quran", "114006": "quran", "093001": "quran", "093002": "quran", "093003": "quran", "093004": "quran", "093005": "quran", "093006": "quran", "093007": "quran", "093008": "quran", "093009": "quran", "093010": "quran", "093011": "quran", "094001": "quran", "094002": "quran", "094003": "quran", "094004": "quran", "094005": "quran", "094006": "quran", "094007": "quran", "094008": "quran", "095001": "quran", "095002": "quran", "095003": "quran", "095004": "quran", "095005": "quran", "095006": "quran", "095007": "quran", "095008": "quran", "097001": "quran", "097002": "quran", "097003": "quran", "097004": "quran", "097005": "quran", "100001": "quran", "100002": "quran", "100003": "quran", "100004": "quran", "100005": "quran", "100006": "quran", "100007": "quran", "100008": "quran", "100009": "quran", "100010": "quran", "100011": "quran", "101001": "quran", "101002": "quran", "101003": "quran", "101004": "quran", "101005": "quran", "101006": "quran", "101007": "quran", "101008": "quran", "101009": "quran", "101010": "quran", "101011": "quran", "102001": "quran", "102002": "quran", "102003": "quran", "102004": "quran", "102005": "quran", "102006": "quran", "102007": "quran", "102008": "quran", "104001": "quran", "104002": "quran", "104003": "quran", "104004": "quran", "104005": "quran", "104006": "quran", "104007": "quran", "104008": "quran", "104009": "quran", "111001": "quran", "111002": "quran", "111003": "quran", "111004": "quran", "111005": "quran"};
+var KEYGROUP = {"drink": "core", "read": "core", "play": "core", "hello": "core", "shower": "core", "sleep": "core", "tidy": "core", "eat": "core", "dishes": "core", "wash": "core", "tv": "core", "wrong": "core", "draw": "core", "swing": "core", "night": "core", "done": "core", "rest": "core", "bravo": "core", "water": "core", "question": "core", "ui_dash": "core", "ui_quran": "core", "ui_days": "core", "ui_lock": "core", "ui_sound": "core", "ui_mute": "core", "ui_back": "core", "ui_other": "core", "salat_fajr": "core", "salat_dhuhr": "core", "salat_asr": "core", "salat_maghrib": "core", "salat_isha": "core", "salat_go": "core", "salat_pray": "core", "salat_done": "core", "ch_tap": "house", "ch_help": "house", "ch_tell_mama": "house", "ch_wait_turn": "house", "ch_trash": "house", "ch_basket": "house", "ch_wash": "house", "ch_read": "house", "prog_room": "house", "prog_new": "house", "prog_grew": "house", "pillars": "house", "pillar_shahada": "house", "pillar_salat": "house", "pillar_zakat": "house", "pillar_sawm": "house", "pillar_hajj": "house", "shahada_1": "house", "shahada_2": "house", "shahada_3": "house", "zakat_1": "house", "zakat_2": "house", "zakat_3": "house", "sawm_1": "house", "sawm_2": "house", "sawm_3": "house", "hajj_1": "house", "hajj_2": "house", "hajj_3": "house", "game_sort": "house", "game_place": "house", "game_pairs": "house", "game_match": "house", "game_count": "house", "game_bubbles": "house", "mission": "house", "sticker": "house", "album": "house", "tomorrow": "house", "ch_thirsty": "house", "ch_play": "house", "npc_m1": "house", "npc_m2": "house", "npc_m3": "house", "npc_m4": "house", "npc_m5": "house", "npc_m6": "house", "npc_m7": "house", "npc_m8": "house", "npc_m9": "house", "npc_b1": "house", "npc_b2": "house", "npc_b3": "house", "npc_b4": "house", "npc_b5": "house", "npc_b6": "house", "npc_b7": "house", "npc_b8": "house", "npc_r1": "house", "npc_r2": "house", "npc_r3": "house", "npc_r4": "house", "npc_r5": "house", "npc_r6": "house", "npc_r7": "house", "npc_s1": "house", "npc_s2": "house", "npc_s3": "house", "npc_s4": "house", "npc_s5": "house", "npc_s6": "house", "npc_m10": "house", "npc_m11": "house", "npc_b9": "house", "npc_s7": "house", "d01": "family", "d02": "family", "d03": "family", "d04": "family", "d05": "family", "d06": "family", "d07": "family", "d08": "family", "d09": "family", "d10": "family", "d11": "family", "d12": "family", "d13": "family", "d14": "family", "d15": "family", "d16": "family", "d17": "family", "d18": "family", "d19": "family", "d20": "family", "d21": "family", "d22": "family", "d23": "family", "d24": "family", "d25": "family", "d26": "family", "d27": "family", "d28": "family", "d29": "family", "d30": "family", "d31": "family", "d32": "family", "d33": "family", "d34": "family", "d35": "family", "d36": "family", "d37": "family", "d38": "family", "d39": "family", "d40": "family", "d41": "family", "d42": "family", "d43": "family", "d44": "family", "d45": "family", "d46": "family", "d47": "family", "d48": "family", "d49": "family", "d50": "family", "d51": "family", "d52": "family", "d53": "family", "d54": "family", "d55": "family", "d56": "family", "d57": "family", "d58": "family", "d59": "family", "d60": "family", "d61": "family", "d62": "family", "d63": "family", "d64": "family", "d65": "family", "d66": "family", "d67": "family", "d68": "family", "d69": "family", "d70": "family", "d71": "family", "d72": "family", "d73": "family", "d74": "family", "d75": "family", "d76": "family", "d77": "family", "d78": "family", "d79": "family", "d80": "family", "quran_start": "quran", "quran_pick": "quran", "quran_listen": "quran", "quran_repeat": "quran", "quran_next": "quran", "quran_bravo": "quran", "quran_stop": "quran", "001001": "quran", "001002": "quran", "001003": "quran", "001004": "quran", "001005": "quran", "001006": "quran", "001007": "quran", "103001": "quran", "103002": "quran", "103003": "quran", "105001": "quran", "105002": "quran", "105003": "quran", "105004": "quran", "105005": "quran", "106001": "quran", "106002": "quran", "106003": "quran", "106004": "quran", "107001": "quran", "107002": "quran", "107003": "quran", "107004": "quran", "107005": "quran", "107006": "quran", "107007": "quran", "108001": "quran", "108002": "quran", "108003": "quran", "109001": "quran", "109002": "quran", "109003": "quran", "109004": "quran", "109005": "quran", "109006": "quran", "110001": "quran", "110002": "quran", "110003": "quran", "112001": "quran", "112002": "quran", "112003": "quran", "112004": "quran", "113001": "quran", "113002": "quran", "113003": "quran", "113004": "quran", "113005": "quran", "114001": "quran", "114002": "quran", "114003": "quran", "114004": "quran", "114005": "quran", "114006": "quran", "093001": "quran", "093002": "quran", "093003": "quran", "093004": "quran", "093005": "quran", "093006": "quran", "093007": "quran", "093008": "quran", "093009": "quran", "093010": "quran", "093011": "quran", "094001": "quran", "094002": "quran", "094003": "quran", "094004": "quran", "094005": "quran", "094006": "quran", "094007": "quran", "094008": "quran", "095001": "quran", "095002": "quran", "095003": "quran", "095004": "quran", "095005": "quran", "095006": "quran", "095007": "quran", "095008": "quran", "097001": "quran", "097002": "quran", "097003": "quran", "097004": "quran", "097005": "quran", "100001": "quran", "100002": "quran", "100003": "quran", "100004": "quran", "100005": "quran", "100006": "quran", "100007": "quran", "100008": "quran", "100009": "quran", "100010": "quran", "100011": "quran", "101001": "quran", "101002": "quran", "101003": "quran", "101004": "quran", "101005": "quran", "101006": "quran", "101007": "quran", "101008": "quran", "101009": "quran", "101010": "quran", "101011": "quran", "102001": "quran", "102002": "quran", "102003": "quran", "102004": "quran", "102005": "quran", "102006": "quran", "102007": "quran", "102008": "quran", "104001": "quran", "104002": "quran", "104003": "quran", "104004": "quran", "104005": "quran", "104006": "quran", "104007": "quran", "104008": "quran", "104009": "quran", "111001": "quran", "111002": "quran", "111003": "quran", "111004": "quran", "111005": "quran", "adam_1": "stories", "adam_2": "stories", "adam_3": "stories", "adam_4": "stories", "adam_5": "stories", "adam_6": "stories", "nuh_1": "stories", "nuh_2": "stories", "nuh_3": "stories", "nuh_4": "stories", "ibrahim_1": "stories", "ibrahim_2": "stories", "ibrahim_3": "stories", "ibrahim_4": "stories", "ibrahim_5": "stories", "ibrahim_6": "stories", "ibrahim_7": "stories", "nuh_5": "stories", "nuh_6": "stories", "yusuf_1": "stories", "yusuf_2": "stories", "yusuf_3": "stories", "yusuf_4": "stories", "yusuf_5": "stories", "yusuf_6": "stories", "yusuf_7": "stories"};
 var KEYGROUP = (typeof KEYGROUP !== 'undefined') ? KEYGROUP : {};
 var GROUPS = {};
 function groupOf(key){ return KEYGROUP[key] || 'core'; }
@@ -3306,6 +3312,163 @@ function npcTalk(o){
 }
 
 // ============================================================
+//  the bookshelf: prophet stories, page by page, read aloud
+// ============================================================
+var STORIES = [
+ {id:'adam', title:'آدم عليه السلام', pages:[
+  {k:'adam_1', t:'كان في الأول مفيش حد على الأرض. ربنا خلق آدم، ونفخ فيه الروح، وبقى أول إنسان.'},
+  {k:'adam_2', t:'وعلّم آدم أسماء كل حاجة: الطير، والحيوانات، والشجر.'},
+  {k:'adam_3', t:'وقال للملايكة: اسجدوا لآدم، فسجدوا كلهم إلا إبليس، أبى واستكبر.'},
+  {k:'adam_4', t:'وسكن آدم وحواء الجنة، وقال لهم ربنا: كُلوا من كل حاجة، وما تقربوش الشجرة دي.'},
+  {k:'adam_5', t:'لكن الشيطان وسوس لهم، وأكلوا منها، فزعلوا جداً وقالوا: ربنا ظلمنا نفسنا، اغفر لنا وارحمنا.'},
+  {k:'adam_6', t:'فربنا غفر لهم، ونزلوا الأرض، وعاشوا فيها، وبقى عندهم ولاد.'},
+ ]},
+ {id:'nuh', title:'نوح عليه السلام', pages:[
+  {k:'nuh_1', t:'نوح فضل ينادي قومه سنين طويلة: يا قوم، اعبدوا ربنا، مفيش إله غيره.'},
+  {k:'nuh_2', t:'وكانوا يسخروا منه، ويحطوا إيديهم على ودانهم عشان ما يسمعوش.'},
+  {k:'nuh_3', t:'وما آمن معاه إلا قليل.'},
+  {k:'nuh_4', t:'فقال له ربنا: اصنع السفينة، واحمل فيها من كل زوجين اتنين، وأهلك اللي آمنوا معاك.'},
+  {k:'nuh_5', t:'والسفينة عدّت على الموج، والمطر نزل، واللي كفر غرق.'},
+  {k:'nuh_6', t:'ولما وقف المطر، السفينة رست على الجودي، ونزل نوح وأهله، وربنا بارك فيهم.'},
+ ]},
+ {id:'ibrahim', title:'إبراهيم عليه السلام', pages:[
+  {k:'ibrahim_1', t:'إبراهيم كان بيدوّر على رب حقيقي.'},
+  {k:'ibrahim_2', t:'بص للنجمة وقال: ده ربي؟ فلما غابت قال: لأ.'},
+  {k:'ibrahim_3', t:'وبص للقمر والشمس، وكلهم بيغيبوا، فقال: أنا مش هعبد حاجة بتغيب.'},
+  {k:'ibrahim_4', t:'وقال لقومه: إزاي تعبدوا حجر ما ينفعش ولا يضر؟ أنا بريء من اللي بتعبدوه.'},
+  {k:'ibrahim_5', t:'وكسر الأصنام كلها إلا الكبير، عشان يوريهم إنها ما تقدرش تدافع عن نفسها.'},
+  {k:'ibrahim_6', t:'وقالوا: حرّقوه! فربنا قال: يا نار، كوني برداً وسلاماً على إبراهيم.'},
+  {k:'ibrahim_7', t:'وطلع منها سالم، وسافر، وربنا بارك فيه وبارك في ولاده.'},
+ ]},
+ {id:'yusuf', title:'يوسف عليه السلام', pages:[
+  {k:'yusuf_1', t:'يوسف كان عنده إحدى عشر أخ، وأبوه يعقوب كان بيحبه.'},
+  {k:'yusuf_2', t:'حسده إخوته، ورموه في البير، وجه ناس طلّعوه وبيعوه في مصر.'},
+  {k:'yusuf_3', t:'كبر يوسف في بيت عزيز مصر، وبقى أمين وشديد.'},
+  {k:'yusuf_4', t:'واتهموه وهو بريء، ودخل السجن سنين، وهو صابر.'},
+  {k:'yusuf_5', t:'وفي السجن فسّر أحلام، ولما الملك حلم، فسّر له الحلم، فبقى مسؤول على خزاين مصر.'},
+  {k:'yusuf_6', t:'وجاء إخوته يطلبوا أكل، فعرفهم وسامحهم، وقال: ما تثريب عليكم، ربنا غفر لكم.'},
+  {k:'yusuf_7', t:'وجمع ربنا شمله بأبوه وأهله، وسجدوا شكراً لربنا.'},
+ ]},
+];
+function bookState(){
+  if (!L.books) L.books = {done:0, page:{}};
+  return L.books;
+}
+function bookUnlocked(i){ return i <= (bookState().done || 0); }
+function openShelf(){ S.screen = 'shelf'; S.book = null; sfx('tap'); }
+function closeShelf(){ stopStoryAudio(); S.screen = 'play'; saveLearning(); }
+function stopStoryAudio(){ if (typeof audioStopAll === 'function') audioStopAll(); }
+function openBook(i){
+  if (!bookUnlocked(i)) { sfx('tap'); return; }
+  var b = bookState();
+  S.book = {idx:i, page: b.page[STORIES[i].id] || 0, t:0};
+  S.screen = 'book';
+  playBookPage();
+}
+function playBookPage(){
+  var bk = S.book; if (!bk) return;
+  var st = STORIES[bk.idx], pg = st.pages[bk.page];
+  if (!pg) return;
+  ensureKey(pg.k, function(){
+    if (!S.book || S.book.idx !== bk.idx || S.book.page !== bk.page) return;
+    if (typeof muted === 'undefined' || !muted) audioPlay(VOICE[pg.k], null, pg.k);
+  });
+}
+function bookNext(){
+  var bk = S.book; if (!bk) return;
+  var st = STORIES[bk.idx];
+  if (bk.page + 1 < st.pages.length){
+    bk.page++;
+    bookState().page[st.id] = bk.page;
+    saveLearning();
+    sfx('tap');
+    playBookPage();
+  } else {
+    var b = bookState();
+    b.page[st.id] = 0;
+    if (b.done <= bk.idx) b.done = bk.idx + 1;
+    saveLearning();
+    stopStoryAudio();
+    burst(W/2, H*0.4, 20, ['#FFC23C','#FFFFFF','#7ED47C'], {max:300, up:140});
+    S.book = null;
+    S.screen = 'shelf';
+    speakSeq(['prog_new']);
+  }
+}
+function drawShelf(){
+  var g = ctx.createLinearGradient(0,0,0,H);
+  g.addColorStop(0,'#FFF9F1'); g.addColorStop(1,'#FBEFDF');
+  ctx.fillStyle = g; ctx.fillRect(0,0,W,H);
+  fillRR(0,0,W,132,0,'#FFFFFF');
+  txt('رف الكتب', W/2, 54, 38, 700, '#7A4A2A');
+  txt('قصص الأنبياء، صفحة صفحة', W/2, 100, 21, 500, '#A97B52');
+  var cbx = 56, cby = 54;
+  circle(cbx, cby, 30, '#F7E7D4');
+  ctx.strokeStyle = '#7A4A2A'; ctx.lineWidth = 6; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(cbx-9,cby-9); ctx.lineTo(cbx+9,cby+9);
+  ctx.moveTo(cbx+9,cby-9); ctx.lineTo(cbx-9,cby+9); ctx.stroke();
+  addBtn('shelfclose', cbx-40, cby-40, 80, 80, function(){ closeShelf(); say('ui_lock'); });
+
+  var n = STORIES.length, bw = 130, gap = 26;
+  var totalW = n*bw + (n-1)*gap;
+  var x0 = W/2 - totalW/2;
+  // shelf board
+  fillRR(40, 700, W-80, 26, 12, '#C08B4E');
+  fillRR(40, 726, W-80, 16, 8, '#A9743C');
+  for (var i=0;i<n;i++){
+    var x = x0 + i*(bw+gap), y = 700 - 250;
+    var open = bookUnlocked(i);
+    var b = bookState();
+    var pageNow = b.page[STORIES[i].id] || 0;
+    var doneBook = (b.done || 0) > i;
+    var col = ['#8E6BB5','#3E7CB1','#7ED47C','#E58BB0'][i%4];
+    fillRR(x, y, bw, 250, 14, open ? col : '#D8D2CA');
+    fillRR(x+10, y+18, bw-20, 8, 4, 'rgba(255,255,255,.5)');
+    fillRR(x+10, y+40, bw-20, 150, 8, 'rgba(255,255,255,.16)');
+    var nm = STORIES[i].title.split(' ')[0];
+    txt(nm, x+bw/2, y+120, 26, 700, open ? '#FFFFFF' : '#F2EFEA');
+    if (open){
+      txt('صفحة ' + (pageNow+1) + ' من ' + STORIES[i].pages.length, x+bw/2, y+160, 16, 500, 'rgba(255,255,255,.9)');
+      if (doneBook) drawStar(x+bw/2, y+210, 16, '#FFD54F', null, 0);
+    } else {
+      txt('مقفول', x+bw/2, y+150, 18, 700, '#B9B2A8');
+    }
+    (function(ii){ addBtn('book'+ii, x, y, bw, 250, function(){ openBook(ii); }); })(i);
+  }
+  if (!bookUnlocked(1)) txt('خلّص الكتاب الأول عشان اللي بعده يتفتح', W/2, 800, 20, 500, '#A97B52');
+}
+function drawBook(){
+  var bk = S.book; if (!bk) return;
+  var st = STORIES[bk.idx], pg = st.pages[bk.page];
+  if (!pg) { S.book = null; S.screen = 'shelf'; return; }
+  var g = ctx.createLinearGradient(0,0,0,H);
+  g.addColorStop(0,'#FFFDF7'); g.addColorStop(1,'#FBF3E4');
+  ctx.fillStyle = g; ctx.fillRect(0,0,W,H);
+  fillRR(0,0,W,132,0,'#FFFFFF');
+  txt(st.title, W/2, 54, 32, 700, '#7A4A2A');
+  txt('صفحة ' + (bk.page+1) + ' من ' + st.pages.length, W/2, 100, 20, 500, '#A97B52');
+  var cbx = 56, cby = 54;
+  circle(cbx, cby, 30, '#F7E7D4');
+  ctx.strokeStyle = '#7A4A2A'; ctx.lineWidth = 6; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(cbx-9,cby-9); ctx.lineTo(cbx+9,cby+9);
+  ctx.moveTo(cbx+9,cby-9); ctx.lineTo(cbx-9,cby+9); ctx.stroke();
+  addBtn('bookclose', cbx-40, cby-40, 80, 80, function(){ stopStoryAudio(); S.book=null; S.screen='shelf'; saveLearning(); });
+
+  fillRR(40, 170, W-80, H-470, 34, '#FFFFFF');
+  strokeRR(40, 170, W-80, H-470, 34, '#EADBC4', 5);
+  wrapDraw(pg.t, W/2, 250, W-150, 30, 700, '#4E3A28', 48);
+
+  var dy = H - 250;
+  for (var i=0;i<st.pages.length;i++){
+    circle(W/2 - (st.pages.length-1)*14 + i*28, dy - 60, i===bk.page?7:5, i<=bk.page?'#C08B4E':'#E7D9C4');
+  }
+  var nb = W-120, nx = 60, ny = H-190, nh = 100;
+  fillRR(nx, ny, nb, nh, 40, '#C08B4E');
+  txt(bk.page+1 < st.pages.length ? 'الصفحة اللي بعدها' : 'خلّصت الكتاب', W/2, ny+52, 28, 700, '#FFFFFF');
+  addBtn('booknext', nx, ny, nb, nh, function(){ bookNext(); });
+}
+
+// ============================================================
 //  draw, hud, controls, input
 // ============================================================
 var BTNS = [];
@@ -3626,6 +3789,8 @@ function render(){
   if (S.screen==='pillars'){ drawPillars(); return; }
   if (S.screen==='stickers'){ drawAlbum(); return; }
   if (S.screen==='family'){ drawFamily(); return; }
+  if (S.screen==='shelf'){ drawShelf(); return; }
+  if (S.screen==='book'){ drawBook(); return; }
   drawWorld(); drawHUD(); drawControls();
   if (S.screen==='newday') drawNewDay();
   if (S.quiz) drawQuiz();
