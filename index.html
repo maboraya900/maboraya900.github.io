@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- build 1217-1108 -->
+<!-- build 1217-1113 -->
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
@@ -1145,8 +1145,9 @@ function drawRoomBack(room, camX, hour, fx){
     ctx.restore();
   }
   var lblW = measure(r.name, 21, 700) + 40;
-  fillRR(x0 + r.w/2 - lblW/2, r.y + 4, lblW, 40, 20, 'rgba(255,255,255,.8)');
-  txt(r.name, x0 + r.w/2, r.y + 24, 21, 700, 'rgba(46,58,89,.8)');
+  var lblY = (S.quiz || S.sad) ? r.y + 112 : r.y + 4;
+  fillRR(x0 + r.w/2 - lblW/2, lblY, lblW, 40, 20, 'rgba(255,255,255,.8)');
+  txt(r.name, x0 + r.w/2, lblY + 20, 21, 700, 'rgba(46,58,89,.8)');
 }
 
 // things that stand in front of the child
@@ -1308,7 +1309,7 @@ function finishAct(){
   var o = S.act; if (!o) return;
   var a = ACTS[o.act];
   for (var m in a.meter) S.meters[m] = clamp(S.meters[m] + a.meter[m], 0, 100);
-  if (!S.done[o.act]){ S.done[o.act]=true; S.stars++; S.starsToday=(S.starsToday||0)+1; }
+  if (!S.done[o.act]){ S.done[o.act]=true; S.stars++; if (o.act!=='sleep') S.starsToday=(S.starsToday||0)+1; }
   if (typeof addCoins === 'function') addCoins(o.act==='pray' ? 2 : 1);
   floatText(S.kid.x, S.kid.y-230, a.txt, '#2E7D5B', 28);
   burst(S.kid.x, S.kid.y-130, 16, ['#FFC23C','#FFFFFF','#7ED47C'], {max:260, up:120});
@@ -1330,7 +1331,7 @@ function finishAct(){
   if (o.act==='swing' && S.kid) S.kid.x = clamp(o.x - 62, 40, WORLD_W-40);
   if (o.act === 'sleep'){
     var dayStars = (S.starsToday||0), dayActs = 0, dayNum = S.day;
-    for (var dk in S.done) if (S.done[dk]) dayActs++;
+    for (var dk in S.done) if (dk!=='sleep' && S.done[dk]) dayActs++;
     S.hour = 7; S.day++;
     S.meters.energy = 100;
     S.meters.food = clamp(S.meters.food-14,0,100);
@@ -1610,7 +1611,7 @@ function resolveQuiz(idx, q){
 function drawQuiz(){
   var z = S.quiz; if (!z) return;
   var t = clamp(z.t/0.22, 0, 1);
-  var w = W-36, x0 = 18, h = 262, y0 = 150;
+  var w = W-36, x0 = 18, h = 252, y0 = 198;
   ctx.save();
   ctx.globalAlpha = 1;
   shadowOn(18,'rgba(46,58,89,.20)',8);
@@ -1769,19 +1770,19 @@ function drawDomainIcon(kind,x,y,s){
 // ---------- مكافأة آخر اليوم ----------
 function houseGains(actsIn){
   var st = growthStage(), out = [];
+  var nActs = 0; if (actsIn != null) nActs = actsIn; else for (var k0 in S.done) if (k0!=='sleep' && S.done[k0]) nActs++;
+  if (nActs) out.push('عملت ' + nActs + ' حاجة في البيت النهاردة');
   if (st >= 2) out.push('نور جديدة في أوضتك');
   if (st >= 3) out.push('الجنينة كبرت والقطة جت');
   if (st >= 4) out.push('حاجات جديدة في البيت');
   if (L.mission && L.mission.day === S.day && L.mission.done) out.push('مهمة النهاردة خلصت');
-  var todayActs = 0; if (actsIn != null) todayActs = actsIn; else for (var k2 in S.done) if (S.done[k2]) todayActs++;
-  if (todayActs) out.push('عملت ' + todayActs + ' حاجة في البيت النهاردة');
   if (L.stickers && L.stickers.length) out.push('معاك ' + L.stickers.length + ' ستيكر');
   return out.slice(0, 3);
 }
 function openReward(fromDayEnd, dayStarsIn, dayActsIn){
   var gains = houseGains(dayActsIn);
   var todayStars = (dayStarsIn != null ? dayStarsIn : (S.starsToday != null ? S.starsToday : S.stars));
-  var todayActs = 0; if (dayActsIn != null) todayActs = dayActsIn; else for (var dk in S.done) if (S.done[dk]) todayActs++;
+  var todayActs = 0; if (dayActsIn != null) todayActs = dayActsIn; else for (var dk in S.done) if (dk!=='sleep' && S.done[dk]) todayActs++;
   var dnum = fromDayEnd ? Math.max(1, S.day-1) : S.day;
   S.reward = {day:dnum, stars:todayStars, acts:todayActs, gains:gains, level:levelOf(), next: fromDayEnd ? 'newday' : 'play'};
   S.rewardT = 0;
@@ -4073,7 +4074,7 @@ function drawSadaqah(){
   var sad = S.sad || {i:sadIdx(), phase:'ask', msg:''};
   var it = SADAQAH[sad.i];
   var t = clamp((S.sadT||0)/0.22, 0, 1);
-  var w = W-36, x0 = 18, h = 276, y0 = 150;
+  var w = W-36, x0 = 18, h = 268, y0 = 198;
   ctx.save();
   ctx.globalAlpha = 1;
   shadowOn(18,'rgba(46,58,89,.20)',8);
@@ -4613,7 +4614,7 @@ function onDown(e){
   activeBtn=null;
   if (S.game || S.pillar) return;
   S.quietT = 0;
-  if ((S.quiz || S.sad) && p.x > 12 && p.x < W-12 && p.y > 144 && p.y < 150+286) return;
+  if ((S.quiz || S.sad) && p.x > 12 && p.x < W-12 && p.y > 192 && p.y < 198+274) return;
   if (S.screen!=='play') return;
   var L=houseLayout();
   // tap a prop: walk there and use it
