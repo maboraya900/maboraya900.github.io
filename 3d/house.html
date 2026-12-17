@@ -756,39 +756,51 @@ function doorWaypoints(fromX, toX){
   }
   return wps;
 }
+function currentSpot(){
+  const id = roomAt(kid.position.x, kid.position.z, LIFT.level);
+  const R = id ? ROOMS[id] : null;
+  return (R && R.spot) ? R.spot : null;
+}
+function buildWalkRoute(targetId){
+  const R = ROOMS[targetId];
+  const wps = [];
+  const cs = currentSpot();
+  if (cs && Math.hypot(cs[0]-R.cx, cs[1]-(R.spot?R.spot[1]:0.9)) > 0.6) wps.push(cs);
+  if (LIFT.level === 1 && kid.position.x > 2.1) wps.push([2.00, -1.35], [1.70, 0.90]);
+  const fromX = wps.length ? wps[wps.length-1][0] : kid.position.x;
+  for (const w of doorWaypoints(fromX, R.cx)) wps.push(w);
+  wps.push(R.spot || [R.cx, 0.90]);
+  return wps;
+}
 function gotoRoom(id){
   if (!ROOMS[id]) return;
   focusRoom(id);
   const R = ROOMS[id];
   if (R.level !== LIFT.level){
-    route = {id, phase:'stair', i:0, wps:[[3.30, LIFT.level === 0 ? 1.72 : -1.40]], t:0};
+    const wps = [];
+    const cs = currentSpot();
+    if (cs) wps.push(cs);
+    wps.push([3.30, LIFT.level === 0 ? 1.72 : -1.40]);
+    route = {id, phase:'stair', i:0, wps, t:0, last:0, same:0};
     toast('يوسف طالع الأوضة');
   } else {
-    const wps = [];
-    if (LIFT.level === 1 && kid.position.x > 2.1) wps.push([2.00, -1.35], [1.70, 0.90]);
-    for (const w of doorWaypoints(kid.position.x, R.cx)) wps.push(w);
-    wps.push(R.spot || [R.cx, 0.90]);
-    route = {id, phase:'walk', i:0, wps, t:0};
+    route = {id, phase:'walk', i:0, wps:buildWalkRoute(id), t:0, last:0, same:0};
   }
 }
 function routeTick(dt){
   if (!route) return;
   route.t += dt;
   const R = ROOMS[route.id];
-  if (route.t > 25){ route = null; return; }
-  if (st.act) return;                       // سايب السلم أو فعل يخلّص
+  if (route.t > 30){ route = null; return; }
+  if (st.act) return;
   if (route.phase === 'stair'){
     if (LIFT.level === R.level){
-      const wps = [];
-      if (LIFT.level === 1 && kid.position.x > 2.1) wps.push([2.00, -1.35], [1.70, 0.90]);
-      for (const w of doorWaypoints(kid.position.x, R.cx)) wps.push(w);
-      wps.push(R.spot || [R.cx, 0.90]);
-      route = {id: route.id, phase:'walk', i:0, wps, t:route.t};
+      route = {id: route.id, phase:'walk', i:0, wps:buildWalkRoute(route.id), t:route.t, last:0, same:0};
       return;
     }
     if (!st.walking){
       const w = route.wps[0];
-      if (Math.hypot(kid.position.x - w[0], kid.position.z - w[1]) < 0.35) return;  // مستني السلم
+      if (Math.hypot(kid.position.x - w[0], kid.position.z - w[1]) < 0.35) return;
       walkTo(w[0], w[1]);
     }
     return;
@@ -796,7 +808,9 @@ function routeTick(dt){
   const w = route.wps[route.i];
   if (!w){ route = null; return; }
   const d = Math.hypot(kid.position.x - w[0], kid.position.z - w[1]);
-  if (d < 0.45){ route.i++; if (route.i >= route.wps.length) route = null; return; }
+  if (d < 0.45){ route.i++; route.same = 0; if (route.i >= route.wps.length) route = null; return; }
+  if (route.last === route.i){ route.same += dt; if (route.same > 5){ route = null; return; } }
+  else { route.last = route.i; route.same = 0; }
   if (!st.walking) walkTo(w[0], w[1]);
 }
 
