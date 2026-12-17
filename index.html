@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- build 1217-1949 -->
+<!-- build 1217-2024 -->
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
@@ -1799,6 +1799,16 @@ function drawDash(){
     }
   }
   var y = top + DOMAINS.length*(rowH+gap) + 10;
+  // مستويات القيم العشرة — من شاشة المواقف
+  if (y + 92 <= H - 16){
+    ctx.save(); shadowOn(12,'rgba(46,58,89,.18)',5);
+    fillRR(24, y, W-48, 92, 30, '#3E9E95'); shadowOff(); ctx.restore();
+    txt('مستويات القيم', W-44, y+34, 26, 700, '#FFFFFF', 'right');
+    var seenN = Object.keys(L.sitSeen||{}).length;
+    txt('جرّبنا ' + seenN + ' موقف من ' + SITS.length, W-44, y+66, 17, 500, 'rgba(255,255,255,.92)', 'right');
+    addBtn('valsrow', 24, y, W-48, 92, function(){ S.screen='vals'; sfx('tap'); });
+    y += 100;
+  }
   // reward row
   if (y + 92 <= H - 16){
     ctx.save(); shadowOn(12,'rgba(46,58,89,.18)',5);
@@ -5963,6 +5973,361 @@ function drawProfile(){
 }
 
 // ============================================================
+//  موقف وقرار — الطفل بيختار وبيشوف نتيجة اختياره، وكل قرار
+//  بيتسجل في قيمة من القيم العشرة
+// ============================================================
+var VALUES = [
+  {id:'sadaq',    name:'الصدق والأمانة',       color:'#F2A03D'},
+  {id:'respect',  name:'الاحترام والتقدير',     color:'#7E8CE0'},
+  {id:'taawun',   name:'التعاون والمساعدة',     color:'#4DB6AC'},
+  {id:'nazafa',   name:'النظافة الشخصية',       color:'#4FC3F7'},
+  {id:'masouliya',name:'المسؤولية',             color:'#FF8A65'},
+  {id:'rahma',    name:'الرحمة والتعاطف',       color:'#E4738F'},
+  {id:'sabr',     name:'الصبر والهدوء',         color:'#FFC23C'},
+  {id:'beeaa',    name:'حماية البيئة',          color:'#7ED47C'},
+  {id:'usra',     name:'احترام الأهل والأصحاب', color:'#C08B4E'},
+  {id:'etiraf',   name:'الاعتراف بالخطأ',       color:'#9575CD'}
+];
+var VALUE_BY = {};
+for (var vi0=0; vi0<VALUES.length; vi0++) VALUE_BY[VALUES[vi0].id] = VALUES[vi0];
+
+var SITS = [
+ {id:'s1', val:'sadaq', who:'ماما', art:'cup',
+  scene:'كسرت كوباية ماما وانت لوحدك في المطبخ.',
+  opts:[{t:'أروح أقولها إني كسرتها', good:true,  react:'ماما: شكراً إنك قلت الحقيقة.'},
+        {t:'أرمي الزجاج وأمشي',      good:false, react:'ماما زعلانة ومش عارفة حصل إيه.'}],
+  why:'الصدق بيريّح القلب، وأهلك بيسامحوا أسرع لما يعرفوا الحقيقة.'},
+ {id:'s2', val:'sadaq', who:'بابا', art:'money',
+  scene:'لقيت فلوس على الأرض في أوضة القعدة.',
+  opts:[{t:'أسأل مين صاحبها', good:true,  react:'بابا: دي فلوسي، ربنا يكرمك.'},
+        {t:'أحطها في جيبي',    good:false, react:'الفلوس مش بتاعتك، وبابا بيدوّر عليها.'}],
+  why:'اللي مش بتاعنا بنرجّعه، والأمانة بتخلي الناس تثق فينا.'},
+ {id:'s3', val:'respect', who:'تيتا', art:'phone',
+  scene:'تيتا بتكلمك وانت بتلعب بالموبايل.',
+  opts:[{t:'أحط الموبايل وأسمعها', good:true,  react:'تيتا فرحت إنك سمعتها.'},
+        {t:'أفضل ألعب وأنا بسمعها', good:false, react:'تيتا حست إنها مش مهمة.'}],
+  why:'لما نسمع الكبير بنخليه يحس إنه مهم، وده احترام.'},
+ {id:'s4', val:'respect', who:'صاحبك', art:'none',
+  scene:'صاحبك بيحكي، وانت بدأت تحكي في نفس الوقت.',
+  opts:[{t:'أستنى لما يخلص',    good:true,  react:'صاحبك كمّل وبعدها سمعك.'},
+        {t:'أكمل بصوت عالي',  good:false, react:'الكلام اتلخبط ومحدش فهم.'}],
+  why:'الاستنان دورنا احترام، وبيخلي الكلام يوصل.'},
+ {id:'s5', val:'taawun', who:'ماما', art:'bag',
+  scene:'ماما شايلة شنطة تقيلة وهي طالعة السلم.',
+  opts:[{t:'أروح أساعدها', good:true,  react:'ماما: ربنا يخليك، ساعدتني أوي.'},
+        {t:'أشوفها وأمشي', good:false, react:'ماما شالت لوحدها وهي تعبانة.'}],
+  why:'المساعدة الصغيرة بتفرق، والأهل بيتعاونوا.'},
+ {id:'s6', val:'taawun', who:'صاحبك', art:'books',
+  scene:'صاحبك وقعت منه الكتب في الفصل.',
+  opts:[{t:'ألمّ الكتب معاه', good:true,  react:'صاحبك: شكراً، انت صاحب جدع.'},
+        {t:'أضحك عليه',      good:false, react:'صاحبك اتكسف وفضل لوحده.'}],
+  why:'التعاون بيخلي الشغل يخلص أسرع ومحدش بيتكسف.'},
+ {id:'s7', val:'nazafa', who:'ماما', art:'none',
+  scene:'جيت من الجنينة وإيديك مليانة طين، والأكل جاهز.',
+  opts:[{t:'أغسل إيديا الأول', good:true,  react:'ماما: إيدك نضيفة، يلا ناكل.'},
+        {t:'آكل كده على طول', good:false, react:'الطين دخل مع الأكل.'}],
+  why:'إيدين نضيفة بتحمي بطنك من الجراثيم.'},
+ {id:'s8', val:'nazafa', who:'بابا', art:'water',
+  scene:'خلصت الحمام وطلعت من غير ما تغسل إيديك.',
+  opts:[{t:'أرجع أغسل بالصابون', good:true,  react:'بابا: برافو، النضافة نص الصحة.'},
+        {t:'أخرج زي ما أنا',     good:false, react:'إيدك فيها جراثيم ممكن تنقلها.'}],
+  why:'غسل الإيد بالصابون حماية لينا وللناس اللي حوالينا.'},
+ {id:'s9', val:'masouliya', who:'ماما', art:'none',
+  scene:'لعبك متكركب في أوضتك ومحدش قادر يمشي.',
+  opts:[{t:'أرتبهم لوحدي',      good:true,  react:'أوضتك بقت حلوة ولقيت لعبك بسرعة.'},
+        {t:'أستنى ماما ترتبهم', good:false, react:'ماما تعبت وهي بترتب لعبك.'}],
+  why:'اللي بيعمل حاجته لوحده بيكبر، وأوضته بتفضل حلوة.'},
+ {id:'s10', val:'masouliya', who:'بابا', art:'books',
+  scene:'الليل دخل وشنطتك المدرسية لسه مش مجهزة.',
+  opts:[{t:'أجهزها قبل النوم', good:true,  react:'الصبح فات هادي وكل حاجة جاهزة.'},
+        {t:'أسيبها للصبح',    good:false, react:'الصبح بقى عجلة وزعيق.'}],
+  why:'التحضير من بدري بيخلي الصبح هادي.'},
+ {id:'s11', val:'rahma', who:'بودي', art:'cat',
+  scene:'القطة بودي قعدت تعيط عند الباب.',
+  opts:[{t:'أفتحله وأديله مية', good:true,  react:'بودي شرب وحكّ في رجلك.'},
+        {t:'أسيبها برة',        good:false, react:'بودي فضل يعيط ومحدش ساعده.'}],
+  why:'الرحمة بالحيوان بتعلّمنا نبقى طيبين.'},
+ {id:'s12', val:'rahma', who:'صاحبك', art:'none',
+  scene:'صاحبك بيبكي لأنه خسر في اللعبة.',
+  opts:[{t:'أقعد جنبه وأكلمه', good:true,  react:'صاحبك حس إنه مش لوحده.'},
+        {t:'أسيبه وأمشي',      good:false, react:'صاحبك قعد لوحده وهو زعلان.'}],
+  why:'لما حد يزعل، كلمة حلوة بتفرق.'},
+ {id:'s13', val:'sabr', who:'أنس', art:'none',
+  scene:'أخوك أنس خد لعبتك من غير ما يسأل.',
+  opts:[{t:'أقولّه بهدوء رجّعها', good:true,  react:'أنس رجّع اللعبة وقال آسف.'},
+        {t:'أزعق وأشدها منه',     good:false, react:'الاتنين زعلتوا واللعبة اتكسرت.'}],
+  why:'الكلام الهادي بيوصل أحسن من الزعيق.'},
+ {id:'s14', val:'sabr', who:'ماما', art:'none',
+  scene:'ماما قالت استنى شوية لحد ما الأكل يخلص.',
+  opts:[{t:'أستنى وألعب حاجة تانية', good:true,  react:'الأكل جه وانت هادي ومبسوط.'},
+        {t:'أزعل وأصرخ',            good:false, react:'الصوت على البيت كله.'}],
+  why:'الصبر بنتعلمه شوية بشوية، والاستنان بيفرّح.'},
+ {id:'s15', val:'beeaa', who:'بابا', art:'trash',
+  scene:'في ورق وزبالة مرمية في الجنينة.',
+  opts:[{t:'ألمّها في سلة الزبالة', good:true,  react:'الجنينة رجعت حلوة تاني.'},
+        {t:'أسيبها زي ما هي',       good:false, react:'الجنينة فضلت مكركبة.'}],
+  why:'الجنينة الحلوة محتاجة كلنا نحافظ عليها.'},
+ {id:'s16', val:'beeaa', who:'ماما', art:'water',
+  scene:'بتغسل سنانك والحنفية مفتوحة على الآخر.',
+  opts:[{t:'أقفلها وأنا بغسل', good:true,  react:'مية كتير اتوفّرت.'},
+        {t:'أسيبها مفتوحة',     good:false, react:'مية كتير راحت على الأرض.'}],
+  why:'المية نعمة، وقفل الحنفية بيوفرها.'},
+ {id:'s17', val:'usra', who:'بابا', art:'none',
+  scene:'بابا رجع من الشغل تعبان وقعد على الكنبة.',
+  opts:[{t:'أسلم عليه وأجيبله مية', good:true,  react:'بابا: ربنا يخليك، بتفرّح قلبي.'},
+        {t:'أفضل ألعب',            good:false, react:'بابا قعد لوحده وهو تعبان.'}],
+  why:'السلام والاهتمام بيخلي البيت دافي.'},
+ {id:'s18', val:'usra', who:'ليان', art:'none',
+  scene:'ليان أختك عايزة تلعب معاك.',
+  opts:[{t:'ألعب معاها شوية', good:true,  react:'ليان فرحت أوي وضحكت.'},
+        {t:'أقولها مش فاضي', good:false, react:'ليان زعلت وقعدت لوحدها.'}],
+  why:'الوقت اللي بنقضيه مع أهلنا بيفرّحهم وبيفرّحنا.'},
+ {id:'s19', val:'etiraf', who:'صاحبك', art:'pen',
+  scene:'خدت قلم صاحبك من غير ما تقوله.',
+  opts:[{t:'أرجّعه وأقول آسف', good:true,  react:'صاحبك: ولا يهمك، شكراً.'},
+        {t:'أخبّيه في جيبي',   good:false, react:'صاحبك بيدوّر على قلمه.'}],
+  why:'الاعتراف بالغلط شجاعة، والإصلاح بيرجّع الثقة.'},
+ {id:'s20', val:'etiraf', who:'أنس', art:'none',
+  scene:'زعقت على أخوك أنس من غير سبب.',
+  opts:[{t:'أروح أقولّه آسف', good:true,  react:'أنس: خلاص، يلا نلعب.'},
+        {t:'أسيبها كده',      good:false, react:'أنس فضل زعلان منك.'}],
+  why:'لما نعتذر بنصلّح اللي حصل وبنرتاح.'}
+];
+var SIT_BY = {};
+for (var si0=0; si0<SITS.length; si0++) SIT_BY[SITS[si0].id] = SITS[si0];
+
+function sitStore(){ if (!L.val) L.val = {}; if (!L.sitSeen) L.sitSeen = {}; return L.val; }
+function valStat(id){ sitStore(); return L.val[id] || {tries:0, good:0}; }
+function sitPick(){
+  sitStore();
+  var best = null, bestScore = 1e9;
+  for (var v=0; v<VALUES.length; v++){
+    var id = VALUES[v].id, st = valStat(id), unseen = [];
+    for (var i=0;i<SITS.length;i++) if (SITS[i].val===id && !L.sitSeen[SITS[i].id]) unseen.push(SITS[i]);
+    if (!unseen.length) continue;
+    var score = st.tries*10 - st.good;
+    if (score < bestScore){ bestScore = score; best = unseen[0]; }
+  }
+  if (!best){
+    for (var k in L.sitSeen) delete L.sitSeen[k];
+    best = SITS[0];
+  }
+  return best;
+}
+function sitNow(){
+  if (!S.sit || !S.sit.sid || !SIT_BY[S.sit.sid]){
+    var s = sitPick();
+    S.sit = {sid:s.id, phase:'ask', pick:-1, tries:0};
+  }
+  return S.sit;
+}
+function openSit(){
+  S.screen = 'sit';
+  var s = sitPick();
+  S.sit = {sid:s.id, phase:'ask', pick:-1, tries:0};
+  if (typeof audioStopAll === 'function') audioStopAll();
+  if (typeof sfx === 'function') sfx('tap');
+  saveGame();
+}
+function sitChoose(i){
+  var st = sitNow(), sit = SIT_BY[st.sid], o = sit.opts[i];
+  if (!o) return;
+  st.pick = i; st.phase = 'after'; st.tries++;
+  sitStore();
+  var v = L.val[sit.val] || (L.val[sit.val] = {tries:0, good:0});
+  v.tries++; if (o.good) v.good++;
+  L.sitSeen[sit.id] = (L.sitSeen[sit.id]||0) + 1;
+  if (o.good && typeof addCoins === 'function') addCoins(1);
+  if (typeof sfx === 'function') sfx(o.good ? 'deed' : 'tap');
+  if (o.good && typeof playVoice === 'function') playVoice('bravo');
+  saveGame();
+}
+function sitAgain(){ var st = sitNow(); st.phase = 'ask'; st.pick = -1; if (typeof sfx==='function') sfx('tap'); }
+function sitNext(){
+  var s = sitPick();
+  S.sit = {sid:s.id, phase:'ask', pick:-1, tries:0};
+  if (typeof sfx === 'function') sfx('tap');
+  saveGame();
+}
+function sitGeo(){
+  var land = (typeof LAND !== 'undefined' && LAND);
+  if (land){
+    var byL = 360;
+    return {land:true, chipY:140, cardH:150, cardTop:194, by:byL, colX:56, colW:Math.round(W*0.44)-56,
+            scx:Math.round(W*0.72), feet:H-130, ps:0.9, artY:H-130-165, sz:22};
+  }
+  var chipY = 150, cardH = Math.round(Math.min(190, H*0.125)), cardTop = chipY + 54;
+  var byP = Math.round(H*0.475);
+  var feetP = byP - 88;
+  var room = feetP - (cardTop + cardH + 12);
+  var psP = Math.max(0.40, Math.min(0.78, room/240));
+  var artY = Math.round(cardTop + cardH + 12 + Math.max(20, room/2));
+  return {land:false, chipY:chipY, cardH:cardH, cardTop:cardTop, by:byP, colX:56, colW:W-112,
+          scx:W/2, feet:feetP, ps:psP, artY:artY, sz:26, tight: room < 150};
+}
+function sitArt(kind, x, y, s){
+  s = s || 1;
+  if (!kind || kind === 'none') return;
+  ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
+  if (kind === 'cup'){
+    ctx.fillStyle = '#EAF2F8'; ctx.strokeStyle = '#B9C7D6'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(-22,-16); ctx.lineTo(22,-16); ctx.lineTo(16,26); ctx.lineTo(-16,26); ctx.closePath();
+    ctx.fill(); ctx.stroke();
+    ctx.strokeStyle = '#E4738F'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(-4,-14); ctx.lineTo(2,2); ctx.lineTo(-3,12); ctx.stroke();
+  } else if (kind === 'money'){
+    circle(0,0,24,'#8ED49A'); circle(0,0,18,'#B7E6BE'); txt('ج', 0, 6, 18, 700, '#2F6B52');
+  } else if (kind === 'phone'){
+    fillRR(-16,-30,32,60,8,'#2E3A59'); fillRR(-12,-24,24,44,5,'#7FB3E8');
+  } else if (kind === 'books'){
+    fillRR(-34,-6,30,40,5,'#F2A03D'); fillRR(-2,-12,30,46,5,'#4DB6AC'); fillRR(28,-2,26,36,5,'#E4738F');
+  } else if (kind === 'bag'){
+    fillRR(-30,-6,60,54,10,'#8A5A3A'); ctx.strokeStyle='#5C3B25'; ctx.lineWidth=5;
+    ctx.beginPath(); ctx.arc(0,-6,18,Math.PI,0); ctx.stroke();
+  } else if (kind === 'water'){
+    ctx.fillStyle='#7FB3E8'; ctx.beginPath(); ctx.moveTo(-18,10); ctx.quadraticCurveTo(0,-30,18,10); ctx.closePath(); ctx.fill();
+    circle(0,14,6,'#4FC3F7');
+  } else if (kind === 'trash'){
+    fillRR(-24,-14,48,52,8,'#7ED47C'); fillRR(-28,-22,56,10,5,'#4E9E5A');
+  } else if (kind === 'pen'){
+    fillRR(-26,-5,52,10,5,'#2E3A59'); fillRR(20,-8,14,16,4,'#FFC23C');
+  } else if (kind === 'cat'){
+    circle(0,0,26,'#F6C453'); circle(-18,-20,9,'#F6C453'); circle(18,-20,9,'#F6C453');
+    circle(-9,-4,3,'#2E3A59'); circle(9,-4,3,'#2E3A59');
+  }
+  ctx.restore();
+}
+
+function sitHeader(title, sub, closeFn){
+  var g = ctx.createLinearGradient(0,0,0,H);
+  g.addColorStop(0,'#F6FBF4'); g.addColorStop(1,'#EAF3E6');
+  ctx.fillStyle = g; ctx.fillRect(0,0,W,H);
+  var land = (typeof LAND !== 'undefined' && LAND);
+  fillRR(0,0,W, land?126:132, 0, '#FFFFFF');
+  txt(title, W/2, land?46:54, land?34:38, 700, '#2E4A6B');
+  if (sub) txt(sub, W/2, land?88:100, land?19:21, 500, '#6B87A8');
+  var cbx = 56, cby = land?50:54;
+  circle(cbx, cby, 30, '#EEF3FA');
+  ctx.strokeStyle='#2E4A6B'; ctx.lineWidth=6; ctx.lineCap='round';
+  ctx.beginPath(); ctx.moveTo(cbx-9,cby-9); ctx.lineTo(cbx+9,cby+9);
+  ctx.moveTo(cbx+9,cby-9); ctx.lineTo(cbx-9,cby+9); ctx.stroke();
+  addBtn('sitclose', cbx-40, cby-40, 80, 80, closeFn);
+}
+
+function drawSit(){
+  var st = sitNow(), sit = SIT_BY[st.sid], geo = sitGeo();
+  var vv = VALUE_BY[sit.val] || {name:'', color:'#4DB6AC'};
+  sitHeader('موقف وقرار', 'اختار، وشوف اللي بيحصل', function(){
+    S.screen = 'play'; if (typeof sfx==='function') sfx('tap'); saveGame();
+  });
+  var cardW = geo.colW;
+  // قيمة الموقف
+  var vw = measure(vv.name, 18, 700) + 44;
+  fillRR(geo.colX, geo.chipY, vw, 40, 20, vv.color);
+  txt(vv.name, geo.colX+vw/2, geo.chipY+21, 18, 700, '#FFFFFF');
+
+  var cy0 = geo.cardTop;
+  var cardH = geo.cardH;
+  fillRR(geo.colX, cy0, cardW, cardH, 26, '#FFFFFF');
+  var lines = wrapLines(sit.scene, cardW-56, geo.sz, 700);
+  var ly = cy0 + cardH/2 - (lines.length-1)*(geo.sz*0.68);
+  for (var i=0;i<lines.length;i++) txt(lines[i], geo.colX+cardW/2, ly + i*(geo.sz*1.36), geo.sz, 700, '#2E4A6B');
+
+  // المشهد: الشخص اللي في الموقف + يوسف
+  var sad = st.phase === 'after' && st.pick >= 0 && !sit.opts[st.pick].good;
+  var happy = st.phase === 'after' && st.pick >= 0 && sit.opts[st.pick].good;
+  var fx = geo.feet;
+  if (!geo.tight){
+  drawPerson(geo.scx - 110, fx, {shirt:'#8E6BB5', pants:'#3B4A6B', scale:geo.ps, sad:sad, tired:sad});
+  drawPerson(geo.scx + 110, fx, {shirt:'#FF8A65', pants:'#3E5A8A', scale:geo.ps*0.95, sad:false});
+  var nl = sit.who, wl = measure(nl, 17, 700) + 26;
+  fillRR(geo.scx-110-wl/2, fx+18, wl, 32, 16, 'rgba(255,255,255,.95)');
+  txt(nl, geo.scx-110, fx+34, 17, 700, '#4E3A28');
+  var nl2 = CHILD_NAME, wl2 = measure(nl2, 17, 700) + 26;
+  fillRR(geo.scx+110-wl2/2, fx+18, wl2, 32, 16, 'rgba(255,255,255,.95)');
+  txt(nl2, geo.scx+110, fx+34, 17, 700, '#8A5A3A');
+  }
+  sitArt(sit.art, geo.scx, geo.artY, geo.land?1.1:1.15);
+  if (happy){ drawStar(geo.scx+110, fx-268, 18, '#FFC23C', null, 0); }
+  if (sad){ txt('☹', geo.scx-110, fx-238, 30, 700, '#C8664C'); }
+
+  var by = geo.by;
+  var oh = geo.land?100:150, ostep = geo.land?112:170;
+  if (st.phase === 'ask'){
+    for (var o=0;o<sit.opts.length;o++){
+      var oy = by + o*ostep;
+      fillRR(geo.colX, oy, cardW, oh, 28, '#FFFFFF');
+      strokeRR(geo.colX, oy, cardW, oh, 28, '#DDE7F2', 4);
+      var ol = wrapLines(sit.opts[o].t, cardW-56, geo.land?22:25, 700);
+      var oly = oy + oh/2 - (ol.length-1)*16;
+      for (var j=0;j<ol.length;j++) txt(ol[j], geo.colX+cardW/2, oly + j*32, geo.land?22:25, 700, '#2E4A6B');
+      (function(ii){ addBtn('sitopt'+ii, geo.colX, oy, cardW, oh, function(){ sitChoose(ii); }); })(o);
+    }
+    sitProgress(geo, by + sit.opts.length*ostep + 14);
+  } else {
+    var o2 = sit.opts[st.pick];
+    var rh = geo.land?116:150;
+    fillRR(geo.colX, by, cardW, rh, 26, o2.good ? '#EAF7E4' : '#FFF3E0');
+    var rl = wrapLines(o2.react, cardW-56, geo.land?21:24, 700);
+    var rly = by + rh/2 - (rl.length-1)*16;
+    for (var q=0;q<rl.length;q++) txt(rl[q], geo.colX+cardW/2, rly + q*30, geo.land?21:24, 700, '#2E5B3A');
+    var wy = by + rh + 12;
+    var whh = geo.land?100:132;
+    fillRR(geo.colX, wy, cardW, whh, 26, '#F4F1FB');
+    var whyL = wrapLines(sit.why, cardW-56, geo.land?20:23, 500);
+    var wly = wy + whh/2 - (whyL.length-1)*15;
+    for (var z=0;z<whyL.length;z++) txt(whyL[z], geo.colX+cardW/2, wly + z*29, geo.land?20:23, 500, '#4E3A6B');
+    var b1 = wy + whh + 14, bh = geo.land?84:92;
+    var half = (cardW-14)/2;
+    fillRR(geo.colX, b1, half, bh, 26, '#F0E4D0');
+    txt('جرّب اختيار تاني', geo.colX+half/2, b1+bh/2+2, geo.land?20:23, 700, '#7A4A2A');
+    addBtn('sitagain', geo.colX, b1, half, bh, function(){ sitAgain(); });
+    fillRR(geo.colX+half+14, b1, half, bh, 26, '#4DB6AC');
+    txt('موقف تاني', geo.colX+half+14+half/2, b1+bh/2+2, geo.land?20:23, 700, '#FFFFFF');
+    addBtn('sitnext', geo.colX+half+14, b1, half, bh, function(){ sitNext(); });
+    sitProgress(geo, b1 + bh + 14);
+  }
+}
+
+// شريط صغير تحت: قد إيه جرّبنا، والقيمة الحالية وصلت لفين
+function sitProgress(geo, y){
+  if (y + 96 > H - 12) return;
+  sitStore();
+  var seen = Object.keys(L.sitSeen || {}).length;
+  var st = sitNow(), sit = SIT_BY[st.sid], v = VALUE_BY[sit.val] || {name:'', color:'#4DB6AC'};
+  var vs = valStat(sit.val);
+  fillRR(geo.colX, y, geo.colW, 92, 24, 'rgba(255,255,255,.85)');
+  txt('جرّبنا ' + seen + ' موقف من ' + SITS.length, geo.colX+geo.colW-22, y+30, 19, 700, '#4E6A52', 'right');
+  var bw = geo.colW - 260, bx = geo.colX+22;
+  fillRR(bx, y+48, bw, 16, 8, 'rgba(46,58,89,.12)');
+  if (vs.tries) fillRR(bx, y+48, Math.max(8, bw*(vs.good/vs.tries)), 16, 8, v.color);
+  txt(vs.tries ? (v.name + ': ' + vs.good + ' من ' + vs.tries) : (v.name + ': لسه'), geo.colX+geo.colW-22, y+72, 16, 700, '#6B7A99', 'right');
+}
+
+function drawVals(){
+  sitHeader('مستويات القيم', 'اللي بيحصل جوه اللعبة، مش حكم على حد', function(){
+    S.screen = 'dash'; if (typeof sfx==='function') sfx('tap');
+  });
+  var land = (typeof LAND !== 'undefined' && LAND);
+  var cols = land ? 2 : 1, rows = Math.ceil(VALUES.length/cols);
+  var x0 = 24, top = land?146:150;
+  var colW = (W - 48 - (cols-1)*16)/cols;
+  var rowH = land ? 86 : 96, gap = land ? 12 : 10;
+  for (var i=0;i<VALUES.length;i++){
+    var v = VALUES[i], stt = valStat(v.id);
+    var cx = x0 + (i%cols)*(colW+16), cyy = top + Math.floor(i/cols)*(rowH+gap);
+    fillRR(cx, cyy, colW, rowH, 24, '#FFFFFF');
+    circle(cx+44, cyy+rowH/2, 26, v.color);
+    txt(v.name, cx+colW-24, cyy+28, land?19:22, 700, '#2E4A6B', 'right');
+    var bw = colW - 100 - 90, bx = cx+70, byy = cyy+rowH-38;
+    fillRR(bx, byy, bw, 16, 8, 'rgba(46,58,89,.12)');
+    var pct = stt.tries ? (stt.good/stt.tries) : 0;
+    if (stt.tries) fillRR(bx, byy, Math.max(8, bw*pct), 16, 8, v.color);
+    txt(stt.tries ? (stt.good + ' من ' + stt.tries) : 'لسه', cx+colW-24, byy+9, 16, 700, '#6B7A99', 'right');
+  }
+  txt('جرّبنا ' + Object.keys(L.sitSeen||{}).length + ' موقف من ' + SITS.length, W/2, top + rows*(rowH+gap) + 26, 20, 700, '#4E6A52');
+}
+
+// ============================================================
 //  draw, hud, controls, input
 // ============================================================
 var BTNS = [];
@@ -6407,6 +6772,22 @@ function drawControls(){
     if (typeof sfx === 'function') sfx('tap');
     openShelf();
   });
+
+  // مواقف وقرارات: زرار ظاهر على طول فوق زرار القصص
+  var sx3 = lx2, sy3 = ly2 - 128, sr = 52;
+  ctx.save(); shadowOn(16,'rgba(46,58,89,.30)',7);
+  circle(sx3, sy3, sr, '#3E9E95'); shadowOff();
+  circle(sx3, sy3, sr-9, '#4DB6AC');
+  ctx.restore();
+  fillRR(sx3-30, sy3-28, 60, 34, 10, '#FFFFFF');
+  ctx.fillStyle = '#4DB6AC';
+  ctx.beginPath(); ctx.moveTo(sx3-8, sy3+6); ctx.lineTo(sx3+2, sy3+6); ctx.lineTo(sx3-4, sy3+16); ctx.closePath(); ctx.fill();
+  txt('؟', sx3, sy3-6, 22, 700, '#3E9E95');
+  txt('مواقف', sx3, sy3+22, 19, 700, '#FFFFFF');
+  addBtn('sits', sx3-sr-6, sy3-sr-6, (sr+6)*2, (sr+6)*2, function(){
+    if (typeof sfx === 'function') sfx('tap');
+    openSit();
+  });
 }
 
 function drawNewDay(){
@@ -6450,6 +6831,8 @@ function render(){
   if (S.screen==='shelf'){ drawShelf(); return; }
   if (S.screen==='book'){ drawBook(); return; }
   if (S.screen==='taste'){ drawTaste(); return; }
+  if (S.screen==='sit'){ drawSit(); return; }
+  if (S.screen==='vals'){ drawVals(); return; }
   if (S.screen==='profile'){ drawProfile(); return; }
   if (S.screen==='read'){ drawRead(); return; }
   drawWorld(); drawHUD(); drawControls();
