@@ -322,14 +322,16 @@ bookHand.position.set(0,1.06,.36); bookHand.rotation.x = -.75; bookHand.scale.se
 const armL = limb(.34,.06,SHIRT,-.26,1.06,false), armR = limb(.34,.06,SHIRT,.26,1.06,false);
 
 // ====== الحركة والتفاعل ======
-const st = {target:new THREE.Vector2(0,1.2), walking:false, act:null, actT:0, actObj:null, t:0, phase:0};
+const st = {target:new THREE.Vector2(0,1.2), walking:false, act:null, actPhase:'idle', actT:0, actObj:null, t:0, phase:0};
 const SPEED = 1.55;
 // وضعية كل فعل: مكانه واتجاهه بالظبط
 const POSES = {
-  sleep: {p:[-2.05, 0.86, -1.32], rx:-Math.PI/2, ry:0},
-  read:  {p:[-1.55, -0.13, 2.25], rx:0, ry:Math.PI - 0.45},
-  tidy:  {p:[0.20, 0, 1.02], rx:0, ry:0}
+  sleep: {p:[-2.05, 0.86, -1.32], rx:-Math.PI/2, ry:0, a:[-0.55, -1.00]},
+  read:  {p:[-1.55, -0.13, 2.25], rx:0, ry:Math.PI - 0.45, a:[-1.55, 2.55]},
+  tidy:  {p:[0.20, 0, 1.02], rx:0, ry:0, a:[0.20, 1.02]}
 };
+const TURN = 9.0;          // سرعة اللف (راديان/ثانية)
+const STRIDE = 7.4;        // عشان رجليه تمشي مع السرعة بالظبط
 function placeKid(x,z){ kid.position.set(x,0,z); }
 
 // ====== عوائق الأوضة (تقريبية) ======
@@ -446,8 +448,9 @@ function walkTo(x,z,cb){
 }
 function walkAndAct(o){
   st.pendingAct = o; st.focus = o;
-  const [tx,tz] = approachPoint(o);
-  walkTo(tx, tz, () => { st.pendingAct = null; startAct(o); });
+  const pose = POSES[o.userData.act];
+  const t = pose ? pose.a : approachPoint(o);
+  walkTo(t[0], t[1], () => { st.pendingAct = null; startAct(o); });
 }
 function nearestFree(x,z){
   // نوقف الطفل قبل الأثاث مش جواه
@@ -457,15 +460,28 @@ function nearestFree(x,z){
 function startAct(obj){
   const a = ACTS[obj.userData.act]; if (!a) return;
   if (boxDist(obj) > 2.20){ toast('قرب من ' + obj.userData.label + ' الأول'); return; }
-  st.act = obj.userData.act; st.actT = 0; st.actObj = obj;
-  st.home = {x:kid.position.x, y:kid.position.y, z:kid.position.z, ry:kid.rotation.y};
-  st.walking = false;
-  const pose = POSES[st.act];
-  if (pose){ kid.position.set(pose.p[0], pose.p[1], pose.p[2]); kid.rotation.x = pose.rx; kid.rotation.y = pose.ry; }
-  if (st.act === 'read') bookHand.visible = true;
-  setFace(st.act === 'sleep' ? 'sleep' : st.act === 'read' ? 'read' : 'idle');
+  const name = obj.userData.act;
+  const pose = POSES[name];
   const hintEl = document.getElementById('hint'); if (hintEl) hintEl.style.display = 'none';
-  toast(obj.userData.label + ' ...');
+  // لو لسه بعيد، يمشي الأول لحد الأثاث وبعدين يعمل الفعل
+  if (pose && Math.hypot(kid.position.x-pose.a[0], kid.position.z-pose.a[1]) > 0.30){
+    st.act = name; st.actPhase = 'walk'; st.actObj = obj; st.actT = 0;
+    st.focus = obj;
+    walkTo(pose.a[0], pose.a[1], () => beginPose(name));
+    return;
+  }
+  beginPose(name);
+}
+function beginPose(name){
+  const pose = POSES[name]; const a = ACTS[name];
+  st.act = name; st.actPhase = 'do'; st.actT = 0; st.poseT = 0;
+  st.fromPose = {x:kid.position.x, y:kid.position.y, z:kid.position.z, ry:kid.rotation.y};
+  st.home = {x:kid.position.x, y:kid.position.y, z:kid.position.z, ry:kid.rotation.y};
+  st.walking = false; st.afterWalk = null;
+  if (pose){ kid.position.set(pose.p[0], pose.p[1], pose.p[2]); kid.rotation.x = pose.rx; kid.rotation.y = pose.ry; }
+  bookHand.visible = (name === 'read');
+  setFace(name === 'sleep' ? 'sleep' : name === 'read' ? 'read' : 'idle');
+  toast((st.actObj ? st.actObj.userData.label : '') + ' ...');
 }
 function finishAct(){
   const a = ACTS[st.act]; if (!a) return;
@@ -593,7 +609,8 @@ function tick(){
     ix += (stick.dx / stick.R) * k;
     iz += (-stick.dy / stick.R) * k;
   }
-  if ((Math.abs(ix) > 0.02 || Math.abs(iz) > 0.02) && !st.act){
+  const busy = !!(st.act && st.actPhase === 'do');
+  if ((Math.abs(ix) > 0.02 || Math.abs(iz) > 0.02) && !busy){
     st.walking = false; st.afterWalk = null; st.focus = null;
     const fx = -Math.sin(cam.yaw), fz = -Math.cos(cam.yaw);
     const rx = -fz, rz = fx;
@@ -603,13 +620,18 @@ function tick(){
     const nx = kid.position.x + mx*SPEED*spd*dt, nz = kid.position.z + mz*SPEED*spd*dt;
     if (!blocked(nx, kid.position.z)) kid.position.x = nx;
     if (!blocked(kid.position.x, nz)) kid.position.z = nz;
-    kid.rotation.y = Math.atan2(mx, mz);
-    st.phase += dt*9;
+    // لف ناعم ناحية اتجاه المشي
+    const want = Math.atan2(mx, mz);
+    let dyaw = want - kid.rotation.y;
+    while (dyaw > Math.PI) dyaw -= Math.PI*2;
+    while (dyaw < -Math.PI) dyaw += Math.PI*2;
+    kid.rotation.y += Math.max(-TURN*dt, Math.min(TURN*dt, dyaw));
+    st.phase += SPEED*spd*dt*STRIDE;
     const sw = Math.sin(st.phase)*0.55;
     legL.rotation.x = sw; legR.rotation.x = -sw;
     armL.rotation.x = -sw*0.7; armR.rotation.x = sw*0.7;
     kid.position.y = Math.abs(Math.sin(st.phase))*0.035;
-  } else if (st.walking && !st.act){
+  } else if (st.walking && !busy){
     const dx = st.target.x - kid.position.x, dz = st.target.y - kid.position.z;
     const d = Math.hypot(dx, dz);
     st.walkT = (st.walkT || 0) + dt;
@@ -627,9 +649,14 @@ function tick(){
       }
     } else {
       const vx = dx/d, vz = dz/d;
-      kid.position.x += vx*SPEED*dt; kid.position.z += vz*SPEED*dt;
-      kid.rotation.y = Math.atan2(vx, vz);
-      st.phase += dt*9;
+      const stepLen = Math.min(SPEED*dt, d);
+      kid.position.x += vx*stepLen; kid.position.z += vz*stepLen;
+      const want = Math.atan2(vx, vz);
+      let dyaw = want - kid.rotation.y;
+      while (dyaw > Math.PI) dyaw -= Math.PI*2;
+      while (dyaw < -Math.PI) dyaw += Math.PI*2;
+      kid.rotation.y += Math.max(-TURN*dt, Math.min(TURN*dt, dyaw));
+      st.phase += stepLen*STRIDE;
       const s = Math.sin(st.phase)*0.55;
       legL.rotation.x = s; legR.rotation.x = -s;
       armL.rotation.x = -s*0.7; armR.rotation.x = s*0.7;
@@ -641,11 +668,21 @@ function tick(){
     kid.position.y *= .8;
   }
   // فعل
-  if (st.act){
+  if (st.act && st.actPhase === 'do'){
     st.actT += dt;
     const a = ACTS[st.act];
     const pose = POSES[st.act];
-    if (pose){ kid.position.set(pose.p[0], pose.p[1], pose.p[2]); kid.rotation.x = pose.rx; kid.rotation.y = pose.ry; }
+    st.poseT = (st.poseT || 0) + dt;
+    const kk = Math.min(1, st.poseT/0.38);
+    if (pose){
+      const f = st.fromPose || {x:pose.p[0], y:pose.p[1], z:pose.p[2], ry:pose.ry};
+      kid.position.set(f.x + (pose.p[0]-f.x)*kk, f.y + (pose.p[1]-f.y)*kk, f.z + (pose.p[2]-f.z)*kk);
+      kid.rotation.x = pose.rx*kk;
+      let dy = pose.ry - f.ry;
+      while (dy > Math.PI) dy -= Math.PI*2;
+      while (dy < -Math.PI) dy += Math.PI*2;
+      kid.rotation.y = f.ry + dy*kk;
+    }
     if (st.act === 'sleep'){
       kid.position.y = pose.p[1] + Math.sin(st.t*2.2)*0.012;   // نفسه في النوم
     } else if (st.act === 'read'){
@@ -701,7 +738,7 @@ window.__p3d = {
   fps: () => fpsShown,
   act: (name) => { const o = INTERACTIVE.find(x => x.userData.act === name); if (o) startAct(o); },
   walk: (x,z) => walkTo(x,z),
-  stand: (name) => { const o = INTERACTIVE.find(x => x.userData.act === name); if (o){ st.focus = o; const [tx,tz] = approachPoint(o); walkTo(tx,tz); } },
+  stand: (name) => { const o = INTERACTIVE.find(x => x.userData.act === name); if (o){ st.focus = o; const pose = POSES[name]; const t = pose ? pose.a : approachPoint(o); walkTo(t[0], t[1]); } },
   go: (name) => { const o = INTERACTIVE.find(x => x.userData.act === name); if (o) walkAndAct(o); },
   inv: () => INTERACTIVE.map(o => ({act:o.userData.act, label:o.userData.label, box:[o.userData.box.min.toArray().map(n=>+n.toFixed(2)), o.userData.box.max.toArray().map(n=>+n.toFixed(2))], flat:(o.userData.box.max.y-o.userData.box.min.y)<0.35})),
   dist: (name) => { const o = INTERACTIVE.find(x => x.userData.act === name); return o ? +boxDist(o).toFixed(2) : -1; },
@@ -711,6 +748,8 @@ window.__p3d = {
   stickOff: () => { stick.dx = 0; stick.dy = 0; stick.mag = 0; setKnob(0,0,true); },
   stickState: () => ({mag:+stick.mag.toFixed(2), dx:+stick.dx.toFixed(1), dy:+stick.dy.toFixed(1), R:stick.R}),
   pos: () => ({x:kid.position.x, z:kid.position.z}),
+  rot: () => +kid.rotation.y.toFixed(2),
+  phase: () => String(st.actPhase),
   near: () => nearObj ? nearObj.userData.act : null,
   tap: () => { if (nearObj) startAct(nearObj); },
   meters: () => ({...S.meters}),
