@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- build 1217-2024 -->
+<!-- build 1217-2027 -->
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
@@ -1771,34 +1771,35 @@ function drawDash(){
       txt(fmtTime(S.times[pk]), px+pw/2, 224, 16, 700, isNext ? '#2F6B52' : '#2E3A59');
     }
   }
-  var top = 262, rowH = 96, gap = 6;
+  var LANDd = (typeof LAND !== 'undefined' && LAND);
+  var top = LANDd ? 262 : 262, rowH = LANDd ? 84 : 96, gap = LANDd ? 10 : 6;
+  var dcols = LANDd ? 2 : 1;
+  var dcolW = (W - 48 - (dcols-1)*16)/dcols;
   for (var i=0;i<DOMAINS.length;i++){
     var d = DOMAINS[i], xp = L.xp[d.id];
-    var y = top + i*(rowH+gap);
-    fillRR(24, y, W-48, rowH, 26, '#FFFFFF');
-    // icon disc
-    circle(24+52, y+rowH/2, 32, d.color);
-    drawDomainIcon(d.icon, 24+52, y+rowH/2, 18);
-    // name + bar
-    txt(d.name, W-24-28, y+30, 24, 700, '#2E3A59', 'right');
-    var barX = 130, barW = W-48-130-120, barY = y+52;
-    fillRR(barX, barY, barW, 18, 9, 'rgba(46,58,89,.12)');
-    fillRR(barX, barY, Math.max(6, barW*xp/60), 18, 9, d.color);
-    txt(xp + ' من ' + 60, barX+barW+10, barY+9, 18, 700, '#6B7A99', 'left');
-    // badges
+    var cx = 24 + (i%dcols)*(dcolW+16);
+    var y = top + Math.floor(i/dcols)*(rowH+gap);
+    fillRR(cx, y, dcolW, rowH, 26, '#FFFFFF');
+    circle(cx+ (LANDd?40:52), y+rowH/2, LANDd?24:32, d.color);
+    drawDomainIcon(d.icon, cx+(LANDd?40:52), y+rowH/2, LANDd?14:18);
+    txt(d.name, cx+dcolW-22, y+(LANDd?26:30), LANDd?18:24, 700, '#2E3A59', 'right');
+    var barX = cx + (LANDd?76:106), barW = dcolW - (LANDd?76:106) - (LANDd?96:120), barY = y+(LANDd?46:52);
+    fillRR(barX, barY, Math.max(30, barW), 18, 9, 'rgba(46,58,89,.12)');
+    fillRR(barX, barY, Math.max(6, Math.max(30,barW)*xp/60), 18, 9, d.color);
+    txt(xp + ' من ' + 60, cx+dcolW-22, barY+9, LANDd?16:18, 700, '#6B7A99', 'right');
     if (d.id==='values'){
-      (function(yy){
-        addBtn('famrow', 24, yy, W-48, rowH, function(){ if(typeof sayName==='function') sayName('ui_family'); S.screen='family'; S.family=null; sfx('tap'); });
-      })(y);
+      (function(yy, xx, ww){
+        addBtn('famrow', xx, yy, ww, rowH, function(){ if(typeof sayName==='function') sayName('ui_family'); S.screen='family'; S.family=null; sfx('tap'); });
+      })(y, cx, dcolW);
     }
     for (var b=0;b<BADGE_AT.length;b++){
-      var bx = W-24-40-b*46, by = y+rowH-28;
+      var bx = cx+dcolW-22-40-b*(LANDd?40:46), by = y+rowH-(LANDd?18:28);
       var got = xp >= BADGE_AT[b];
-      drawStar(bx, by, 17, got ? '#FFC23C' : 'rgba(220,231,245,.9)', got ? null : '#C9D6E8', got?0:2.5);
-      if (got) drawStar(bx, by, 11, '#FFF3C4', null, 0);
+      drawStar(bx, by, LANDd?14:17, got ? '#FFC23C' : 'rgba(220,231,245,.9)', got ? null : '#C9D6E8', got?0:2.5);
+      if (got) drawStar(bx, by, 9, '#FFF3C4', null, 0);
     }
   }
-  var y = top + DOMAINS.length*(rowH+gap) + 10;
+  var y = top + Math.ceil(DOMAINS.length/dcols)*(rowH+gap) + 10;
   // مستويات القيم العشرة — من شاشة المواقف
   if (y + 92 <= H - 16){
     ctx.save(); shadowOn(12,'rgba(46,58,89,.18)',5);
@@ -2031,7 +2032,7 @@ function recordDay(dayStars, dayActs, dayNum){
   saveLearning();
 }
 function saveLearning(){
-  try { localStorage.setItem('bayti.learning', JSON.stringify({xp:L.xp, history:L.history, quran:L.quran||null, rewards:L.rewards||[], prizes:L.prizes||[], badges:L.badges||[], quizSolved:L.quizSolved||0, gamesWon:L.gamesWon||0, factDay:L.factDay||0, facts:L.facts||[], draws:L.draws||[], drawCount:L.drawCount||0})); } catch(e){}
+  try { localStorage.setItem('bayti.learning', JSON.stringify({xp:L.xp, history:L.history, quran:L.quran||null, rewards:L.rewards||[], prizes:L.prizes||[], badges:L.badges||[], quizSolved:L.quizSolved||0, gamesWon:L.gamesWon||0, factDay:L.factDay||0, facts:L.facts||[], draws:L.draws||[], drawCount:L.drawCount||0, val:L.val||{}, sitSeen:L.sitSeen||{}})); } catch(e){}
 }
 function loadLearning(){
   try {
@@ -2049,6 +2050,8 @@ function loadLearning(){
     L.facts = d.facts || [];
     L.draws = d.draws || [];
     L.drawCount = d.drawCount || 0;
+    if (d.val) L.val = d.val;
+    if (d.sitSeen) L.sitSeen = d.sitSeen;
   } catch(e){}
 }
 
@@ -6140,6 +6143,7 @@ function sitChoose(i){
   if (o.good && typeof addCoins === 'function') addCoins(1);
   if (typeof sfx === 'function') sfx(o.good ? 'deed' : 'tap');
   if (o.good && typeof playVoice === 'function') playVoice('bravo');
+  if (typeof saveLearning === 'function') saveLearning();
   saveGame();
 }
 function sitAgain(){ var st = sitNow(); st.phase = 'ask'; st.pick = -1; if (typeof sfx==='function') sfx('tap'); }
