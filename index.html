@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- build 1217-1247 -->
+<!-- build 1217-1254 -->
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
@@ -942,9 +942,14 @@ function drawRoomBack(room, camX, hour, fx){
   if (r.id==='prayer'){ drawPrayerRoom(r, r.x-camX, fy, hour); }
   if (r.id==='bedroom'){
     drawWindow(r.x+r.w-210, r.y+40, 160, 136, hour, true);
-    fillRR(r.x+60, r.y+46, 128, 100, 10, '#E7B98C');
-    fillRR(r.x+70, r.y+56, 108, 80, 7, '#FFF7EA');
-    circle(r.x+104, r.y+90, 16, '#FFD54F');
+    if (typeof drawHangingArt === 'function' && ((L.draws||[]).length)){
+      // his newest drawing hangs where the picture used to be
+      drawHangingArt(r.x+64, r.y+48, 120, 94);
+    } else {
+      fillRR(r.x+60, r.y+46, 128, 100, 10, '#E7B98C');
+      fillRR(r.x+70, r.y+56, 108, 80, 7, '#FFF7EA');
+      circle(r.x+104, r.y+90, 16, '#FFD54F');
+    }
     fillRR(r.x+84, r.y+112, 70, 7, 3, '#8FD8A0');
     fillRR(r.x+210, r.y+120, 150, 14, 7, '#D9A87C');
     fillRR(r.x+222, r.y+84, 22, 36, 4, '#7E9CFF');
@@ -1293,6 +1298,7 @@ function startAct(o){
   if (o.game && typeof openGame === 'function'){ openGame(o.game); return; }
   if (o.npc && typeof npcTalk === 'function'){ npcTalk(o); return; }
   if (o.fam){ famStart(); return; }
+  if (o.act==='draw' && typeof openDrawRoom === 'function'){ openDrawRoom(); return; }
   if (o.only==='night' && S.hour < 20.5){ S.hint='لسه بدري، ننام بالليل'; S.hintT=3.2; sfx('tap'); floatText(S.kid.x, S.kid.y-230, 'لسه بدري، ننام بالليل', '#6B7A99', 24); return; }
   if (o.minLevel && typeof levelOf === 'function' && levelOf() < o.minLevel){ S.hint='لسه مش فاتح ده، كمّل شوية'; S.hintT=2.6; sfx('tap'); return; }
   S.act = o; S.actT = 0;
@@ -1973,7 +1979,7 @@ function recordDay(dayStars, dayActs, dayNum){
   saveLearning();
 }
 function saveLearning(){
-  try { localStorage.setItem('bayti.learning', JSON.stringify({xp:L.xp, history:L.history, quran:L.quran||null, rewards:L.rewards||[], prizes:L.prizes||[], badges:L.badges||[], quizSolved:L.quizSolved||0, gamesWon:L.gamesWon||0, factDay:L.factDay||0, facts:L.facts||[]})); } catch(e){}
+  try { localStorage.setItem('bayti.learning', JSON.stringify({xp:L.xp, history:L.history, quran:L.quran||null, rewards:L.rewards||[], prizes:L.prizes||[], badges:L.badges||[], quizSolved:L.quizSolved||0, gamesWon:L.gamesWon||0, factDay:L.factDay||0, facts:L.facts||[], draws:L.draws||[], drawCount:L.drawCount||0})); } catch(e){}
 }
 function loadLearning(){
   try {
@@ -1989,6 +1995,8 @@ function loadLearning(){
     L.gamesWon = d.gamesWon || 0;
     L.factDay = d.factDay || 0;
     L.facts = d.facts || [];
+    L.draws = d.draws || [];
+    L.drawCount = d.drawCount || 0;
   } catch(e){}
 }
 
@@ -4850,6 +4858,266 @@ function drawFact(){
 }
 
 // ============================================================
+//  أوضة الرسم: الطفل يختار يرسم إيه، ويرسم بإيده، ورسمته تتحفظ وتتعلّق
+// ============================================================
+var DRAW_GUIDES = [
+  {id:'sun',   name:'شمس'},
+  {id:'tree',  name:'شجرة'},
+  {id:'cat',   name:'قطة'},
+  {id:'house', name:'بيت'},
+  {id:'me',    name:'نفسي'},
+  {id:'free',  name:'على كيفي'}
+];
+var DRAW_COLORS = ['#E53935','#FB8C00','#FFD54F','#43A047','#1E88E5','#8E24AA','#6D4C41','#000000'];
+var DRAW_W = 600, DRAW_H = 640;
+var DRAW_RECT = {x:44, y:232, w:632, h:674, sc:1};
+
+function drawStore(){ if (!L.draws) L.draws = []; return L.draws; }
+function sheetNow(){
+  if (!S.sheet) S.sheet = {guide:'sun', strokes:[], color:DRAW_COLORS[4], w:16, cur:null, saved:false};
+  return S.sheet;
+}
+function openDrawRoom(){
+  S.screen = 'drawroom';
+  S.sheet = {guide:'sun', strokes:[], color:DRAW_COLORS[4], w:16, cur:null, saved:false};
+  if (typeof speakCancel === 'function') speakCancel();
+  if (typeof sfx === 'function') sfx('tap');
+  if (typeof say === 'function') say('draw');
+}
+function closeDrawRoom(){
+  S.screen = 'play';
+  S.sheet = null;
+  saveGame();
+  if (typeof sfx === 'function') sfx('tap');
+}
+
+// faint dashed outline the child colours over
+function guideArt(g, id, x, y, w, h){
+  g.save();
+  g.strokeStyle = 'rgba(110,132,170,.30)';
+  g.lineWidth = 5; g.lineCap = 'round'; g.lineJoin = 'round';
+  g.setLineDash([12, 10]);
+  var cx = x + w/2, cy = y + h/2;
+  if (id === 'sun'){
+    g.beginPath(); g.arc(cx, cy - 30, 110, 0, Math.PI*2); g.stroke();
+    for (var i=0;i<12;i++){
+      var a = i*Math.PI/6;
+      g.beginPath();
+      g.moveTo(cx + Math.cos(a)*136, cy - 30 + Math.sin(a)*136);
+      g.lineTo(cx + Math.cos(a)*184, cy - 30 + Math.sin(a)*184);
+      g.stroke();
+    }
+  } else if (id === 'tree'){
+    g.beginPath(); g.moveTo(cx, y+h-60); g.lineTo(cx, cy+40); g.stroke();
+    g.beginPath(); g.arc(cx, cy - 40, 122, 0, Math.PI*2); g.stroke();
+  } else if (id === 'cat'){
+    g.beginPath(); g.arc(cx, cy - 10, 96, 0, Math.PI*2); g.stroke();
+    g.beginPath(); g.moveTo(cx-84, cy-72); g.lineTo(cx-56, cy-158); g.lineTo(cx-18, cy-94); g.stroke();
+    g.beginPath(); g.moveTo(cx+84, cy-72); g.lineTo(cx+56, cy-158); g.lineTo(cx+18, cy-94); g.stroke();
+    g.beginPath(); g.arc(cx-36, cy-24, 14, 0, Math.PI*2); g.stroke();
+    g.beginPath(); g.arc(cx+36, cy-24, 14, 0, Math.PI*2); g.stroke();
+  } else if (id === 'house'){
+    g.beginPath(); g.rect(cx-130, cy-20, 260, 190); g.stroke();
+    g.beginPath(); g.moveTo(cx-160, cy-20); g.lineTo(cx, cy-176); g.lineTo(cx+160, cy-20); g.stroke();
+    g.beginPath(); g.rect(cx-36, cy+70, 72, 100); g.stroke();
+  } else if (id === 'me'){
+    g.beginPath(); g.arc(cx, cy-140, 68, 0, Math.PI*2); g.stroke();
+    g.beginPath(); g.moveTo(cx, cy-72); g.lineTo(cx, cy+70); g.stroke();
+    g.beginPath(); g.moveTo(cx-104, cy-20); g.lineTo(cx+104, cy-20); g.stroke();
+    g.beginPath(); g.moveTo(cx, cy+70); g.lineTo(cx-74, cy+200); g.stroke();
+    g.beginPath(); g.moveTo(cx, cy+70); g.lineTo(cx+74, cy+200); g.stroke();
+  }
+  g.restore();
+}
+function paintStrokes(g, strokes, ox, oy, sc){
+  for (var i=0;i<strokes.length;i++){
+    var st = strokes[i];
+    if (!st || !st.p || st.p.length < 2) continue;
+    g.save();
+    g.strokeStyle = st.c; g.lineWidth = Math.max(2, st.w*sc);
+    g.lineCap='round'; g.lineJoin='round';
+    g.beginPath();
+    g.moveTo(ox + st.p[0][0]*sc, oy + st.p[0][1]*sc);
+    for (var j=1;j<st.p.length;j++) g.lineTo(ox + st.p[j][0]*sc, oy + st.p[j][1]*sc);
+    g.stroke();
+    g.restore();
+  }
+}
+
+// ---- finger input on the sheet ----
+function sheetPoint(p){
+  var r = DRAW_RECT;
+  if (p.x < r.x || p.x > r.x+r.w || p.y < r.y || p.y > r.y+r.h) return null;
+  var sx = (p.x - r.x)/r.sc, sy = (p.y - r.y)/r.sc;
+  return [Math.max(0, Math.min(DRAW_W, sx)), Math.max(0, Math.min(DRAW_H, sy))];
+}
+function drawPointerDown(p){
+  var sh = sheetNow();
+  var q = sheetPoint(p);
+  if (!q) return false;
+  sh.cur = {c:sh.color, w:sh.w, p:[q]};
+  sh.saved = false;
+  return true;
+}
+function drawPointerMove(p){
+  var sh = S.sheet; if (!sh || !sh.cur) return;
+  var q = sheetPoint(p);
+  if (!q) return;
+  var last = sh.cur.p[sh.cur.p.length-1];
+  if (Math.abs(q[0]-last[0]) + Math.abs(q[1]-last[1]) < 3) return;
+  sh.cur.p.push(q);
+}
+function drawPointerUp(){
+  var sh = S.sheet; if (!sh || !sh.cur) return;
+  if (sh.cur.p.length < 2){
+    // a single tap leaves a dot
+    var q0 = sh.cur.p[0];
+    sh.cur.p.push([q0[0]+1, q0[1]+1]);
+  }
+  sh.strokes.push(sh.cur);
+  sh.cur = null;
+}
+function drawUndo(){
+  var sh = sheetNow();
+  if (sh.cur) { sh.cur = null; return; }
+  if (sh.strokes.length) sh.strokes.pop();
+  if (typeof sfx === 'function') sfx('tap');
+}
+function drawClear(){
+  var sh = sheetNow();
+  sh.strokes = []; sh.cur = null; sh.saved = false;
+  if (typeof sfx === 'function') sfx('tap');
+}
+function drawingImage(){
+  var cv2 = document.createElement('canvas');
+  cv2.width = DRAW_W; cv2.height = DRAW_H;
+  var g2 = cv2.getContext('2d');
+  g2.fillStyle = '#FFFFFF'; g2.fillRect(0,0,DRAW_W,DRAW_H);
+  var sh = sheetNow();
+  if (sh.guide !== 'free') guideArt(g2, sh.guide, 0, 0, DRAW_W, DRAW_H);
+  paintStrokes(g2, sh.strokes, 0, 0, 1);
+  return cv2.toDataURL('image/png');
+}
+function keepDrawing(){
+  var sh = sheetNow();
+  if (!sh.strokes.length){ if (typeof sfx === 'function') sfx('tap'); return; }
+  var d = drawStore();
+  d.push({day:S.day, at:Date.now(), img:drawingImage(), guide:sh.guide});
+  while (d.length > 6) d.shift();
+  L.drawCount = (L.drawCount||0) + 1;
+  saveLearning();
+  sh.saved = true;
+  if (typeof sfx === 'function') sfx('win');
+  burst(W/2, H*0.4, 18, ['#FFC23C','#FFFFFF','#7ED47C'], {max:280, up:130});
+  if (typeof say === 'function') say('bravo');
+}
+function drawDrawRoom(){
+  var sh = sheetNow();
+  var g = ctx.createLinearGradient(0,0,0,H);
+  g.addColorStop(0,'#FFFDF6'); g.addColorStop(1,'#F4ECDC');
+  ctx.fillStyle = g; ctx.fillRect(0,0,W,H);
+  fillRR(0,0,W,132,0,'#FFFFFF');
+  txt('أوضة الرسم', W/2, 50, 36, 700, '#2E4A6B');
+  txt('اختار ترسم إيه، وارسم بإيدك', W/2, 94, 20, 500, '#6B87A8');
+  // بودي قاعد معاه في الأوضة
+  if (typeof drawCat === 'function'){
+    ctx.save();
+    ctx.translate(W-78, 104); ctx.scale(0.62, 0.62);
+    drawCat(ctx, 0, 0, 1, S.t*1.6);
+    ctx.restore();
+  }
+  var cbx = 56, cby = 54;
+  circle(cbx, cby, 30, '#EEF3FA');
+  ctx.strokeStyle='#2E4A6B'; ctx.lineWidth=6; ctx.lineCap='round';
+  ctx.beginPath(); ctx.moveTo(cbx-9,cby-9); ctx.lineTo(cbx+9,cby+9);
+  ctx.moveTo(cbx+9,cby-9); ctx.lineTo(cbx-9,cby+9); ctx.stroke();
+  addBtn('dclose', cbx-40, cby-40, 80, 80, function(){ closeDrawRoom(); });
+
+  // what shall we draw
+  var gy = 150, gw = (W-88-5*8)/6;
+  for (var i=0;i<DRAW_GUIDES.length;i++){
+    var gx2 = 44 + i*(gw+8);
+    var on = (sh.guide === DRAW_GUIDES[i].id);
+    fillRR(gx2, gy, gw, 62, 18, on ? '#4DB6AC' : '#FFFFFF');
+    if (!on) strokeRR(gx2, gy, gw, 62, 18, '#DDE7F2', 2);
+    var nsz = 15;
+    while (nsz > 10 && measure(DRAW_GUIDES[i].name, nsz, 700) > gw-10) nsz--;
+    txt(DRAW_GUIDES[i].name, gx2+gw/2, gy+34, nsz, 700, on ? '#FFFFFF' : '#2E4A6B');
+    (function(id){ addBtn('dg'+id, gx2, gy, gw, 62, function(){
+      sheetNow().guide = id; sheetNow().saved = false;
+      if (typeof sfx === 'function') sfx('tap');
+    }); })(DRAW_GUIDES[i].id);
+  }
+
+  // the sheet
+  var sw = W-88;
+  var sc = sw / DRAW_W;
+  var shh = Math.round(DRAW_H * sc);
+  var sx = 44, sy = 232;
+  DRAW_RECT = {x:sx, y:sy, w:sw, h:shh, sc:sc};
+  ctx.save(); shadowOn(16,'rgba(46,58,89,.18)',6);
+  fillRR(sx, sy, sw, shh, 22, '#FFFFFF'); shadowOff(); ctx.restore();
+  ctx.save();
+  ctx.beginPath(); rr(sx, sy, sw, shh, 22); ctx.clip();
+  if (sh.guide !== 'free') guideArt(ctx, sh.guide, sx, sy, sw, shh);
+  paintStrokes(ctx, sh.strokes, sx, sy, sc);
+  if (sh.cur) paintStrokes(ctx, [sh.cur], sx, sy, sc);
+  ctx.restore();
+  strokeRR(sx, sy, sw, shh, 22, '#E3D6BE', 4);
+
+  // colours
+  var cy2 = sy + shh + 24, cw2 = 52;
+  var cx0 = (W - (DRAW_COLORS.length*cw2 + (DRAW_COLORS.length-1)*10))/2;
+  for (var c=0;c<DRAW_COLORS.length;c++){
+    var cxx = cx0 + c*(cw2+10);
+    if (sh.color === DRAW_COLORS[c]){
+      circle(cxx+cw2/2, cy2+24, 28, '#FFFFFF');
+      strokeRR(cxx+2, cy2-2, cw2-4, 52, 26, '#2E4A6B', 3);
+    }
+    circle(cxx+cw2/2, cy2+24, 21, DRAW_COLORS[c]);
+    (function(idx){ addBtn('dc'+idx, cxx, cy2, cw2, 48, function(){
+      sheetNow().color = DRAW_COLORS[idx];
+      if (typeof sfx === 'function') sfx('tap');
+    }); })(c);
+  }
+  // tools
+  var ty = cy2 + 66, tw = (W-88-2*12)/3;
+  fillRR(44, ty, tw, 74, 26, '#F0E4D0');
+  txt('امسح', 44+tw/2, ty+37, 24, 700, '#7A4A2A');
+  addBtn('dundo', 44, ty, tw, 74, function(){ drawUndo(); });
+  fillRR(44+tw+12, ty, tw, 74, 26, '#F7D9C4');
+  txt('جديد', 44+tw+12+tw/2, ty+37, 24, 700, '#8A5A3A');
+  addBtn('dclear', 44+tw+12, ty, tw, 74, function(){ drawClear(); });
+  fillRR(44+2*(tw+12), ty, tw, 74, 26, '#4DB6AC');
+  txt('علّقها', 44+2*(tw+12)+tw/2, ty+37, 24, 700, '#FFFFFF');
+  addBtn('dkeep', 44+2*(tw+12), ty, tw, 74, function(){ keepDrawing(); });
+}
+
+// the newest drawing hangs on the bedroom wall
+var DRAW_PIC = {src:null, img:null};
+function syncDrawPic(){
+  var d = drawStore();
+  var last = d.length ? d[d.length-1].img : null;
+  if (!last){ DRAW_PIC = {src:null, img:null}; return; }
+  if (DRAW_PIC.src === last) return;
+  DRAW_PIC = {src:last, img:null};
+  try {
+    var im = new Image();
+    im.onload = function(){ DRAW_PIC.img = im; };
+    im.src = last;
+  } catch(e){}
+}
+function drawHangingArt(x, y, w, h){
+  syncDrawPic();
+  fillRR(x-9, y-9, w+18, h+18, 12, '#C8A165');
+  fillRR(x, y, w, h, 6, '#FFFFFF');
+  if (DRAW_PIC.img){
+    try { ctx.drawImage(DRAW_PIC.img, x, y, w, h); return; } catch(e){}
+  }
+  txt('ارسم حاجة وعلّقها', x+w/2, y+h/2, 15, 700, '#C9B99A');
+}
+
+// ============================================================
 //  draw, hud, controls, input
 // ============================================================
 var BTNS = [];
@@ -5313,6 +5581,7 @@ function render(){
   if (S.screen==='quran'){ drawQuran(); return; }
   if (S.screen==='pillars'){ drawPillars(); return; }
   if (S.screen==='collection'){ drawCollection(); return; }
+  if (S.screen==='drawroom'){ drawDrawRoom(); return; }
   if (S.screen==='stickers'){ drawAlbum(); return; }
   if (S.screen==='family'){ drawFamily(); return; }
   if (S.screen==='shelf'){ drawShelf(); return; }
@@ -5350,6 +5619,7 @@ function onDown(e){
     return;
   }
   activeBtn=null;
+  if (S.screen==='drawroom'){ if (typeof drawPointerDown === 'function') drawPointerDown(p); return; }
   if (S.game || S.pillar) return;
   S.quietT = 0;
   if ((S.quiz || S.sad) && p.x > 12 && p.x < W-12 && p.y > 192 && p.y < 198+274) return;
@@ -5375,6 +5645,7 @@ function onDown(e){
 }
 function onUp(e){
   var p=toLogical(e);
+  if (S.screen==='drawroom' && S.sheet && S.sheet.cur){ if (typeof drawPointerUp === 'function') drawPointerUp(); return; }
   if (activeBtn){
     var b=hitBtn(p.x,p.y);
     if (b && b.id===activeBtn && b.onTap) b.onTap();
@@ -5385,6 +5656,11 @@ function onUp(e){
 }
 cv.addEventListener('pointerdown', onDown, {passive:false});
 cv.addEventListener('pointerup', onUp, {passive:false});
+cv.addEventListener('pointermove', function(e){
+  if (S.screen!=='drawroom' || !S.sheet || !S.sheet.cur) return;
+  e.preventDefault();
+  if (typeof drawPointerMove === 'function') drawPointerMove(toLogical(e));
+}, {passive:false});
 cv.addEventListener('pointercancel', function(){ input.left=input.right=false; activeBtn=null; }, {passive:false});
 cv.addEventListener('contextmenu', function(e){ e.preventDefault(); });
 window.addEventListener('keydown', function(e){
