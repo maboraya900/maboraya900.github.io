@@ -47,10 +47,10 @@
     transition:opacity .3s;pointer-events:none}
   #roombtn{position:fixed;left:10px;bottom:58px;z-index:6;border:0;border-radius:14px;background:rgba(255,255,255,.94);
     color:#2E4A6B;font:800 12px 'Noto Kufi Arabic',sans-serif;padding:8px 12px;display:none;box-shadow:0 4px 14px rgba(0,0,0,.2)}
-  #strip{position:fixed;left:0;right:0;top:104px;z-index:6;display:none;gap:6px;padding:0 8px;
-    overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch;box-sizing:border-box}
-  #strip button{flex:0 0 auto;border:0;border-radius:12px;background:rgba(255,255,255,.92);color:#2E4A6B;
-    font:800 11px 'Noto Kufi Arabic',sans-serif;padding:6px 10px;box-shadow:0 3px 10px rgba(0,0,0,.16)}
+  #strip{position:fixed;left:0;right:0;top:110px;z-index:6;display:none;flex-wrap:wrap;justify-content:center;
+    gap:5px;padding:0 6px;box-sizing:border-box;max-height:70px;overflow:hidden}
+  #strip button{border:0;border-radius:11px;background:rgba(255,255,255,.94);color:#2E4A6B;
+    font:800 10px 'Noto Kufi Arabic',sans-serif;padding:5px 8px;box-shadow:0 3px 10px rgba(0,0,0,.16);white-space:nowrap}
   #strip button.on{background:#FFD54F;color:#4A3200}
   #rlabel{position:fixed;left:50%;top:74px;transform:translateX(-50%);z-index:5;background:rgba(20,32,54,.8);color:#fff;
     font:700 12px 'Noto Kufi Arabic',sans-serif;padding:6px 12px;border-radius:14px;pointer-events:none;white-space:nowrap}
@@ -780,7 +780,8 @@ function gotoRoom(id){
     const wps = [];
     const cs = currentSpot();
     if (cs) wps.push(cs);
-    wps.push([3.30, LIFT.level === 0 ? 1.72 : -1.40]);
+    if (LIFT.level === 0) wps.push([2.45, 1.60], [3.30, 1.72]);
+    else wps.push([2.45, -1.30], [3.30, -1.40]);
     route = {id, phase:'stair', i:0, wps, t:0, last:0, same:0};
     toast('يوسف طالع الأوضة');
   } else {
@@ -798,20 +799,22 @@ function routeTick(dt){
       route = {id: route.id, phase:'walk', i:0, wps:buildWalkRoute(route.id), t:route.t, last:0, same:0};
       return;
     }
-    if (!st.walking){
-      const w = route.wps[0];
-      if (Math.hypot(kid.position.x - w[0], kid.position.z - w[1]) < 0.35) return;
-      walkTo(w[0], w[1]);
-    }
+    const w = route.wps[route.i];
+    if (!w) return;
+    const d = Math.hypot(kid.position.x - w[0], kid.position.z - w[1]);
+    if (d < 0.38){ if (route.i < route.wps.length - 1){ route.i++; route.same = 0; } return; }
+    if (!st.walking) walkTo(w[0], w[1]);
     return;
   }
   const w = route.wps[route.i];
   if (!w){ route = null; return; }
   const d = Math.hypot(kid.position.x - w[0], kid.position.z - w[1]);
   if (d < 0.45){ route.i++; route.same = 0; if (route.i >= route.wps.length) route = null; return; }
-  if (route.last === route.i){ route.same += dt; if (route.same > 5){ route = null; return; } }
-  else { route.last = route.i; route.same = 0; }
-  if (!st.walking) walkTo(w[0], w[1]);
+  if (!st.walking){
+    route.same += dt;
+    if (route.same > 7){ route = null; return; }
+    walkTo(w[0], w[1]);
+  } else route.same = 0;
 }
 
 // ====== اللمس ======
@@ -1085,6 +1088,8 @@ window.__p3d = {
     c.dispatchEvent(new PointerEvent('pointerdown',{clientX:x,clientY:y,bubbles:true,pointerId:1,isPrimary:true}));
     c.dispatchEvent(new PointerEvent('pointerup',{clientX:x,clientY:y,bubbles:true,pointerId:1,isPrimary:true}));
     return {x,y}; },
+  blk: (x,z) => blocked(x,z),
+  route: () => route ? {phase:route.phase, i:route.i, n:route.wps.length, wp:route.wps[route.i], t:+route.t.toFixed(1), same:+route.same.toFixed(1)} : null,
   rooms: () => ROOM_LIST.map(id => ({id, name:ROOMS[id].name, level:ROOMS[id].level, x0:ROOMS[id].x0, x1:ROOMS[id].x1})),
   ready: true,
   pause: (v) => { paused = !!v; },
