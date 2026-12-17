@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- build 1217-1150 -->
+<!-- build 1217-1155 -->
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
@@ -1933,7 +1933,7 @@ function loadLearning(){
 }
 
 // preload the quiz voices so a question speaks the moment it appears
-setTimeout(function(){ try{ if (typeof loadGroup === 'function') loadGroup('quiz'); }catch(e){} }, 900);
+setTimeout(function(){ try{ if (typeof loadGroup === 'function'){ loadGroup('core'); loadGroup('quiz'); } }catch(e){} }, 800);
 
 // ============================================================
 //  the speaking companion + voice
@@ -2053,11 +2053,24 @@ LINES.prog_room='فتحنا مكان جديد'; LINES.prog_new='حاجة جدي�
 var SPEAK_GEN = 0;
 function speakCancel(){ SPEAK_GEN++; }
 function voiceThen(key, cb){
-  var next = function(){ if (cb) setTimeout(cb, 240); };
-  if (muted || !key){ next(); return; }
+  var done = false, iv = null, guard = null;
+  var fire = function(){
+    if (done) return;
+    done = true;
+    if (iv) clearInterval(iv);
+    if (guard) clearTimeout(guard);
+    if (cb) setTimeout(cb, 240);
+  };
+  if (muted || !key){ fire(); return; }
   var play = function(src){
-    if (!src || muted){ next(); return; }
-    audioPlay(src, next, key);
+    if (!src || muted){ fire(); return; }
+    var a = audioPlay(src, fire, key);
+    // carry on even if another sound stops this clip mid-way
+    if (a) iv = setInterval(function(){
+      if (done){ clearInterval(iv); return; }
+      if (a.ended || (a.paused && a.currentTime > 0.05)){ fire(); }
+    }, 200);
+    guard = setTimeout(fire, 12000);
   };
   if (VOICE[key]) play(VOICE[key]);
   else ensureKey(key, function(){ play(VOICE[key]); });
@@ -4663,7 +4676,7 @@ function toLogical(e){
 var activeBtn=null;
 function onDown(e){
   e.preventDefault(); ac();
-  if (!S.greeted){ S.greeted = true; say('hello'); }
+  if (!S.greeted){ S.greeted = true; if (!S.quiz && !S.sad) say('hello'); }
   var p=toLogical(e), b=hitBtn(p.x,p.y);
   if (typeof adhanOn === 'function' && adhanOn() && !(b && b.id==='adhan')) adhanStop();
   if (b){
