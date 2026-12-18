@@ -1597,7 +1597,7 @@ function __update(dt){
   if (S.screen === 'play'){
     updateKid(dt); updateMeters(dt); updateFx(dt); updateBuddy(dt);
     if (typeof growthCheck === 'function') growthCheck();
-    if (!S.act && S.screen === 'play' && !S.quiz && !S.fact && !S.game && !S.pillar && !S.kid.pending && S.kid.state !== 'walk'){
+    if (!S.act && !inPrayerNow() && S.screen === 'play' && !S.quiz && !S.fact && !S.game && !S.pillar && !S.kid.pending && S.kid.state !== 'walk'){
       S.quietT = (S.quietT||0) + dt;
       if (!S.fact && S.sadDue && S.quietT > 3 && typeof openSadaqah === 'function'){ S.sadDue = false; openSadaqah(); }
       else if (!S.fact && typeof openFact === 'function' && (L.factDay || 0) < S.day && S.quietT > 3.5){ openFact(); }
@@ -1718,6 +1718,7 @@ function quizSay(keys){
 }
 function maybeQuiz(domain){
   if (S.quiz || S.screen !== 'play') return;
+  if (inPrayerNow() || childBusy()) return;
   if (S.t < L.quizCool) return;
   var bank = QUESTIONS[domain];
   if (!bank) return;
@@ -2420,6 +2421,8 @@ S.buddy = { x:0, y:0, vx:0, t:0, hop:0, mood:'idle', bubble:null };
 S.speech = null;
 
 function say(key, text, dur){
+  // جوه الصلاة مفيش كلام غير كلام الصلاة نفسه
+  if (inPrayerNow() && !(key && /^(salat|quran|pray)/.test(String(key)))) return;
   var line = text || LINES[key] || '';
   S.speech = { text:line, t:0, dur:dur || Math.max(2.2, Math.min(5, line.length*0.085)) };
   playVoice(key);
@@ -2655,6 +2658,26 @@ function onPrayDone(){
 //  الصفحة بتفضل صفحة لوحدها، واللعبة بتقفلها وترجع زي ما كانت
 // ============================================================
 var PRAYER_OV = null, PRAYER_WATCH = null;
+// الصلاة مش بتتقطع: أي كلام أو تنبيه من اللعبة بيستنى لحد ما الطفل يخلص
+function inPrayerNow(){
+  if (PRAYER_OV) return true;
+  if (typeof S !== 'undefined' && S){
+    if (S.prayerPause) return true;
+    if (S.act && S.act.act === 'pray') return true;
+    if (S.screen === 'pray') return true;
+  }
+  return false;
+}
+// الطفل مشغول في حاجة؟ يبقى مفيش كلام من اللعبة في النص
+function childBusy(){
+  if (inPrayerNow()) return true;
+  if (typeof S === 'undefined' || !S) return false;
+  if (S.act) return true;
+  if (S.screen && S.screen !== 'play') return true;
+  if (S.quiz || S.fact || S.game || S.pillar) return true;
+  if (S.kid && (S.kid.pending || S.kid.state === 'walk')) return true;
+  return false;
+}
 var PRAYER_NAMES = {fajr:'الفجر', dhuhr:'الظهر', asr:'العصر', maghrib:'المغرب', isha:'العشا'};
 function prayerUrl(key, step){
   var q = [];
@@ -2750,6 +2773,8 @@ function prayerOverlayOpen(key, fromAdhan){
   try { window.addEventListener('beforeunload', prayerKeepOpen); } catch(e){}
   try { sessionStorage.setItem('bayti.prayerOv', JSON.stringify({key:key, at:Date.now()})); } catch(e){}
   PRAYER_OV = {el:wrap, frame:fr, key:key, adhan:!!fromAdhan};
+  S.speech = null; S.hint = ''; S.hintT = 0;
+  try { if (S.buddy) S.buddy.moodT = 0; } catch(e){}
   try { if (typeof audioStopAll === 'function') audioStopAll(); } catch(e){}
   try { saveGame(); } catch(e){}
   window.addEventListener('message', prayerOnMessage);
@@ -3283,6 +3308,8 @@ function buddyMood(){
 }
 function buddyTick(dt){
   if (!S.buddy) return;
+  // وهو بيعمل حاجة أو في الصلاة، الصوص بيسكت خالص
+  if (childBusy()){ S.buddy.moodT = 0; return; }
   S.buddy.moodT = (S.buddy.moodT||0) + dt;
   if (S.buddy.moodT > 50 && !S.speech){
     S.buddy.moodT = 0;
@@ -7416,7 +7443,7 @@ function drawHUD(){
     txt(STAGE_NEW[S.grow.st] || '', W/2, gy+48, 16, 700, '#6B4E00');
     ctx.restore();
   }
-  if (S.hintT>0){
+  if (S.hintT>0 && !inPrayerNow()){
     var hw=measure(S.hint,22,700)+40;
     ctx.save(); ctx.globalAlpha=clamp(S.hintT,0,1);
     fillRR(W/2-hw/2,254,hw,46,23,'rgba(46,58,89,.86)');
