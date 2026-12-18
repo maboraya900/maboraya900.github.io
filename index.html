@@ -7464,6 +7464,100 @@ function drawNewDay(){
 // ============================================================
 //  علامة تحميل الصوت: بتظهر طول ما فيه ملف صوت بينزل، وبتختفي لما يخلص
 // ============================================================
+
+// ============================================================
+//  الصلاة جوّه اللعبة: أركان الصلاة بتتعلم واحد واحد عبر الجلسات
+//  النصوص والترتيب من prayer.html (مرجع المحتوى) — الرسم برسم اللعبة
+// ============================================================
+var PRAYER_ARKAN = [
+  {t:'القيام في الفرض', d:'أقف على رجليّ في الصلاة المفروضة لو أقدر.'},
+  {t:'تكبيرة الإحرام', d:'أول كلمة في الصلاة: «اللهُ أَكْبَرُ». بيها الصلاة تبدأ.'},
+  {t:'قراءة الفاتحة', d:'بقرأ سورة الفاتحة كاملة في كل ركعة.'},
+  {t:'الركوع', d:'أحني ضهري وأمسك ركبي.'},
+  {t:'الرفع من الركوع', d:'أرجع أقف تاني بعد الركوع.'},
+  {t:'الاعتدال قائماً', d:'أقف مستقيم وساكن شوية، وأقول: ربنا ولك الحمد.'},
+  {t:'السجود', d:'أحط جبهتي وأيدي وركبي وأطراف رجليّا على الأرض.'},
+  {t:'الرفع من السجود', d:'أرفع راسي من الأرض وأقعد.'},
+  {t:'الجلوس بين السجدتين', d:'أقعد شوية بين السجدة الأولى والتانية، وأقول: رب اغفر لي.'},
+  {t:'الطمأنينة', d:'مستعجلش. بثبت في كل حركة شوية لحد ما أعملها بهدوء.'},
+  {t:'التشهد الأخير', d:'بقرأ التشهد في آخر الصلاة: «التحيات لله…».'},
+  {t:'الجلوس للتشهد الأخير والتسليمتين', d:'بقعد في آخر الصلاة عشان أقول التشهد وأسلّم.'},
+  {t:'التسليمتان', d:'بقول مرتين: السلام عليكم ورحمة الله — على اليمين وعلى الشمال.'},
+  {t:'الترتيب', d:'كل ركن بعد اللي قبله بالترتيب، مش أقدّم حاجة على حاجة.'}
+];
+function prayLearn(){ if (!L.pray) L.pray = {n:0, done:0}; if (L.pray.n == null) L.pray.n = 0; return L.pray; }
+function prayerNativeOpen(){
+  S.screen = 'pray';
+  S.prayT = 0;
+  S.praySaid = 0;
+  say('salat_pray');
+  sfx('tap');
+}
+function prayerNativeNext(){
+  var p = prayLearn();
+  if (p.n < PRAYER_ARKAN.length){ p.n++; saveLearning(); sfx('deed'); }
+  if (p.n >= PRAYER_ARKAN.length){ p.done = (p.done||0) + 1; saveLearning(); }
+}
+function drawPrayerNative(){
+  var g = ctx.createLinearGradient(0,0,0,H);
+  g.addColorStop(0,'#FFF7E8'); g.addColorStop(1,'#FFEFD2');
+  ctx.fillStyle = g; ctx.fillRect(0,0,W,H);
+  fillRR(0,0,W,132,0,'#FFFFFF');
+  txt('الصلاة', W/2, 52, 38, 700, '#8A5A1A');
+  var p = prayLearn();
+  var total = PRAYER_ARKAN.length;
+  var idx = Math.min(p.n, total-1);
+  txt('ركن ' + Math.min(p.n+1, total) + ' من ' + total, W/2, 100, 21, 500, '#A97B52');
+  var cbx = 56, cby = 54;
+  circle(cbx, cby, 30, '#F7E7D4');
+  ctx.strokeStyle = '#8A5A1A'; ctx.lineWidth = 6; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(cbx-9,cby-9); ctx.lineTo(cbx+9,cby+9);
+  ctx.moveTo(cbx+9,cby-9); ctx.lineTo(cbx-9,cby+9); ctx.stroke();
+  addBtn('prclose', cbx-40, cby-40, 80, 80, function(){ S.screen = 'play'; sfx('tap'); });
+
+  // العيلة واقفة معاه
+  var feet = H - 120;
+  drawPerson(W/2 - 170, feet, {shirt:'#3B4A6B', pants:'#2E3A59', scale:0.80});
+  drawPerson(W/2 + 170, feet, {shirt:'#C86A96', pants:'#8A3E63', scale:0.78});
+  drawPerson(W/2, feet, {shirt:'#FF8A65', pants:'#3B4A6B', scale:0.86});
+  txt('بابا', W/2 - 170, feet + 36, 18, 700, '#8A5A1A');
+  txt('ماما', W/2 + 170, feet + 36, 18, 700, '#8A5A1A');
+  txt(CHILD_NAME, W/2, feet + 36, 18, 700, '#8A5A1A');
+
+  if (p.n >= total){
+    // خلّص الأركان: بقى يختار
+    fillRR(40, 200, W-80, 250, 34, '#FFFFFF');
+    strokeRR(40, 200, W-80, 250, 34, '#E8C98A', 4);
+    txt('بقيت تعرف أركان الصلاة كلها', W/2, 260, 26, 700, '#8A5A1A');
+    txt('نصلي بقى؟', W/2, 305, 24, 700, '#6B4E00');
+    fillRR(70, 380, W-140, 84, 42, '#4DB6AC');
+    txt('يلا نصلي', W/2, 422, 26, 700, '#FFFFFF');
+    addBtn('prstart', 70, 380, W-140, 84, function(){
+      sfx('win');
+      if (typeof prayerReward === 'function') prayerReward('', false);
+      S.screen = 'play';
+    });
+  } else {
+    var it = PRAYER_ARKAN[idx];
+    fillRR(40, 190, W-80, 360, 34, '#FFFFFF');
+    strokeRR(40, 190, W-80, 360, 34, '#E8C98A', 4);
+    fillRR(W/2-60, 168, 120, 44, 22, '#E8A317');
+    txt('ركن', W/2, 190, 22, 700, '#FFFFFF');
+    var lines = wrapLines(it.t, W-140, 30, 700);
+    for (var i=0;i<lines.length;i++) txt(lines[i], W/2, 250 + i*40, 30, 700, '#8A5A1A');
+    var dl = wrapLines(it.d, W-150, 24, 500);
+    for (var j=0;j<dl.length;j++) txt(dl[j], W/2, 330 + j*38, 24, 500, '#4E3A1A');
+    fillRR(70, 592, W-140, 88, 44, '#4DB6AC');
+    txt('فهمت، اللي بعده', W/2, 636, 26, 700, '#FFFFFF');
+    addBtn('prnext', 70, 592, W-140, 88, function(){ prayerNativeNext(); sfx('tap'); });
+    // شريط التقدم
+    var bw = (W-80-(total-1)*6)/total;
+    for (var k=0;k<total;k++){
+      fillRR(40 + k*(bw+6), 712, bw, 16, 8, k < p.n ? '#4DB6AC' : 'rgba(138,90,26,.18)');
+    }
+  }
+}
+
 function drawAdhanCard(){
   if (!S.adhanCard || S.screen !== 'play' || PRAYER_OV) return;
   var c = S.adhanCard;
@@ -7539,6 +7633,7 @@ function drawScreen(){
   if (S.screen==='drawroom'){ drawDrawRoom(); return; }
   if (S.screen==='stickers'){ drawAlbum(); return; }
   if (S.screen==='family'){ drawFamily(); return; }
+  if (S.screen==='pray'){ drawPrayerNative(); return; }
   if (S.screen==='shelf'){ drawShelf(); return; }
   if (S.screen==='book'){ drawBook(); return; }
   if (S.screen==='taste'){ drawTaste(); return; }
