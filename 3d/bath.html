@@ -263,6 +263,25 @@ box(0.04,0.54,0.76, 0xCFE9F5, -ROOM.w/2+0.14, 1.90, -0.40, scene, .4);
   box(0.10,0.78,0.34, 0xFFF1E4, -ROOM.w/2+0.16, 1.90, -0.78, scene, .95);
   box(0.10,0.78,0.34, 0xFFF1E4, -ROOM.w/2+0.16, 1.90, -0.02, scene, .95);
 })();
+// ====== حاجات تملأ الحمام ======
+// سجادة صغيرة جنب البانيو
+box(0.90, 0.03, 0.60, 0xF6C9D4, BT.tubX+1.05, 0.05, BT.tubZ-0.35, scene, .95);
+box(0.70, 0.02, 0.40, 0xE79BB4, BT.tubX+1.05, 0.06, BT.tubZ-0.35, scene, .95);
+// سلة غسيل في الركن
+cyl(0.26,0.22,0.50, 0xE7C9A0, -ROOM.w/2+0.45, 0.25, ROOM.d/2-0.55, scene, 14);
+cyl(0.24,0.24,0.06, 0xD9B98A, -ROOM.w/2+0.45, 0.52, ROOM.d/2-0.55, scene, 14);
+// رف بزجاجتين
+box(0.70,0.05,0.20, 0xF2D9BE, 1.35, 1.40, -ROOM.d/2+0.24, scene, .9);
+cyl(0.06,0.06,0.22, 0x9AD1A0, 1.15, 1.53, -ROOM.d/2+0.24, scene, 12);
+cyl(0.05,0.05,0.18, 0xCFE9F5, 1.42, 1.51, -ROOM.d/2+0.24, scene, 12);
+cyl(0.05,0.05,0.16, 0xF6C9D4, 1.62, 1.50, -ROOM.d/2+0.24, scene, 12);
+// حاجة على الحيطة جنب الصورة
+box(0.34,0.34,0.04, 0xC9A87C, 2.20, 1.92, -ROOM.d/2+0.12, scene, .9);
+box(0.26,0.26,0.02, 0xCFE9F5, 2.20, 1.92, -ROOM.d/2+0.15, scene, .9);
+// كرسي صغير
+box(0.40,0.06,0.34, 0xC9A87C, -1.95, 0.42, 0.20, scene, .9);
+box(0.06,0.42,0.06, 0xB08A5E, -2.12, 0.21, 0.06, scene, .9);
+box(0.06,0.42,0.06, 0xB08A5E, -1.78, 0.21, 0.06, scene, .9);
 // الأفعال
 const tubG  = tag(box(1.50,0.10,0.90, 0xEAF6FB, BT.tubX, 0.66, BT.tubZ, scene, .8), 'shower', 'استحمام');
 const sinkG = tag(box(0.66,0.16,0.48, 0xFBFDFE, BT.sinkX, 0.84, BT.sinkZ, scene, .7), 'wash', 'غسل إيدين');
@@ -554,10 +573,10 @@ function setNight(v){
 }
 
 // ====== الكاميرا: دوران + متابعة ======
-const cam = {yaw:Math.PI*0.06, pitch:0.42, dist:8.1, tx:0.10, ty:1.05, tz:0};
+const cam = {yaw:Math.PI*0.06, pitch:0.46, dist:8.6, tx:0.18, ty:1.15, tz:0};
 function applyCam(dt){
   const portrait = innerHeight > innerWidth;
-  const base = portrait ? 8.1 : 6.0;
+  const base = portrait ? 8.6 : 6.4;
   const wantFov = portrait ? 64 : 52;
   if (Math.abs(camera.fov - wantFov) > 0.01){ camera.fov = wantFov; camera.updateProjectionMatrix(); }
   cam.dist += (base - cam.dist) * Math.min(1, dt*3);
