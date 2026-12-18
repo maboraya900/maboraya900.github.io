@@ -195,6 +195,10 @@ h2.stepname{font:700 25px/1.4 'Kufi',sans-serif;margin:0 0 4px;text-align:center
 .legend{margin:0 2px 6px}
 .legend .row{display:flex;align-items:center;gap:8px;margin-bottom:9px}
 .legend .row span{flex:1 1 auto;font:400 13px/1.6 'Kufi',sans-serif;color:#5C6A80}
+.wuducard{background:#F1FBF7;border-radius:20px;padding:12px 12px 8px;margin:10px 0 2px;box-shadow:0 4px 0 #D8EFE7,0 8px 18px rgba(46,74,107,.07)}
+.wuducard .wq{text-align:center;font:700 17px 'Kufi',sans-serif;color:var(--ink);margin:0 0 2px}
+.wuducard .bigbtn{margin-top:8px;font-size:17px;padding:14px 12px}
+.wuducard .bigbtn.ghost{font-size:15px;padding:12px 12px;box-shadow:0 4px 0 #EBD9B8}
 </style>
 </head>
 <body>
@@ -1092,6 +1096,17 @@ function modeCard(kind, label, sub, on){
        + '<span class="modesub">'+sub+'</span></button>';
 }
 
+/* ---------- عرض الوضوء قبل الصلاة (مرة في الجلسة) ---------- */
+function wuduOffer(){
+  try{
+    if (sessionStorage.getItem('bayti.wuduAsked')) return false;
+    var t = parseInt(localStorage.getItem('bayti.wudu') || '0', 10);
+    if (t && (Date.now() - t) < 60*60*1000) return false;
+  }catch(e){}
+  return true;
+}
+function markWuduAsked(){ try{ sessionStorage.setItem('bayti.wuduAsked', '1'); }catch(e){} }
+
 function showIntro(){
   var p = S.prayer;
   var h = '';
@@ -1102,11 +1117,26 @@ function showIntro(){
      + modeCard('mamum', 'ورا بابا', 'مأموم', S.mode === 'mamum')
      + modeCard('imam', 'لوحدي', 'منفرد', S.mode === 'imam')
      + '</div>';
+  if (wuduOffer()){
+    h += '<div class="wuducard">'
+       + '<div class="wq">نتوضّا الأول؟</div>'
+       + '<button class="bigbtn gold" id="goWudu">يلا نتوضّا</button>'
+       + '<button class="bigbtn ghost" id="skipWudu">لا، نصلي على طول</button>'
+       + '</div>';
+  }
   h += '<button class="bigbtn primary" id="beginBtn">يلا نصلي 🤲</button>';
   h += '<button class="bigbtn ghost" id="notNowBtn">مش دلوقتي</button>';
   $('introWrap').innerHTML = h;
   $('beginBtn').onclick = function(){ go(0); };
   $('notNowBtn').onclick = function(){ show('home'); };
+  var gw = $('goWudu');
+  if (gw) gw.onclick = function(){
+    markWuduAsked();
+    setPraying(false);
+    location.href = 'wudu.html?from=prayer';
+  };
+  var sw = $('skipWudu');
+  if (sw) sw.onclick = function(){ markWuduAsked(); showIntro(); };
   var cards = $('introWrap').querySelectorAll('.modecard');
   for (var i=0;i<cards.length;i++){
     cards[i].onclick = function(){
