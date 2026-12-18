@@ -717,6 +717,13 @@ var $ = function(id){ return document.getElementById(id); };
 var mainEl = $('main'), stepEl = $('step'), navEl = $('nav');
 
 /* ---------- كلام مع اللعبة اللي حاطة الصفحة جواها ---------- */
+function setPraying(on){
+  try{
+    if (on){ localStorage.setItem('bayti.praying', S.prayer ? S.prayer.id : '1'); }
+    else { localStorage.removeItem('bayti.praying'); }
+  }catch(e){}
+}
+
 function notifyParent(status){
   if (!EMBEDDED) return;
   var p = S.prayer ? S.prayer.id : null;
@@ -909,12 +916,14 @@ function playVerse(k, grp){
 }
 
 function leavePrayer(){
+  setPraying(false);
   stop(); clearHi(); qClear();
   if (S.screen === 'step') markAborted();
   show('home');
 }
 
 function finish(){
+  setPraying(false);
   stop(); clearHi(); qClear();
   S.i = STEPS.length - 1;
   $('doneTitle').textContent = 'خلصت صلاة ' + S.prayer.name + '!';
@@ -944,6 +953,7 @@ function go(i){
   if (st.suras) loadGroup(FATIHA.file);
   if (st.surahPick) loadGroup(SURAHS[S.surah].file);
   $('next').textContent = (i === STEPS.length-1) ? 'خلّصت الصلاة' : 'اللي بعده';
+  setPraying(true);
   speakStep(st);
 }
 
@@ -987,6 +997,7 @@ function showIntro(){
   h += '<button class="bigbtn ghost" id="notNowBtn">مش دلوقتي</button>';
   $('introWrap').innerHTML = h;
   $('beginBtn').onclick = function(){ go(0); };
+  setPraying(true);
   $('notNowBtn').onclick = function(){ show('home'); };
   show('intro');
 }
@@ -1158,7 +1169,8 @@ function readHash(){
 }
 
 /* ---------- وهو جوه اللعبة ---------- */
-window.addEventListener('pagehide', function(){ if (S.screen === 'step') markAborted(); });
+window.addEventListener('pagehide', function(){ setPraying(false); if (S.screen === 'step') markAborted(); });
+window.addEventListener('unload', function(){ setPraying(false); });
 document.addEventListener('visibilitychange', function(){
   if (document.visibilityState === 'hidden' && S.screen === 'step') markAborted();
 });
@@ -1172,6 +1184,7 @@ window.addEventListener('message', function(e){
 /* ---------- ابدأ ---------- */
 buildHome();
 buildArk();
+setPraying(false);
 if (!readHash()) show('home');
 window.addEventListener('hashchange', function(){ if (!readHash()) show('home'); });
 loadPrayer(function(){

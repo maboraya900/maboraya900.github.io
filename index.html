@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- build 1218-1606-prayer-silence -->
+<!-- build 1218-1620-prayer-flag-live -->
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
@@ -2421,6 +2421,7 @@ S.buddy = { x:0, y:0, vx:0, t:0, hop:0, mood:'idle', bubble:null };
 S.speech = null;
 
 function say(key, text, dur){
+  if (gameHidden()) return;   // تاب في الخلفية مبيتكلمش
   // جوه الصلاة مفيش كلام غير كلام الصلاة نفسه
   if (inPrayerNow() && !(key && /^(salat|quran|pray)/.test(String(key)))) return;
   var line = text || LINES[key] || '';
@@ -2661,6 +2662,7 @@ var PRAYER_OV = null, PRAYER_WATCH = null;
 // الصلاة مش بتتقطع: أي كلام أو تنبيه من اللعبة بيستنى لحد ما الطفل يخلص
 function inPrayerNow(){
   if (PRAYER_OV) return true;
+  if (prayerFlag()) return true;
   if (typeof S !== 'undefined' && S){
     if (S.prayerPause) return true;
     if (S.act && S.act.act === 'pray') return true;
@@ -2668,6 +2670,20 @@ function inPrayerNow(){
   }
   return false;
 }
+// علامة الصلاة المشتركة: prayer.html بيكتبها وهو بيفتح، وبيشيلها لما يخلص
+var PRAY_FLAG = { v:null, at:0, since:0 };
+function prayerFlag(){
+  try {
+    var now = Date.now();
+    if (now - PRAY_FLAG.at > 200 || now < PRAY_FLAG.at){ PRAY_FLAG.v = localStorage.getItem('bayti.praying'); PRAY_FLAG.at = now; }
+    if (!PRAY_FLAG.v){ PRAY_FLAG.since = 0; return null; }
+    // صمام أمان: لو العلامة اتعلقت (تاب اتقفل غلط) مش هنسكت اللعبة للأبد
+    if (!PRAY_FLAG.since) PRAY_FLAG.since = now;
+    if (now - PRAY_FLAG.since > 30*60*1000){ PRAY_FLAG.since = 0; return null; }
+    return PRAY_FLAG.v;
+  } catch(e){ return null; }
+}
+function gameHidden(){ try { return document.hidden === true; } catch(e){ return false; } }
 // الطفل مشغول في حاجة؟ يبقى مفيش كلام من اللعبة في النص
 function childBusy(){
   if (inPrayerNow()) return true;
@@ -2774,6 +2790,7 @@ function prayerOverlayOpen(key, fromAdhan){
   try { sessionStorage.setItem('bayti.prayerOv', JSON.stringify({key:key, at:Date.now()})); } catch(e){}
   PRAYER_OV = {el:wrap, frame:fr, key:key, adhan:!!fromAdhan};
   S.speech = null; S.hint = ''; S.hintT = 0;
+  try { localStorage.setItem('bayti.praying', String(key || 'extra')); } catch(e){}
   try { if (S.buddy) S.buddy.moodT = 0; } catch(e){}
   try { if (typeof audioStopAll === 'function') audioStopAll(); } catch(e){}
   try { saveGame(); } catch(e){}
@@ -2806,6 +2823,7 @@ function prayerOnMessage(ev){
 function prayerOverlayClose(finished){
   var ov = PRAYER_OV; if (!ov) return;
   PRAYER_OV = null;
+  try { localStorage.removeItem('bayti.praying'); } catch(e){}
   if (PRAYER_WATCH){ clearInterval(PRAYER_WATCH); PRAYER_WATCH = null; }
   window.removeEventListener('message', prayerOnMessage);
   try { window.removeEventListener('beforeunload', prayerKeepOpen); } catch(e){}
@@ -3308,6 +3326,7 @@ function buddyMood(){
 }
 function buddyTick(dt){
   if (!S.buddy) return;
+  if (gameHidden()){ S.buddy.moodT = 0; return; }
   // وهو بيعمل حاجة أو في الصلاة، الصوص بيسكت خالص
   if (childBusy()){ S.buddy.moodT = 0; return; }
   S.buddy.moodT = (S.buddy.moodT||0) + dt;
