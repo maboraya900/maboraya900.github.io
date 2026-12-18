@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- build 1218-1915-3d-camera-hud -->
+<!-- build 1218-1926-2d-hud-clock -->
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
@@ -8189,9 +8189,10 @@ function drawWorld(){
 function drawHUD(){
   fillRR(0,0,W,146,0,'rgba(255,255,255,.94)');
   var hh=Math.floor(S.hour), mm=Math.floor((S.hour-hh)*60);
-  fillRR(W/2-80, 8, 160, 40, 20, '#EEF3FA');
-  circle(W/2+56, 28, 11, (S.hour>=20.5||S.hour<6)?'#8A9BD6':'#FFD54F');
-  txt(hh+':'+(mm<10?'0':'')+mm, W/2-8, 29, 24, 700, '#2E3A59');
+  // الساعة في سطر لوحدها تحت صف النجوم والعملات، مش فوق الزراير ولا فوق اسم الأوضة
+  fillRR(20, 56, 132, 38, 19, '#EEF3FA');
+  circle(132, 75, 10, (S.hour>=20.5||S.hour<6)?'#8A9BD6':'#FFD54F');
+  txt(hh+':'+(mm<10?'0':'')+mm, 80, 76, 22, 700, '#2E3A59');
   drawStar(44, 28, 16, '#FFC23C', null, 0);
   txt(String(S.stars), 68, 29, 24, 700, '#2E3A59', 'left');
   // money chip -> opens the sadaqah moment
@@ -8199,7 +8200,7 @@ function drawHUD(){
   txt(String(S.coins||0), 160, 29, 23, 700, '#2E3A59', 'left');
   if ((S.hearts||0) > 0){ heartPath(210, 24, 16); ctx.fillStyle = '#FF7BA9'; ctx.fill(); txt(String(S.hearts), 222, 29, 20, 700, '#C2185B', 'left'); }
   addBtn('sadaqah', 126, 6, 92, 44, function(){ openSadaqah(); });
-  txt(roomOf(S.kid.x).name, W/2, 68, 22, 700, '#4E5F80');
+  txt(roomOf(S.kid.x).name, W/2, 76, 22, 700, '#4E5F80');
   var sx=W-40, sy=28;
   circle(sx,sy,21,'#5AA9E6');
   ctx.fillStyle='#FFFFFF';
@@ -8264,7 +8265,7 @@ function drawHUD(){
             ['clean','نظافة','#4FC3F7'],['bath','حمام','#9575CD']];
   var bw=(W-40-4*8)/5;
   for (var i=0;i<5;i++){
-    var x=20+i*(bw+8), y=92, val=S.meters[defs[i][0]];
+    var x=20+i*(bw+8), y=106, val=S.meters[defs[i][0]];
     txt(defs[i][1], x+bw/2, y+4, 16, 700, '#4E5F80');
     fillRR(x,y+18,bw,15,8,'rgba(46,58,89,.13)');
     fillRR(x,y+18,Math.max(5,bw*val/100),15,8,defs[i][2]);
