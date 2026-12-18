@@ -116,7 +116,7 @@ scene.background = new THREE.Color(night ? 0x101a30 : 0x9fd4ef);
 scene.fog = new THREE.Fog(night ? 0x101a30 : 0x9fd4ef, 14, 26);
 
 const camera = new THREE.PerspectiveCamera(52, 1, 0.1, 60);
-const ROOM = {w:6.4, d:5.2, h:4.5};
+const ROOM = {w:4.2, d:3.6, h:3.2};
 
 // أرضية خشب
 const floorMat = new THREE.MeshStandardMaterial({color:0xE6BE95, roughness:.9, metalness:0});
@@ -182,110 +182,85 @@ function tag(obj, act, label){
 }
 
 
-// ====== الحمام: بانيو، حوض، مراية، مرحاض، مناشف، رف صابون، زرعة، إضاءة ======
-const BT = { tubX:-1.45, tubZ:1.35, sinkX:0.55, sinkZ:-1.55 };
+// ====== الحمام: أوضة صغيرة مليانة ======
+const BT = { tubX:0.00, tubZ:-1.05, sinkX:1.45, sinkZ:0.30 };
 // أرضية بلاط دافي
 const tfloor = new THREE.Mesh(new THREE.BoxGeometry(ROOM.w, .2, ROOM.d), new THREE.MeshStandardMaterial({color:0xE6BE95, roughness:.9}));
 tfloor.position.set(0,-.1,0); tfloor.receiveShadow = true; scene.add(tfloor);
-for (let i = -3; i <= 3; i++){
-  box(0.03, 0.012, ROOM.d-0.2, 0xD3A87C, i*0.9, 0.006, 0, scene, .95);
-  box(ROOM.w-0.2, 0.012, 0.03, 0xD3A87C, 0, 0.006, i*0.9, scene, .95);
+for (let i = -2; i <= 2; i++){
+  box(0.025, 0.012, ROOM.d-0.1, 0xD3A87C, i*0.75, 0.006, 0, scene, .95);
+  box(ROOM.w-0.1, 0.012, 0.025, 0xD3A87C, 0, 0.006, i*0.7, scene, .95);
 }
-// سجادة حمام
-box(1.10, 0.03, 0.70, 0xF6C9D4, 0.30, 0.05, 0.45, scene, .95);
-// بانيو
-box(1.50, 0.58, 0.90, 0xFFFFFF, BT.tubX, 0.29, BT.tubZ, scene, .8);
-box(1.34, 0.12, 0.74, 0xCFE9F5, BT.tubX, 0.56, BT.tubZ, scene, .7);
-box(1.50, 0.08, 0.90, 0xEAF6FB, BT.tubX, 0.63, BT.tubZ, scene, .8);
-cyl(0.03,0.03,0.40, 0xC9D6DC, BT.tubX-0.62, 0.80, BT.tubZ, scene, 10);
-box(0.20,0.06,0.16, 0xC9D6DC, BT.tubX-0.62, 1.00, BT.tubZ, scene, .6);
-box(0.34,0.10,0.26, 0xF6C9D4, BT.tubX+0.40, 0.70, BT.tubZ-0.18, scene, .95);  // منشفة مطوية
-// دش
-cyl(0.025,0.025,0.30, 0xC9D6DC, BT.tubX-0.60, 1.85, BT.tubZ+0.30, scene, 10);
-box(0.24,0.05,0.24, 0xC9D6DC, BT.tubX-0.60, 1.72, BT.tubZ+0.36, scene, .6);
-// حوض + رخامة + مراية
-box(0.66,0.14,0.48, 0xFBFDFE, BT.sinkX, 0.82, BT.sinkZ, scene, .7);
-box(0.22,0.74,0.22, 0xEAF6FB, BT.sinkX, 0.37, BT.sinkZ, scene, .8);
-cyl(0.02,0.02,0.24, 0xC9D6DC, BT.sinkX, 0.98, BT.sinkZ-0.16, scene, 10);
-box(0.18,0.05,0.14, 0xC9D6DC, BT.sinkX, 1.08, BT.sinkZ-0.10, scene, .6);
-box(0.74,0.90,0.06, 0xC9A87C, BT.sinkX, 1.72, -ROOM.d/2+0.16, scene, .85);
-box(0.64,0.80,0.03, 0xCFE9F5, BT.sinkX, 1.72, -ROOM.d/2+0.20, scene, .35);
-// رف صابون
-box(0.38,0.04,0.18, 0xF2D9BE, BT.sinkX+0.46, 1.02, -ROOM.d/2+0.28, scene, .9);
-box(0.11,0.08,0.07, 0xF6C9D4, BT.sinkX+0.38, 1.08, -ROOM.d/2+0.28, scene, .8);
-cyl(0.05,0.05,0.14, 0x9AD1A0, BT.sinkX+0.54, 1.10, -ROOM.d/2+0.28, scene, 12);
-// مرحاض
-box(0.42,0.44,0.58, 0xFBFDFE, -ROOM.w/2+0.55, 0.22, BT.sinkZ, scene, .8);
-box(0.40,0.10,0.46, 0xEAF6FB, -ROOM.w/2+0.55, 0.48, BT.sinkZ+0.06, scene, .7);
-box(0.44,0.54,0.16, 0xFBFDFE, -ROOM.w/2+0.55, 0.27, BT.sinkZ-0.30, scene, .8);
-// مناشف على حامل
-box(0.66,0.05,0.05, 0xC9A87C, ROOM.w/2-0.50, 1.46, -ROOM.d/2+0.22, scene, .8);
-box(0.28,0.56,0.08, 0x9AD1A0, ROOM.w/2-0.66, 1.16, -ROOM.d/2+0.22, scene, .95);
-box(0.28,0.44,0.08, 0xF6C9D4, ROOM.w/2-0.30, 1.22, -ROOM.d/2+0.22, scene, .95);
-// زرعة
-cyl(0.12,0.10,0.20, 0xD98F6A, -ROOM.w/2+0.45, 0.10, ROOM.d/2-0.55, scene, 12);
-sph(0.15, 0x6FBF73, -ROOM.w/2+0.45, 0.36, ROOM.d/2-0.55, scene);
-// إضاءة دافية
-const bathL = new THREE.PointLight(0xFFEFD8, 1.0, 6, 2); bathL.position.set(0.2, 2.1, 0.3); scene.add(bathL);
-const shade = new THREE.Mesh(new THREE.CylinderGeometry(0.26,0.16,0.22,16,1,true), mat(0xFFF3DA,.9));
-shade.position.set(0.2, 2.35, 0.3); scene.add(shade);
-cyl(0.02,0.02,0.30, 0xC9A87C, 0.2, 2.55, 0.3, scene, 8);
-// شباك صغير
-box(0.06,0.66,0.90, 0xFFFFFF, -ROOM.w/2+0.10, 1.90, -0.40, scene, .8);
-box(0.04,0.54,0.76, 0xCFE9F5, -ROOM.w/2+0.14, 1.90, -0.40, scene, .4);
-// ====== حيطة بلاط دافي + حزام + تفاصيل ======
-(function tiles(){
-  const W = ROOM.w, D = ROOM.d;
-  // بلاط الحيطة اللي ورا
-  for (let i = -4; i <= 4; i++) box(0.03, 2.2, 0.012, 0xF3E2CE, i*0.7, 1.1, -D/2+0.085, scene, .95);
-  for (let j = 0; j < 5; j++) box(W-0.2, 0.03, 0.012, 0xEBD6BE, 0, 0.42+j*0.44, -D/2+0.085, scene, .95);
-  // حزام دافي
-  box(W-0.1, 0.14, 0.06, 0xC9A87C, 0, 1.34, -D/2+0.10, scene, .9);
-  box(0.06, 0.14, D-0.1, 0xC9A87C, -W/2+0.10, 1.34, 0, scene, .9);
-  box(0.06, 0.14, D-0.1, 0xC9A87C,  W/2-0.10, 1.34, 0, scene, .9);
-  // بلاط الحيطة الشمال
-  for (let i = -3; i <= 3; i++) box(0.012, 2.2, 0.03, 0xF3E2CE, -W/2+0.085, 1.1, i*0.7, scene, .95);
-  for (let j = 0; j < 5; j++) box(0.012, 0.03, D-0.2, 0xEBD6BE, -W/2+0.085, 0.42+j*0.44, 0, scene, .95);
-  // سجادة منقوشة
-  for (let i = -1; i <= 1; i++) box(1.10, 0.012, 0.10, 0xE79BB4, 0.30, 0.055, 0.45+i*0.20, scene, .95);
-  // ألعاب البانيو
-  box(0.16,0.14,0.16, 0xFFC23C, BT.tubX+0.30, 0.74, BT.tubZ+0.10, scene, .9);
-  sph(0.09, 0xF06292, BT.tubX+0.05, 0.75, BT.tubZ+0.22, scene);
-  box(0.12,0.12,0.18, 0x4DB6AC, BT.tubX-0.20, 0.73, BT.tubZ+0.14, scene, .9);
-  // صورة صغيرة على الحيطة
-  box(0.44,0.34,0.04, 0xC9A87C, 1.55, 1.90, -ROOM.d/2+0.12, scene, .9);
-  box(0.36,0.26,0.02, 0x9AD1A0, 1.55, 1.90, -ROOM.d/2+0.15, scene, .95);
-  box(0.20,0.14,0.02, 0xFFC23C, 1.50, 1.86, -ROOM.d/2+0.17, scene, .95);
-  // منشفة على علاقة في متناول الطفل
-  box(0.10,0.10,0.06, 0xC9A87C, 2.55, 1.42, -1.10, scene, .8);
-  box(0.34,0.52,0.08, 0xF6C9D4, 2.55, 1.10, -1.12, scene, .95);
-  // ستارة خفيفة على الشباك
-  box(0.10,0.78,0.34, 0xFFF1E4, -ROOM.w/2+0.16, 1.90, -0.78, scene, .95);
-  box(0.10,0.78,0.34, 0xFFF1E4, -ROOM.w/2+0.16, 1.90, -0.02, scene, .95);
-})();
-// ====== حاجات تملأ الحمام ======
-// سجادة صغيرة جنب البانيو
-box(0.90, 0.03, 0.60, 0xF6C9D4, BT.tubX+1.05, 0.05, BT.tubZ-0.35, scene, .95);
-box(0.70, 0.02, 0.40, 0xE79BB4, BT.tubX+1.05, 0.06, BT.tubZ-0.35, scene, .95);
+// حيطة بلاط + حزام دافي
+for (let i = -3; i <= 3; i++) box(0.025, 2.0, 0.012, 0xF3E2CE, i*0.6, 1.0, -ROOM.d/2+0.085, scene, .95);
+for (let j = 0; j < 4; j++) box(ROOM.w-0.1, 0.025, 0.012, 0xEBD6BE, 0, 0.45+j*0.45, -ROOM.d/2+0.085, scene, .95);
+box(ROOM.w-0.08, 0.13, 0.05, 0xC9A87C, 0, 1.24, -ROOM.d/2+0.10, scene, .9);
+box(0.05, 0.13, ROOM.d-0.08, 0xC9A87C, -ROOM.w/2+0.10, 1.24, 0, scene, .9);
+box(0.05, 0.13, ROOM.d-0.08, 0xC9A87C,  ROOM.w/2-0.10, 1.24, 0, scene, .9);
+// بانيو على الحيطة اللي ورا
+box(1.80, 0.56, 0.86, 0xFFFFFF, BT.tubX, 0.28, BT.tubZ, scene, .8);
+box(1.64, 0.12, 0.70, 0xCFE9F5, BT.tubX, 0.55, BT.tubZ, scene, .7);
+box(1.80, 0.08, 0.86, 0xEAF6FB, BT.tubX, 0.62, BT.tubZ, scene, .8);
+cyl(0.03,0.03,0.38, 0xC9D6DC, BT.tubX-0.78, 0.80, BT.tubZ, scene, 10);
+box(0.20,0.06,0.16, 0xC9D6DC, BT.tubX-0.78, 0.99, BT.tubZ, scene, .6);
+box(0.32,0.09,0.24, 0xF6C9D4, BT.tubX+0.62, 0.68, BT.tubZ+0.10, scene, .95);
+box(0.16,0.14,0.16, 0xFFC23C, BT.tubX-0.20, 0.73, BT.tubZ+0.05, scene, .9);
+sph(0.09, 0xF06292, BT.tubX+0.10, 0.74, BT.tubZ+0.12, scene);
+box(0.12,0.12,0.18, 0x4DB6AC, BT.tubX-0.42, 0.72, BT.tubZ-0.08, scene, .9);
+// دش فوق البانيو
+cyl(0.025,0.025,0.28, 0xC9D6DC, BT.tubX+0.70, 1.72, BT.tubZ+0.30, scene, 10);
+box(0.22,0.05,0.22, 0xC9D6DC, BT.tubX+0.70, 1.60, BT.tubZ+0.34, scene, .6);
+// حوض على الحيطة اليمين
+box(0.56,0.14,0.44, 0xFBFDFE, BT.sinkX, 0.82, BT.sinkZ, scene, .7);
+box(0.20,0.74,0.20, 0xEAF6FB, BT.sinkX, 0.37, BT.sinkZ, scene, .8);
+cyl(0.02,0.02,0.22, 0xC9D6DC, BT.sinkX-0.12, 0.96, BT.sinkZ, scene, 10);
+// مراية على الحيطة اليمين
+box(0.06,0.80,0.62, 0xC9A87C, ROOM.w/2-0.14, 1.70, BT.sinkZ, scene, .85);
+box(0.03,0.70,0.52, 0xCFE9F5, ROOM.w/2-0.18, 1.70, BT.sinkZ, scene, .35);
+// مرحاض على الحيطة الشمال
+box(0.42,0.44,0.56, 0xFBFDFE, -ROOM.w/2+0.50, 0.22, 0.55, scene, .8);
+box(0.40,0.10,0.44, 0xEAF6FB, -ROOM.w/2+0.50, 0.48, 0.55, scene, .7);
+box(0.16,0.54,0.44, 0xFBFDFE, -ROOM.w/2+0.24, 0.27, 0.55, scene, .8);
+// رف بزجاجتين فوق البانيو
+box(0.66,0.05,0.18, 0xF2D9BE, -0.30, 1.36, -ROOM.d/2+0.22, scene, .9);
+cyl(0.06,0.06,0.20, 0x9AD1A0, -0.44, 1.48, -ROOM.d/2+0.22, scene, 12);
+cyl(0.05,0.05,0.17, 0xCFE9F5, -0.22, 1.47, -ROOM.d/2+0.22, scene, 12);
+cyl(0.05,0.05,0.15, 0xF6C9D4, -0.02, 1.46, -ROOM.d/2+0.22, scene, 12);
+// منشفة على علاقة + مناشف على حامل
+box(0.09,0.09,0.05, 0xC9A87C, ROOM.w/2-0.12, 1.30, -0.55, scene, .8);
+box(0.30,0.48,0.07, 0xF6C9D4, ROOM.w/2-0.14, 1.02, -0.56, scene, .95);
+box(0.52,0.05,0.05, 0xC9A87C, -ROOM.w/2+0.42, 1.30, -1.55, scene, .8);
+box(0.24,0.50,0.07, 0x9AD1A0, -ROOM.w/2+0.30, 1.02, -1.55, scene, .95);
 // سلة غسيل في الركن
-cyl(0.26,0.22,0.50, 0xE7C9A0, -ROOM.w/2+0.45, 0.25, ROOM.d/2-0.55, scene, 14);
-cyl(0.24,0.24,0.06, 0xD9B98A, -ROOM.w/2+0.45, 0.52, ROOM.d/2-0.55, scene, 14);
-// رف بزجاجتين
-box(0.70,0.05,0.20, 0xF2D9BE, 1.35, 1.40, -ROOM.d/2+0.24, scene, .9);
-cyl(0.06,0.06,0.22, 0x9AD1A0, 1.15, 1.53, -ROOM.d/2+0.24, scene, 12);
-cyl(0.05,0.05,0.18, 0xCFE9F5, 1.42, 1.51, -ROOM.d/2+0.24, scene, 12);
-cyl(0.05,0.05,0.16, 0xF6C9D4, 1.62, 1.50, -ROOM.d/2+0.24, scene, 12);
-// حاجة على الحيطة جنب الصورة
-box(0.34,0.34,0.04, 0xC9A87C, 2.20, 1.92, -ROOM.d/2+0.12, scene, .9);
-box(0.26,0.26,0.02, 0xCFE9F5, 2.20, 1.92, -ROOM.d/2+0.15, scene, .9);
-// كرسي صغير
-box(0.40,0.06,0.34, 0xC9A87C, -1.95, 0.42, 0.20, scene, .9);
-box(0.06,0.42,0.06, 0xB08A5E, -2.12, 0.21, 0.06, scene, .9);
-box(0.06,0.42,0.06, 0xB08A5E, -1.78, 0.21, 0.06, scene, .9);
+cyl(0.24,0.20,0.46, 0xE7C9A0, ROOM.w/2-0.40, 0.23, ROOM.d/2-0.42, scene, 14);
+cyl(0.22,0.22,0.05, 0xD9B98A, ROOM.w/2-0.40, 0.48, ROOM.d/2-0.42, scene, 14);
+// كرسي صغير + زرعة
+box(0.36,0.06,0.30, 0xC9A87C, -ROOM.w/2+0.55, 0.40, 1.35, scene, .9);
+box(0.05,0.40,0.05, 0xB08A5E, -ROOM.w/2+0.68, 0.20, 1.22, scene, .9);
+box(0.05,0.40,0.05, 0xB08A5E, -ROOM.w/2+0.42, 0.20, 1.22, scene, .9);
+cyl(0.11,0.09,0.18, 0xD98F6A, -ROOM.w/2+0.35, 0.09, -1.45, scene, 12);
+sph(0.14, 0x6FBF73, -ROOM.w/2+0.35, 0.32, -1.45, scene);
+// سجادة جنب البانيو
+box(0.90, 0.03, 0.55, 0xF6C9D4, BT.tubX+0.10, 0.05, BT.tubZ+0.95, scene, .95);
+box(0.70, 0.02, 0.36, 0xE79BB4, BT.tubX+0.10, 0.06, BT.tubZ+0.95, scene, .95);
+// صور على الحيطة اللي ورا
+box(0.40,0.32,0.04, 0xC9A87C, 1.30, 1.85, -ROOM.d/2+0.12, scene, .9);
+box(0.32,0.24,0.02, 0x9AD1A0, 1.30, 1.85, -ROOM.d/2+0.15, scene, .95);
+box(0.30,0.26,0.04, 0xC9A87C, 1.72, 1.85, -ROOM.d/2+0.12, scene, .9);
+box(0.22,0.18,0.02, 0xFFC23C, 1.72, 1.85, -ROOM.d/2+0.15, scene, .95);
+// شباك صغير على الحيطة الشمال
+box(0.05,0.56,0.76, 0xFFFFFF, -ROOM.w/2+0.09, 1.80, -0.55, scene, .8);
+box(0.03,0.44,0.62, 0xCFE9F5, -ROOM.w/2+0.13, 1.80, -0.55, scene, .4);
+box(0.08,0.70,0.28, 0xFFF1E4, -ROOM.w/2+0.15, 1.78, -0.95, scene, .95);
+// إضاءة دافية
+const bathL = new THREE.PointLight(0xFFEFD8, 1.0, 5, 2); bathL.position.set(0, 2.0, 0.2); scene.add(bathL);
+const shade = new THREE.Mesh(new THREE.CylinderGeometry(0.22,0.14,0.20,16,1,true), mat(0xFFF3DA,.9));
+shade.position.set(0, 2.28, 0.2); scene.add(shade);
+cyl(0.02,0.02,0.26, 0xC9A87C, 0, 2.44, 0.2, scene, 8);
 // الأفعال
-const tubG  = tag(box(1.50,0.10,0.90, 0xEAF6FB, BT.tubX, 0.66, BT.tubZ, scene, .8), 'shower', 'استحمام');
-const sinkG = tag(box(0.66,0.16,0.48, 0xFBFDFE, BT.sinkX, 0.84, BT.sinkZ, scene, .7), 'wash', 'غسل إيدين');
-const towelG= tag(box(0.60,0.60,0.10, 0x9AD1A0, ROOM.w/2-0.50, 1.05, -ROOM.d/2+0.22, scene, .95), 'towel', 'منشفة');
+const tubG  = tag(box(1.80,0.10,0.86, 0xEAF6FB, BT.tubX, 0.65, BT.tubZ, scene, .8), 'shower', 'استحمام');
+const sinkG = tag(box(0.56,0.16,0.44, 0xFBFDFE, BT.sinkX, 0.84, BT.sinkZ, scene, .7), 'wash', 'غسل إيدين');
+const towelG= tag(box(0.56,0.56,0.09, 0x9AD1A0, ROOM.w/2-0.16, 1.02, -0.56, scene, .95), 'towel', 'منشفة');
 
 // ====== يوسف 3D ======
 const kid = new THREE.Group(); scene.add(kid);
@@ -335,9 +310,9 @@ const st = {target:new THREE.Vector2(0,1.2), walking:false, act:null, actPhase:'
 const SPEED = 1.55;
 // وضعية كل فعل: مكانه واتجاهه بالظبط
 const POSES = {
-  wash:  {a:[0.55, -1.05], p:[0.55, 0, -1.05], ry:Math.PI, rx:0},
-  shower:{a:[-1.45, 0.70], p:[-1.45, 0, 0.70], ry:0, rx:0},
-  towel: {a:[0.62, -0.95], p:[0.62, 0, -0.95], ry:Math.PI, rx:0},
+  wash:  {a:[1.05, 0.30], p:[1.05, 0, 0.30], ry:Math.PI/2, rx:0},
+  shower:{a:[0.00, -0.15], p:[0.00, 0, -0.15], ry:Math.PI, rx:0},
+  towel: {a:[1.35, -0.55], p:[1.35, 0, -0.55], ry:Math.PI/2, rx:0},
 
   sit:   {a:[-1.55, 2.20], p:[-1.55, 0.46, 2.22], ry:Math.PI, rx:0},
   stand: {a:[-1.55, 2.55], p:[-1.55, 0, 2.55], ry:Math.PI, rx:0},
@@ -355,9 +330,9 @@ function placeKid(x,z){ kid.position.set(x,0,z); }
 
 // ====== عوائق الأوضة (تقريبية) ======
 const SOLIDS = [
-  {x:-1.45,z: 1.35,hw:0.75,hd:0.45},  // البانيو
-  {x: 0.55,z:-1.55,hw:0.33,hd:0.24},  // الحوض
-  {x:-2.65,z:-1.55,hw:0.21,hd:0.29}   // المرحاض
+  {x: 0.00,z:-1.05,hw:0.90,hd:0.43},  // البانيو
+  {x: 1.45,z: 0.30,hw:0.28,hd:0.22},  // الحوض
+  {x:-1.60,z: 0.55,hw:0.21,hd:0.28}   // المرحاض
 ];
 function blocked(x,z){
   if (Math.abs(x) > ROOM.w/2-0.42 || Math.abs(z) > ROOM.d/2-0.42) return true;
@@ -573,10 +548,10 @@ function setNight(v){
 }
 
 // ====== الكاميرا: دوران + متابعة ======
-const cam = {yaw:Math.PI*0.06, pitch:0.46, dist:8.6, tx:0.18, ty:1.15, tz:0};
+const cam = {yaw:Math.PI*0.04, pitch:0.40, dist:6.0, tx:0, ty:1.10, tz:0};
 function applyCam(dt){
   const portrait = innerHeight > innerWidth;
-  const base = portrait ? 8.6 : 6.4;
+  const base = portrait ? 6.0 : 4.6;
   const wantFov = portrait ? 64 : 52;
   if (Math.abs(camera.fov - wantFov) > 0.01){ camera.fov = wantFov; camera.updateProjectionMatrix(); }
   cam.dist += (base - cam.dist) * Math.min(1, dt*3);
