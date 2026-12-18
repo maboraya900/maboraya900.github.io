@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- build 1218-1802-arkan-door -->
+<!-- build 1218-1852-qa-hook -->
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
@@ -8639,6 +8639,32 @@ function frame(ts){
   update(dt); render();
   requestAnimationFrame(frame);
 }
+// QA hook, no effect without the hash: #room=N puts the child in that room,
+// #qa=door opens the 3D house on boot so an agent can screenshot it.
+function qaHash(){
+  try {
+    var h = String(location.hash || '').toLowerCase();
+    if (!h) return;
+    var rm = /room=([0-9])/.exec(h);
+    if (rm){
+      // 0 bedroom, 1 bathroom, 2 kitchen, 3 living, 4 playroom, 5 garden
+      var map = [0, 1, 2, 3, 5, 6];
+      var idx = map[parseInt(rm[1], 10)];
+      var L2 = houseLayout();
+      if (idx != null && L2.rooms[idx]){
+        var x = L2.rooms[idx].x + ROOM_W * 0.5;
+        for (var i=0; i<S.objs.length; i++){
+          if (S.objs[i].room === idx && S.objs[i].stand != null){ x = S.objs[i].stand; break; }
+        }
+        S.kid.x = clamp(x, 40, WORLD_W - 40);
+        S.cam = clamp(S.kid.x - W*0.42, 0, WORLD_W - W);
+      }
+    }
+    if (h.indexOf('qa=door') >= 0 && typeof houseOverlayOpen === 'function'){
+      setTimeout(function(){ try { houseOverlayOpen(); } catch(e){} }, 900);
+    }
+  } catch(e){}
+}
 function boot(){
   var bd = document.getElementById('boot');
   if (bd){ bd.className = 'gone'; setTimeout(function(){ if (bd.parentNode) bd.parentNode.removeChild(bd); }, 600); }
@@ -8647,6 +8673,7 @@ function boot(){
   kidStart();
   loadGame();
   loadLearning();
+  qaHash();          // خطاف للاختبار بس: index.html#room=3 أو #qa=door
   requestAnimationFrame(frame);
 }
 if (document.fonts && document.fonts.load){
