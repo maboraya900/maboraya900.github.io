@@ -191,6 +191,7 @@ h2.stepname{font:700 25px/1.4 'Kufi',sans-serif;margin:0 0 4px;text-align:center
 .modecard .modelbl{font:700 16px 'Kufi',sans-serif;color:var(--ink);margin-top:2px}
 .modecard .modesub{font:400 11.5px 'Kufi',sans-serif;color:var(--soft)}
 .modechip{display:inline-block;margin:0 0 6px;padding:4px 12px;border-radius:999px;background:#EAF1FB;color:#3B5F91;font:700 12px 'Kufi',sans-serif}
+.srcline{text-align:center;font:400 11.5px 'Kufi',sans-serif;color:#B9A57F;margin:8px 0 0}
 .legend{margin:0 2px 6px}
 .legend .row{display:flex;align-items:center;gap:8px;margin-bottom:9px}
 .legend .row span{flex:1 1 auto;font:400 13px/1.6 'Kufi',sans-serif;color:#5C6A80}
@@ -392,12 +393,12 @@ function rakBody(rak, imam){
       meaning:'بعد الفاتحة بنقرا سورة صغيرة من القرآن. اختار واحدة من التلاتة واقراها.'});
   }
 
-  out.push({rak:rak, pose:'ruku', name:'الركوع', kind:'ركن', akey:'ruku',
+  out.push({rak:rak, pose:'ruku', name:'الركوع', kind:'ركن', akey:'ruku', src:'أبو داود ٨٧١',
     text:['سُبْحَانَ رَبِّيَ الْعَظِيمِ'], repeat:3,
     note:'التسبيح مرة واجب، و٣ مرات سنة',
     meaning:'بحني ضهري وأمسك ركبي، وأقول: سبحان ربي العظيم. يعني ربنا عظيم وكبير، ومفيش حد زيه.'});
 
-  out.push({rak:rak, pose:'itidal', name:'الاعتدال', kind:'ركن',
+  out.push({rak:rak, pose:'itidal', name:'الاعتدال', kind:'ركن', src:'البخاري ٧٩٩',
     akey: imam ? 'itidal_full' : 'itidal',
     ikey: imam ? 'i_itidal_imam' : 'i_itidal',
     text: imam
@@ -407,16 +408,16 @@ function rakBody(rak, imam){
     note: imam ? '«سمع الله لمن حمده» و«ربنا ولك الحمد» واجب' : '«ربنا ولك الحمد» واجب — الإمام هو اللي بيقول «سمع الله لمن حمده»',
     meaning:'بقف تاني مستقيم وأحمد ربنا: له الحمد كله، حمد كتير طيب مبارك فيه.'});
 
-  out.push({rak:rak, pose:'sujud', name:'السجود الأول', kind:'ركن', akey:'sujud',
+  out.push({rak:rak, pose:'sujud', name:'السجود الأول', kind:'ركن', akey:'sujud', src:'أبو داود ٨٧١',
     text:['سُبْحَانَ رَبِّيَ الْأَعْلَى'], repeat:3,
     note:'التسبيح مرة واجب، و٣ مرات سنة',
     meaning:'بحط جبهتي وأيدي وركبي على الأرض، وأقول: سبحان ربي الأعلى. يعني ربنا أعلى وأكبر من كل حاجة.'});
 
-  out.push({rak:rak, pose:'julus', name:'الجلوس بين السجدتين', kind:'ركن', akey:'julus',
+  out.push({rak:rak, pose:'julus', name:'الجلوس بين السجدتين', kind:'ركن', akey:'julus', src:'أبو داود ٨٧٤',
     text:['رَبِّ اغْفِرْ لِي'], note:'«رب اغفر لي» واجب',
     meaning:'بقعد شوية بين السجدة الأولى والتانية، وأقول: يا رب اغفر لي.'});
 
-  out.push({rak:rak, pose:'sujud', name:'السجود الثاني', kind:'ركن', akey:'sujud',
+  out.push({rak:rak, pose:'sujud', name:'السجود الثاني', kind:'ركن', akey:'sujud', src:'أبو داود ٨٧١',
     text:['سُبْحَانَ رَبِّيَ الْأَعْلَى'], repeat:3,
     note:'التسبيح مرة واجب، و٣ مرات سنة',
     meaning:'بسجد تاني زي الأول، وأقول نفس التسبيح: سبحان ربي الأعلى.'});
@@ -424,7 +425,7 @@ function rakBody(rak, imam){
   return out;
 }
 
-/* التشهد الأول: بعد الركعة الثانية، وبعد الثالثة كمان في الرباعية */
+/* التشهد الأول: بعد الركعة الثانية بس، في الصلاة اللي فيها تلات أو أربع ركعات */
 function firstTashahhud(rak){
   return [
     {rak:rak, pose:'julus', name:'الجلوس للتشهد الأول', kind:'واجب', akey:'julus',
@@ -525,7 +526,7 @@ var ARKAN = [
   {t:'قراءة الفاتحة', d:'بقرأ سورة الفاتحة كاملة في كل ركعة.'},
   {t:'الركوع', d:'أحني ضهري وأمسك ركبي.'},
   {t:'الرفع من الركوع', d:'أرجع أقف تاني بعد الركوع.'},
-  {t:'الاعتدال قائماً', d:'أقف مستقيم وساكن شوية، وأقول: ربنا ولك الحمد.'},
+  {t:'الاعتدال قائماً', d:'أقف مستقيم وساكن شوية، وأقول: ربنا ولك الحمد. (والإمام واللي بيصلي لوحده بيقولوها قبله: سمع الله لمن حمده)'},
   {t:'السجود', d:'أحط جبهتي وأيدي وركبي وأطراف رجليّا على الأرض.'},
   {t:'الرفع من السجود', d:'أرفع راسي من الأرض وأقعد.'},
   {t:'الجلوس بين السجدتين', d:'أقعد شوية بين السجدة الأولى والتانية، وأقول: رب اغفر لي.'},
@@ -537,8 +538,8 @@ var ARKAN = [
 ];
 
 var WAJIBAT = [
-  {t:'التكبير لغير الإحرام', d:'كل ما أنتقل من حركة لحركة أقول: الله أكبر.'},
-  {t:'«سمع الله لمن حمده»', d:'بقولها وانا برفع من الركوع.'},
+  {t:'التكبير لغير الإحرام', d:'كل ما أنتقل من حركة لحركة أقول: الله أكبر — إلا الرفع من الركوع، مفيش فيه تكبير.'},
+  {t:'«سمع الله لمن حمده»', d:'بقولها وانا برفع من الركوع — للإمام واللي بيصلي لوحده. المأموم ميقولهاش.'},
   {t:'«ربنا ولك الحمد»', d:'بعد ما أقف من الركوع.'},
   {t:'«سبحان ربي العظيم» مرة', d:'في الركوع، والزيادة سنة.'},
   {t:'«سبحان ربي الأعلى» مرة', d:'في السجود، والزيادة سنة.'},
@@ -736,7 +737,7 @@ function loadPrayer(cb){
   PRAYER_TRIED = true;
   PRAYER_LOADING = true;
   /* الملفات الأساسية اللي بتتحمّل مع الفتح:
-     prayer_a.json: takbir, ruku, itidal, sujud, julus, salam
+     prayer_a.json: takbir, ruku, itidal, itidal_full, sujud, julus, salam
      prayer_b.json: niyyah, tashahhud, salawat
      prayer_c.json: تعليمات الحركة i_*
      prayer_d.json: معاني الشارات b_* + n_next + تعليمات الدعاء والاستغفار
@@ -870,7 +871,7 @@ function renderStep(){
   var h = '';
 
   h += '<div class="card">';
-  h += '<div style="text-align:center"><span class="modechip">'+(S.mode === 'imam' ? 'لوحدك' : 'ورا بابا')+'</span></div>';
+  h += '<div style="text-align:center"><span class="modechip">'+(S.mode === 'imam' ? 'لوحدي' : 'ورا بابا')+'</span></div>';
   h += '<div class="fig">'+fig(st.pose)+'</div>';
   h += '<div class="chips"><span class="chip rak">'+rak+'</span>'
      + '<button class="chip '+kindCls+'" data-badge="'+esc(st.kind)+'">'+badgeIcon(st.kind)+esc(st.kind)+'</button></div>';
@@ -907,6 +908,7 @@ function renderStep(){
     h += '</div>';
   }
 
+  if (st.src) h += '<div class="srcline">'+esc(st.src)+'</div>';
   if (st.meaning) h += '<div class="meaning"><b>معناها:</b> '+esc(st.meaning)+'</div>';
 
   if (!hasAudio) h += '<div class="soundrow" id="soundrow"></div>';
@@ -1095,10 +1097,10 @@ function showIntro(){
   var h = '';
   h += '<h2>بدأنا الصلاة</h2>';
   h += '<p class="psub">صلاة '+esc(p.name)+' — '+rakW(p.n)+'</p>';
-  h += '<p class="jline">هتصلي <b>ورا بابا</b> ولا <b>لوحدك</b>؟</p>';
+  h += '<p class="jline">هتصلي <b>ورا بابا</b> ولا <b>لوحدي</b>؟</p>';
   h += '<div class="modes">'
-     + modeCard('mamum', 'ورا بابا', 'في جماعة', S.mode === 'mamum')
-     + modeCard('imam', 'لوحدك', 'إمام', S.mode === 'imam')
+     + modeCard('mamum', 'ورا بابا', 'مأموم', S.mode === 'mamum')
+     + modeCard('imam', 'لوحدي', 'منفرد', S.mode === 'imam')
      + '</div>';
   h += '<button class="bigbtn primary" id="beginBtn">يلا نصلي 🤲</button>';
   h += '<button class="bigbtn ghost" id="notNowBtn">مش دلوقتي</button>';
