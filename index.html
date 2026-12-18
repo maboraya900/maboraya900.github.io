@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- build 1218-1436-cache -->
+<!-- build 1218-1441-maths -->
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
@@ -2115,7 +2115,7 @@ function recordDay(dayStars, dayActs, dayNum){
   saveLearning();
 }
 function saveLearning(){
-  try { localStorage.setItem('bayti.learning', JSON.stringify({xp:L.xp, history:L.history, quran:L.quran||null, rewards:L.rewards||[], prizes:L.prizes||[], badges:L.badges||[], quizSolved:L.quizSolved||0, gamesWon:L.gamesWon||0, factDay:L.factDay||0, facts:L.facts||[], draws:L.draws||[], drawCount:L.drawCount||0, val:L.val||{}, sitSeen:L.sitSeen||{}, famSeen:L.famSeen||{}, famLast:(L.famLast!=null?L.famLast:null), pray:L.pray||null})); } catch(e){}
+  try { localStorage.setItem('bayti.learning', JSON.stringify({xp:L.xp, history:L.history, quran:L.quran||null, rewards:L.rewards||[], prizes:L.prizes||[], math:L.math||null, badges:L.badges||[], quizSolved:L.quizSolved||0, gamesWon:L.gamesWon||0, factDay:L.factDay||0, facts:L.facts||[], draws:L.draws||[], drawCount:L.drawCount||0, val:L.val||{}, sitSeen:L.sitSeen||{}, famSeen:L.famSeen||{}, famLast:(L.famLast!=null?L.famLast:null), pray:L.pray||null})); } catch(e){}
 }
 function loadLearning(){
   try {
@@ -2130,6 +2130,7 @@ function loadLearning(){
     L.quizSolved = d.quizSolved || 0;
     L.gamesWon = d.gamesWon || 0;
     L.factDay = d.factDay || 0;
+    L.math = d.math || null;
     L.facts = d.facts || [];
     L.draws = d.draws || [];
     L.drawCount = d.drawCount || 0;
@@ -3512,12 +3513,133 @@ function shapeTap(i){
   if (pick === st.target){ st.solved = true; gamePick(g, true); } else { gamePick(g, false); }
 }
 
+// --- حساب: عدّ وجمع وطرح وضرب وقسمة، تلات مستويات، وبيتعلم من إجاباته ---
+// مش بيعاقب: الغلط بيوريه الإجابة الصح ويكمّل. العدّ هو أول مستوى في الجمع.
+var MATH_OPS = ['add','sub','mul','div'];
+var AR_D = '٠١٢٣٤٥٦٧٨٩';
+function arN(n){ return String(n).replace(/[0-9]/g, function(d){ return AR_D.charAt(+d); }); }
+function mathLv(){
+  if (!L.math || typeof L.math !== 'object') L.math = {add:1,sub:1,mul:1,div:1,ok:{},miss:{}};
+  for (var i=0;i<MATH_OPS.length;i++){ var o=MATH_OPS[i]; if (!L.math[o]) L.math[o]=1; }
+  if (!L.math.ok) L.math.ok = {};
+  if (!L.math.miss) L.math.miss = {};
+  return L.math;
+}
+function mathPickOp(){
+  var m = mathLv(), best = MATH_OPS[0], bestLv = 99;
+  for (var i=0;i<MATH_OPS.length;i++){
+    var o = MATH_OPS[i], lv = m[o]||1;
+    if (lv < bestLv){ bestLv = lv; best = o; }
+  }
+  return best;
+}
+function mathMakeQ(op, lv){
+  var q = {op:op, lv:lv, dots:0, dots2:0, take:0, a:0, b:0, ans:0, text:''};
+  var R = function(n){ return 1 + Math.floor(Math.random()*n); };
+  if (op==='add'){
+    if (lv===1){ q.dots = R(5); q.ans = q.dots; q.text = 'كام حاجة في الصورة؟'; }
+    else if (lv===2){ q.a = R(5); q.b = R(4); q.ans = q.a+q.b; q.dots = q.a; q.dots2 = q.b; q.text = arN(q.a)+' + '+arN(q.b)+' = كام؟'; }
+    else { q.a = 6+R(9); q.b = 2+R(8); q.ans = q.a+q.b; q.text = arN(q.a)+' + '+arN(q.b)+' = كام؟'; }
+  } else if (op==='sub'){
+    if (lv===1){ q.dots = 3+R(4); q.take = R(q.dots-1); q.ans = q.dots-q.take; q.text = 'فيه '+arN(q.dots)+' وشيلنا '+arN(q.take)+'، فاضل كام؟'; }
+    else if (lv===2){ q.a = 4+R(6); q.b = R(q.a-1); q.ans = q.a-q.b; q.dots = q.a; q.take = q.b; q.text = arN(q.a)+' − '+arN(q.b)+' = كام؟'; }
+    else { q.a = 10+R(10); q.b = 2+R(8); if (q.b>q.a) q.b = q.a-1; q.ans = q.a-q.b; q.text = arN(q.a)+' − '+arN(q.b)+' = كام؟'; }
+  } else if (op==='mul'){
+    if (lv===1){ q.a = 2; q.b = R(4); q.ans = q.a*q.b; q.dots = q.b; q.dots2 = q.b; q.text = 'مجموعتين في كل واحدة '+arN(q.b)+' — كام؟'; }
+    else if (lv===2){ q.a = 2+R(3); q.b = R(5); q.ans = q.a*q.b; q.text = arN(q.a)+' × '+arN(q.b)+' = كام؟'; }
+    else { q.a = 2+R(8); q.b = 2+R(8); q.ans = q.a*q.b; q.text = arN(q.a)+' × '+arN(q.b)+' = كام؟'; }
+  } else {
+    if (lv===1){ q.b = 2; q.a = q.b*(1+R(3)); q.ans = q.a/q.b; q.dots = q.a; q.dots2 = q.b; q.text = 'هنقسم '+arN(q.a)+' على '+arN(q.b)+' — كل واحد ياخد كام؟'; }
+    else if (lv===2){ q.b = 2+R(2); q.a = q.b*(1+R(4)); q.ans = q.a/q.b; q.text = arN(q.a)+' ÷ '+arN(q.b)+' = كام؟'; }
+    else { q.b = 2+R(4); q.a = q.b*(2+R(5)); q.ans = q.a/q.b; q.text = arN(q.a)+' ÷ '+arN(q.b)+' = كام؟'; }
+  }
+  // اختيارات: الصح + اتنين قريبين منه
+  var opts = [q.ans], guard = 0;
+  while (opts.length < 3 && guard++ < 40){
+    var d = q.ans + (Math.random()<0.5 ? -1 : 1) * (1 + Math.floor(Math.random()*3));
+    if (d >= 0 && opts.indexOf(d) < 0) opts.push(d);
+  }
+  while (opts.length < 3){ var d2 = Math.floor(Math.random()*12); if (opts.indexOf(d2)<0) opts.push(d2); }
+  q.opts = gShuffle(opts);
+  q.pick = -1; q.shown = -1; q.hold = 0;
+  return q;
+}
+registerGame('maths', {
+  title:'لعبة الحساب', say:'question',
+  make:function(data){
+    var op = (data && data.op) ? data.op : mathPickOp();
+    var lv = (data && data.lv) ? data.lv : (mathLv()[op]||1);
+    return {q:mathMakeQ(op, lv), right:0, need:5};
+  },
+  draw:function(g){
+    var st = g.st, q = st.q;
+    txt(q.text, W/2, 380, 32, 700, '#2E3A59');
+    // صور العدّ
+    var dots = q.dots, dots2 = q.dots2, cx = W/2, dy = 520, dr = 22, gap = 60;
+    if (dots){
+      var total = dots + (dots2 || 0), perRow = Math.min(total, 6);
+      for (var i=0;i<total;i++){
+        var row = Math.floor(i/perRow), col = i%perRow, cnt = (row===0? perRow : total-perRow);
+        var x = cx - (cnt-1)*gap/2 + col*gap, y = dy + row*58;
+        var taken = (q.take && i >= dots - q.take && !dots2);
+        circle(x, y, dr, taken ? '#D8D8D8' : '#FFC23C');
+        if (taken){ ctx.beginPath(); ctx.arc(x, y, dr, 0, TAU); ctx.strokeStyle = '#B9B9B9'; ctx.lineWidth = 3; ctx.stroke(); }
+      }
+    }
+    var cw = 190, chh = 175, gapx = 26, y0 = 770;
+    var x0 = W/2 - (3*cw + 2*gapx)/2;
+    for (var k=0;k<q.opts.length;k++){
+      var v = q.opts[k], x = x0 + k*(cw+gapx);
+      var isRight = (q.shown >= 0 && v === q.ans);
+      var tried = !!(q.out && q.out[k]);
+      gCard(x, y0, cw, chh, arN(v), isRight ? '#E7F7EA' : (tried ? '#F0F0F0' : '#FFFFFF'), isRight ? '#7ED47C' : (tried ? '#CFCFCF' : '#DCE6F2'),
+        (function(ii){ return function(){ mathTap(ii); }; })(k), 'mth'+k);
+    }
+    txt('نجوم: ' + arN(st.right) + ' من ' + arN(st.need), W/2, 1010, 26, 700, '#7A5A3A');
+    if (q.shown >= 0) txt('الإجابة الصح ' + arN(q.ans), W/2, 1080, 28, 700, '#2E7D5B');
+  },
+  isDone:function(g){ return g.st.right >= g.st.need; }
+});
+function mathTap(i){
+  var g = S.game; if (!g || g.kind !== 'maths' || g.done) return;
+  var st = g.st, q = st.q;
+  if (q.shown >= 0) return;
+  var v = q.opts[i];
+  if (q.out && q.out[i]) return;
+  if (v === q.ans){
+    q.shown = i; st.right++;
+    sfx('deed'); burst(W/2, 560, 10, ['#FFC23C','#FFFFFF','#7ED47C'], {max:200, up:100});
+    if (st.right >= st.need){ gameWin(); return; }
+    setTimeout(function(){ if (S.game === g) mathNext(g, true); }, 700);
+  } else {
+    // مفيش عقاب: أول غلطة بيجرّب تاني، والتانية بنوريه الإجابة الصح ونكمّل
+    q.tried = (q.tried||0) + 1;
+    if (!q.out) q.out = {};
+    q.out[i] = true;
+    var m = mathLv(); m.miss[q.op] = (m.miss[q.op]||0) + 1; m.ok[q.op] = 0;
+    sfx('click');
+    if (q.tried >= 2){
+      if (m.miss[q.op] >= 2 && m[q.op] > 1){ m[q.op]--; m.miss[q.op] = 0; }
+      q.shown = q.opts.indexOf(q.ans);
+      setTimeout(function(){ if (S.game === g) mathNext(g, false); }, 1800);
+    }
+  }
+}
+function mathNext(g, ok){
+  var m = mathLv(), q = g.st.q, op = q.op;
+  if (ok){ m.ok[op] = (m.ok[op]||0) + 1; m.miss[op] = 0; if (m.ok[op] >= 3 && m[op] < 3){ m[op]++; m.ok[op] = 0; } }
+  var nop = mathPickOp();
+  g.st.q = mathMakeQ(nop, Math.max(1, Math.min(3, m[nop]||1)));
+  saveLearning();
+}
+
 // كل ركن في البيت بيفتح أكتر من نوع لعبة بالتبادل، عشان مش نفس اللعبة كل مرة
 var GAME_MIX = {
   pairs:   ['pairs','memory'],
   sort:    ['sort','order'],
-  count:   ['count','letter','shapes'],
-  bubbles: ['bubbles','memory','shapes']
+  count:   ['count','letter','shapes','maths'],
+  bubbles: ['bubbles','memory','shapes'],
+  math:    ['maths','count']
 };
 function openGame(kind, data){
   if (!data && GAME_MIX[kind]){
