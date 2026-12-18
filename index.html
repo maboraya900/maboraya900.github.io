@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- build 1218-1426 -->
+<!-- build 1218-1430 -->
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
@@ -1385,7 +1385,6 @@ function startAct(o){
   if (o.npc && typeof npcTalk === 'function'){ npcTalk(o); return; }
   if (o.fam){ famStart(); return; }
   if (o.act==='draw' && typeof openDrawRoom === 'function'){ openDrawRoom(); return; }
-  if (o.only==='night' && S.hour < 20.5){ S.hint='لسه بدري، ننام بالليل'; S.hintT=3.2; sfx('tap'); floatText(S.kid.x, S.kid.y-230, 'لسه بدري، ننام بالليل', '#6B7A99', 24); return; }
   if (o.minLevel && typeof levelOf === 'function' && levelOf() < o.minLevel){ S.hint='لسه مش فاتح ده، كمّل شوية'; S.hintT=2.6; sfx('tap'); return; }
   S.act = o; S.actT = 0;
   S.kid.facing = (o.x < S.kid.x) ? -1 : 1;
@@ -1403,6 +1402,29 @@ function startAct(o){
   if (ACT_LINE[o.act]) say(ACT_LINE[o.act]);
 }
 
+// اليوم بيخلص باللي الطفل عمله، مش بالساعة: لما ينام، أو لما يخلّص
+// عدد الأفعال بتاع اليوم - أيهم أسرع
+var DAY_ACTS = 8;
+function dayActCount(){
+  var n = 0;
+  for (var k in S.done) if (k !== 'sleep' && S.done[k]) n++;
+  return n;
+}
+function closeDay(){
+  var dayStars = (S.starsToday||0), dayActs = dayActCount(), dayNum = S.day;
+  S.day++;
+  S.meters.energy = 100;
+  S.meters.food = clamp(S.meters.food-14,0,100);
+  S.meters.bath = clamp(S.meters.bath-30,0,100);
+  var doneSnap = {}; for (var dk2 in S.done) doneSnap[dk2] = !!S.done[dk2];
+  S.done = {}; S.fx = {}; S.starsToday = 0;
+  S.doneToday = doneSnap;
+  S.dayEnded = true;
+  recordDay(dayStars, dayActs, dayNum);
+  if (typeof openReward === 'function'){ openReward(true, dayStars, dayActs); }
+  else { S.screen = 'newday'; S.cardT = 0; }
+  sfx('win');
+}
 function finishAct(){
   var o = S.act; if (!o) return;
   var a = ACTS[o.act];
@@ -1427,21 +1449,8 @@ function finishAct(){
   if (dom){ addXP(dom, 2); saveLearning(); }
   S.act = null;
   if (o.act==='swing' && S.kid) S.kid.x = clamp(o.x - 62, 40, WORLD_W-40);
-  if (o.act === 'sleep'){
-    var dayStars = (S.starsToday||0), dayActs = 0, dayNum = S.day;
-    for (var dk in S.done) if (dk!=='sleep' && S.done[dk]) dayActs++;
-    S.hour = 7; S.day++;
-    S.meters.energy = 100;
-    S.meters.food = clamp(S.meters.food-14,0,100);
-    S.meters.bath = clamp(S.meters.bath-30,0,100);
-    var doneSnap = {}; for (var dk2 in S.done) doneSnap[dk2] = !!S.done[dk2];
-    S.done = {}; S.fx = {}; S.starsToday = 0;
-    S.doneToday = doneSnap;
-    recordDay(dayStars, dayActs, dayNum);
-    if (typeof openReward === 'function'){ openReward(true, dayStars, dayActs); }
-    else { S.screen = 'newday'; S.cardT = 0; }
-    sfx('win');
-  }
+  if (o.act === 'sleep'){ closeDay(); }
+  if (o.act !== 'sleep' && dayActCount() >= DAY_ACTS){ closeDay(); saveGame(); S.quietT = 0; return; }
   saveGame();
   S.quietT = 0;
   if (o.act!=='sleep' && !helpedToday() && (S.coins||0) >= sadForToday().need && Math.random() < 0.35) S.sadDue = true;
@@ -5109,7 +5118,7 @@ function dayBadges(dayNum){
   var out = [];
   var dn = (dayNum != null) ? dayNum : S.day;
   var done = (S.doneToday && Object.keys(S.doneToday).length) ? S.doneToday : (S.done || {});
-  var finished = (S.hour >= 21) || !!S.dayEnded || !!(S.doneToday && S.doneToday.sleep);
+  var finished = !!S.dayEnded || !!(S.doneToday && S.doneToday.sleep);
   if (finished) out.push('full');
   if (done.pray) out.push('pray');
   if (done.dishes) out.push('help');
