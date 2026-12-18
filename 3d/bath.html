@@ -135,9 +135,9 @@ wall(ROOM.d, ROOM.h, -ROOM.w/2, ROOM.h/2, 0, Math.PI/2);
 wall(ROOM.d, ROOM.h, ROOM.w/2, ROOM.h/2, 0, Math.PI/2);
 
 // ====== الإضاءة ======
-const hemi = new THREE.HemisphereLight(night?0x334466:0xdff0ff, night?0x101820:0xd9c3a5, night?0.55:1.05);
+const hemi = new THREE.HemisphereLight(night?0x334466:0xFFF2E0, night?0x101820:0xE8CBA8, night?0.6:1.15);
 scene.add(hemi);
-const sun = new THREE.DirectionalLight(night?0x8fa6ff:0xfff3d6, night?0.35:1.5);
+const sun = new THREE.DirectionalLight(night?0x8fa6ff:0xFFEFD2, night?0.4:1.65);
 sun.position.set(3.6, 5.2, 3.2);
 sun.castShadow = true;
 sun.shadow.mapSize.set(1024,1024);
@@ -233,6 +233,36 @@ cyl(0.02,0.02,0.30, 0xC9A87C, 0.2, 2.55, 0.3, scene, 8);
 // شباك صغير
 box(0.06,0.66,0.90, 0xFFFFFF, -ROOM.w/2+0.10, 1.90, -0.40, scene, .8);
 box(0.04,0.54,0.76, 0xCFE9F5, -ROOM.w/2+0.14, 1.90, -0.40, scene, .4);
+// ====== حيطة بلاط دافي + حزام + تفاصيل ======
+(function tiles(){
+  const W = ROOM.w, D = ROOM.d;
+  // بلاط الحيطة اللي ورا
+  for (let i = -4; i <= 4; i++) box(0.03, 2.2, 0.012, 0xF3E2CE, i*0.7, 1.1, -D/2+0.085, scene, .95);
+  for (let j = 0; j < 5; j++) box(W-0.2, 0.03, 0.012, 0xEBD6BE, 0, 0.42+j*0.44, -D/2+0.085, scene, .95);
+  // حزام دافي
+  box(W-0.1, 0.14, 0.06, 0xC9A87C, 0, 1.34, -D/2+0.10, scene, .9);
+  box(0.06, 0.14, D-0.1, 0xC9A87C, -W/2+0.10, 1.34, 0, scene, .9);
+  box(0.06, 0.14, D-0.1, 0xC9A87C,  W/2-0.10, 1.34, 0, scene, .9);
+  // بلاط الحيطة الشمال
+  for (let i = -3; i <= 3; i++) box(0.012, 2.2, 0.03, 0xF3E2CE, -W/2+0.085, 1.1, i*0.7, scene, .95);
+  for (let j = 0; j < 5; j++) box(0.012, 0.03, D-0.2, 0xEBD6BE, -W/2+0.085, 0.42+j*0.44, 0, scene, .95);
+  // سجادة منقوشة
+  for (let i = -1; i <= 1; i++) box(1.10, 0.012, 0.10, 0xE79BB4, 0.30, 0.055, 0.45+i*0.20, scene, .95);
+  // ألعاب البانيو
+  box(0.16,0.14,0.16, 0xFFC23C, BT.tubX+0.30, 0.74, BT.tubZ+0.10, scene, .9);
+  sph(0.09, 0xF06292, BT.tubX+0.05, 0.75, BT.tubZ+0.22, scene);
+  box(0.12,0.12,0.18, 0x4DB6AC, BT.tubX-0.20, 0.73, BT.tubZ+0.14, scene, .9);
+  // صورة صغيرة على الحيطة
+  box(0.44,0.34,0.04, 0xC9A87C, 1.55, 1.90, -ROOM.d/2+0.12, scene, .9);
+  box(0.36,0.26,0.02, 0x9AD1A0, 1.55, 1.90, -ROOM.d/2+0.15, scene, .95);
+  box(0.20,0.14,0.02, 0xFFC23C, 1.50, 1.86, -ROOM.d/2+0.17, scene, .95);
+  // منشفة على علاقة في متناول الطفل
+  box(0.10,0.10,0.06, 0xC9A87C, 2.55, 1.42, -1.10, scene, .8);
+  box(0.34,0.52,0.08, 0xF6C9D4, 2.55, 1.10, -1.12, scene, .95);
+  // ستارة خفيفة على الشباك
+  box(0.10,0.78,0.34, 0xFFF1E4, -ROOM.w/2+0.16, 1.90, -0.78, scene, .95);
+  box(0.10,0.78,0.34, 0xFFF1E4, -ROOM.w/2+0.16, 1.90, -0.02, scene, .95);
+})();
 // الأفعال
 const tubG  = tag(box(1.50,0.10,0.90, 0xEAF6FB, BT.tubX, 0.66, BT.tubZ, scene, .8), 'shower', 'استحمام');
 const sinkG = tag(box(0.66,0.16,0.48, 0xFBFDFE, BT.sinkX, 0.84, BT.sinkZ, scene, .7), 'wash', 'غسل إيدين');
@@ -524,10 +554,10 @@ function setNight(v){
 }
 
 // ====== الكاميرا: دوران + متابعة ======
-const cam = {yaw:Math.PI*0.06, pitch:0.40, dist:7.2, tx:0, ty:1.05, tz:0};
+const cam = {yaw:Math.PI*0.06, pitch:0.42, dist:8.1, tx:0.10, ty:1.05, tz:0};
 function applyCam(dt){
   const portrait = innerHeight > innerWidth;
-  const base = portrait ? 7.2 : 5.6;
+  const base = portrait ? 8.1 : 6.0;
   const wantFov = portrait ? 64 : 52;
   if (Math.abs(camera.fov - wantFov) > 0.01){ camera.fov = wantFov; camera.updateProjectionMatrix(); }
   cam.dist += (base - cam.dist) * Math.min(1, dt*3);
