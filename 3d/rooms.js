@@ -3,6 +3,7 @@ window.ALL_ROOMS_DATA = {
   bath: {
     name:'الحمام', w:4.2, d:3.6, h:3.2,
     palette:{wall:0xF9EBDD, floor:0xE6BE95},
+    tile:{wallColor:0xF3E2CE, groutColor:0xEBD6BE, floorGrout:0xD3A87C, step:0.6, rows:4, rowHeight:0.45, bandY:1.24, height:2.0, floorStep:0.75, floorStepZ:0.7},
     fixtures:[
       {p:'box', s:[4.12,0.13,0.05], c:13215868, at:[0,1.24,-1.7], r:0.9},
       {p:'box', s:[0.05,0.13,3.52], c:13215868, at:[-2.0,1.24,0], r:0.9},
@@ -62,6 +63,7 @@ window.ALL_ROOMS_DATA = {
   kitchen: {
     name:'المطبخ', w:4.6, d:4.0, h:3.2,
     palette:{wall:0xF7E7C6, floor:0xE0BE93},
+    tile:{wallColor:0xF6EAD0, groutColor:0xE9D9B8, floorGrout:0xCBA578, step:0.65, rows:3, rowHeight:0.5, bandY:1.5, height:2.2, floorStep:0.8, floorStepZ:0.8},
     fixtures:[
       {p:'box', s:[1.10,0.06,0.70], c:0xC79A6B, at:[0,0.78,0.10], r:.85},
       {p:'box', s:[0.08,0.78,0.08], c:0xA9744B, at:[-0.48,0.39,-0.22]},

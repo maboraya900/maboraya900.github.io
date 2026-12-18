@@ -209,6 +209,7 @@ function tag(obj, act, label){
 
 
 // ====== بناء الأوضة من البيانات ======
+let winLight = null, glass = null, TOY_BOX = null;
 function applyRoomData(){
 window.ROOM_DATA = (window.ALL_ROOMS_DATA || {})[new URLSearchParams(location.search).get('r') || 'bath'];
 const RD = window.ROOM_DATA;
@@ -223,7 +224,7 @@ for (const k of Object.keys(POSES)) delete POSES[k];
 SOLIDS.length = 0;
 for (const [name, A] of Object.entries(RD.actions)){
   ACTS[name] = { dur:A.dur, meter:A.meter||{}, txt:A.txt||'' };
-  POSES[name] = { a:A.a, p:[A.a[0], 0, A.a[1]], ry:A.ry||0, rx:0 };
+  POSES[name] = { a:A.a, p: A.p ? [A.p[0], A.p[1], A.p[2]] : [A.a[0], 0, A.a[1]], ry:A.ry||0, rx:A.rx||0 };
 }
 for (const sd of (RD.solids||[])) SOLIDS.push({x:sd[0], z:sd[1], hw:sd[2], hd:sd[3]});
 function buildFixtures(){
@@ -233,6 +234,7 @@ function buildFixtures(){
     if (it.p === 'box') m = box(it.s[0], it.s[1], it.s[2], it.c, it.at[0], it.at[1], it.at[2], scene, it.r);
     else if (it.p === 'cyl') m = cyl(it.s[0], it.s[1], it.s[2], it.c, it.at[0], it.at[1], it.at[2], scene, it.seg||14);
     else if (it.p === 'sph') m = sph(it.s[0], it.c, it.at[0], it.at[1], it.at[2], scene);
+    if (m && it.ry) m.rotation.y = it.ry;
     if (it.t && m) tag(m, it.t, it.l || '');
   }
   for (const [name, A] of Object.entries(RD.actions)){
@@ -241,6 +243,25 @@ function buildFixtures(){
     tag(box(sz[0], sz[1], sz[2], A.tagColor||0xEAF6FB, A.tagAt[0], A.tagAt[1], A.tagAt[2], scene, .8), name, A.label||'');
   }
 }
+
+  if (RD.tile){
+    const T = RD.tile;
+    const wc = T.wallColor || 0xF3E2CE, gc = T.groutColor || 0xEBD6BE, fc = T.floorGrout || 0xD3A87C;
+    const step = T.step || 0.6, rows = T.rows || 4, hRow = T.rowHeight || 0.45, bandY = T.bandY || 1.24;
+    for (let i = -6; i <= 6; i++)
+      box(0.025, (T.height || 2.0), 0.012, wc, i*step, (T.height || 2.0)/2, -ROOM.d/2+0.022, scene, .95);
+    for (let j = 0; j < rows; j++)
+      box(ROOM.w-0.1, 0.025, 0.012, gc, 0, 0.45+j*hRow, -ROOM.d/2+0.028, scene, .95);
+    box(ROOM.w-0.08, 0.13, 0.05, T.bandColor || 0xC9A87C, 0, bandY, -ROOM.d/2+0.035, scene, .9);
+    box(0.05, 0.13, ROOM.d-0.08, T.bandColor || 0xC9A87C, -ROOM.w/2+0.035, bandY, 0, scene, .9);
+    box(0.05, 0.13, ROOM.d-0.08, T.bandColor || 0xC9A87C,  ROOM.w/2-0.035, bandY, 0, scene, .9);
+    const fs = T.floorStep || 0.75, fz = T.floorStepZ || 0.7;
+    const nx = Math.floor((ROOM.w/2 - 0.15) / fs), nz = Math.floor((ROOM.d/2 - 0.15) / fz);
+    for (let i = -nx; i <= nx; i++)
+      box(0.025, 0.012, ROOM.d-0.1, fc, i*fs, 0.006, 0, scene, .95);
+    for (let j = -nz; j <= nz; j++)
+      box(ROOM.w-0.1, 0.012, 0.025, fc, 0, 0.006, j*fz, scene, .95);
+  }
 buildFixtures();
   if (window.ROOM_DATA && window.ROOM_DATA.pendant){
     const pl = new THREE.PointLight(window.ROOM_DATA.pendant.light || 0xFFEFD8, 1.0, 5, 2);
@@ -455,8 +476,8 @@ function nearestFree(x,z){
 
 function applyRoomState(){
   const f = S.flags;
-  winLight.intensity = f.winOpen ? (night?0.8:0.9) : 0.12;
-  glass.material.emissiveIntensity = f.winOpen ? (night?0.55:0.9) : 0.18;
+  if (winLight) winLight.intensity = f.winOpen ? (night?0.8:0.9) : 0.12;
+  if (glass) glass.material.emissiveIntensity = f.winOpen ? (night?0.55:0.9) : 0.18;
   lampOn.intensity = f.lightOn ? 1.15 : 0;
   lamp.intensity = (night?1.5:0.5) + (f.lightOn ? 0.5 : 0);
   saveAll();
@@ -715,7 +736,7 @@ function tick(){
       kid.rotation.y = pose.ry + Math.sin(st.t*1.4)*0.05;
     } else if (st.act === 'tidy'){
       const k = Math.min(1, st.actT/a.dur);
-      toys.position.lerp(TOY_BOX, Math.min(1, dt*1.1));
+      if (TOY_BOX) toys.position.lerp(TOY_BOX, Math.min(1, dt*1.1));
       toys.scale.setScalar(Math.max(0.05, 1 - k));
       armR.rotation.x = -1.4 + Math.sin(st.t*8)*0.25;
       armL.rotation.x = -1.4 + Math.cos(st.t*8)*0.25;
