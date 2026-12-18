@@ -377,6 +377,18 @@ const marker = new THREE.Mesh(
   new THREE.MeshBasicMaterial({color:0xFFD54F})
 );
 marker.rotation.x = -Math.PI/2; marker.visible = false; scene.add(marker);
+// ====== علامة صغيرة فوق كل حاجة ليها فعل ======
+const CUES = [];
+function buildCues(){
+  for (const o of INTERACTIVE){
+    const b = o.userData.box; if (!b) continue;
+    const m = new THREE.Mesh(new THREE.OctahedronGeometry(0.085, 0),
+      new THREE.MeshBasicMaterial({color:0xFFD54F}));
+    m.position.set((b.min.x+b.max.x)/2, b.max.y + 0.30, (b.min.z+b.max.z)/2);
+    m.userData.baseY = m.position.y; m.userData.ph = Math.random()*6.28;
+    scene.add(m); CUES.push(m);
+  }
+}
 INTERACTIVE.forEach(o => {
   const b = new THREE.Box3().setFromObject(o);
   o.userData.box = b;
@@ -387,6 +399,7 @@ INTERACTIVE.forEach(o => {
 });
 // مسافة من صندوق الحاجة مش من نقطة الأصل
 let nearObj = null;
+buildCues();
 const actBtn = document.getElementById('actbtn');
 const REACH = 1.55;
 
@@ -747,6 +760,11 @@ function tick(){
   }
   if (toastT > 0){ toastT -= dt; if (toastT <= 0) toastEl.style.opacity = 0; }
   // أقرب حاجة نقدر نعملها
+  for (const m of CUES){
+    m.visible = !st.act;
+    m.position.y = m.userData.baseY + Math.sin(st.t*2.2 + m.userData.ph)*0.04;
+    m.rotation.y += 0.02;
+  }
   nearObj = null; let bestD = REACH;
   // لو اللاعب قرّب من حاجة معيّنة، هي الأولوية مش السجادة اللي تحت رجله
   if (st.focus && boxDist(st.focus) <= 2.20) nearObj = st.focus;
