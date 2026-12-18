@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- build 1218-1418 -->
+<!-- build 1218-1420 -->
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
@@ -2135,18 +2135,21 @@ function groupLabel(n){
   return 'الصوت';
 }
 // اللي بيتحسب دلوقتي: بيرجع null لما مفيش حاجة بتنزل (فمافيش علامة تحميل)
+var BADGE_T0 = 0;
 function audioLoading(){
-  var best = null, k, now = Date.now();
+  var best = null, k, now = Date.now(), any = false;
   for (k in AUDIO_NET){
     var n = AUDIO_NET[k];
-    if (!n || n.done || n.failed || n.stalled) continue;
-    // لو التنزيل قعد أكتر من 30 ثانية: بنشيل العلامة والمشهد بيكمّل،
-    // ولو الصوت وصل بعد كده بيتشغّل عادي
-    if (now - n.started > 30000){ n.stalled = true; continue; }
+    if (!n || n.done || n.failed) continue;
+    any = true;
     if (!best || n.started > best.started) best = n;
   }
-  if (!best) return null;
-  if (Date.now() - best.started < 350) return null;   // مش بنزعّج الطفل بحاجة بتخلص في لمح البصر
+  if (!any){ BADGE_T0 = 0; return null; }        // مفيش حاجة بتنزل
+  if (!BADGE_T0) BADGE_T0 = now;
+  // العلامة مابتقعدش على الشاشة أكتر من 30 ثانية. بعد كده بتختفي واللعبة
+  // بتكمّل، ولو الصوت وصل بعدها بيتشغّل عادي
+  if (now - BADGE_T0 > 30000) return null;
+  if (now - best.started < 350) return null;     // مش بنزعّج الطفل بحاجة بتخلص في لمح البصر
   var pct = -1;
   if (best.total > 0) pct = Math.max(1, Math.min(99, Math.round(best.loaded * 100 / best.total)));
   return {name: best.name, label: groupLabel(best.name), pct: pct};
