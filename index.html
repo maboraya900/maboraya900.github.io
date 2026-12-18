@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- build 1218-1726-wudu-card -->
+<!-- build 1218-1734-return-prayer -->
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
@@ -2871,8 +2871,14 @@ function prayerOverlayOpen(key, fromAdhan){
     var h = '', path = '';
     try { h = ov.frame.contentWindow.location.hash || ''; path = ov.frame.contentWindow.location.pathname || ''; } catch(e){ return; }
     // لو الصفحة سابت prayer.html: كارت الوضوء بيودّي wudu.html، وغير كده بنرجع للعبة
+    // بنفتكر الصلاة اللي اختارها من الهاش قبل ما الصفحة تسيب prayer.html
+    if (path && path.indexOf('prayer.html') >= 0){
+      var pm = /prayer=([a-z]+)/.exec(h);
+      if (pm && PRAYER_NAMES[pm[1]]) ov.picked = pm[1];
+    }
     if (path && path.indexOf('prayer.html') < 0){
-      var isWudu = path.indexOf('wudu.html') >= 0, keepKey = ov.key;
+      var isWudu = path.indexOf('wudu.html') >= 0;
+      var keepKey = ov.picked || ov.key;
       prayerOverlayClose(false);
       if (isWudu && typeof wuduOverlayOpen === 'function') wuduOverlayOpen(true, keepKey);
       return;
