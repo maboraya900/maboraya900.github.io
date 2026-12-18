@@ -1,0 +1,325 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>بيتي 3D — البيت</title>
+<style>
+  html,body{margin:0;height:100%;background:#0e1a2e;overflow:hidden;font-family:system-ui,-apple-system,"Segoe UI",sans-serif}
+  #c{display:block;width:100vw;height:100vh}
+  #hint{position:fixed;left:50%;transform:translateX(-50%);bottom:18px;background:rgba(20,32,52,.78);color:#fff;
+        padding:9px 16px;border-radius:14px;font-size:13px;white-space:nowrap;z-index:4}
+</style>
+<script>
+window.__fatal=function(msg){try{var d=document.getElementById('fatal');if(!d){d=document.createElement('div');d.id='fatal';d.style.cssText='position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:24px;background:#0e1a2e;color:#fff;font-family:system-ui,sans-serif;text-align:center;z-index:99999;line-height:1.7';document.body.appendChild(d);}d.innerHTML='<div><div style="font-size:20px;font-weight:700;margin-bottom:10px">اللعبة محتاجة تحديث</div><div style="font-size:15px;opacity:.9">الصفحة مش قادرة تشغّل الرسم ثلاثي الأبعاد على الجهاز ده.<br>جرّب تحديث الصفحة، ولو ما اشتغلتش ابعت الرسالة دي:</div><div style="margin-top:12px;font-size:12px;opacity:.75;word-break:break-word">'+String(msg||'').slice(0,220)+'</div></div>';}catch(e){}};
+window.addEventListener('error',function(e){window.__fatal((e.message||'')+' @'+(e.filename||'').split('/').pop()+':'+(e.lineno||''));});
+</script>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hint">البيت من برّه · الدور الأرضي والدور الأول</div>
+<script type="importmap">{"imports":{"three":"./three.module.min.js"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import './rooms.js';
+try{ const t=document.createElement('canvas'); if(!(t.getContext('webgl2')||t.getContext('webgl'))) throw new Error('no webgl'); }catch(e){ window.__fatal('webgl unavailable'); throw e; }
+
+const canvas = document.getElementById('c');
+const renderer = new THREE.WebGLRenderer({canvas, antialias:true, powerPreference:'high-performance'});
+canvas.addEventListener('webglcontextlost', e=>{e.preventDefault(); window.__fatal('webgl context lost');}, false);
+canvas.addEventListener('webglcontextrestored', ()=>location.reload(), false);
+renderer.setPixelRatio(Math.min(devicePixelRatio||1, 1.5));
+renderer.shadowMap.enabled = true;
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x9fd4ef);
+scene.fog = new THREE.Fog(0x9fd4ef, 55, 110);
+
+const camera = new THREE.PerspectiveCamera(46, 1, 0.1, 120);
+const mat = (c,r=.9,m=0)=>new THREE.MeshStandardMaterial({color:c, roughness:r, metalness:m});
+function cyl(r1,r2,h,color,x,y,z,parent,seg){
+  const g=new THREE.Mesh(new THREE.CylinderGeometry(r1,r2,h,seg||12), mat(color,.9));
+  g.position.set(x,y,z); g.castShadow=true; g.receiveShadow=true; scene.add(g); return g;
+}
+function sph(r,color,x,y,z,parent){
+  const g=new THREE.Mesh(new THREE.SphereGeometry(r,14,10), mat(color,.9));
+  g.position.set(x,y,z); g.castShadow=true; g.receiveShadow=true; scene.add(g); return g;
+}
+function box(w,h,d,color,x,y,z,rough){
+  const g=new THREE.Mesh(new THREE.BoxGeometry(w,h,d), mat(color, rough==null?.9:rough));
+  g.position.set(x,y,z); g.castShadow=true; g.receiveShadow=true; scene.add(g); return g;
+}
+
+// ====== أبعاد الأوض الحقيقية (من rooms.js) ======
+const R = {
+  entry:{w:4.0,d:3.6}, kitchen:{w:4.6,d:4.0}, bath:{w:4.2,d:3.6}, living:{w:4.4,d:3.8},
+  kids:{w:4.2,d:3.8}, prayer:{w:4.0,d:3.6}, garden:{w:4.6,d:4.2}
+};
+const FLOOR_H = 3.2;          // ارتفاع الدور
+const SLAB = 0.24;            // سمك البلاطة
+const WALL = 0.22;            // سمك الحيطة
+
+// الدور الأرضي: الصف اللي قدام = حمام + مطبخ (اللي بيبانوا من الفتحات)، واللي ورا = مدخل + قعدة
+const gRow1 = 4.0, gRow2 = 3.8;   // قدام، ورا
+const gCol1 = 4.2, gCol2 = 4.6;   // شمال، يمين
+const GW = gCol1 + gCol2;     // 8.8
+const GD = gRow1 + gRow2;     // 7.8
+
+// الدور الأول: أوضة يوسف + ركن الصلاة، أصغر من الأرضي فبيسيب سطح
+const uW = R.kids.w + R.prayer.w;   // 8.2
+const uD = Math.max(R.kids.d, R.prayer.d); // 3.8
+
+// ====== البلاطات ======
+box(GW, SLAB, GD, 0xE8DCC8, 0, -SLAB/2, 0, .95);                    // أرضي
+box(uW, SLAB, uD, 0xE8DCC8, 0, FLOOR_H + SLAB/2, -GD/2 + uD/2, .95); // أول
+// بلكونة صغيرة قدام الدور الأول، بدرابزينها
+box(uW + 0.6, SLAB, 1.3, 0xE8DCC8, 0, FLOOR_H + SLAB/2, 0.35, .95);
+box(uW + 0.6, 0.20, 0.18, 0xE0B491, 0, FLOOR_H - 0.10, 0.95, .9);
+const balY = FLOOR_H + SLAB;      // 3.44 = أرضية الدور الأول والبلكونة
+box(uW + 0.4, 0.06, 0.06, 0xE0B491, 0, balY + 0.92, 1.00, .9);
+for (let i=0;i<11;i++) box(0.05, 0.88, 0.05, 0xE0B491, -uW/2 - 0.15 + i*((uW+0.3)/10), balY + 0.44, 1.00, .9);
+
+// ====== الحوش قدام البيت ======
+const GZ = GD/2 + R.garden.d/2;
+box(R.garden.w+0.6, 0.06, R.garden.d+0.4, 0x7ED47C, 0, -0.05, GZ, .95);
+// سور الحوش
+const gx = R.garden.w/2, gz0 = GD/2, gz1 = GD/2 + R.garden.d;
+box(0.10, 0.75, R.garden.d, 0xD9C6A8, -gx, 0.37, GZ, .9);
+box(0.10, 0.75, R.garden.d, 0xD9C6A8,  gx, 0.37, GZ, .9);
+box(R.garden.w, 0.75, 0.10, 0xD9C6A8, 0, 0.37, gz1, .9);
+box(R.garden.w, 0.55, 0.10, 0xD9C6A8, 0, 0.28, gz0 + 0.06, .9);
+// بوّابة الحوش في السور اللي قدام
+box(1.5, 1.05, 0.10, 0xB98A5A, 0, 0.52, gz1 - 0.02, .85);
+box(0.22, 1.25, 0.22, 0xC9A87C, -0.85, 0.62, gz1, .9);
+box(0.22, 1.25, 0.22, 0xC9A87C,  0.85, 0.62, gz1, .9);
+
+// شجرة وزرع في الحوش
+cyl(0.13,0.16,1.5, 0x8A5A34, -1.35, 0.75, GZ - 0.2, scene, 10);
+sph(0.62, 0x4FAE60, -1.35, 1.75, GZ - 0.2, scene);
+sph(0.42, 0x63C46F, -0.95, 1.95, GZ - 0.45, scene);
+sph(0.36, 0x4FAE60, -1.70, 2.05, GZ + 0.05, scene);
+cyl(0.16,0.13,0.28, 0xD98F6A, 1.25, 0.14, GZ + 0.45, scene, 12);
+sph(0.22, 0x6FBF73, 1.25, 0.46, GZ + 0.45, scene);
+cyl(0.14,0.11,0.24, 0xD98F6A, 0.80, 0.12, GZ - 0.55, scene, 12);
+sph(0.19, 0x6FBF73, 0.80, 0.40, GZ - 0.55, scene);
+
+// ====== حيطان الدور الأرضي، وفيها فتحة لكل أوضة ======
+function extWall(w,h,d,x,y,z,color){ return box(w,h,d,color||0xF3E2CE,x,y,z,.95); }
+const wallC = 0xF6E7D2;
+// الحيطة اللي ورا (شمال)
+extWall(GW, FLOOR_H, WALL, 0, FLOOR_H/2, -GD/2);
+// الحيطة اليمين
+extWall(WALL, FLOOR_H, GD, GW/2, FLOOR_H/2, 0);
+box(0.10, 1.0, 1.3, 0xBFE4EC, GW/2 + 0.02, 1.75, -1.4, .35);
+box(0.10, 1.0, 1.3, 0xBFE4EC, GW/2 + 0.02, 1.75,  1.9, .35);
+// الحيطة الشمال
+extWall(WALL, FLOOR_H, GD, -GW/2, FLOOR_H/2, 0);
+// الحيطة اللي قدام: باب في النص وفتحتين على الجانبين
+function frontSeg(x1,x2){ const w=x2-x1; if (w<=0.01) return; extWall(w, FLOOR_H, WALL, (x1+x2)/2, FLOOR_H/2, GD/2); }
+frontSeg(-GW/2, -3.7);
+frontSeg(-0.78, 0.78);
+frontSeg(3.7, GW/2);
+box(2.92, 0.45, WALL, wallC, -2.24, FLOOR_H-0.225, GD/2, .95);
+box(2.92, 0.45, WALL, wallC,  2.24, FLOOR_H-0.225, GD/2, .95);
+// باب البيت في نص الواجهة
+box(1.46, 2.34, 0.10, 0xC9A87C, 0, 1.17, GD/2 + 0.02, .85);
+box(1.30, 2.20, 0.12, 0x8A5A34, 0, 1.10, GD/2 + 0.06, .8);
+box(1.30, 0.10, 0.14, 0xE0C49A, 0, 2.32, GD/2 + 0.07, .8);
+sph(0.055, 0xE8C878, 0.42, 1.05, GD/2 + 0.15, scene);
+box(0.80, 0.05, 0.30, 0xBFE4EC, 0, 1.74, GD/2 + 0.09, .35);
+box(2.20, 0.10, 0.55, 0xD9C6A8, 0, 0.05, GD/2 + 0.42, .9);
+box(2.60, 0.08, 0.90, 0xCFBFA6, 0, 0.02, GD/2 + 1.05, .9);
+
+// ====== حيطان الدور الأول ======
+const uY = FLOOR_H + SLAB;
+const uZ = -GD/2 + uD/2;
+extWall(uW, FLOOR_H, WALL, 0, uY+FLOOR_H/2, uZ-uD/2);
+extWall(WALL, FLOOR_H, uD, uW/2, uY+FLOOR_H/2, uZ);
+box(0.10, 0.9, 1.1, 0xBFE4EC, uW/2 + 0.02, uY+1.8, uZ, .35);
+extWall(WALL, FLOOR_H, uD, -uW/2, uY+FLOOR_H/2, uZ);
+// حيط قدام الدور الأول فيه فتحة أوضة وفتحة ركن الصلاة
+function upSeg(x1,x2){ const w=x2-x1; if (w<=0.01) return; extWall(w, FLOOR_H, WALL, (x1+x2)/2, uY+FLOOR_H/2, uZ+uD/2); }
+upSeg(-uW/2, -2.6);
+upSeg(0.0, 0.7);
+upSeg(2.9, uW/2);
+box(2.6, 0.45, WALL, wallC, -1.3, uY+FLOOR_H-0.225, uZ+uD/2, .95);
+box(2.2, 0.45, WALL, wallC,  1.8, uY+FLOOR_H-0.225, uZ+uD/2, .95);
+
+// ====== السطح: جملون واحد نضيف، على مساحة الدور الأول وبروز صغير متساوي ======
+const roofBaseY = uY + FLOOR_H;
+const OH = 0.30;                       // بروز السطح حوالين الحيطة
+const rh = 1.95;                       // ارتفاع الجملون
+const halfW = uW/2 + OH, halfD = uD/2 + OH;
+const roofShape = new THREE.Shape();
+roofShape.moveTo(-halfW, 0); roofShape.lineTo(halfW, 0); roofShape.lineTo(0, rh); roofShape.closePath();
+const roofGeo = new THREE.ExtrudeGeometry(roofShape, {depth: halfD*2, bevelEnabled:false});
+roofGeo.translate(0, 0, -halfD);
+const roofMesh = new THREE.Mesh(roofGeo, mat(0xC0603C, .92));
+roofMesh.position.set(0, roofBaseY, uZ);
+roofMesh.castShadow = true; roofMesh.receiveShadow = true; scene.add(roofMesh);
+// واجهة الجملون قدام وورا: مثلث بلون الحيطة جوّه إطار السطح
+function gablePlate(z){
+  const w2 = halfW - 0.20, h2 = rh * 0.86;
+  const s = new THREE.Shape();
+  s.moveTo(-w2, 0.04); s.lineTo(w2, 0.04); s.lineTo(0, h2); s.closePath();
+  const g = new THREE.Mesh(new THREE.ExtrudeGeometry(s, {depth:0.20, bevelEnabled:false}), mat(0xF3E2CE,.95));
+  g.position.set(0, roofBaseY, z); g.castShadow = true; g.receiveShadow = true; scene.add(g);
+}
+gablePlate(uZ + halfD - 0.14);
+gablePlate(uZ - halfD - 0.06);
+
+// ====== الأوض: أرضياتها وضوها، عشان الفتحات تبقى أوض مش خرم ======
+const DATA = window.ALL_ROOMS_DATA || {};
+const PLACED = [
+  {k:'bath',    x:-GW/2 + R.bath.w/2,    z: GD/2 - R.bath.d/2},
+  {k:'kitchen', x: GW/2 - R.kitchen.w/2, z: GD/2 - R.kitchen.d/2},
+  {k:'entry',   x:-GW/2 + R.entry.w/2,   z:-GD/2 + R.entry.d/2},
+  {k:'living',  x: GW/2 - R.living.w/2,  z:-GD/2 + R.living.d/2},
+  {k:'kids',    x:-uW/2 + R.kids.w/2,    z: uZ, y:uY},
+  {k:'prayer',  x: uW/2 - R.prayer.w/2,  z: uZ, y:uY}
+];
+for (const p of PLACED){
+  const d = DATA[p.k] || {};
+  const y0 = p.y || 0;
+  const c = (d.palette && d.palette.floor) || 0xE6BE95;
+  box(R[p.k].w - 0.1, 0.06, R[p.k].d - 0.1, c, p.x, y0 + 0.03, p.z, .95);
+  const pl = new THREE.PointLight((d.pendant && d.pendant.light) || 0xFFE9C8, 1.5, 7.5, 2);
+  pl.position.set(p.x, y0 + 2.05, p.z); scene.add(pl);
+}
+
+// ====== حواجز جوه البيت: يخلّي كل أوضة أوضة ======
+// ====== حواجز جوه البيت: يخلّي كل أوضة أوضة ======
+const kx = GW/2 - R.kitchen.w/2;            // 2.1
+const kz = GD/2 - R.kitchen.d/2;            // 1.9
+extWall(R.kitchen.w, FLOOR_H, WALL, kx, FLOOR_H/2, kz - R.kitchen.d/2);              // ضهر المطبخ
+extWall(WALL, FLOOR_H, R.kitchen.d, kx - R.kitchen.w/2, FLOOR_H/2, kz);              // شمال المطبخ
+const kdx = -uW/2 + R.kids.w/2;             // -2.0
+extWall(WALL, FLOOR_H, uD, kdx + R.kids.w/2, uY + FLOOR_H/2, uZ);                    // بين أوضة يوسف وركن الصلاة
+
+// ====== فرش الأوض من rooms.js ======
+function fmat(c, r){ return new THREE.MeshStandardMaterial({color:c, roughness:(r==null?0.9:r)}); }
+function buildRoom(key, cx, cy, cz){
+  const d = DATA[key];
+  if (!d || !d.fixtures) return null;
+  const g = new THREE.Group(); g.position.set(cx, cy, cz); scene.add(g);
+  for (const f of d.fixtures){
+    let m = null;
+    if (f.p === 'box') m = new THREE.Mesh(new THREE.BoxGeometry(f.s[0], f.s[1], f.s[2]), fmat(f.c, f.r));
+    else if (f.p === 'cyl') m = new THREE.Mesh(new THREE.CylinderGeometry(f.s[0], f.s[1], f.s[2], f.seg || 12), fmat(f.c, f.r));
+    else if (f.p === 'sph') m = new THREE.Mesh(new THREE.SphereGeometry(f.s[0], 14, 10), fmat(f.c, f.r));
+    if (!m) continue;
+    m.position.set(f.at[0], f.at[1], f.at[2]);
+    m.castShadow = true; m.receiveShadow = true;
+    g.add(m);
+  }
+  if (d.pendant){
+    const p = d.pendant;
+    const cord = new THREE.Mesh(new THREE.CylinderGeometry(0.02,0.02,0.5,8), fmat(0xC9A87C,.9));
+    cord.position.set(p.at[0], p.at[1] + 0.35, p.at[2]); g.add(cord);
+    const sh = new THREE.Mesh(new THREE.CylinderGeometry(0.22,0.14,0.20,16,1,true), fmat(p.color || 0xFFF3DA, .9));
+    sh.position.set(p.at[0], p.at[1], p.at[2]); g.add(sh);
+    const pl = new THREE.PointLight(p.light || 0xFFEFD8, 1.2, 5.5, 2);
+    pl.position.set(p.at[0], p.at[1] - 0.25, p.at[2]); g.add(pl);
+  }
+  return g;
+}
+buildRoom('kitchen', kx, 0, kz);
+buildRoom('kids', kdx, uY, uZ);
+
+// ====== يوسف، واقف في أوضته ======
+function buildKid(x, y, z, ry){
+  const kid = new THREE.Group(); kid.position.set(x, y, z); kid.rotation.y = ry || 0; scene.add(kid);
+  const SKIN = 0xf3c9a0, SHIRT = 0xff8a65, PANTS = 0x3e5a8a, HAIR = 0x3b2a20;
+  const torso = new THREE.Mesh(new THREE.CapsuleGeometry(.19,.34,6,12), mat(SHIRT,.85));
+  torso.position.y = .95; torso.castShadow = true; kid.add(torso);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(.2,16,12), mat(SKIN,.9));
+  head.position.y = 1.33; head.castShadow = true; kid.add(head);
+  const hair = new THREE.Mesh(new THREE.SphereGeometry(.212,16,12,0,Math.PI*2,0,Math.PI*.55), mat(HAIR,.9));
+  hair.position.y = 1.368; hair.castShadow = true; kid.add(hair);
+  for (const sx of [-1,1]){
+    const e = new THREE.Mesh(new THREE.SphereGeometry(.046,10,8), mat(0xffffff,.9));
+    e.position.set(sx*.058, 1.268, .182); kid.add(e);
+    const p2 = new THREE.Mesh(new THREE.SphereGeometry(.023,8,6), mat(0x2b2b33,.9));
+    p2.position.set(sx*.058, 1.268, .216); kid.add(p2);
+  }
+  const smile = new THREE.Mesh(new THREE.TorusGeometry(.072,.016,6,12,Math.PI), mat(0xb5513c,.9));
+  smile.position.set(0,1.215,.205); smile.rotation.z = Math.PI; kid.add(smile);
+  function limb(len, r, color, px, py, isLeg){
+    const grp = new THREE.Group(); grp.position.set(px, py, 0);
+    const m2 = new THREE.Mesh(new THREE.CapsuleGeometry(r, len, 5, 10), mat(color,.85));
+    m2.position.y = -len/2 - r*.4; m2.castShadow = true; grp.add(m2);
+    if (isLeg){
+      const foot = new THREE.Mesh(new THREE.BoxGeometry(.14,.07,.22), mat(0x2e3a59,.9));
+      foot.position.set(0, -len - r*.8, .04); foot.castShadow = true; grp.add(foot);
+    }
+    kid.add(grp); return grp;
+  }
+  limb(.42,.075,PANTS,-.1,.62,true); limb(.42,.075,PANTS,.1,.62,true);
+  limb(.34,.06,SHIRT,-.26,1.06,false); limb(.34,.06,SHIRT,.26,1.06,false);
+  return kid;
+}
+buildKid(kdx + 0.35, uY, uZ + 1.15, 0.25);
+
+// ====== اللافتات: اسم كل أوضة على فتحتها ======
+function label(text, x, y, z, w){
+  const cv = document.createElement('canvas'); cv.width = 512; cv.height = 128;
+  const ctx = cv.getContext('2d');
+  const rr = 34, W2 = 512, H2 = 128;
+  ctx.beginPath();
+  ctx.moveTo(rr,4); ctx.lineTo(W2-rr,4); ctx.quadraticCurveTo(W2-4,4,W2-4,rr);
+  ctx.lineTo(W2-4,H2-rr); ctx.quadraticCurveTo(W2-4,H2-4,W2-rr,H2-4);
+  ctx.lineTo(rr,H2-4); ctx.quadraticCurveTo(4,H2-4,4,H2-rr);
+  ctx.lineTo(4,rr); ctx.quadraticCurveTo(4,4,rr,4); ctx.closePath();
+  ctx.fillStyle = 'rgba(22,34,54,0.88)'; ctx.fill();
+  ctx.strokeStyle = 'rgba(255,213,79,0.85)'; ctx.lineWidth = 6; ctx.stroke();
+  ctx.font = '700 62px "Noto Sans Arabic","Segoe UI",system-ui,sans-serif';
+  ctx.fillStyle = '#FFD54F'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText(text, W2/2, H2/2 + 4);
+  const tex = new THREE.CanvasTexture(cv);
+  tex.anisotropy = 4; tex.needsUpdate = true;
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, w*128/512),
+    new THREE.MeshBasicMaterial({map:tex, transparent:true, depthWrite:false}));
+  m.position.set(x, y, z); scene.add(m); return m;
+}
+label('أوضة يوسف', -1.3, uY + FLOOR_H - 0.22, uZ + uD/2 + 0.13, 2.0);
+label('المطبخ', 2.24, FLOOR_H - 0.22, GD/2 + 0.13, 1.7);
+
+// ====== الأرض والضوء ======
+const grass = new THREE.Mesh(new THREE.PlaneGeometry(34,34), mat(0x8FD08A,.98));
+grass.rotation.x = -Math.PI/2; grass.position.y = -0.28; grass.receiveShadow = true; scene.add(grass);
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(60,60), mat(0xBFA98A,.98));
+ground.rotation.x = -Math.PI/2; ground.position.y = -0.32; ground.receiveShadow = true; scene.add(ground);
+
+scene.add(new THREE.HemisphereLight(0xFFF2E0, 0xE8CBA8, 1.0));
+const sun = new THREE.DirectionalLight(0xFFEFD2, 1.5);
+sun.position.set(9, 14, 10); sun.castShadow = true;
+sun.shadow.mapSize.set(1024,1024);
+sun.shadow.camera.left=-14; sun.shadow.camera.right=14; sun.shadow.camera.top=14; sun.shadow.camera.bottom=-14;
+sun.shadow.camera.far = 50; sun.shadow.bias = -0.0008;
+scene.add(sun);
+
+// ====== كاميرا: البيت كله من برّه بزاوية ======
+const cam = {yaw:Math.PI*0.13, pitch:0.44, dist:33, tx:0, ty:4.6, tz:1.4};
+function apply(){
+  const cy = Math.cos(cam.pitch);
+  camera.position.set(
+    cam.tx + Math.sin(cam.yaw)*cam.dist*cy,
+    cam.ty + Math.sin(cam.pitch)*cam.dist,
+    cam.tz + Math.cos(cam.yaw)*cam.dist*cy
+  );
+  camera.lookAt(cam.tx, cam.ty, cam.tz);
+}
+function resize(){
+  const w = innerWidth, h = innerHeight;
+  renderer.setSize(w, h, false);
+  camera.aspect = w/h; camera.updateProjectionMatrix(); apply();
+}
+addEventListener('resize', resize); resize();
+
+let t = 0;
+function tick(){ t += 0.016; renderer.render(scene, camera); if(!window.__p3d) window.__p3d={ready:true}; requestAnimationFrame(tick); }
+requestAnimationFrame(tick);
+window.__house = {cam, apply, R, GW, GD, PLACED, DATA};
+</script>
+</body>
+</html>
