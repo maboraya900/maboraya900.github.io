@@ -61,6 +61,28 @@
 <script type="importmap">
 {"imports":{"three":"./three.module.min.js"}}
 </script>
+<script>
+// لو الـ3D وقع، نقول للي بيستخدم اللعبة بالعربي بدل شاشة سودا
+window.__fatal = function(msg){
+  try{
+    var d = document.getElementById('fatal');
+    if (!d){
+      d = document.createElement('div'); d.id = 'fatal';
+      d.style.cssText = 'position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:24px;background:#0e1a2e;color:#fff;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;text-align:center;z-index:9999;line-height:1.7';
+      document.body.appendChild(d);
+    }
+    d.innerHTML = '<div><div style="font-size:20px;font-weight:700;margin-bottom:10px">اللعبة محتاجة تحديث</div>' +
+                  '<div style="font-size:15px;opacity:.9">الصفحة مش قادرة تشغّل الرسم ثلاثي الأبعاد على الجهاز ده.<br>جرّب تحديث الصفحة، ولو ما اشتغلتش ابعت الرسالة دي:</div>' +
+                  '<div style="margin-top:12px;font-size:12px;opacity:.75;word-break:break-word">' + String(msg||'').slice(0,220) + '</div></div>';
+  }catch(e){}
+};
+window.addEventListener('error', function(e){
+  window.__fatal((e.message||'') + '  @' + (e.filename||'').split('/').pop() + ':' + (e.lineno||''));
+});
+window.addEventListener('unhandledrejection', function(e){
+  window.__fatal('promise: ' + ((e.reason && (e.reason.message||e.reason)) || ''));
+});
+</script>
 <script type="module">
 import * as THREE from 'three';
 
@@ -106,6 +128,8 @@ function saveAll(){
 const canvas = document.getElementById('c');
 const renderer = new THREE.WebGLRenderer({canvas, antialias:true, powerPreference:'high-performance', preserveDrawingBuffer:true});
 renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.5));
+canvas.addEventListener('webglcontextlost', function(e){ e.preventDefault(); window.__fatal('webgl context lost'); }, false);
+canvas.addEventListener('webglcontextrestored', function(){ location.reload(); }, false);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
