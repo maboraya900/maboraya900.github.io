@@ -853,14 +853,12 @@ function fitDist(r){
 }
 // تقريب الأوضة: يملأ الشاشة بالأوضة وبس
 function roomFit(){
+  // الكاميرا تقف عند فتحة الأوضة من قدام، مش برّا البيت
   const vf = camera.fov*Math.PI/180;
   const hf = 2*Math.atan(Math.tan(vf/2)*camera.aspect);
-  // من صندوق الأوضة نفسه، فالأوضة الصغيرة والكبيرة الاتنين يتقروا
-  const halfW = (ROOM.w/2) * 1.14;
-  const halfH = (ROOM.h/2) * 1.22;
-  const dW = halfW / Math.sin(hf/2);
-  const dH = halfH / Math.sin(vf/2);
-  return Math.min(4.55, Math.max(4.0, Math.max(dW, dH) * 1.02));
+  const needW = (ROOM.w/2 + 0.14) / Math.tan(hf/2);   // عرض الأوضة يبان كله
+  const needH = (ROOM.h/2 + 0.12) / Math.tan(vf/2);   // وارتفاعها كمان
+  return Math.max(4.6, needW, needH) * 1.18;
 }
 function applyCam(dt){
   const portrait = innerHeight > innerWidth;
@@ -871,8 +869,15 @@ function applyCam(dt){
     cam.wDist = fitDist(6.7) * cam.zoom;
   } else {
     const R = ROOMS[cam.focus];
-    cam.wTx = R.cx; cam.wTy = R.level*H + H*0.50; cam.wTz = R.cz;
+    cam.wTx = R.cx; cam.wTy = R.level*H + H*0.47; cam.wTz = R.cz;
     cam.wDist = roomFit() * cam.zoom;
+    // نقفل بقيت الأوض على شان ما تشوفش حيطة بينك وبين الأوضة
+    for (const id in ROOMS){ const G = ROOMS[id].group; if (G) G.visible = (id === cam.focus); }
+    if (typeof floor !== 'undefined') floor.visible = false;   // بلاطة البيت الواسعة تقطع الكادر
+  }
+  if (cam.mode === 'house'){
+    for (const id in ROOMS){ const G = ROOMS[id].group; if (G && !G.visible) G.visible = true; }
+    if (typeof floor !== 'undefined') floor.visible = true;
   }
   const k = 1 - Math.exp(-dt*4.2);
   cam.tx += (cam.wTx - cam.tx)*k;
@@ -888,7 +893,7 @@ function applyCam(dt){
 function focusRoom(id){
   if (!ROOMS[id]) return;
   cam.mode = 'room'; cam.focus = id; cam.zoom = 1;
-  cam.pitch = 0.22; cam.yaw = ROOMS[id].rot || 0;
+  cam.pitch = 0.30; cam.yaw = ROOMS[id].rot || 0;
   const b = document.getElementById('roombtn'); if (b) b.style.display = 'block';
   const st2 = document.getElementById('strip'); if (st2) st2.style.display = 'flex';
   document.querySelectorAll('#strip button').forEach(x => x.classList.toggle('on', x.dataset.room === id));
