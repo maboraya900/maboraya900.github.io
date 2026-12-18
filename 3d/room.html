@@ -212,6 +212,9 @@ function tag(obj, act, label){
 
 // ====== بناء الأوضة من البيانات ======
 let winLight = null, glass = null, TOY_BOX = null;
+// الأوض بالترتيب، والباب بيودّي للي بعدها
+const ROOM_ORDER = ['kids','living','kitchen','prayer','bath','entry','garden'];
+let NEXT_ROOM = null;
 // الصدفة (أرضية وحيطان وسقف) تتبني بأبعاد الأوضة نفسها، مش بأبعاد الحمام
 function buildShell(){
   floor.geometry.dispose();
@@ -233,12 +236,12 @@ function applyRoomData(){
 window.ROOM_DATA = (window.ALL_ROOMS_DATA || {})[new URLSearchParams(location.search).get('r') || 'bath'];
 const RD = window.ROOM_DATA;
 if (!RD) throw new Error('no room data');
+  ROOM.w = RD.w; ROOM.d = RD.d; ROOM.h = RD.h;
   buildShell();
   if (RD.palette){
     if (RD.palette.wall) wallMat.color.setHex(RD.palette.wall);
     if (RD.palette.floor){ floorMat.color.setHex(RD.palette.floor); }
   }
-ROOM.w = RD.w; ROOM.d = RD.d; ROOM.h = RD.h;
 for (const k of Object.keys(ACTS)) delete ACTS[k];
 for (const k of Object.keys(POSES)) delete POSES[k];
 SOLIDS.length = 0;
@@ -282,6 +285,20 @@ function buildFixtures(){
     for (let j = -nz; j <= nz; j++)
       box(ROOM.w-0.1, 0.012, 0.025, fc, 0, 0.006, j*fz, scene, .95);
   }
+applyOpenSky();
+NEXT_ROOM = ROOM_ORDER[(ROOM_ORDER.indexOf((new URLSearchParams(location.search).get('r') || 'bath')) + 1) % ROOM_ORDER.length];
+if (RD.door !== false){
+  const dz = ROOM.d/2 - 0.16, dx = ROOM.w/2 - 0.75;
+  box(0.86, 1.98, 0.10, 0xB98A5A, dx, 0.99, dz, scene, .85);
+  box(0.74, 0.40, 0.05, 0xC79A6B, dx, 1.55, dz - 0.06, scene, .8);
+  box(0.74, 0.40, 0.05, 0xC79A6B, dx, 1.05, dz - 0.06, scene, .8);
+  sph(0.05, 0xE8C878, dx - 0.30, 1.02, dz - 0.10, scene);
+  const doorHit = box(0.90, 2.00, 0.16, 0xB98A5A, dx, 1.00, dz, scene, .85);
+  doorHit.material = doorHit.material.clone(); doorHit.material.transparent = true; doorHit.material.opacity = 0;
+  tag(doorHit, 'door', 'اخرج من الأوضة');
+  ACTS.door = { dur: 1.0, meter: {}, txt: 'خرجت من الأوضة' };
+  POSES.door = { a:[dx, dz - 0.75], p:[dx, 0, dz - 0.75], ry: Math.PI, rx: 0 };
+}
 buildFixtures();
   if (window.ROOM_DATA && window.ROOM_DATA.pendant){
     const pl = new THREE.PointLight(window.ROOM_DATA.pendant.light || 0xFFEFD8, 1.0, 5, 2);
@@ -762,7 +779,9 @@ function tick(){
       armL.rotation.x = -1.4 + Math.cos(st.t*8)*0.25;
     }
     if (st.actT >= a.dur){
+      const wasDoor = st.actObj && st.actObj.userData.act === 'door';
       finishAct();
+      if (wasDoor) setTimeout(()=>location.href = 'room.html?r=' + (NEXT_ROOM || 'kids'), 700);
     }
   }
   if (toastT > 0){ toastT -= dt; if (toastT <= 0) toastEl.style.opacity = 0; }
