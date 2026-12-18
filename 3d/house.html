@@ -136,18 +136,21 @@ scene.background = new THREE.Color(night ? 0x101a30 : 0x9fd4ef);
 scene.fog = new THREE.Fog(night ? 0x101a30 : 0x9fd4ef, 60, 120);
 
 const camera = new THREE.PerspectiveCamera(52, 1, 0.1, 60);
-const ROOM = {w:8.8, d:4.4, h:2.0};
+const ROOM = {w:11.0, d:4.4, h:2.0};
+const X0 = -6.6, X1 = 4.4, CX = (X0+X1)/2;
 const H = ROOM.h;
 const LIFT = {level:0, y:0};
 // [id, الاسم, الدور, x0, x1, لون الأرضية, لون الحيطة, لون الحرف]
 const ROOMS = {
   kitchen:{name:'المطبخ', level:0, x0:-4.4, x1:-2.2, cx:-3.3, floor:0xE8C88E, wall:0xF7E7C6, line:0xCDA96A, spot:[-3.30,-1.30], r:2.2},
+  dining: {name:'غرفة الطعام', level:0, x0:-6.6, x1:-4.4, cx:-5.5, floor:0xDCC3A0, wall:0xF7EBDC, line:0xBB9B74, spot:[-5.50,0.10], r:2.2},
   living: {name:'القعدة', level:0, x0:-2.2, x1:0.0,  cx:-1.1, floor:0xC9835F, wall:0xF1D8C8, line:0xA96A4A, spot:[-1.10,0.00], r:2.2},
   play:   {name:'اللعب',  level:0, x0:0.0,  x1:2.2,  cx:1.1,  floor:0xC9B6E8, wall:0xEEE7F9, line:0xA48FCB, spot:[1.10,0.00], r:2.2},
   garden: {name:'الجنينة',level:0, x0:2.2,  x1:4.4,  cx:3.3,  floor:0x8FCB6B, wall:0xE4F4D2, line:0x6FA34D, spot:[2.45,0.90], r:2.2},
   bedroom:{name:'النوم',  level:1, x0:-4.4, x1:-2.2, cx:-3.3, floor:0xD9AE7C, wall:0xF4E4D0, line:0xB98A5A, spot:[-3.30,0.90], r:2.2},
   bath:   {name:'الحمام', level:1, x0:-2.2, x1:0.0,  cx:-1.1, floor:0xC9E6F2, wall:0xE6F6FB, line:0x8FBFD0, spot:[-1.10,0.00], r:2.2},
-  prayer: {name:'ركن الصلاة', level:1, x0:0.0, x1:2.2, cx:1.1, floor:0xB9C6E8, wall:0xE6EAF7, line:0x8A9BC9, spot:[1.10,0.00], r:2.2}
+  prayer: {name:'ركن الصلاة', level:1, x0:0.0, x1:2.2, cx:1.1, floor:0xB9C6E8, wall:0xE6EAF7, line:0x8A9BC9, spot:[1.10,0.00], r:2.2},
+  balcony:{name:'الشرفة', level:1, x0:-6.6, x1:-4.4, cx:-5.5, floor:0xCFC5B2, wall:0xEDE7DB, line:0xA89A84, spot:[-5.50,0.30], r:2.2}
 };
 const ROOM_LIST = Object.keys(ROOMS);
 
@@ -156,14 +159,14 @@ const glassMat2 = new THREE.MeshStandardMaterial({color:0xcfe8f5, roughness:.1, 
 const ground = new THREE.Mesh(new THREE.PlaneGeometry(60,60), mat(0xdfe6ea,.98));
 ground.rotation.x = -Math.PI/2; ground.position.set(0,-0.32,0); ground.receiveShadow = true; scene.add(ground);
 const floor = new THREE.Mesh(new THREE.BoxGeometry(ROOM.w+2.4, 0.3, ROOM.d+2.4), mat(0xe9e2d6,.95));
-floor.position.set(0,-0.16,0); floor.receiveShadow = true; scene.add(floor);
+floor.position.set(CX,-0.16,0); floor.receiveShadow = true; scene.add(floor);
 
 // ====== إضاءة ======
 const hemi = new THREE.HemisphereLight(0xeaf5ff, 0xcbbba4, 0.95); scene.add(hemi);
 const sun = new THREE.DirectionalLight(0xfff4dd, 1.1);
 sun.position.set(7, 13, 10); sun.castShadow = true;
 sun.shadow.mapSize.set(1024,1024);
-sun.shadow.camera.left=-11; sun.shadow.camera.right=11;
+sun.shadow.camera.left=-15; sun.shadow.camera.right=13;
 sun.shadow.camera.top=11; sun.shadow.camera.bottom=-4;
 sun.shadow.camera.near=1; sun.shadow.camera.far=36;
 sun.shadow.bias = -0.0013; scene.add(sun);
@@ -172,6 +175,7 @@ const lamp2 = new THREE.PointLight(0xfff2e0, 0.45, 14, 2); lamp2.position.set(0,
 
 // ====== أدوات ======
 const INTERACTIVE = [];
+const ROOM_FLOORS = [];
 function tag(obj, act, label, room){
   obj.userData.act = act; obj.userData.label = label;
   if (room) obj.userData.room = room;
@@ -209,25 +213,26 @@ function wallWin(w,h,cx,cy,cz,ry,winW,winH,winY,color){
 }
 
 // ====== الدور الأرضي: 4 أوض ======
-const PARTS = [-2.2, 0.0, 2.2];
+const PARTS = [-4.4, -2.2, 0.0, 2.2];
 const DOOR_Z0 = 0.35, DOOR_Z1 = 1.45;
 for (let i = 0; i < 2; i++){
   const y0 = i*H;
-  box(ROOM.w+0.34, 0.16, ROOM.d+0.30, 0xEDE7DB, 0, y0-0.08, 0, scene);
-  const ids = i===0 ? ['kitchen','living','play','garden'] : ['bedroom','bath','prayer'];
+  box(ROOM.w+0.34, 0.16, ROOM.d+0.30, 0xEDE7DB, CX, y0-0.08, 0, scene);
+  const ids = i===0 ? ['dining','kitchen','living','play','garden'] : ['balcony','bedroom','bath','prayer'];
   for (const id of ids){
     const R = ROOMS[id];
-    wallWin(R.x1-R.x0, H, R.cx, y0+H/2, -ROOM.d/2, 0, 1.0, 0.8, 0.12, R.wall);
+    if (id === 'balcony') box(R.x1-R.x0, H, 0.16, R.wall, R.cx, y0+H/2, -ROOM.d/2, scene);
+    else wallWin(R.x1-R.x0, H, R.cx, y0+H/2, -ROOM.d/2, 0, 1.0, 0.8, 0.12, R.wall);
     const f = box(R.x1-R.x0-0.05, 0.05, ROOM.d-0.05, R.floor, R.cx, y0+0.025, 0, scene, .9);
-    f.userData.room = id;
+    f.userData.room = id; ROOM_FLOORS.push(f);
     box(R.x1-R.x0-0.05, 0.02, 0.07, R.line, R.cx, y0+0.06, ROOM.d/2-0.07, scene, .9);
   }
   // حيطة شمال
-  wallWin(ROOM.d, H, -ROOM.w/2, y0+H/2, 0, Math.PI/2, 0.9, 0.75, 0.12, 0xF2ECE2);
+  wallWin(ROOM.d, H, X0, y0+H/2, 0, Math.PI/2, 0.9, 0.75, 0.12, 0xF2ECE2);
   // حيطة يمين: في الأرضي حيطة، وفي الأول مفتوحة على السطح الصغير
-  if (i === 0) wallWin(ROOM.d, H, ROOM.w/2, y0+H/2, 0, Math.PI/2, 0.9, 0.75, 0.12, 0xF2ECE2);
+  if (i === 0) wallWin(ROOM.d, H, X1, y0+H/2, 0, Math.PI/2, 0.9, 0.75, 0.12, 0xF2ECE2);
   // قواطيع بأبواب
-  const partX = i===0 ? PARTS : [-2.2, 0.0];
+  const partX = i===0 ? PARTS : [-4.4, -2.2, 0.0];
   for (const px of partX){
     box(0.14, H, 2.35, 0xF2ECE2, px, y0+H/2, -0.95, scene);
     box(0.14, H, 0.65, 0xF2ECE2, px, y0+H/2, 1.85, scene);
@@ -239,14 +244,23 @@ for (let i = 0; i < 2; i++){
     box(0.14, H, 1.45, 0xF2ECE2, 2.2, y0+H/2, -0.38, scene);
     box(0.14, H, 0.72, 0xF2ECE2, 2.2, y0+H/2, 1.81, scene);
     const landing = box(2.2, 0.05, ROOM.d-0.05, 0xCFC7B8, 3.3, y0+0.025, 0, scene, .9);
-    landing.userData.room = 'landing';
+    landing.userData.room = 'landing'; ROOM_FLOORS.push(landing);
   }
 }
+// الشرفة: سور قصير وقدّامها درابزين
+(function(){
+  const B = ROOMS.balcony, y0 = H;
+  box(B.x1-B.x0-0.06, 0.46, 0.10, 0xE4DCCB, B.cx, y0+0.23, ROOM.d/2-0.06, scene, .95);
+  for (let k = 0; k <= 6; k++){
+    box(0.05, 0.42, 0.05, 0xC9BCA4, B.x0+0.10 + k*((B.x1-B.x0-0.20)/6), y0+0.65, ROOM.d/2-0.06, scene, .8);
+  }
+  box(B.x1-B.x0-0.06, 0.06, 0.08, 0xD8CDBA, B.cx, y0+0.88, ROOM.d/2-0.06, scene, .8);
+})();
 // حرف السطح بس (البيت مفتوح من فوق زي الدولهاوس)
-box(ROOM.w+0.34, 0.42, 0.12, 0xF2ECE2, 0, 2*H+0.21, -ROOM.d/2-0.05, scene);
-box(0.12, 0.42, ROOM.d+0.30, 0xF2ECE2, -ROOM.w/2-0.10, 2*H+0.21, 0, scene);
-box(0.12, 0.42, ROOM.d+0.30, 0xF2ECE2, ROOM.w/2+0.10, 2*H+0.21, 0, scene);
-box(ROOM.w+0.34, 0.18, 0.12, 0xF2ECE2, 0, 2*H+0.09, ROOM.d/2+0.12, scene);
+box(ROOM.w+0.34, 0.42, 0.12, 0xF2ECE2, CX, 2*H+0.21, -ROOM.d/2-0.05, scene);
+box(0.12, 0.42, ROOM.d+0.30, 0xF2ECE2, X0-0.10, 2*H+0.21, 0, scene);
+box(0.12, 0.42, ROOM.d+0.30, 0xF2ECE2, X1+0.10, 2*H+0.21, 0, scene);
+box(ROOM.w+0.34, 0.18, 0.12, 0xF2ECE2, CX, 2*H+0.09, ROOM.d/2+0.12, scene);
 
 // ====== السلم في الجنينة، طالع للسطح الصغير ======
 for (let k = 0; k < 11; k++){
@@ -456,9 +470,9 @@ const SOLIDS = [
 
 function blocked(x,z){
   const lvl = LIFT.level;
-  if (Math.abs(x) > ROOM.w/2 - 0.32 || Math.abs(z) > ROOM.d/2 - 0.32) return true;
+  if (x < X0 + 0.32 || x > X1 - 0.32 || Math.abs(z) > ROOM.d/2 - 0.32) return true;
   // القواطيع: ممنوع تعدّيها إلا من باب
-  const parts = lvl === 0 ? PARTS : [-2.2, 0.0, 2.2];
+  const parts = lvl === 0 ? PARTS : [-4.4, -2.2, 0.0, 2.2];
   for (const px of parts){
     if (Math.abs(x - px) < 0.20 && !(z > DOOR_Z0 && z < DOOR_Z1) && !(lvl === 1 && px > 2.0 && z < -1.10)) return true;
   }
@@ -677,8 +691,8 @@ function setNight(v){
 }
 
 // ====== الكاميرا: دوران + متابعة ======
-const cam = {yaw:Math.PI*0.10, pitch:0.36, dist:18, tx:0, ty:2.0, tz:0,
-             mode:'house', focus:null, zoom:1, wTx:0, wTy:2.0, wTz:0, wDist:18};
+const cam = {yaw:Math.PI*0.10, pitch:0.50, dist:22, tx:CX, ty:2.0, tz:0,
+             mode:'house', focus:null, zoom:1, wTx:CX, wTy:2.0, wTz:0, wDist:22};
 function fitDist(r){
   const vf = camera.fov*Math.PI/180;
   const hf = 2*Math.atan(Math.tan(vf/2)*camera.aspect);
@@ -698,8 +712,8 @@ function applyCam(dt){
   const wantFov = portrait ? 58 : 50;
   if (Math.abs(camera.fov - wantFov) > 0.01){ camera.fov = wantFov; camera.updateProjectionMatrix(); }
   if (cam.mode === 'house'){
-    cam.wTx = 0; cam.wTy = 1.95; cam.wTz = 0.2;
-    cam.wDist = fitDist(4.6) * cam.zoom;
+    cam.wTx = CX; cam.wTy = 1.45; cam.wTz = 0.15;
+    cam.wDist = fitDist(6.7) * cam.zoom;
   } else {
     const R = ROOMS[cam.focus];
     cam.wTx = R.cx; cam.wTy = R.level*H + 1.02; cam.wTz = 0.0;
@@ -749,7 +763,7 @@ function updateRoomLabel(){
 let route = null;
 function doorWaypoints(fromX, toX){
   const wps = [];
-  const doors = [-2.2, 0.0, 2.2];
+  const doors = [-4.4, -2.2, 0.0, 2.2];
   const list = fromX < toX ? doors : doors.slice().reverse();
   for (const d of list){
     if ((fromX < d && toX > d) || (fromX > d && toX < d)) wps.push([d, 0.90]);
@@ -781,7 +795,7 @@ function gotoRoom(id){
     const cs = currentSpot();
     if (cs) wps.push(cs);
     if (LIFT.level === 0) wps.push([2.45, 1.60], [3.30, 1.72]);
-    else wps.push([2.45, -1.30], [3.30, -1.40]);
+    else wps.push([2.45, -1.30], [3.30, -1.90]);
     route = {id, phase:'stair', i:0, wps, t:0, last:0, same:0};
     toast('يوسف طالع الأوضة');
   } else {
@@ -840,7 +854,7 @@ canvas.addEventListener('pointerup', e => {
   ndc.x = ((e.clientX - r.left)/r.width)*2 - 1;
   ndc.y = -((e.clientY - r.top)/r.height)*2 + 1;
   ray.setFromCamera(ndc, camera);
-  const hits = ray.intersectObjects(INTERACTIVE.concat([floor]), true);
+  const hits = ray.intersectObjects(INTERACTIVE.concat([floor], ROOM_FLOORS), true);
   if (!hits.length) return;
   let o = hits[0].object;
   let ro = o;
@@ -1083,6 +1097,12 @@ window.__p3d = {
   camState: () => ({mode:cam.mode, focus:cam.focus, yaw:+cam.yaw.toFixed(2), pitch:+cam.pitch.toFixed(2), dist:+cam.dist.toFixed(2), target:[+cam.tx.toFixed(2),+cam.ty.toFixed(2),+cam.tz.toFixed(2)]}),
   label: () => (document.getElementById('rlabel')||{}).textContent,
   screenOf: (id) => { const R = ROOMS[id]; if (!R) return null; const v = new THREE.Vector3(R.cx, R.level*H + 0.7, 0.2); v.project(camera);
+    return {x: Math.round((v.x*0.5+0.5)*innerWidth), y: Math.round((-v.y*0.5+0.5)*innerHeight)}; },
+  hitAt: (x,y) => { ndc.set((x/innerWidth)*2-1, -(y/innerHeight)*2+1); ray.setFromCamera(ndc, camera);
+    const hs = ray.intersectObjects(scene.children, true);
+    for (const h of hs){ let o = h.object; while (o && !o.userData.room) o = o.parent; if (o && o.userData.room) return o.userData.room; }
+    return null; },
+  screenOfFloor: (id) => { const R = ROOMS[id]; if (!R) return null; const v = new THREE.Vector3(R.cx, R.level*H + 0.05, 0.9); v.project(camera);
     return {x: Math.round((v.x*0.5+0.5)*innerWidth), y: Math.round((-v.y*0.5+0.5)*innerHeight)}; },
   tapAt: (x,y) => { const c = document.getElementById('c');
     c.dispatchEvent(new PointerEvent('pointerdown',{clientX:x,clientY:y,bubbles:true,pointerId:1,isPrimary:true}));
