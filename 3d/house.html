@@ -81,14 +81,15 @@ const ACTS = {
   sleep: {dur:3.0, meter:{energy:70, mood:10}, txt:'نمت كويس'},
   read:  {dur:2.4, meter:{mood:18, energy:-4}, txt:'قرأت حكاية'},
   tidy:  {dur:2.6, meter:{mood:22, clean:12}, txt:'رتّبت اللعب'},
-  wash:  {dur:2.4, meter:{clean:14, mood:4, energy:-2}, txt:'إيديك بقت نضيفة'},
-  shower:{dur:3.4, meter:{clean:30, mood:12, energy:-7}, txt:'استحميت ونضفت'},
+  wash:  {dur:2.4, meter:{clean:26.8, bath:31}, txt:'إيديك بقت نضيفة'},
+  shower:{dur:3.4, meter:{clean:40, bath:20, energy:8}, txt:'استحميت ونشفت نفسي'},
   eat:   {dur:2.8, meter:{food:30, mood:6}, txt:'أكلت وشبعت'},
   help:  {dur:2.6, meter:{mood:10, clean:6, energy:-5}, txt:'ساعدت ماما'},
   stairs:{dur:1.6, meter:{}, txt:''},
-  play:  {dur:3.0, meter:{mood:20, energy:-8, clean:-6}, txt:'لعبت بره'}
+  play:  {dur:3.0, meter:{mood:20, energy:-8, clean:-6}, txt:'لعبت بره'},
+  towel: {dur:3.4, meter:{clean:2, bath:4, mood:4}, txt:'نشفت نفسي بالمنشفة'}
 };
-const ACT_LEVEL = {eat:0, help:0, sleep:1, wash:1, shower:1, read:2, tidy:2, play:3};
+const ACT_LEVEL = {eat:0, help:0, sleep:1, wash:1, shower:1, towel:1, read:2, tidy:2, play:3};
 
 
 const METERS = [
@@ -114,6 +115,7 @@ function loadSave(){
   };
 }
 const S = loadSave();
+S.flags = S.flags || {winOpen:true, lightOn:false};
 function saveAll(){
   const out = Object.assign({}, S.raw, {
     hour: S.hour, day: S.day, meters: S.meters, stars: S.stars, coins: S.coins,
@@ -362,16 +364,46 @@ const skyB = new THREE.Mesh(new THREE.PlaneGeometry(0.96,0.76),
   new THREE.MeshStandardMaterial({color:0xBFE6FF, emissive:0x9FD4F0, emissiveIntensity:.5, roughness:1}));
 skyB.position.set(-3.30,BY+1.35,-2.06); scene.add(skyB);
 
-// ====== الحمام (دور 1) — مبسط ======
-box(1.10,0.48,0.75, 0xFBFDFE, -1.60,BY+0.24,1.55, scene);
-box(1.00,0.04,0.62, 0xA9C3CD, -1.60,BY+0.46,1.55, scene);
-box(0.50,0.80,0.55, 0xFBFDFE, -2.10,BY+0.40,-1.60, scene);
-box(0.44,0.10,0.50, 0xDCEFF7, -2.10,BY+0.84,-1.60, scene);
-box(0.60,0.70,0.05, 0xBFD9E4, -2.10,BY+1.30,-1.90, scene);
-box(0.36,0.40,0.44, 0xFBFDFE, -0.45,BY+0.20,-1.65, scene);
-box(0.30,0.55,0.06, 0x4FC3F7, -0.35,BY+1.15,-1.95, scene);
-const bathLight = new THREE.PointLight(0xFFF6EA, 0.5, 4.0, 2);
-bathLight.position.set(-1.10, BY+1.75, 0.40); scene.add(bathLight);
+// ====== الحمام (دور 1) — دافي ومفروش ======
+const BATH_X = -1.10;
+// أرضية بلاط دافي + سجادة حمام
+box(2.06,0.04,4.10, 0xF3E4D6, BATH_X,BY+0.02,0, scene, .95);
+box(0.90,0.03,0.60, 0xF6C9D4, BATH_X+0.55,BY+0.05,0.30, scene, .95);
+// بانيو
+box(1.34,0.56,0.82, 0xFFFFFF, -1.55,BY+0.28,1.42, scene, .8);
+box(1.20,0.10,0.68, 0xCFE9F5, -1.55,BY+0.52,1.42, scene, .7);
+box(1.34,0.08,0.82, 0xEAF6FB, -1.55,BY+0.58,1.42, scene, .8);
+cyl(0.03,0.03,0.34, 0xC9D6DC, -2.10,BY+0.72,1.42, scene, 10);
+box(0.18,0.06,0.14, 0xC9D6DC, -2.10,BY+0.90,1.42, scene, .6);
+// حوض + رخامة
+box(0.62,0.14,0.44, 0xFBFDFE, -0.55,BY+0.78,-1.55, scene, .7);
+box(0.20,0.72,0.20, 0xEAF6FB, -0.55,BY+0.36,-1.55, scene, .8);
+cyl(0.02,0.02,0.22, 0xC9D6DC, -0.55,BY+0.92,-1.70, scene, 10);
+box(0.16,0.05,0.12, 0xC9D6DC, -0.55,BY+1.02,-1.64, scene, .6);
+// مراية بإطار خشب دافي
+box(0.70,0.86,0.05, 0xC9A87C, -0.55,BY+1.52,-2.10, scene, .85);
+box(0.60,0.76,0.03, 0xCFE9F5, -0.55,BY+1.52,-2.06, scene, .35);
+// رف صابون
+box(0.34,0.04,0.16, 0xF2D9BE, -0.16,BY+1.02,-1.95, scene, .9);
+box(0.10,0.08,0.07, 0xF6C9D4, -0.24,BY+1.08,-1.95, scene, .8);
+cyl(0.05,0.05,0.14, 0x9AD1A0, -0.10,BY+1.10,-1.95, scene, 12);
+// مرحاض
+box(0.40,0.42,0.56, 0xFBFDFE, -1.85,BY+0.21,-1.50, scene, .8);
+box(0.38,0.10,0.44, 0xEAF6FB, -1.85,BY+0.46,-1.44, scene, .7);
+box(0.42,0.52,0.16, 0xFBFDFE, -1.85,BY+0.26,-1.86, scene, .8);
+// مناشف على حامل
+box(0.60,0.05,0.05, 0xC9A87C, -0.30,BY+1.34,-1.98, scene, .8);
+box(0.26,0.52,0.08, 0x9AD1A0, -0.46,BY+1.06,-1.98, scene, .95);
+box(0.26,0.42,0.08, 0xF6C9D4, -0.12,BY+1.10,-1.98, scene, .95);
+// إضاءة دافية
+const bathLight = new THREE.PointLight(0xFFEFD8, 1.0, 5.0, 2);
+bathLight.position.set(BATH_X+0.2, BY+1.85, 0.30); scene.add(bathLight);
+const bathLamp = new THREE.Mesh(new THREE.CylinderGeometry(0.16,0.10,0.16,16,1,true), mat(0xFFF3DA,.9));
+bathLamp.position.set(BATH_X+0.2, BY+1.95, 0.30); scene.add(bathLamp);
+// الأفعال
+tag(box(1.34,0.10,0.82, 0xEAF6FB, -1.55,BY+0.62,1.42, scene, .8), 'shower', 'استحمام', 'bath');
+tag(box(0.62,0.16,0.44, 0xFBFDFE, -0.55,BY+0.80,-1.55, scene, .7), 'wash', 'غسل إيدين', 'bath');
+tag(box(0.60,0.58,0.10, 0x9AD1A0, -0.30,BY+0.86,-1.95, scene, .95), 'towel', 'منشفة', 'bath');
 
 // ====== ركن الصلاة (دور 1) ======
 box(1.40,0.04,0.90, 0x8FA0D6, 1.10,BY+0.02,-1.10, scene, .95);
@@ -469,6 +501,9 @@ const POSES = {
   read:  {p:[-2.55, 0, 1.95], rx:0, ry:Math.PI, a:[-2.55, 1.95]},
   tidy:  {p:[-3.25, 0, 0.55], rx:0, ry:0, a:[-3.25, 0.55]},
   eat:   {p:[-2.60, 0, 0.30], rx:0, ry:-Math.PI/2, a:[-2.60, 0.30]},
+  wash:  {p:[-0.55, 0, -1.00], rx:0, ry:Math.PI, a:[-0.55, -0.95]},
+  shower:{p:[-1.55, 0, 0.85], rx:0, ry:0, a:[-1.55, 0.85]},
+  towel: {p:[-0.55, 0, -1.05], rx:0, ry:Math.PI, a:[-0.55, -1.00]},
   stairs:{p:[3.30, 0, 1.60], rx:0, ry:Math.PI, a:[3.30, 1.60]}
 };
 
@@ -492,8 +527,8 @@ const SOLIDS = [
   [ // الدور الأول
     {x:-3.55,z:-1.00,hw:0.68,hd:0.98}, {x:-4.10,z:1.35,hw:0.30,hd:0.48},
     {x:-2.55,z:1.30,hw:0.38,hd:0.30},
-    {x:-1.60,z:1.55,hw:0.58,hd:0.40}, {x:-2.10,z:-1.60,hw:0.28,hd:0.30},
-    {x:-0.45,z:-1.65,hw:0.20,hd:0.24},
+    {x:-1.55,z:1.42,hw:0.67,hd:0.41}, {x:-0.55,z:-1.55,hw:0.31,hd:0.22},
+    {x:-1.85,z:-1.50,hw:0.21,hd:0.28},
     {x: 1.10,z:-1.85,hw:0.58,hd:0.22}, {x: 0.35,z:-0.20,hw:0.20,hd:0.20}
   ]
 ];
@@ -565,6 +600,18 @@ const marker = new THREE.Mesh(
   new THREE.MeshBasicMaterial({color:0xFFD54F})
 );
 marker.rotation.x = -Math.PI/2; marker.visible = false; scene.add(marker);
+// ====== علامة صغيرة فوق كل حاجة ليها فعل ======
+const CUES = [];
+function buildCues(){
+  for (const o of INTERACTIVE){
+    const b = o.userData.box; if (!b) continue;
+    const m = new THREE.Mesh(new THREE.OctahedronGeometry(0.085, 0),
+      new THREE.MeshBasicMaterial({color:0xFFD54F}));
+    m.position.set((b.min.x+b.max.x)/2, b.max.y + 0.30, (b.min.z+b.max.z)/2);
+    m.userData.baseY = m.position.y; m.userData.ph = Math.random()*6.28;
+    scene.add(m); CUES.push(m);
+  }
+}
 INTERACTIVE.forEach(o => {
   const b = new THREE.Box3().setFromObject(o);
   o.userData.box = b;
@@ -575,6 +622,7 @@ INTERACTIVE.forEach(o => {
 });
 // مسافة من صندوق الحاجة مش من نقطة الأصل
 let nearObj = null;
+buildCues();
 const actBtn = document.getElementById('actbtn');
 const REACH = 1.55;
 
@@ -669,8 +717,24 @@ function nearestFree(x,z){
   return [clamp(x, -ROOM.w/2+.45, ROOM.w/2-.45), clamp(z, -ROOM.d/2+.45, ROOM.d/2-.45)];
 }
 
+function applyRoomState(){
+  const f = S.flags;
+  winLight.intensity = f.winOpen ? (night?0.8:0.9) : 0.12;
+  glass.material.emissiveIntensity = f.winOpen ? (night?0.55:0.9) : 0.18;
+  lampOn.intensity = f.lightOn ? 1.15 : 0;
+  lamp.intensity = (night?1.5:0.5) + (f.lightOn ? 0.5 : 0);
+  saveAll();
+}
 function startAct(obj){
   const a = ACTS[obj.userData.act]; if (!a) return;
+  const nm = obj.userData.act;
+  if (nm === 'window' || nm === 'light'){
+    if (boxDist(obj) > 2.20){ toast('قرب من ' + obj.userData.label + ' الأول'); return; }
+    if (nm === 'window'){ S.flags.winOpen = !S.flags.winOpen; toast(S.flags.winOpen ? 'فتحت الشباك' : 'قفلت الشباك'); }
+    else { S.flags.lightOn = !S.flags.lightOn; toast(S.flags.lightOn ? 'نورت الأوضة' : 'طفيت النور'); }
+    applyRoomState(); setFace('idle');
+    return;
+  }
   if (boxDist(obj) > 2.20){ toast('قرب من ' + obj.userData.label + ' الأول'); return; }
   const name = obj.userData.act;
   const pose = POSES[name];
@@ -1009,8 +1073,9 @@ function tick(){
     const ml = Math.hypot(mx, mz) || 1; mx /= ml; mz /= ml;
     const spd = Math.min(1, Math.hypot(ix, iz));
     const nx = kid.position.x + mx*SPEED*spd*dt, nz = kid.position.z + mz*SPEED*spd*dt;
-    if (!blocked(nx, kid.position.z)) kid.position.x = nx;
-    if (!blocked(kid.position.x, nz)) kid.position.z = nz;
+    const stuckNow = blocked(kid.position.x, kid.position.z);
+    if (stuckNow || !blocked(nx, kid.position.z)) kid.position.x = nx;
+    if (stuckNow || !blocked(kid.position.x, nz)) kid.position.z = nz;
     // لف ناعم ناحية اتجاه المشي
     const want = Math.atan2(mx, mz);
     let dyaw = want - kid.rotation.y;
@@ -1113,6 +1178,11 @@ function tick(){
   }
   if (toastT > 0){ toastT -= dt; if (toastT <= 0) toastEl.style.opacity = 0; }
   // أقرب حاجة نقدر نعملها
+  for (const m of CUES){
+    m.visible = !st.act;
+    m.position.y = m.userData.baseY + Math.sin(st.t*2.2 + m.userData.ph)*0.04;
+    m.rotation.y += 0.02;
+  }
   nearObj = null; let bestD = REACH;
   // لو اللاعب قرّب من حاجة معيّنة، هي الأولوية مش السجادة اللي تحت رجله
   if (st.focus && boxDist(st.focus) <= 2.20) nearObj = st.focus;
@@ -1165,6 +1235,7 @@ window.__p3d = {
     stick.dx = fx*stick.R; stick.dy = fy*stick.R; stick.mag = Math.min(1, Math.hypot(fx,fy));
     setKnob(stick.dx, stick.dy, false); },
   stickOff: () => { stick.dx = 0; stick.dy = 0; stick.mag = 0; setKnob(0,0,true); },
+  tp: (x,z,lvl) => { kid.position.set(x, 0, z); if (lvl!=null){ LIFT.level = lvl; LIFT.y = lvl*H; kidLift.position.y = LIFT.y; } return {x,y:0,z,lvl:LIFT.level}; },
   pos: () => ({x:+kid.position.x.toFixed(2), y:+kid.position.y.toFixed(2), z:+kid.position.z.toFixed(2)}),
   level: () => LIFT.level,
   lift: () => +kidLift.position.y.toFixed(2),
