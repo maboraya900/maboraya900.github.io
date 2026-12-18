@@ -1106,14 +1106,9 @@ function modeCard(kind, label, sub, on){
 }
 
 /* ---------- عرض الوضوء قبل الصلاة (مرة في الجلسة) ---------- */
-function wuduOffer(){
-  try{
-    if (sessionStorage.getItem('bayti.wuduAsked')) return false;
-    var t = parseInt(localStorage.getItem('bayti.wudu') || '0', 10);
-    if (t && (Date.now() - t) < 60*60*1000) return false;
-  }catch(e){}
-  return true;
-}
+/* الوضوء لازم يفضل متاح من شاشة البداية في كل مرة — مفيش علم بيمنع ظهوره.
+   «bayti.wuduAsked» بيتسجّل للعلم بس، مش بيمنع الكارت. */
+function wuduOffer(){ return true; }
 function markWuduAsked(){ try{ sessionStorage.setItem('bayti.wuduAsked', '1'); }catch(e){} }
 
 function showIntro(){
@@ -1345,7 +1340,6 @@ function readHash(){
 
 /* ---------- وهو جوه اللعبة ---------- */
 window.addEventListener('pagehide', function(){ setPraying(false); if (S.screen === 'step') markAborted(); });
-window.addEventListener('unload', function(){ setPraying(false); });
 document.addEventListener('visibilitychange', function(){
   if (document.visibilityState === 'hidden' && S.screen === 'step') markAborted();
 });
