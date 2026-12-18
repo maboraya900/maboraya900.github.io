@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- build 1218-1524 -->
+<!-- build 1218-1542 -->
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
@@ -1307,22 +1307,22 @@ var S = {
 };
 
 var ACTS = {
-  sleep:  {dur:3.0, meter:{energy:70, mood:10}, txt:'نمت كويس!', night:true},
-  read:   {dur:2.4, meter:{mood:18, energy:-4}, txt:'قرأت حكاية'},
-  tidy:   {dur:2.0, meter:{mood:22, clean:12}, txt:'أوضتك حلوة'},
-  wash:   {dur:2.0, meter:{clean:28, bath:34}, txt:'إيديك نضيفة'},
-  shower: {dur:2.8, meter:{clean:40, bath:20, energy:8}, txt:'دش سخن'},
-  dishes: {dur:2.2, meter:{mood:20, clean:14}, txt:'ساعدت ماما'},
-  drink:  {dur:1.6, meter:{food:12, energy:10, bath:8}, txt:'مية بتنعش'},
-  eat:    {dur:2.4, meter:{food:40, energy:8}, txt:'فطار جامد'},
-  rest:   {dur:2.2, meter:{energy:22, mood:8}, txt:'استريحت شوية'},
-  tv:     {dur:2.0, meter:{mood:20}, txt:'اتفرجت شوية'},
-  play:   {dur:2.2, meter:{mood:26, energy:-6}, txt:'لعبت باللعب'},
-  draw:   {dur:2.4, meter:{mood:22, clean:-4}, txt:'رسمت حاجة حلوة'},
-  water:  {dur:2.0, meter:{mood:14, clean:6}, txt:'سقيت الزرع'},
-  swing:  {dur:2.4, meter:{mood:30, energy:-10}, txt:'اتونست أوي'},
-  pray:   {dur:4.6, meter:{mood:12, energy:6}, txt:'صليت'},
-  door:   {dur:1.8, meter:{mood:6}, txt:'فتحت الباب ودخلت'}
+  sleep:  {dur:6.0, meter:{energy:70, mood:10}, txt:'نمت كويس!', night:true},
+  read:   {dur:4.8, meter:{mood:18, energy:-4}, txt:'قرأت حكاية'},
+  tidy:   {dur:4.0, meter:{mood:22, clean:12}, txt:'أوضتك حلوة'},
+  wash:   {dur:4.0, meter:{clean:28, bath:34}, txt:'إيديك نضيفة'},
+  shower: {dur:5.4, meter:{clean:40, bath:20, energy:8}, txt:'دش سخن'},
+  dishes: {dur:4.4, meter:{mood:20, clean:14}, txt:'ساعدت ماما'},
+  drink:  {dur:3.2, meter:{food:12, energy:10, bath:8}, txt:'مية بتنعش'},
+  eat:    {dur:4.8, meter:{food:40, energy:8}, txt:'فطار جامد'},
+  rest:   {dur:4.4, meter:{energy:22, mood:8}, txt:'استريحت شوية'},
+  tv:     {dur:4.0, meter:{mood:20}, txt:'اتفرجت شوية'},
+  play:   {dur:4.4, meter:{mood:26, energy:-6}, txt:'لعبت باللعب'},
+  draw:   {dur:4.8, meter:{mood:22, clean:-4}, txt:'رسمت حاجة حلوة'},
+  water:  {dur:4.0, meter:{mood:14, clean:6}, txt:'سقيت الزرع'},
+  swing:  {dur:4.8, meter:{mood:30, energy:-10}, txt:'اتونست أوي'},
+  pray:   {dur:7.0, meter:{mood:12, energy:6}, txt:'صليت'},
+  door:   {dur:3.4, meter:{mood:6}, txt:'فتحت الباب ودخلت'}
 };
 
 function houseObjects(){
@@ -1406,11 +1406,19 @@ function startAct(o){
 
 // اليوم بيخلص باللي الطفل عمله، مش بالساعة: لما ينام، أو لما يخلّص
 // عدد الأفعال بتاع اليوم - أيهم أسرع
-var DAY_ACTS = 8;
+var DAY_ACTS = 14;
 function dayActCount(){
   var n = 0;
   for (var k in S.done) if (k !== 'sleep' && S.done[k]) n++;
   return n;
+}
+// اليوم بيتقفل لما يكمّل شغله، من أي مكان في البيت
+function dayTick(){
+  if (!S.done) return;
+  if (typeof dayActCount !== 'function' || dayActCount() < DAY_ACTS) return;
+  if (S.screen !== 'play'){ S.dayClosePending = true; return; }   // بنستنى يرجع للبيت
+  S.dayClosePending = false;
+  closeDay(); saveGame();
 }
 function closeDay(){
   var dayStars = (S.starsToday||0), dayActs = dayActCount(), dayNum = S.day;
@@ -1578,6 +1586,10 @@ function updateParts(dt){
   if (S.hintT>0) S.hintT -= dt;
 }
 function update(dt){
+  __update(dt);
+  if (S.dayClosePending && S.screen === 'play'){ S.dayClosePending = false; dayTick(); }
+}
+function __update(dt){
   S.t += dt; S.dt = dt;
   if (S.quiz) S.quiz.t += dt;
   if (S.game){ if (typeof updateGame === 'function') updateGame(dt); updateParts(dt); return; }
@@ -2657,10 +2669,35 @@ function prayerOverlayOpen(key, fromAdhan){
   var fr = document.createElement('iframe');
   fr.id = 'prayerFrame';
   fr.setAttribute('allow', 'autoplay; fullscreen');
+  // من غير allow-top-navigation الصفحة جوه الـiframe ماينفعش تفتح نفسها فوق اللعبة
+  fr.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-forms allow-modals allow-popups');
   fr.setAttribute('title', 'تعليم الصلاة');
   fr.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;border:0;display:block;background:#FFF3DC;';
   fr.src = prayerUrl(key);
   wrap.appendChild(fr);
+  // لحظة البداية: العيلة واقفة معاه في جماعة قبل ما الصلاة تبدأ
+  var intro = document.createElement('div');
+  intro.id = 'prayerIntro';
+  intro.style.cssText = 'position:absolute;inset:0;z-index:2;background:#FFF3DC;display:flex;flex-direction:column;align-items:center;justify-content:center;transition:opacity .55s ease;';
+  var fig = function(shirt, label){
+    return '<div style="display:flex;flex-direction:column;align-items:center;gap:8px">' +
+      '<div style="width:34px;height:34px;border-radius:17px;background:#F7C9A3"></div>' +
+      '<div style="width:58px;height:84px;border-radius:26px 26px 16px 16px;background:' + shirt + '"></div>' +
+      '<div style="font-size:16px;font-weight:700;color:#6B4E00">' + label + '</div></div>';
+  };
+  intro.innerHTML =
+    '<div style="font-size:36px;font-weight:700;color:#8A5A1A;margin-bottom:6px">بدأنا الصلاة</div>' +
+    '<div style="font-size:19px;color:#6B4E00;margin-bottom:20px">' +
+      (key && PRAYER_NAMES[key] ? (PRAYER_NAMES[key] + ' · ') : '') + 'ماما وبابا معاك في نفس الصلاة</div>' +
+    '<div style="display:flex;align-items:flex-end;gap:26px">' +
+      fig('#3B4A6B', 'بابا') + fig('#C86A96', 'ماما') + fig('#FF8A65', CHILD_NAME) + '</div>' +
+    '<div style="font-size:16px;color:#A97B52;margin-top:26px">اقف جنبهم وابدأ</div>';
+  wrap.appendChild(intro);
+  setTimeout(function(){
+    intro.style.opacity = '0';
+    setTimeout(function(){ try { intro.parentNode.removeChild(intro); } catch(e){} }, 600);
+  }, 2600);
+
   var x = document.createElement('button');
   x.type = 'button';
   x.setAttribute('aria-label', 'رجوع للعبة');
@@ -2669,6 +2706,25 @@ function prayerOverlayOpen(key, fromAdhan){
   x.onclick = function(){ prayerOverlayClose(false); };
   wrap.appendChild(x);
   document.body.appendChild(wrap);
+  // أي لينك جوه صفحة الصلاة بيتقفل بيه الشاشة بدل ما يودّي مكان تاني
+  fr.onload = function(){
+    try {
+      var d = fr.contentDocument; if (!d) return;
+      d.addEventListener('click', function(e){
+        var a = e.target;
+        while (a && a.tagName !== 'A') a = a.parentNode;
+        if (!a) return;
+        var href = a.getAttribute('href') || '';
+        if (href && href.indexOf('http') !== 0 && href.indexOf('#') !== 0){
+          e.preventDefault();
+          prayerOverlayClose(false);
+        }
+      }, true);
+    } catch(e){}
+  };
+  // لو الصفحة اللي حوالينا حاولت تقفل، بنمنعها (احتياطي فوق الـsandbox)
+  try { window.addEventListener('beforeunload', prayerKeepOpen); } catch(e){}
+  try { sessionStorage.setItem('bayti.prayerOv', JSON.stringify({key:key, at:Date.now()})); } catch(e){}
   PRAYER_OV = {el:wrap, frame:fr, key:key, adhan:!!fromAdhan};
   try { if (typeof audioStopAll === 'function') audioStopAll(); } catch(e){}
   try { saveGame(); } catch(e){}
@@ -2682,6 +2738,11 @@ function prayerOverlayOpen(key, fromAdhan){
     if (path && path.indexOf('prayer.html') < 0){ prayerOverlayClose(false); return; }
     if (h.indexOf('done') >= 0) prayerOverlayClose(true);
   }, 500);
+}
+function prayerKeepOpen(e){
+  if (!PRAYER_OV) return;
+  e.preventDefault(); e.returnValue = '';
+  return '';
 }
 function prayerOnMessage(ev){
   var ov = PRAYER_OV; if (!ov) return;
@@ -2698,6 +2759,8 @@ function prayerOverlayClose(finished){
   PRAYER_OV = null;
   if (PRAYER_WATCH){ clearInterval(PRAYER_WATCH); PRAYER_WATCH = null; }
   window.removeEventListener('message', prayerOnMessage);
+  try { window.removeEventListener('beforeunload', prayerKeepOpen); } catch(e){}
+  try { sessionStorage.removeItem('bayti.prayerOv'); } catch(e){}
   try { ov.el.parentNode.removeChild(ov.el); } catch(e){}
   if (finished) prayerReward(ov.key, ov.adhan);
   else { try { saveGame(); } catch(e){} }
@@ -2857,6 +2920,8 @@ function qProgress(){
 }
 function qHideLevel(s,a){ var p=qProgress(); return p.hide[qKey(s,a)] || 0; }
 function qBump(s,a){
+  S.done.quran = true;
+  if (typeof dayTick === 'function') dayTick();
   var p = qProgress(), k = qKey(s,a);
   p.plays[k] = (p.plays[k]||0) + 1;
   var lv = p.hide[k] || 0;
@@ -3242,6 +3307,8 @@ function closeGame(){ S.game = null; }
 function gameWin(){
   var g = S.game; if (!g || g.done) return;
   g.done = true; g.winT = 0;
+  S.done.game = true;
+  if (typeof dayTick === 'function') dayTick();
   S.stars++;
   L.doneCount = (L.doneCount||0) + 1;
   L.gamesWon = (L.gamesWon||0) + 1;
@@ -3903,7 +3970,9 @@ function famDone(){
   L.family.i = (L.family.i || 0) + 1;
   L.family.done = (L.family.done || 0) + 1;
   if (f.good) S.stars++;
+  S.done.fam = true;
   addXP('values', 2);
+  if (typeof dayTick === 'function') dayTick();
   var opened = famUnlockCheck();
   saveLearning();
   sfx('tap');
@@ -4604,6 +4673,8 @@ function bookNext(){
   } else finishStory();
 }
 function finishStory(){
+  S.done.story = true;
+  if (typeof dayTick === 'function') dayTick();
   var bk = S.book; if (!bk || bk.done) return;
   var st = STORIES[bk.idx], b = bookState();
   bk.done = true;
@@ -4765,6 +4836,8 @@ function readSpeak(k){
   });
 }
 function readPick(stage, item){
+  S.done.reading = true;
+  if (typeof dayTick === 'function') dayTick();
   var r = S.read; if (!r) return;
   r.pick = item; r.stage = stage;
   readState().seen[item.k] = 1; saveLearning();
@@ -6446,6 +6519,8 @@ function sitChoose(i){
   var st = sitNow(), sit = SIT_BY[st.sid], o = sit.opts[i];
   if (!o) return;
   st.pick = i; st.phase = 'after'; st.tries++;
+  S.done.sit = true;
+  if (typeof dayTick === 'function') dayTick();
   sitStore();
   var v = L.val[sit.val] || (L.val[sit.val] = {tries:0, good:0});
   v.tries++; if (o.good) v.good++;
