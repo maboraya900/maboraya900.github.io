@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- build 1218-1750-kitchen-detail -->
+<!-- build 1218-1802-arkan-door -->
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
@@ -2856,6 +2856,7 @@ function childBusy(){
   if (inPrayerNow()) return true;
   if (typeof HOUSE_OV !== 'undefined' && HOUSE_OV) return true;
   if (typeof WUDU_OV !== 'undefined' && WUDU_OV) return true;
+  if (typeof ARKAN_OV !== 'undefined' && ARKAN_OV) return true;
   if (typeof S === 'undefined' || !S) return false;
   if (S.act) return true;
   if (S.screen && S.screen !== 'play') return true;
@@ -3062,6 +3063,57 @@ function wuduOnMessage(ev){
   var hand = WUDU_HAND, k = WUDU_KEY;
   wuduOverlayClose();
   if (hand && typeof prayerOverlayOpen === 'function') prayerOverlayOpen(k, true);
+}
+// ============================================================
+//  يلا نخش الجنة: صفحة أركان الإسلام في نفس القشرة، وبترجع للأركان
+// ============================================================
+var ARKAN_OV = null, ARKAN_WATCH = null;
+function arkanOverlayOpen(){
+  if (ARKAN_OV || PRAYER_OV || WUDU_OV) return false;
+  var sh = overlayShell('arkanOv', 'arkan.html', 'يلا نخش الجنة', '#F6FBF7');
+  overlayCloseBtn(sh.wrap, function(){ arkanOverlayClose(); });
+  sh.fr.onload = function(){
+    try {
+      var d = sh.fr.contentDocument; if (!d) return;
+      d.addEventListener('click', function(e){
+        var a = e.target;
+        while (a && a.tagName !== 'A') a = a.parentNode;
+        if (!a) return;
+        var href = a.getAttribute('href') || '';
+        if (href && href.indexOf('http') !== 0 && href.indexOf('#') !== 0){ e.preventDefault(); arkanOverlayClose(); }
+      }, true);
+    } catch(e){}
+  };
+  try { if (typeof audioStopAll === 'function') audioStopAll(); } catch(e){}
+  try { saveGame(); } catch(e){}
+  ARKAN_OV = {el:sh.wrap, frame:sh.fr};
+  window.addEventListener('message', arkanOnMessage);
+  // شبكة أمان: الصفحة بتحط الهاش #done في الآخر
+  ARKAN_WATCH = setInterval(function(){
+    var ov = ARKAN_OV; if (!ov) return;
+    var h = '';
+    try { h = ov.frame.contentWindow.location.hash || ''; } catch(e){ return; }
+    if (h.indexOf('done') >= 0) arkanOverlayClose();
+  }, 500);
+  sfx('tap');
+  return true;
+}
+function arkanOverlayClose(){
+  var ov = ARKAN_OV; if (!ov) return;
+  ARKAN_OV = null;
+  if (ARKAN_WATCH){ clearInterval(ARKAN_WATCH); ARKAN_WATCH = null; }
+  window.removeEventListener('message', arkanOnMessage);
+  try { ov.el.parentNode.removeChild(ov.el); } catch(e){}
+  // بيرجع لصفحة الأركان زي ما كان
+  try { S.screen = 'pillars'; } catch(e){}
+  try { saveGame(); } catch(e){}
+}
+function arkanOnMessage(ev){
+  var ov = ARKAN_OV; if (!ov) return;
+  if (ev.origin !== location.origin) return;
+  try { if (ev.source !== ov.frame.contentWindow) return; } catch(e){ return; }
+  var d = ev.data || {}, t = (typeof d === 'string') ? d : d.type;
+  if (t === 'bayti-arkan-done') arkanOverlayClose();
 }
 function prayerKeepOpen(e){
   if (!PRAYER_OV) return;
@@ -4467,8 +4519,15 @@ function drawPillars(){
   ctx.beginPath(); ctx.moveTo(cbx-9,cby-9); ctx.lineTo(cbx+9,cby+9);
   ctx.moveTo(cbx+9,cby-9); ctx.lineTo(cbx-9,cby+9); ctx.stroke();
   addBtn('pclose', cbx-40, cby-40, 80, 80, function(){ S.screen='play'; say('ui_lock'); sfx('tap'); });
+  // فوق الخمسة: باب «يلا نخش الجنة»
+  fillRR(24, 148, W-48, 108, 30, '#4DB6AC');
+  txt('يلا نخش الجنة', W/2, 190, 34, 700, '#FFFFFF');
+  txt('بابا يسأل ويوسف يجاوب', W/2, 226, 19, 500, '#DFF6F2');
+  circle(W-24-58, 202, 26, '#FFC23C');
+  txt('★', W-24-58, 203, 26, 700, '#FFFFFF');
+  addBtn('arkanGo', 24, 148, W-48, 108, function(){ if (typeof arkanOverlayOpen === 'function') arkanOverlayOpen(); });
   for (var i=0;i<PILLARS.length;i++){
-    var p = PILLARS[i], y = 168 + i*196;
+    var p = PILLARS[i], y = 288 + i*196;
     fillRR(24, y, W-48, 172, 28, '#FFFFFF');
     circle(24+62, y+86, 44, p.col);
     drawPillarIcon(p.key, 24+62, y+86);
