@@ -17,11 +17,12 @@ window.addEventListener('error',function(e){window.__fatal((e.message||'')+' @'+
 </head>
 <body>
 <canvas id="c"></canvas>
-<div id="hint">البيت من برّه · الدور الأرضي والدور الأول</div>
+<div id="hint">البيت من برّه · تلات أدوار والسطح</div>
 <script type="importmap">{"imports":{"three":"./three.module.min.js"}}</script>
 <script type="module">
 import * as THREE from 'three';
 import './rooms.js';
+import './rooms-extra.js';
 try{ const t=document.createElement('canvas'); if(!(t.getContext('webgl2')||t.getContext('webgl'))) throw new Error('no webgl'); }catch(e){ window.__fatal('webgl unavailable'); throw e; }
 
 const canvas = document.getElementById('c');
@@ -33,9 +34,9 @@ renderer.shadowMap.enabled = true;
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x9fd4ef);
-scene.fog = new THREE.Fog(0x9fd4ef, 55, 110);
+scene.fog = new THREE.Fog(0x9fd4ef, 60, 130);
 
-const camera = new THREE.PerspectiveCamera(46, 1, 0.1, 120);
+const camera = new THREE.PerspectiveCamera(46, 1, 0.1, 140);
 const mat = (c,r=.9,m=0)=>new THREE.MeshStandardMaterial({color:c, roughness:r, metalness:m});
 function cyl(r1,r2,h,color,x,y,z,parent,seg){
   const g=new THREE.Mesh(new THREE.CylinderGeometry(r1,r2,h,seg||12), mat(color,.9));
@@ -50,70 +51,59 @@ function box(w,h,d,color,x,y,z,rough){
   g.position.set(x,y,z); g.castShadow=true; g.receiveShadow=true; scene.add(g); return g;
 }
 
-// ====== أبعاد الأوض الحقيقية (من rooms.js) ======
+// ====== مقاسات البيت ======
+const DATA = window.ALL_ROOMS_DATA || {};
+const dim = (k, fb) => (DATA[k] ? {w:DATA[k].w, d:DATA[k].d} : fb);
 const R = {
-  entry:{w:4.0,d:3.6}, kitchen:{w:4.6,d:4.0}, bath:{w:4.2,d:3.6}, living:{w:4.4,d:3.8},
-  kids:{w:4.2,d:3.8}, prayer:{w:4.0,d:3.6}, garden:{w:4.6,d:4.2}
+  entry: dim('entry',{w:4.0,d:3.6}), bath: dim('bath',{w:4.2,d:3.6}),
+  kitchen: dim('kitchen',{w:4.6,d:4.0}), dining: dim('dining',{w:4.4,d:4.0}),
+  living: dim('living',{w:4.4,d:3.8}), kids: dim('kids',{w:4.2,d:3.8}),
+  parents: dim('parents',{w:4.6,d:4.2}),
+  guests: dim('guests',{w:4.2,d:3.8}), study: dim('study',{w:4.2,d:3.6}),
+  prayer: dim('prayer',{w:4.0,d:3.6}),
+  roof: dim('roof',{w:4.6,d:4.2}), garden: dim('garden',{w:4.6,d:4.2})
 };
-const FLOOR_H = 3.2;          // ارتفاع الدور
-const SLAB = 0.24;            // سمك البلاطة
-const WALL = 0.22;            // سمك الحيطة
-
-// الدور الأرضي: الصف اللي قدام = حمام + مطبخ (اللي بيبانوا من الفتحات)، واللي ورا = مدخل + قعدة
-const gRow1 = 4.0, gRow2 = 3.8;   // قدام، ورا
-const gCol1 = 4.2, gCol2 = 4.6;   // شمال، يمين
-const GW = gCol1 + gCol2;     // 8.8
-const GD = gRow1 + gRow2;     // 7.8
-
-// الدور الأول: أوضة يوسف + ركن الصلاة، أصغر من الأرضي فبيسيب سطح
-const uW = R.kids.w + R.prayer.w;   // 8.2
-const uD = Math.max(R.kids.d, R.prayer.d); // 3.8
+const FLOOR_H = 3.2;      // ارتفاع الدور
+const SLAB = 0.24;        // سمك البلاطة
+const WALL = 0.22;        // سمك الحيطة
+const GW = 9.0;           // عرض البيت
+const GD = 8.0;           // عمق البيت
+const Y = [0, FLOOR_H+SLAB, 2*(FLOOR_H+SLAB)];   // منسوب أرضية كل دور
+const ROOF = Y[2] + FLOOR_H + SLAB;              // منسوب سطح الدور التالت
+const ROOF_BACK = 3.0;                            // عمق الجزء المسقوف من السطح
 
 // ====== البلاطات ======
-box(GW, SLAB, GD, 0xE8DCC8, 0, -SLAB/2, 0, .95);                    // أرضي
-box(uW, SLAB, uD, 0xE8DCC8, 0, FLOOR_H + SLAB/2, -GD/2 + uD/2, .95); // أول
-// بلكونة صغيرة قدام الدور الأول، بدرابزينها
-box(uW + 0.6, SLAB, 1.3, 0xE8DCC8, 0, FLOOR_H + SLAB/2, 0.35, .95);
-box(uW + 0.6, 0.20, 0.18, 0xE0B491, 0, FLOOR_H - 0.10, 0.95, .9);
-const balY = FLOOR_H + SLAB;      // 3.44 = أرضية الدور الأول والبلكونة
-box(uW + 0.4, 0.06, 0.06, 0xE0B491, 0, balY + 0.92, 1.00, .9);
-for (let i=0;i<11;i++) box(0.05, 0.88, 0.05, 0xE0B491, -uW/2 - 0.15 + i*((uW+0.3)/10), balY + 0.44, 1.00, .9);
+for (let i=0;i<3;i++) box(GW, SLAB, GD, 0xE8DCC8, 0, Y[i]-SLAB/2, 0, .95);
+box(GW+0.2, SLAB, GD+0.2, 0xE8DCC8, 0, ROOF-SLAB/2, 0, .95);
 
-// ====== الحوش قدام البيت ======
-const GZ = GD/2 + R.garden.d/2;
-box(R.garden.w+0.6, 0.06, R.garden.d+0.4, 0x7ED47C, 0, -0.05, GZ, .95);
-// سور الحوش
-const gx = R.garden.w/2, gz0 = GD/2, gz1 = GD/2 + R.garden.d;
-box(0.10, 0.75, R.garden.d, 0xD9C6A8, -gx, 0.37, GZ, .9);
-box(0.10, 0.75, R.garden.d, 0xD9C6A8,  gx, 0.37, GZ, .9);
-box(R.garden.w, 0.75, 0.10, 0xD9C6A8, 0, 0.37, gz1, .9);
-box(R.garden.w, 0.55, 0.10, 0xD9C6A8, 0, 0.28, gz0 + 0.06, .9);
-// بوّابة الحوش في السور اللي قدام
-box(1.5, 1.05, 0.10, 0xB98A5A, 0, 0.52, gz1 - 0.02, .85);
-box(0.22, 1.25, 0.22, 0xC9A87C, -0.85, 0.62, gz1, .9);
-box(0.22, 1.25, 0.22, 0xC9A87C,  0.85, 0.62, gz1, .9);
-
-// شجرة الحوش وزرعه بتيجي من بيانات أوضة الحوش نفسها (تحت)
-
-// ====== حيطان الدور الأرضي، وفيها فتحة لكل أوضة ======
-function extWall(w,h,d,x,y,z,color){ return box(w,h,d,color||0xF3E2CE,x,y,z,.95); }
+// ====== حيطان كل دور ======
 const wallC = 0xF6E7D2;
-// الحيطة اللي ورا (شمال)
-extWall(GW, FLOOR_H, WALL, 0, FLOOR_H/2, -GD/2);
-// الحيطة اليمين
-extWall(WALL, FLOOR_H, GD, GW/2, FLOOR_H/2, 0);
-box(0.10, 1.0, 1.3, 0xBFE4EC, GW/2 + 0.02, 1.75, -1.4, .35);
-box(0.10, 1.0, 1.3, 0xBFE4EC, GW/2 + 0.02, 1.75,  1.9, .35);
-// الحيطة الشمال
-extWall(WALL, FLOOR_H, GD, -GW/2, FLOOR_H/2, 0);
-// الحيطة اللي قدام: باب في النص وفتحتين على الجانبين
-function frontSeg(x1,x2){ const w=x2-x1; if (w<=0.01) return; extWall(w, FLOOR_H, WALL, (x1+x2)/2, FLOOR_H/2, GD/2); }
-frontSeg(-GW/2, -3.7);
-frontSeg(-0.78, 0.78);
-frontSeg(3.7, GW/2);
-box(2.92, 0.45, WALL, wallC, -2.24, FLOOR_H-0.225, GD/2, .95);
-box(2.92, 0.45, WALL, wallC,  2.24, FLOOR_H-0.225, GD/2, .95);
-// باب البيت في نص الواجهة
+function extWall(w,h,d,x,y,z,color){ return box(w,h,d,color||0xF3E2CE,x,y,z,.95); }
+const GAPS = [[-3.7,-0.78],[0.78,3.7]];   // فتحتين في كل واجهة، والباب بينهم في الأرضي
+function storeyWalls(i, withDoor){
+  const y0 = Y[i], cy = y0 + FLOOR_H/2, fz = GD/2;
+  extWall(GW, FLOOR_H, WALL, 0, cy, -GD/2);                 // ورا
+  extWall(WALL, FLOOR_H, GD, -GW/2, cy, 0);                 // شمال
+  extWall(WALL, FLOOR_H, GD,  GW/2, cy, 0);                 // يمين
+  // واجهة قدام: قطع بين الفتحات
+  const cuts = [[-GW/2, GAPS[0][0]], [GAPS[0][1], GAPS[1][0]], [GAPS[1][1], GW/2]];
+  for (const c of cuts){
+    const w = c[1]-c[0];
+    if (w <= 0.01) continue;
+    if (withDoor && c[0] === GAPS[0][1]) continue;          // مكان الباب
+    extWall(w, FLOOR_H, WALL, (c[0]+c[1])/2, cy, fz);
+  }
+  // كمرة فوق كل فتحة
+  for (const g of GAPS) box(g[1]-g[0], 0.45, WALL, wallC, (g[0]+g[1])/2, y0+FLOOR_H-0.225, fz, .95);
+  // شبابيك على الحيطة اليمين
+  box(0.10, 1.0, 1.3, 0xBFE4EC, GW/2 + 0.02, y0+1.75, -1.6, .35);
+  box(0.10, 1.0, 1.3, 0xBFE4EC, GW/2 + 0.02, y0+1.75,  1.7, .35);
+}
+storeyWalls(0, true);
+storeyWalls(1, false);
+storeyWalls(2, false);
+
+// ====== باب البيت في نص الواجهة ======
 box(1.46, 2.34, 0.10, 0xC9A87C, 0, 1.17, GD/2 + 0.02, .85);
 box(1.30, 2.20, 0.12, 0x8A5A34, 0, 1.10, GD/2 + 0.06, .8);
 box(1.30, 0.10, 0.14, 0xE0C49A, 0, 2.32, GD/2 + 0.07, .8);
@@ -122,74 +112,83 @@ box(0.80, 0.05, 0.30, 0xBFE4EC, 0, 1.74, GD/2 + 0.09, .35);
 box(2.20, 0.10, 0.55, 0xD9C6A8, 0, 0.05, GD/2 + 0.42, .9);
 box(2.60, 0.08, 0.90, 0xCFBFA6, 0, 0.02, GD/2 + 1.05, .9);
 
-// ====== حيطان الدور الأول ======
-const uY = FLOOR_H + SLAB;
-const uZ = -GD/2 + uD/2;
-extWall(uW, FLOOR_H, WALL, 0, uY+FLOOR_H/2, uZ-uD/2);
-extWall(WALL, FLOOR_H, uD, uW/2, uY+FLOOR_H/2, uZ);
-box(0.10, 0.9, 1.1, 0xBFE4EC, uW/2 + 0.02, uY+1.8, uZ, .35);
-extWall(WALL, FLOOR_H, uD, -uW/2, uY+FLOOR_H/2, uZ);
-// حيط قدام الدور الأول فيه فتحة أوضة وفتحة ركن الصلاة
-function upSeg(x1,x2){ const w=x2-x1; if (w<=0.01) return; extWall(w, FLOOR_H, WALL, (x1+x2)/2, uY+FLOOR_H/2, uZ+uD/2); }
-upSeg(-uW/2, -2.6);
-upSeg(0.0, 0.7);
-upSeg(2.9, uW/2);
-box(2.6, 0.45, WALL, wallC, -1.3, uY+FLOOR_H-0.225, uZ+uD/2, .95);
-box(2.2, 0.45, WALL, wallC,  1.8, uY+FLOOR_H-0.225, uZ+uD/2, .95);
+// ====== بلكونة صغيرة فوق الباب ======
+box(2.4, 0.16, 1.0, 0xE8DCC8, 0, Y[1]-0.08, GD/2 + 0.5, .95);
+box(2.4, 0.06, 0.06, 0xE0B491, 0, Y[1]+0.86, GD/2 + 1.0, .9);
+for (let i=0;i<7;i++) box(0.05, 0.82, 0.05, 0xE0B491, -1.05 + i*0.35, Y[1]+0.43, GD/2 + 1.0, .9);
 
-// ====== السطح: جملون واحد نضيف، على مساحة الدور الأول وبروز صغير متساوي ======
-const roofBaseY = uY + FLOOR_H;
-const OH = 0.30;                       // بروز السطح حوالين الحيطة
-const rh = 1.95;                       // ارتفاع الجملون
-const halfW = uW/2 + OH, halfD = uD/2 + OH;
-const roofShape = new THREE.Shape();
-roofShape.moveTo(-halfW, 0); roofShape.lineTo(halfW, 0); roofShape.lineTo(0, rh); roofShape.closePath();
-const roofGeo = new THREE.ExtrudeGeometry(roofShape, {depth: halfD*2, bevelEnabled:false});
-roofGeo.translate(0, 0, -halfD);
-const roofMesh = new THREE.Mesh(roofGeo, mat(0xC0603C, .92));
-roofMesh.position.set(0, roofBaseY, uZ);
-roofMesh.castShadow = true; roofMesh.receiveShadow = true; scene.add(roofMesh);
-// واجهة الجملون قدام وورا: مثلث بلون الحيطة جوّه إطار السطح
-function gablePlate(z){
-  const w2 = halfW - 0.20, h2 = rh * 0.86;
+// ====== السطح: تراس قدام بسور، وجملون على الجزء اللي ورا ======
+const tz0 = -GD/2 + ROOF_BACK;        // أول التراس
+extWall(GW+0.2, 0.9, 0.16, 0, ROOF+0.45, GD/2+0.1);                 // سور قدام
+extWall(0.16, 0.9, GD/2 - tz0 + 0.1, -GW/2-0.1, ROOF+0.45, (tz0+GD/2)/2);
+extWall(0.16, 0.9, GD/2 - tz0 + 0.1,  GW/2+0.1, ROOF+0.45, (tz0+GD/2)/2);
+// جملون على الجزء اللي ورا، والريشة على عرض البيت
+const rHalfD = ROOF_BACK/2 + 0.3, rRh = 1.45, rZC = -GD/2 + ROOF_BACK/2;
+const rShape = new THREE.Shape();
+rShape.moveTo(-rHalfD, 0); rShape.lineTo(rHalfD, 0); rShape.lineTo(0, rRh); rShape.closePath();
+const rGeo = new THREE.ExtrudeGeometry(rShape, {depth: GW + 0.6, bevelEnabled:false});
+rGeo.translate(0, 0, -(GW+0.6)/2); rGeo.rotateY(-Math.PI/2);
+const rMesh = new THREE.Mesh(rGeo, mat(0xC0603C, .92));
+rMesh.position.set(0, ROOF, rZC); rMesh.castShadow = true; rMesh.receiveShadow = true; scene.add(rMesh);
+function rGablePlate(x){
+  const w2 = rHalfD - 0.18, h2 = rRh * 0.86;
   const s = new THREE.Shape();
   s.moveTo(-w2, 0.04); s.lineTo(w2, 0.04); s.lineTo(0, h2); s.closePath();
-  const g = new THREE.Mesh(new THREE.ExtrudeGeometry(s, {depth:0.20, bevelEnabled:false}), mat(0xF3E2CE,.95));
-  g.position.set(0, roofBaseY, z); g.castShadow = true; g.receiveShadow = true; scene.add(g);
+  const geo = new THREE.ExtrudeGeometry(s, {depth:0.22, bevelEnabled:false});
+  geo.translate(0,0,-0.11); geo.rotateY(-Math.PI/2);
+  const g = new THREE.Mesh(geo, mat(0xF3E2CE,.95));
+  g.position.set(x, ROOF, rZC); g.castShadow = true; scene.add(g);
 }
-gablePlate(uZ + halfD - 0.14);
-gablePlate(uZ - halfD - 0.06);
+rGablePlate(GW/2 + 0.24); rGablePlate(-GW/2 - 0.24);
 
-// ====== الأوض: أرضياتها وضوها، عشان الفتحات تبقى أوض مش خرم ======
-const DATA = window.ALL_ROOMS_DATA || {};
+// ====== الحوش قدام البيت ======
+const GZ = GD/2 + R.garden.d/2;
+box(R.garden.w+0.6, 0.06, R.garden.d+0.4, 0x7ED47C, 0, -0.05, GZ, .95);
+const gx = R.garden.w/2, gz0 = GD/2, gz1 = GD/2 + R.garden.d;
+box(0.10, 0.75, R.garden.d, 0xD9C6A8, -gx, 0.37, GZ, .9);
+box(0.10, 0.75, R.garden.d, 0xD9C6A8,  gx, 0.37, GZ, .9);
+box(R.garden.w, 0.75, 0.10, 0xD9C6A8, 0, 0.37, gz1, .9);
+box(R.garden.w, 0.55, 0.10, 0xD9C6A8, 0, 0.28, gz0 + 0.06, .9);
+box(1.5, 1.05, 0.10, 0xB98A5A, 0, 0.52, gz1 - 0.02, .85);
+box(0.22, 1.25, 0.22, 0xC9A87C, -0.85, 0.62, gz1, .9);
+box(0.22, 1.25, 0.22, 0xC9A87C,  0.85, 0.62, gz1, .9);
+
+// ====== مكان كل أوضة: (الدور، الصف، الناحية) ======
+const F = (i, w, d, side, row) => ({
+  x: side === 'l' ? -GW/2 + w/2 : side === 'r' ? GW/2 - w/2 : 0,
+  z: row === 'f' ? GD/2 - d/2 : row === 'b' ? -GD/2 + d/2 : 0,
+  y: Y[i]
+});
 const PLACED = [
-  {k:'bath',    x:-GW/2 + R.bath.w/2,    z: GD/2 - R.bath.d/2},
-  {k:'kitchen', x: GW/2 - R.kitchen.w/2, z: GD/2 - R.kitchen.d/2},
-  {k:'entry',   x:-GW/2 + R.entry.w/2,   z:-GD/2 + R.entry.d/2},
-  {k:'living',  x: GW/2 - R.living.w/2,  z:-GD/2 + R.living.d/2},
-  {k:'kids',    x:-uW/2 + R.kids.w/2,    z: uZ, y:uY},
-  {k:'prayer',  x: uW/2 - R.prayer.w/2,  z: uZ, y:uY}
+  {k:'bath',    ...F(0, R.bath.w,    R.bath.d,    'l','f')},
+  {k:'kitchen', ...F(0, R.kitchen.w, R.kitchen.d, 'r','f')},
+  {k:'entry',   ...F(0, R.entry.w,   R.entry.d,   'l','b')},
+  {k:'dining',  ...F(0, R.dining.w,  R.dining.d,  'r','b')},
+  {k:'living',  ...F(1, R.living.w,  R.living.d,  'l','f')},
+  {k:'kids',    ...F(1, R.kids.w,    R.kids.d,    'r','f')},
+  {k:'parents', ...F(1, R.parents.w, R.parents.d, 'c','b')},
+  {k:'guests',  ...F(2, R.guests.w,  R.guests.d,  'l','f')},
+  {k:'study',   ...F(2, R.study.w,   R.study.d,   'r','f')},
+  {k:'prayer',  ...F(2, R.prayer.w,  R.prayer.d,  'c','b')},
+  {k:'garden',  x:0, y:0, z:GZ},
+  {k:'roof',    x:0, y:ROOF, z:(tz0 + GD/2)/2}
 ];
+
+// ====== أرضيات الأوض وضوها ======
 for (const p of PLACED){
-  const d = DATA[p.k] || {};
-  const y0 = p.y || 0;
+  const d = DATA[p.k] || {}, r = R[p.k];
   const c = (d.palette && d.palette.floor) || 0xE6BE95;
-  box(R[p.k].w - 0.1, 0.06, R[p.k].d - 0.1, c, p.x, y0 + 0.03, p.z, .95);
-  const pl = new THREE.PointLight((d.pendant && d.pendant.light) || 0xFFE9C8, 1.5, 7.5, 2);
-  pl.position.set(p.x, y0 + 2.05, p.z); scene.add(pl);
+  box(r.w - 0.1, 0.06, r.d - 0.1, c, p.x, p.y + 0.03, p.z, .95);
+  if (p.k === 'garden') continue;
+  const pl = new THREE.PointLight((d.pendant && d.pendant.light) || 0xFFE9C8, 2.0, 9, 2);
+  pl.position.set(p.x, p.y + 2.05, p.z); scene.add(pl);
 }
 
-// ====== حواجز جوه البيت: يخلّي كل أوضة أوضة ======
-// ====== حواجز جوه البيت: يخلّي كل أوضة أوضة ======
-const kx = GW/2 - R.kitchen.w/2;            // 2.1
-const kz = GD/2 - R.kitchen.d/2;            // 1.9
-extWall(R.kitchen.w, FLOOR_H, WALL, kx, FLOOR_H/2, kz - R.kitchen.d/2);              // ضهر المطبخ
-extWall(WALL, FLOOR_H, R.kitchen.d, kx - R.kitchen.w/2, FLOOR_H/2, kz);              // شمال المطبخ
-extWall(R.bath.w, FLOOR_H, WALL, -GW/2 + R.bath.w/2, FLOOR_H/2, GD/2 - R.bath.d);   // ضهر الحمام
-extWall(WALL, FLOOR_H, GD/2, -GW/2 + R.bath.w, FLOOR_H/2, 0);                        // بين الحمام والمطبخ
-extWall(WALL, FLOOR_H, GD/2, -GW/2 + R.entry.w, FLOOR_H/2, -GD/2);                   // بين المدخل والقعدة
-const kdx = -uW/2 + R.kids.w/2;             // -2.0
-extWall(WALL, FLOOR_H, uD, kdx + R.kids.w/2, uY + FLOOR_H/2, uZ);                    // بين أوضة يوسف وركن الصلاة
+// ====== حواجز بين الأوض ======
+function part(w, d, x, y, z){ extWall(w, FLOOR_H, d, x, y + FLOOR_H/2, z); }
+part(WALL, GD/2 - 0.9, -0.3, Y[0], -GD/4 - 0.45);          // بين الحمام والمطبخ، وسايبين الباب
+part(WALL, GD, -0.1, Y[1], 0);                              // بين القعدة وأوضة يوسف
+part(WALL, GD, -0.3, Y[2], 0);                              // بين الضيوف والمكتب
 
 // ====== فرش الأوض من rooms.js ======
 const _mc = new Map();
@@ -199,13 +198,13 @@ function fmat(c, r){
   if (!m){ m = new THREE.MeshStandardMaterial({color:c, roughness:(r==null?0.9:r)}); _mc.set(k, m); }
   return m;
 }
-// الحوش في rooms.js فيه بوّابته على حيطه الشمال، والحوش هنا سوره وبوّابته من البيت نفسه،
-// فبنشيل بوّابة الحوش من البيانات عشان ما يبقاش فيه بوّابتين فوق بعض.
+// الحوش في rooms.js فيه بوّابته على حيطه الشمال، والحوش هنا سوره وبوّابته من البيت نفسه
 const SKIP = { garden: f => f.at[0] <= -1.9 && (f.at[1] + ((f.s && f.s[1]) || 0)/2) > 0.85 };
 function buildRoom(key, cx, cy, cz){
   const d = DATA[key];
   if (!d || !d.fixtures) return null;
   const g = new THREE.Group(); g.position.set(cx, cy, cz); scene.add(g);
+  const sky = !!d.openSky;
   for (const f of d.fixtures){
     if (SKIP[key] && SKIP[key](f)) continue;
     let m = null;
@@ -217,7 +216,6 @@ function buildRoom(key, cx, cy, cz){
     m.castShadow = true; m.receiveShadow = true;
     g.add(m);
   }
-  // علامات الأفعال: لوحة الفعل + اسمها، زي ما هي في بيانات الأوضة
   for (const name in (d.actions || {})){
     const A = d.actions[name];
     if (A.tagAt && A.tagSize){
@@ -226,29 +224,33 @@ function buildRoom(key, cx, cy, cz){
       t.castShadow = true; t.receiveShadow = true; g.add(t);
     }
     if (A.label && A.tagAt){
-      const lb = makeLabel(A.label, 0.62, true);
+      const lb = makeLabel(A.label, 0.62);
       lb.position.set(A.tagAt[0], A.tagAt[1] + 0.34, A.tagAt[2] + 0.06);
       g.add(lb);
     }
   }
   if (d.pendant){
     const p = d.pendant;
-    const cord = new THREE.Mesh(new THREE.CylinderGeometry(0.02,0.02,0.5,8), fmat(0xC9A87C,.9));
-    cord.position.set(p.at[0], p.at[1] + 0.35, p.at[2]); g.add(cord);
-    const sh = new THREE.Mesh(new THREE.CylinderGeometry(0.22,0.14,0.20,16,1,true), fmat(p.color || 0xFFF3DA, .9));
-    sh.position.set(p.at[0], p.at[1], p.at[2]); g.add(sh);
-    const pl = new THREE.PointLight(p.light || 0xFFEFD8, 1.2, 5.5, 2);
-    pl.position.set(p.at[0], p.at[1] - 0.25, p.at[2]); g.add(pl);
+    if (sky){
+      // فتحة سما: مفيش سقف يتعلّق منه، فالنور من عمود لمبة
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.05,0.07,1.5,10), fmat(0x6B5B4A,.9));
+      post.position.set(p.at[0] + 1.4, 0.75, p.at[2] + 1.2); post.castShadow = true; g.add(post);
+      const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.17,12,10), fmat(0xFFF3DA,.6));
+      lamp.position.set(p.at[0] + 1.4, 1.58, p.at[2] + 1.2); g.add(lamp);
+      const pl2 = new THREE.PointLight(p.light || 0xFFEFD8, 1.5, 7, 2);
+      pl2.position.set(p.at[0] + 1.4, 1.75, p.at[2] + 1.2); g.add(pl2);
+    } else {
+      const cord = new THREE.Mesh(new THREE.CylinderGeometry(0.02,0.02,0.5,8), fmat(0xC9A87C,.9));
+      cord.position.set(p.at[0], p.at[1] + 0.35, p.at[2]); g.add(cord);
+      const sh = new THREE.Mesh(new THREE.CylinderGeometry(0.22,0.14,0.20,16,1,true), fmat(p.color || 0xFFF3DA, .9));
+      sh.position.set(p.at[0], p.at[1], p.at[2]); g.add(sh);
+      const pl = new THREE.PointLight(p.light || 0xFFEFD8, 1.2, 5.5, 2);
+      pl.position.set(p.at[0], p.at[1] - 0.25, p.at[2]); g.add(pl);
+    }
   }
   return g;
 }
-buildRoom('bath',    -GW/2 + R.bath.w/2,    0,  GD/2 - R.bath.d/2);
-buildRoom('kitchen', kx, 0, kz);
-buildRoom('entry',   -GW/2 + R.entry.w/2,   0, -GD/2 + R.entry.d/2);
-buildRoom('living',   GW/2 - R.living.w/2,  0, -GD/2 + R.living.d/2);
-buildRoom('kids',    kdx, uY, uZ);
-buildRoom('prayer',   uW/2 - R.prayer.w/2,  uY, uZ);
-buildRoom('garden',  0, 0, GZ);
+for (const p of PLACED) buildRoom(p.k, p.x, p.y, p.z);
 
 // ====== يوسف، واقف في أوضته ======
 function buildKid(x, y, z, ry){
@@ -282,9 +284,10 @@ function buildKid(x, y, z, ry){
   limb(.34,.06,SHIRT,-.26,1.06,false); limb(.34,.06,SHIRT,.26,1.06,false);
   return kid;
 }
-buildKid(kdx + 0.35, uY, uZ + 1.15, 0.25);
+const kidsSpot = PLACED.find(p => p.k === 'kids');
+if (kidsSpot) buildKid(kidsSpot.x + 0.35, kidsSpot.y, kidsSpot.z + 1.15, 0.25);
 
-// ====== اللافتات: اسم كل أوضة على فتحتها ======
+// ====== اللافتات ======
 function makeLabel(text, w){
   const cv = document.createElement('canvas'); cv.width = 512; cv.height = 128;
   const ctx = cv.getContext('2d');
@@ -307,27 +310,37 @@ function makeLabel(text, w){
 function label(text, x, y, z, w){
   const m = makeLabel(text, w); m.position.set(x, y, z); scene.add(m); return m;
 }
-label('أوضة يوسف', -1.3, uY + FLOOR_H - 0.22, uZ + uD/2 + 0.13, 2.0);
-label('ركن الصلاة', 1.8, uY + FLOOR_H - 0.22, uZ + uD/2 + 0.13, 1.8);
-label('الحمام', -2.24, FLOOR_H - 0.22, GD/2 + 0.13, 1.5);
-label('المطبخ', 2.24, FLOOR_H - 0.22, GD/2 + 0.13, 1.7);
+label('الحمام',        -2.24, Y[0]+FLOOR_H-0.22, GD/2+0.13, 1.5);
+label('المطبخ',         2.24, Y[0]+FLOOR_H-0.22, GD/2+0.13, 1.7);
+label('أوضة القعدة',   -2.24, Y[1]+FLOOR_H-0.22, GD/2+0.13, 2.0);
+label('أوضة يوسف',      2.24, Y[1]+FLOOR_H-0.22, GD/2+0.13, 2.0);
+label('أوضة الضيوف',   -2.24, Y[2]+FLOOR_H-0.22, GD/2+0.13, 2.0);
+label('المكتب',         2.24, Y[2]+FLOOR_H-0.22, GD/2+0.13, 1.6);
+label('السطح',          0,    ROOF+0.78,         GD/2+0.22, 1.7);
+// لافتات الأوض اللي جوّه على حيطانها
+const P = k => PLACED.find(p => p.k === k);
+function innerLabel(k, w){
+  const p = P(k); if (!p) return;
+  label(DATA[k] ? DATA[k].name : k, p.x, p.y + 2.55, p.z - R[k].d/2 + 0.14, w);
+}
+innerLabel('entry', 1.7); innerLabel('dining', 1.7); innerLabel('parents', 1.9); innerLabel('prayer', 1.8);
 
 // ====== الأرض والضوء ======
-const grass = new THREE.Mesh(new THREE.PlaneGeometry(34,34), mat(0x8FD08A,.98));
+const grass = new THREE.Mesh(new THREE.PlaneGeometry(40,40), mat(0x8FD08A,.98));
 grass.rotation.x = -Math.PI/2; grass.position.y = -0.28; grass.receiveShadow = true; scene.add(grass);
-const ground = new THREE.Mesh(new THREE.PlaneGeometry(60,60), mat(0xBFA98A,.98));
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(70,70), mat(0xBFA98A,.98));
 ground.rotation.x = -Math.PI/2; ground.position.y = -0.32; ground.receiveShadow = true; scene.add(ground);
 
 scene.add(new THREE.HemisphereLight(0xFFF2E0, 0xE8CBA8, 1.0));
 const sun = new THREE.DirectionalLight(0xFFEFD2, 1.5);
-sun.position.set(9, 14, 10); sun.castShadow = true;
+sun.position.set(11, 18, 12); sun.castShadow = true;
 sun.shadow.mapSize.set(1024,1024);
-sun.shadow.camera.left=-14; sun.shadow.camera.right=14; sun.shadow.camera.top=14; sun.shadow.camera.bottom=-14;
-sun.shadow.camera.far = 50; sun.shadow.bias = -0.0008;
+sun.shadow.camera.left=-16; sun.shadow.camera.right=16; sun.shadow.camera.top=18; sun.shadow.camera.bottom=-14;
+sun.shadow.camera.far = 60; sun.shadow.bias = -0.0008;
 scene.add(sun);
 
-// ====== كاميرا: البيت كله من برّه بزاوية ======
-const cam = {yaw:Math.PI*0.10, pitch:0.32, dist:24.5, tx:0, ty:4.05, tz:1.0};
+// ====== كاميرا ======
+const cam = {yaw:Math.PI*0.10, pitch:0.30, dist:29, tx:0, ty:5.6, tz:1.0};
 function apply(){
   const cy = Math.cos(cam.pitch);
   camera.position.set(
@@ -347,7 +360,7 @@ addEventListener('resize', resize); resize();
 let t = 0;
 function tick(){ t += 0.016; renderer.render(scene, camera); if(!window.__p3d) window.__p3d={ready:true}; requestAnimationFrame(tick); }
 requestAnimationFrame(tick);
-window.__house = {cam, apply, R, GW, GD, PLACED, DATA};
+window.__house = {cam, apply, R, GW, GD, Y, ROOF, PLACED, DATA};
 </script>
 </body>
 </html>
