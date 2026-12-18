@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- build 1218-1445-maths-voice -->
+<!-- build 1218-1448-catalog -->
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
@@ -3644,6 +3644,168 @@ function mathNext(g, ok){
   g.st.q = mathMakeQ(nop, Math.max(1, Math.min(3, m[nop]||1)));
   mathSayQ(g.st.q);
   saveLearning();
+}
+
+// --- كتالوج الألعاب العشرة: كل اسم بيفتح ميكانيكا حقيقية ---
+// اللي لسه محتاج حاجة (رسم أو أصوات) مكتوب صراحة، ومش بيتفتح بالغلط
+var CATALOG = [
+  {id:'sallat_alghaseel',  name:'سلة الغسيل',      engine:'sort',    room:'الحمام'},
+  {id:'meen_yakol_eh',     name:'مين ياكل إيه',    engine:null,      room:'المطبخ', needs:'رسومات أكل وحيوانات'},
+  {id:'feen_sahbo',        name:'فين صاحبه',       engine:'memory',  room:'أوضة النوم'},
+  {id:'eh_elle_etghayyar', name:'إيه اللي اتغيّر', engine:'changed', room:'أوضة القعدة'},
+  {id:'bel_tarteeb',       name:'بالترتيب',        engine:'order',   room:'ركن الصلاة'},
+  {id:'elharf_elnakes',    name:'الحرف الناقص',    engine:'letter',  room:'غرفة الطعام'},
+  {id:'elshakl_elle_ynfa', name:'الشكل اللي ينفع', engine:'shapes',  room:'الجنينة'},
+  {id:'sot_meen_dah',      name:'صوت مين ده',      engine:null,      room:'أوضة القعدة', needs:'أصوات'},
+  {id:'negnma3_w_natrah',  name:'نجمع ونطرح',      engine:'maths',   room:'غرفة الطعام'},
+  {id:'elle_ba3doh_eh',    name:'اللي بعده إيه',   engine:'pattern', room:'الشرفة'}
+];
+function catalogGame(id){
+  for (var i=0;i<CATALOG.length;i++) if (CATALOG[i].id === id) return CATALOG[i];
+  return null;
+}
+function openCatalogGame(id){
+  var g = catalogGame(id);
+  if (!g || !g.engine) return false;
+  return openGame(g.engine);
+}
+
+// --- رسم أشكال بسيطة تستخدمها ألعاب النمط واللي اتغيّر ---
+var SH_KINDS = ['circle','square','triangle','star'];
+var SH_COLS = ['#FF8A65','#7E9CFF','#7ED47C','#FFC23C'];
+function drawShape(kind, x, y, r, col){
+  ctx.save();
+  if (kind === 'circle'){ circle(x, y, r, col); }
+  else if (kind === 'square'){ fillRR(x-r, y-r, r*2, r*2, 10, col); }
+  else if (kind === 'triangle'){
+    ctx.beginPath(); ctx.moveTo(x, y-r); ctx.lineTo(x+r*0.92, y+r*0.78); ctx.lineTo(x-r*0.92, y+r*0.78); ctx.closePath();
+    ctx.fillStyle = col; ctx.fill();
+  } else {
+    ctx.beginPath();
+    for (var i=0;i<10;i++){
+      var ang = -Math.PI/2 + i*Math.PI/5, rr = (i%2===0) ? r : r*0.45;
+      var px = x + Math.cos(ang)*rr, py = y + Math.sin(ang)*rr;
+      if (i===0) ctx.moveTo(px,py); else ctx.lineTo(px,py);
+    }
+    ctx.closePath(); ctx.fillStyle = col; ctx.fill();
+  }
+  ctx.restore();
+}
+
+// --- اللي بعده إيه: صف ماشي بنمط، والخانة الأخيرة فاضية ---
+registerGame('pattern', {
+  title:'اللي بعده إيه', say:'m_howmany',
+  make:function(data){
+    var a = {k:SH_KINDS[Math.floor(Math.random()*4)], c:SH_COLS[Math.floor(Math.random()*4)]};
+    var b = {k:SH_KINDS[Math.floor(Math.random()*4)], c:SH_COLS[Math.floor(Math.random()*4)]};
+    while (b.k === a.k && b.c === a.c){ b = {k:SH_KINDS[Math.floor(Math.random()*4)], c:SH_COLS[Math.floor(Math.random()*4)]}; }
+    var unit = Math.random() < 0.5 ? [a,b] : [a,a,b];
+    var seq = [], need = 7;
+    while (seq.length < need) seq = seq.concat(unit.map(function(o){ return {k:o.k, c:o.c}; }));
+    seq = seq.slice(0, need);
+    var answer = unit[seq.length % unit.length];
+    return {seq:seq, answer:{k:answer.k, c:answer.c}, opts:gShuffle([answer].concat([a,b].filter(function(o){ return !(o.k===answer.k && o.c===answer.c); })).slice(0,3)), right:0, need:3, shown:-1};
+  },
+  draw:function(g){
+    var st = g.st, n = st.seq.length, slots = n + 1, gap = Math.min(86, (W-170)/slots), y = 420;
+    var x0 = W/2 - (slots-1)*gap/2;
+    for (var i=0;i<n;i++){
+      var it = st.seq[i];
+      drawShape(it.k, x0 + i*gap, y, Math.min(28, gap*0.34), it.c);
+    }
+    // الخانة الفاضية بتلمع
+    var lx = x0 + (slots-1)*gap, glow = 0.5 + 0.5*Math.sin(S.t*4);
+    ctx.globalAlpha = 0.25 + 0.35*glow;
+    circle(lx, y, Math.min(38, gap*0.42), '#FFC23C');
+    ctx.globalAlpha = 1;
+    txt('؟', lx, y, 30, 700, '#8A5A1A');
+    var cw = 170, chh = 170, gapx = 26, y0 = 700;
+    var cx0 = W/2 - (3*cw + 2*gapx)/2;
+    for (var k=0;k<st.opts.length;k++){
+      var o = st.opts[k], x = cx0 + k*(cw+gapx);
+      var isRight = (st.shown === k);
+      gCard(x, y0, cw, chh, null, isRight ? '#E7F7EA' : '#FFFFFF', isRight ? '#7ED47C' : '#DCE6F2',
+        (function(ii){ return function(){ patternTap(ii); }; })(k), 'pat'+k);
+      drawShape(o.k, x + cw/2, y0 + chh/2, 44, o.c);
+    }
+    txt('نجوم: ' + arN(st.right) + ' من ' + arN(st.need), W/2, 1010, 26, 700, '#7A5A3A');
+  },
+  isDone:function(g){ return g.st.right >= g.st.need; }
+});
+function patternTap(i){
+  var g = S.game; if (!g || g.kind !== 'pattern' || g.done) return;
+  var st = g.st, o = st.opts[i];
+  if (!o) return;
+  if (o.k === st.answer.k && o.c === st.answer.c){
+    st.shown = i; st.right++; sfx('deed'); say('m_correct');
+    setTimeout(function(){ if (S.game !== g) return; if (st.right >= st.need){ gameWin(); return; }
+      var fresh = GAMES.pattern.make({});
+      g.st = fresh; sfx('tap'); }, 900);
+  } else {
+    sfx('click'); say('m_retry');
+  }
+}
+
+// --- إيه اللي اتغيّر: الأوضة بتظهر، تغيب لحظة، ترجع ناقصة حاجة ---
+registerGame('changed', {
+  title:'إيه اللي اتغيّر', say:'m_howmany',
+  make:function(data){
+    var items = [], used = {};
+    while (items.length < 4){
+      var k = SH_KINDS[Math.floor(Math.random()*4)], c = SH_COLS[Math.floor(Math.random()*4)], key = k + c;
+      if (used[key]) continue;
+      used[key] = 1; items.push({k:k, c:c});
+    }
+    var gone = Math.floor(Math.random()*4);
+    return {items:items, gone:gone, phase:'show', t:0, shown:-1, right:0, need:3};
+  },
+  draw:function(g){
+    var st = g.st, gap = 150, y = 430, x0 = W/2 - 1.5*gap;
+    for (var i=0;i<st.items.length;i++){
+      var it = st.items[i], x = x0 + i*gap;
+      if (st.phase === 'ask' && i === st.gone){ ctx.globalAlpha = 0.18; }
+      drawShape(it.k, x, y, 46, it.c);
+      ctx.globalAlpha = 1;
+    }
+    txt(st.phase === 'show' ? 'بص كويس…' : 'إيه اللي اختفى؟', W/2, 300, 30, 700, '#2E3A59');
+    if (st.phase === 'ask'){
+      var cw = 150, chh = 150, gapx = 24, y0 = 610;
+      var cx0 = W/2 - (2*cw + gapx)/2;
+      var opts = st.opts || [];
+      for (var k=0;k<opts.length;k++){
+        var o = opts[k], x = cx0 + (k%2)*(cw+gapx), yy = y0 + Math.floor(k/2)*(chh+gapx);
+        var isRight = (st.shown === k);
+        gCard(x, yy, cw, chh, null, isRight ? '#E7F7EA' : '#FFFFFF', isRight ? '#7ED47C' : '#DCE6F2',
+          (function(ii){ return function(){ changedTap(ii); }; })(k), 'chg'+k);
+        drawShape(o.k, x + cw/2, yy + chh/2, 40, o.c);
+      }
+    }
+    txt('نجوم: ' + arN(st.right) + ' من ' + arN(st.need), W/2, 1010, 26, 700, '#7A5A3A');
+  },
+  update:function(g, dt){
+    var st = g.st;
+    st.t += dt;
+    if (st.phase === 'show' && st.t > 3){ st.phase = 'ask'; st.opts = changedOpts(st); }
+  },
+  isDone:function(g){ return g.st.right >= g.st.need; }
+});
+function changedOpts(st){
+  var target = st.items[st.gone], pool = [];
+  for (var i=0;i<st.items.length;i++) if (i !== st.gone) pool.push(st.items[i]);
+  var opts = [target];
+  for (var k=0;k<pool.length && opts.length<4;k++) opts.push(pool[k]);
+  return gShuffle(opts.slice(0,4));
+}
+function changedTap(i){
+  var g = S.game; if (!g || g.kind !== 'changed' || g.done) return;
+  var st = g.st; if (st.phase !== 'ask') return;
+  var o = st.opts[i], target = st.items[st.gone];
+  if (!o) return;
+  if (o.k === target.k && o.c === target.c){
+    st.shown = i; st.right++; sfx('deed'); say('m_correct');
+    setTimeout(function(){ if (S.game !== g) return; if (st.right >= st.need){ gameWin(); return; }
+      g.st = GAMES.changed.make({}); sfx('tap'); }, 900);
+  } else { sfx('click'); say('m_retry'); }
 }
 
 // كل ركن في البيت بيفتح أكتر من نوع لعبة بالتبادل، عشان مش نفس اللعبة كل مرة
