@@ -289,7 +289,6 @@ var BADGE_KEY = {'ركن':'wb_rukn','واجب':'wb_wajib','سنة':'wb_sunnah','
 var STEPS = [
   {name:'المية الطاهرة', kind:'شرط', pose:'sart', times:0, akey:'iw_sart',
    howto:'قبل ما تبدأ: المية تكون طاهرة، ومفيش حاجة على جلدك تمنع المية توصله، زي شمع أو طلاء أو عجين.',
-   note:'شرط يعني لازم يكون موجود قبل ما تبدأ.',
    src:'فقه العبادات على المذهب الحنفي — شروط صحة الوضوء'},
 
   {name:'النية والتسمية', kind:'سنة', pose:'niyyah', times:0, akey:'iw_niyyah',
@@ -862,6 +861,7 @@ function go(i){
 
 function finish(){
   setWorship(false);
+  try{ localStorage.setItem('bayti.wudu', String(Date.now())); }catch(e){}
   clearStep();
   if (!S.notified){ S.notified = true; notifyParent('done'); }
   qClear(); stop();
