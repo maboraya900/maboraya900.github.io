@@ -93,15 +93,7 @@ box(1.5, 1.05, 0.10, 0xB98A5A, 0, 0.52, gz1 - 0.02, .85);
 box(0.22, 1.25, 0.22, 0xC9A87C, -0.85, 0.62, gz1, .9);
 box(0.22, 1.25, 0.22, 0xC9A87C,  0.85, 0.62, gz1, .9);
 
-// شجرة وزرع في الحوش
-cyl(0.13,0.16,1.5, 0x8A5A34, -1.35, 0.75, GZ - 0.2, scene, 10);
-sph(0.62, 0x4FAE60, -1.35, 1.75, GZ - 0.2, scene);
-sph(0.42, 0x63C46F, -0.95, 1.95, GZ - 0.45, scene);
-sph(0.36, 0x4FAE60, -1.70, 2.05, GZ + 0.05, scene);
-cyl(0.16,0.13,0.28, 0xD98F6A, 1.25, 0.14, GZ + 0.45, scene, 12);
-sph(0.22, 0x6FBF73, 1.25, 0.46, GZ + 0.45, scene);
-cyl(0.14,0.11,0.24, 0xD98F6A, 0.80, 0.12, GZ - 0.55, scene, 12);
-sph(0.19, 0x6FBF73, 0.80, 0.40, GZ - 0.55, scene);
+// شجرة الحوش وزرعه بتيجي من بيانات أوضة الحوش نفسها (تحت)
 
 // ====== حيطان الدور الأرضي، وفيها فتحة لكل أوضة ======
 function extWall(w,h,d,x,y,z,color){ return box(w,h,d,color||0xF3E2CE,x,y,z,.95); }
@@ -193,16 +185,29 @@ const kx = GW/2 - R.kitchen.w/2;            // 2.1
 const kz = GD/2 - R.kitchen.d/2;            // 1.9
 extWall(R.kitchen.w, FLOOR_H, WALL, kx, FLOOR_H/2, kz - R.kitchen.d/2);              // ضهر المطبخ
 extWall(WALL, FLOOR_H, R.kitchen.d, kx - R.kitchen.w/2, FLOOR_H/2, kz);              // شمال المطبخ
+extWall(R.bath.w, FLOOR_H, WALL, -GW/2 + R.bath.w/2, FLOOR_H/2, GD/2 - R.bath.d);   // ضهر الحمام
+extWall(WALL, FLOOR_H, GD/2, -GW/2 + R.bath.w, FLOOR_H/2, 0);                        // بين الحمام والمطبخ
+extWall(WALL, FLOOR_H, GD/2, -GW/2 + R.entry.w, FLOOR_H/2, -GD/2);                   // بين المدخل والقعدة
 const kdx = -uW/2 + R.kids.w/2;             // -2.0
 extWall(WALL, FLOOR_H, uD, kdx + R.kids.w/2, uY + FLOOR_H/2, uZ);                    // بين أوضة يوسف وركن الصلاة
 
 // ====== فرش الأوض من rooms.js ======
-function fmat(c, r){ return new THREE.MeshStandardMaterial({color:c, roughness:(r==null?0.9:r)}); }
+const _mc = new Map();
+function fmat(c, r){
+  const k = c + '|' + r;
+  let m = _mc.get(k);
+  if (!m){ m = new THREE.MeshStandardMaterial({color:c, roughness:(r==null?0.9:r)}); _mc.set(k, m); }
+  return m;
+}
+// الحوش في rooms.js فيه بوّابته على حيطه الشمال، والحوش هنا سوره وبوّابته من البيت نفسه،
+// فبنشيل بوّابة الحوش من البيانات عشان ما يبقاش فيه بوّابتين فوق بعض.
+const SKIP = { garden: f => f.at[0] <= -1.9 && (f.at[1] + ((f.s && f.s[1]) || 0)/2) > 0.85 };
 function buildRoom(key, cx, cy, cz){
   const d = DATA[key];
   if (!d || !d.fixtures) return null;
   const g = new THREE.Group(); g.position.set(cx, cy, cz); scene.add(g);
   for (const f of d.fixtures){
+    if (SKIP[key] && SKIP[key](f)) continue;
     let m = null;
     if (f.p === 'box') m = new THREE.Mesh(new THREE.BoxGeometry(f.s[0], f.s[1], f.s[2]), fmat(f.c, f.r));
     else if (f.p === 'cyl') m = new THREE.Mesh(new THREE.CylinderGeometry(f.s[0], f.s[1], f.s[2], f.seg || 12), fmat(f.c, f.r));
@@ -211,6 +216,20 @@ function buildRoom(key, cx, cy, cz){
     m.position.set(f.at[0], f.at[1], f.at[2]);
     m.castShadow = true; m.receiveShadow = true;
     g.add(m);
+  }
+  // علامات الأفعال: لوحة الفعل + اسمها، زي ما هي في بيانات الأوضة
+  for (const name in (d.actions || {})){
+    const A = d.actions[name];
+    if (A.tagAt && A.tagSize){
+      const t = new THREE.Mesh(new THREE.BoxGeometry(A.tagSize[0], A.tagSize[1], A.tagSize[2]), fmat(A.tagColor || 0xEAF6FB, 0.8));
+      t.position.set(A.tagAt[0], A.tagAt[1], A.tagAt[2]);
+      t.castShadow = true; t.receiveShadow = true; g.add(t);
+    }
+    if (A.label && A.tagAt){
+      const lb = makeLabel(A.label, 0.62, true);
+      lb.position.set(A.tagAt[0], A.tagAt[1] + 0.34, A.tagAt[2] + 0.06);
+      g.add(lb);
+    }
   }
   if (d.pendant){
     const p = d.pendant;
@@ -223,8 +242,13 @@ function buildRoom(key, cx, cy, cz){
   }
   return g;
 }
+buildRoom('bath',    -GW/2 + R.bath.w/2,    0,  GD/2 - R.bath.d/2);
 buildRoom('kitchen', kx, 0, kz);
-buildRoom('kids', kdx, uY, uZ);
+buildRoom('entry',   -GW/2 + R.entry.w/2,   0, -GD/2 + R.entry.d/2);
+buildRoom('living',   GW/2 - R.living.w/2,  0, -GD/2 + R.living.d/2);
+buildRoom('kids',    kdx, uY, uZ);
+buildRoom('prayer',   uW/2 - R.prayer.w/2,  uY, uZ);
+buildRoom('garden',  0, 0, GZ);
 
 // ====== يوسف، واقف في أوضته ======
 function buildKid(x, y, z, ry){
@@ -261,7 +285,7 @@ function buildKid(x, y, z, ry){
 buildKid(kdx + 0.35, uY, uZ + 1.15, 0.25);
 
 // ====== اللافتات: اسم كل أوضة على فتحتها ======
-function label(text, x, y, z, w){
+function makeLabel(text, w){
   const cv = document.createElement('canvas'); cv.width = 512; cv.height = 128;
   const ctx = cv.getContext('2d');
   const rr = 34, W2 = 512, H2 = 128;
@@ -277,11 +301,15 @@ function label(text, x, y, z, w){
   ctx.fillText(text, W2/2, H2/2 + 4);
   const tex = new THREE.CanvasTexture(cv);
   tex.anisotropy = 4; tex.needsUpdate = true;
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, w*128/512),
+  return new THREE.Mesh(new THREE.PlaneGeometry(w, w*128/512),
     new THREE.MeshBasicMaterial({map:tex, transparent:true, depthWrite:false}));
-  m.position.set(x, y, z); scene.add(m); return m;
+}
+function label(text, x, y, z, w){
+  const m = makeLabel(text, w); m.position.set(x, y, z); scene.add(m); return m;
 }
 label('أوضة يوسف', -1.3, uY + FLOOR_H - 0.22, uZ + uD/2 + 0.13, 2.0);
+label('ركن الصلاة', 1.8, uY + FLOOR_H - 0.22, uZ + uD/2 + 0.13, 1.8);
+label('الحمام', -2.24, FLOOR_H - 0.22, GD/2 + 0.13, 1.5);
 label('المطبخ', 2.24, FLOOR_H - 0.22, GD/2 + 0.13, 1.7);
 
 // ====== الأرض والضوء ======
@@ -299,7 +327,7 @@ sun.shadow.camera.far = 50; sun.shadow.bias = -0.0008;
 scene.add(sun);
 
 // ====== كاميرا: البيت كله من برّه بزاوية ======
-const cam = {yaw:Math.PI*0.13, pitch:0.44, dist:33, tx:0, ty:4.6, tz:1.4};
+const cam = {yaw:Math.PI*0.10, pitch:0.32, dist:24.5, tx:0, ty:4.05, tz:1.0};
 function apply(){
   const cy = Math.cos(cam.pitch);
   camera.position.set(
