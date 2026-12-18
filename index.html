@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- build 1218-1912-3d-guard-all -->
+<!-- build 1218-1915-3d-camera-hud -->
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
@@ -2989,7 +2989,9 @@ var HOUSE_OV = null;
 function houseOverlayOpen(){
   if (HOUSE_OV || PRAYER_OV) return false;
   var sh = overlayShell('houseOv', '3d/index.html', 'البيت ثلاثي الأبعاد', '#0e1a2e');
-  overlayCloseBtn(sh.wrap, function(){ houseOverlayClose(); });
+  var xb = overlayCloseBtn(sh.wrap, function(){ houseOverlayClose(); });
+  // في البيت بس: الزرار ينزل تحت صف العدادات بدل ما يغطي «حمام»
+  xb.style.top = '62px'; xb.style.left = 'auto'; xb.style.right = '12px';
   // أي لينك جوه البيت بيرجع للعبة بدل ما يودّي مكان تاني
   sh.fr.onload = function(){
     try {
