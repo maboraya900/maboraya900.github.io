@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- build 1218-1456-family-egyptian -->
+<!-- build 1218-1505-house-door -->
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
@@ -1388,6 +1388,8 @@ function startAct(o){
   if (o.minLevel && typeof levelOf === 'function' && levelOf() < o.minLevel){ S.hint='لسه مش فاتح ده، كمّل شوية'; S.hintT=2.6; sfx('tap'); return; }
   // ركن الصلاة بيفتح الصلاة جوه اللعبة، ودي مش صلاة أذان
   if (o.act === 'pray' && typeof prayerOverlayOpen === 'function'){ prayerOverlayOpen('', false); sfx('tap'); return; }
+  // الباب بيفتح البيت ثلاثي الأبعاد فوق اللعبة
+  if (o.act === 'door' && typeof houseOverlayOpen === 'function'){ if (houseOverlayOpen()) return; }
   S.act = o; S.actT = 0;
   S.kid.facing = (o.x < S.kid.x) ? -1 : 1;
   S.kid.state='idle'; S.kid.sx=1.08; S.kid.sy=0.92;
@@ -2688,6 +2690,33 @@ function onPrayDone(){
 //  الصلاة جوه اللعبة: شاشة كاملة بتحمّل prayer.html في iframe
 //  الصفحة بتفضل صفحة لوحدها، واللعبة بتقفلها وترجع زي ما كانت
 // ============================================================
+// قشرة واحدة لأي صفحة بتتفتح فوق اللعبة: الصلاة، الوضوء، والبيت ثلاثي الأبعاد
+function overlayShell(id, src, title, bg){
+  var wrap = document.createElement('div');
+  wrap.id = id; wrap.setAttribute('dir', 'rtl');
+  wrap.style.cssText = 'position:fixed;inset:0;z-index:99999;background:' + (bg || '#FFF3DC') + ';overflow:hidden;';
+  var fr = document.createElement('iframe');
+  fr.id = id + 'Frame';
+  fr.setAttribute('allow', 'autoplay; fullscreen');
+  // من غير allow-top-navigation الصفحة جوه الـiframe ماينفعش تفتح نفسها فوق اللعبة
+  fr.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-forms allow-modals allow-popups');
+  fr.setAttribute('title', title || '');
+  fr.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;border:0;display:block;background:' + (bg || '#FFF3DC') + ';';
+  fr.src = src;
+  wrap.appendChild(fr);
+  document.body.appendChild(wrap);
+  return {wrap:wrap, fr:fr};
+}
+function overlayCloseBtn(wrap, onTap){
+  var x = document.createElement('button');
+  x.type = 'button';
+  x.setAttribute('aria-label', 'رجوع للعبة');
+  x.textContent = '✕';
+  x.style.cssText = 'position:absolute;top:12px;left:10px;z-index:3;width:46px;height:46px;border-radius:23px;border:0;background:rgba(255,255,255,.94);color:#8A5A1A;font-size:22px;font-weight:700;box-shadow:0 4px 12px rgba(0,0,0,.18)';
+  x.onclick = onTap;
+  wrap.appendChild(x);
+  return x;
+}
 var PRAYER_OV = null, PRAYER_WATCH = null;
 // الصلاة مش بتتقطع: أي كلام أو تنبيه من اللعبة بيستنى لحد ما الطفل يخلص
 function inPrayerNow(){
@@ -2717,6 +2746,7 @@ function gameHidden(){ try { return document.hidden === true; } catch(e){ return
 // الطفل مشغول في حاجة؟ يبقى مفيش كلام من اللعبة في النص
 function childBusy(){
   if (inPrayerNow()) return true;
+  if (typeof HOUSE_OV !== 'undefined' && HOUSE_OV) return true;
   if (typeof S === 'undefined' || !S) return false;
   if (S.act) return true;
   if (S.screen && S.screen !== 'play') return true;
@@ -2734,19 +2764,9 @@ function prayerUrl(key, step){
 function prayerOverlayOpen(key, fromAdhan){
   if (PRAYER_OV) return;
   key = (key && PRAYER_NAMES[key]) ? key : '';
-  var wrap = document.createElement('div');
-  wrap.id = 'prayerOv';
-  wrap.setAttribute('dir', 'rtl');
-  wrap.style.cssText = 'position:fixed;inset:0;z-index:99999;background:#FFF3DC;overflow:hidden;';
-  var fr = document.createElement('iframe');
-  fr.id = 'prayerFrame';
-  fr.setAttribute('allow', 'autoplay; fullscreen');
-  // من غير allow-top-navigation الصفحة جوه الـiframe ماينفعش تفتح نفسها فوق اللعبة
-  fr.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-forms allow-modals allow-popups');
-  fr.setAttribute('title', 'تعليم الصلاة');
-  fr.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;border:0;display:block;background:#FFF3DC;';
-  fr.src = prayerUrl(key);
-  wrap.appendChild(fr);
+  var _sh = overlayShell('prayerOv', prayerUrl(key), 'تعليم الصلاة', '#FFF3DC');
+  var wrap = _sh.wrap, fr = _sh.fr;
+  fr.id = 'prayerFrame';   // نفس الـid القديم لأي حاجة بتدور عليه
   // لحظة البداية: العيلة واقفة معاه في جماعة قبل ما الصلاة تبدأ
   var intro = document.createElement('div');
   intro.id = 'prayerIntro';
@@ -2791,14 +2811,7 @@ function prayerOverlayOpen(key, fromAdhan){
     wrap.appendChild(pick);
   }
 
-  var x = document.createElement('button');
-  x.type = 'button';
-  x.setAttribute('aria-label', 'رجوع للعبة');
-  x.textContent = '✕';
-  x.style.cssText = 'position:absolute;top:12px;left:10px;z-index:3;width:46px;height:46px;border-radius:23px;border:0;background:rgba(255,255,255,.94);color:#8A5A1A;font-size:22px;font-weight:700;box-shadow:0 4px 12px rgba(90,60,20,.20);';
-  x.onclick = function(){ prayerOverlayClose(false); };
-  wrap.appendChild(x);
-  document.body.appendChild(wrap);
+  overlayCloseBtn(wrap, function(){ prayerOverlayClose(false); });
   // أي لينك جوه صفحة الصلاة بيتقفل بيه الشاشة بدل ما يودّي مكان تاني
   fr.onload = function(){
     try {
@@ -2834,6 +2847,39 @@ function prayerOverlayOpen(key, fromAdhan){
     if (path && path.indexOf('prayer.html') < 0){ prayerOverlayClose(false); return; }
     if (h.indexOf('done') >= 0) prayerOverlayClose(true);
   }, 500);
+}
+// ============================================================
+//  البيت ثلاثي الأبعاد: بيتفتح فوق اللعبة، واللعبة بتفضل زي ما هي تحته
+// ============================================================
+var HOUSE_OV = null;
+function houseOverlayOpen(){
+  if (HOUSE_OV || PRAYER_OV) return false;
+  var sh = overlayShell('houseOv', '3d/index.html', 'البيت ثلاثي الأبعاد', '#0e1a2e');
+  overlayCloseBtn(sh.wrap, function(){ houseOverlayClose(); });
+  // أي لينك جوه البيت بيرجع للعبة بدل ما يودّي مكان تاني
+  sh.fr.onload = function(){
+    try {
+      var d = sh.fr.contentDocument; if (!d) return;
+      d.addEventListener('click', function(e){
+        var a = e.target;
+        while (a && a.tagName !== 'A') a = a.parentNode;
+        if (!a) return;
+        var href = a.getAttribute('href') || '';
+        if (href && href.indexOf('http') !== 0 && href.indexOf('#') !== 0){ e.preventDefault(); houseOverlayClose(); }
+      }, true);
+    } catch(e){}
+  };
+  try { if (typeof audioStopAll === 'function') audioStopAll(); } catch(e){}
+  try { saveGame(); } catch(e){}
+  HOUSE_OV = {el:sh.wrap, frame:sh.fr};
+  sfx('tap');
+  return true;
+}
+function houseOverlayClose(){
+  var ov = HOUSE_OV; if (!ov) return;
+  HOUSE_OV = null;
+  try { ov.el.parentNode.removeChild(ov.el); } catch(e){}
+  try { saveGame(); } catch(e){}
 }
 function prayerKeepOpen(e){
   if (!PRAYER_OV) return;
