@@ -183,6 +183,14 @@ h2.stepname{font:700 25px/1.4 'Kufi',sans-serif;margin:0 0 4px;text-align:center
 #intro .psub{text-align:center;color:var(--soft);font:400 15px/1.7 'Kufi',sans-serif;margin:0 0 2px}
 #intro .jline{text-align:center;color:#5C6A80;font:400 14.5px/1.75 'Kufi',sans-serif;margin:8px 6px 0}
 #intro .jline b{color:var(--ink)}
+.modes{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:8px 0 4px}
+.modecard{display:flex;flex-direction:column;align-items:center;border:0;border-radius:20px;padding:8px 6px 10px;background:#fff;box-shadow:0 4px 0 #EBD9B8,0 8px 16px rgba(46,74,107,.08);cursor:pointer;font-family:'Kufi',sans-serif}
+.modecard.on{background:#F1FBF7;box-shadow:0 0 0 3px var(--teal),0 4px 0 #EBD9B8}
+.modecard .modefig{width:100%;display:flex;justify-content:center}
+.modecard .modefig svg{width:100%;max-width:132px;height:auto;display:block}
+.modecard .modelbl{font:700 16px 'Kufi',sans-serif;color:var(--ink);margin-top:2px}
+.modecard .modesub{font:400 11.5px 'Kufi',sans-serif;color:var(--soft)}
+.modechip{display:inline-block;margin:0 0 6px;padding:4px 12px;border-radius:999px;background:#EAF1FB;color:#3B5F91;font:700 12px 'Kufi',sans-serif}
 .legend{margin:0 2px 6px}
 .legend .row{display:flex;align-items:center;gap:8px;margin-bottom:9px}
 .legend .row span{flex:1 1 auto;font:400 13px/1.6 'Kufi',sans-serif;color:#5C6A80}
@@ -332,9 +340,13 @@ var ISTIGHFAR = [
    الصلوات الخمس — نفس الخطوات بتبني كل صلاة بعدد ركعاتها
    المصادر:
    - صحيح البخاري ٧٧٦: الفاتحة فقط في الركعتين الأخيرتين من الرباعية
-   - صحيح مسلم ٥٨٢: التسليمتان على اليمين والشمال
+   - صحيح مسلم ٥٨٢: التسليمتان على اليمين والشمال (الفعل)
+   - أبو داود ٩٩٦ والترمذي ٢٩٥: لفظ التسليم
+   - صحيح مسلم ٥٩١: أستغفر الله ثلاثًا ثم «اللهم أنت السلام ومنك السلام»
+   - الترمذي ٢٩٩: «تباركت يا ذا الجلال والإكرام»
+   - البخاري ٦٣٨٩ (اللفظ) ومسلم ٤٠٢ والبقرة ٢٠١ (الموضع قبل التسليم): دعاء «ربنا آتنا»
    - الإسلام سؤال وجواب ٦٥٨٤٧: الأركان (١٤) والواجبات (٨) والفرق بين الركن والواجب
-   - الإسلام سؤال وجواب ٨٩٨٧١: التشهد الأول بعد الركعة الثانية (وبعد الثالثة في الرباعية)
+   - الإسلام سؤال وجواب ٨٩٨٧١: التشهد الأول واجب في الثلاثية والرباعية، بعد الركعة الثانية، وينتهي عند الشهادتين
    ============================================================ */
 var PRAYERS = [
   {id:'fajr',    name:'الفجر',   n:2, icon:'<svg viewBox="0 0 32 32" width="34" height="34" aria-hidden="true"><line x1="5" y1="23" x2="27" y2="23" stroke="#E0A11B" stroke-width="2.6" stroke-linecap="round"/><path d="M10 23a6 6 0 0 1 12 0z" fill="#FFC23C"/><line x1="16" y1="10" x2="16" y2="5.5" stroke="#FFC23C" stroke-width="2.6" stroke-linecap="round"/><line x1="8.5" y1="13.5" x2="5.6" y2="10.6" stroke="#FFC23C" stroke-width="2.6" stroke-linecap="round"/><line x1="23.5" y1="13.5" x2="26.4" y2="10.6" stroke="#FFC23C" stroke-width="2.6" stroke-linecap="round"/></svg>'},
@@ -352,7 +364,7 @@ function prayerById(id){
 function rakW(n){ return n===2 ? 'ركعتين' : (toAr(n) + ' ركعات'); }
 
 /* خطوات ركعة واحدة */
-function rakBody(rak){
+function rakBody(rak, imam){
   var out = [];
 
   if (rak === 1){
@@ -385,11 +397,15 @@ function rakBody(rak){
     note:'التسبيح مرة واجب، و٣ مرات سنة',
     meaning:'بحني ضهري وأمسك ركبي، وأقول: سبحان ربي العظيم. يعني ربنا عظيم وكبير، ومفيش حد زيه.'});
 
-  out.push({rak:rak, pose:'itidal', name:'الاعتدال', kind:'ركن', akey:'itidal',
-    text:['سَمِعَ اللَّهُ لِمَنْ حَمِدَهُ',
-          'رَبَّنَا وَلَكَ الْحَمْدُ حَمْدًا كَثِيرًا طَيِّبًا مُبَارَكًا فِيهِ مِلْءَ السَّمَاوَاتِ وَمِلْءَ الْأَرْضِ'],
-    note:'«سمع الله لمن حمده» و«ربنا ولك الحمد» واجب',
-    meaning:'بقف تاني مستقيم وأحمد ربنا: ربنا سمع اللي بيحمده، وله الحمد كله، حمد كتير طيب مبارك فيه، مليان السماوات والأرض.'});
+  out.push({rak:rak, pose:'itidal', name:'الاعتدال', kind:'ركن',
+    akey: imam ? 'itidal_full' : 'itidal',
+    ikey: imam ? 'i_itidal_imam' : 'i_itidal',
+    text: imam
+      ? ['سَمِعَ اللَّهُ لِمَنْ حَمِدَهُ',
+         'رَبَّنَا وَلَكَ الْحَمْدُ حَمْدًا كَثِيرًا طَيِّبًا مُبَارَكًا فِيهِ']
+      : ['رَبَّنَا وَلَكَ الْحَمْدُ حَمْدًا كَثِيرًا طَيِّبًا مُبَارَكًا فِيهِ'],
+    note: imam ? '«سمع الله لمن حمده» و«ربنا ولك الحمد» واجب' : '«ربنا ولك الحمد» واجب — الإمام هو اللي بيقول «سمع الله لمن حمده»',
+    meaning:'بقف تاني مستقيم وأحمد ربنا: له الحمد كله، حمد كتير طيب مبارك فيه.'});
 
   out.push({rak:rak, pose:'sujud', name:'السجود الأول', kind:'ركن', akey:'sujud',
     text:['سُبْحَانَ رَبِّيَ الْأَعْلَى'], repeat:3,
@@ -450,7 +466,7 @@ function ikeyFor(st){
   if (st.name === 'الفاتحة') return 'i_fatiha';
   if (st.name === 'سورة قصيرة') return 'i_surah';
   if (st.pose === 'ruku') return 'i_ruku';
-  if (st.pose === 'itidal') return 'i_itidal';
+  if (st.pose === 'itidal') return null;
   if (st.pose === 'sujud') return 'i_sujud';
   if (st.name === 'الجلوس بين السجدتين') return 'i_julus';
   if (st.name.indexOf('التشهد الأول') >= 0) return 'i_tashahhud1';
@@ -459,6 +475,8 @@ function ikeyFor(st){
   if (st.name === 'التسليم') return 'i_salam';
   if (st.name.indexOf('ربنا آتنا') >= 0) return 'i_dua_dunya';
   if (st.name.indexOf('سيد الاستغفار') >= 0) return 'i_istighfar';
+  if (st.name.indexOf('أستغفر الله') >= 0) return 'i_istighfar3';
+  if (st.name.indexOf('أنت السلام') >= 0) return 'i_salam_dua';
   if (st.name.indexOf('الصلاة على النبي') >= 0) return 'i_salawat_after';
   return null;
 }
@@ -466,27 +484,35 @@ function ikeyFor(st){
 /* بعد السلام — البخاري ٦٣٠٦ و٣٣٧٠ */
 function afterSteps(){
   return [
+    {rak:0, pose:'julus', name:'أستغفر الله', kind:'سنة', akey:'istighfar3', ikey:'i_istighfar3',
+      text:['أَسْتَغْفِرُ اللَّهَ'], repeat:3, note:'أول حاجة بعد السلام',
+      meaning:'أول ما أسلّم، بقول تلات مرات: أستغفر الله. يعني يا رب اغفر لي.'},
+    {rak:0, pose:'julus', name:'اللهم أنت السلام', kind:'سنة', akey:'salam_dua', ikey:'i_salam_dua',
+      text:['اللَّهُمَّ أَنْتَ السَّلَامُ وَمِنْكَ السَّلَامُ تَبَارَكْتَ يَا ذَا الْجَلَالِ وَالْإِكْرَامِ'],
+      note:'بعد الاستغفار',
+      meaning:'وبعدها بقول: اللهم أنت السلام، ومنك السلام، تباركت يا ذا الجلال والإكرام.'},
     {rak:0, pose:'julus', name:'سيد الاستغفار', kind:'سنة', akey:'istighfar', ikey:'i_istighfar',
-      text:ISTIGHFAR, note:'أول حاجة بعد السلام',
-      meaning:'بعد ما أسلّم، بستغفر ربنا بأحسن استغفار: اللهم أنت ربي، خلقتني وأنا عبدك… وأطلب منه يغفر لي.'},
+      text:ISTIGHFAR, note:'ذكر الصبح والمساء، وينفع تقوله بعد الصلاة',
+      meaning:'وبعدهم بقول سيد الاستغفار: اللهم أنت ربي، خلقتني وأنا عبدك… وأطلب منه يغفر لي.'},
     {rak:0, pose:'julus', name:'الصلاة على النبي', kind:'سنة', akey:'salawat', ikey:'i_salawat_after',
       text:SALAWAT, note:'بعد الاستغفار',
       meaning:'وبعدها بصلي على النبي ﷺ، زي ما صليت عليه في التشهد.'}
   ];
 }
 
-function buildSteps(n){
+function buildSteps(n, mode){
+  var imam = (mode === 'imam');
   var out = [];
   for (var r=1; r<=n; r++){
-    out = out.concat(rakBody(r));
-    if (r >= 2 && r < n) out = out.concat(firstTashahhud(r));
+    out = out.concat(rakBody(r, imam));
+    if (r === 2 && n > 2) out = out.concat(firstTashahhud(r));
   }
   out = out.concat(lastSteps(n)).concat(afterSteps());
   for (var i=0;i<out.length;i++) out[i].ikey = ikeyFor(out[i]) || out[i].ikey;
   return out;
 }
 
-var STEPS = buildSteps(2);
+var STEPS = buildSteps(2, 'mamum');
 
 /* ============================================================
    شروط الصلاة وأركانها وواجباتها
@@ -517,7 +543,7 @@ var WAJIBAT = [
   {t:'«سبحان ربي العظيم» مرة', d:'في الركوع، والزيادة سنة.'},
   {t:'«سبحان ربي الأعلى» مرة', d:'في السجود، والزيادة سنة.'},
   {t:'«رب اغفر لي»', d:'بين السجدتين.'},
-  {t:'التشهد الأول', d:'بعد الركعة التانية في الصلاة التلاتية والرباعية، وبعد التالتة كمان في الرباعية.'},
+  {t:'التشهد الأول', d:'بعد الركعة التانية في الصلاة اللي فيها تلات أو أربع ركعات.'},
   {t:'الجلوس للتشهد الأول', d:'بقعد عشان أقول التشهد الأول.'}
 ];
 
@@ -622,7 +648,7 @@ var VOICE = {};          // group -> {key: dataURL}
 var LOADING = {};
 var PLAYER = null, NOW = null, UNLOCKED = false;
 var PRAYER = {}, PRAYER_TRIED = false, PRAYER_LOADING = false, PENDING = null;
-var DEFERRED = {dua_dunya:1, istighfar:1};
+var DEFERRED = {dua_dunya:1, istighfar:1, istighfar3:1, salam_dua:1};
 var E_TRIED = false, E_LOADING = false, E_WAITERS = [];
 
 function audioEl(){
@@ -763,7 +789,7 @@ function loadE(cb){
 /* ============================================================
    الحالة والتنقل
    ============================================================ */
-var S = { i:0, surah:'112', screen:'home', tasbih:{}, prayer:PRAYERS[0], notified:false, badgesSeen:{}, navHinted:0 };
+var S = { i:0, surah:'112', screen:'home', tasbih:{}, prayer:PRAYERS[0], notified:false, badgesSeen:{}, navHinted:0, mode:'mamum' };
 var WANT_SPEAK = null;
 var EMBEDDED = (window.parent && window.parent !== window);
 
@@ -792,7 +818,7 @@ function markAborted(){ if (S.notified) return; S.notified = true; notifyParent(
 
 function startPrayer(p){
   S.prayer = p;
-  STEPS = buildSteps(p.n);
+  STEPS = buildSteps(p.n, S.mode);
   S.i = 0; S.tasbih = {}; S.notified = false;
   S.badgesSeen = {}; S.navHinted = 0;
   qClear(); stop();
@@ -844,6 +870,7 @@ function renderStep(){
   var h = '';
 
   h += '<div class="card">';
+  h += '<div style="text-align:center"><span class="modechip">'+(S.mode === 'imam' ? 'لوحدك' : 'ورا بابا')+'</span></div>';
   h += '<div class="fig">'+fig(st.pose)+'</div>';
   h += '<div class="chips"><span class="chip rak">'+rak+'</span>'
      + '<button class="chip '+kindCls+'" data-badge="'+esc(st.kind)+'">'+badgeIcon(st.kind)+esc(st.kind)+'</button></div>';
@@ -1048,19 +1075,46 @@ function familyFig(){
   return '<svg viewBox="0 0 300 154" role="img" aria-label="العيلة واقفين في صف واحد للصلاة جماعة">'+g+'</svg>';
 }
 
+function soloFig(){
+  var g = '';
+  g += '<rect x="60" y="128" width="180" height="6" rx="3" fill="#EFE0C2"/>';
+  g += person(150, 128, 1.5, false);
+  return '<svg viewBox="0 0 300 154" role="img" aria-label="طفل بيصلي لوحده">'+g+'</svg>';
+}
+
+function modeCard(kind, label, sub, on){
+  var fig = (kind === 'mamum') ? familyFig() : soloFig();
+  return '<button class="modecard'+(on?' on':'')+'" data-mode="'+kind+'">'
+       + '<span class="modefig">'+fig+'</span>'
+       + '<span class="modelbl">'+label+'</span>'
+       + '<span class="modesub">'+sub+'</span></button>';
+}
+
 function showIntro(){
   var p = S.prayer;
   var h = '';
-  h += '<div class="fam">'+familyFig()+'</div>';
   h += '<h2>بدأنا الصلاة</h2>';
   h += '<p class="psub">صلاة '+esc(p.name)+' — '+rakW(p.n)+'</p>';
-  h += '<p class="jline">كلنا واقفين في صف واحد ورا بابا، بنصلي <b>جماعة</b>. امشي معايا خطوة خطوة.</p>';
+  h += '<p class="jline">هتصلي <b>ورا بابا</b> ولا <b>لوحدك</b>؟</p>';
+  h += '<div class="modes">'
+     + modeCard('mamum', 'ورا بابا', 'في جماعة', S.mode === 'mamum')
+     + modeCard('imam', 'لوحدك', 'إمام', S.mode === 'imam')
+     + '</div>';
   h += '<button class="bigbtn primary" id="beginBtn">يلا نصلي 🤲</button>';
   h += '<button class="bigbtn ghost" id="notNowBtn">مش دلوقتي</button>';
   $('introWrap').innerHTML = h;
   $('beginBtn').onclick = function(){ go(0); };
-  setPraying(true);
   $('notNowBtn').onclick = function(){ show('home'); };
+  var cards = $('introWrap').querySelectorAll('.modecard');
+  for (var i=0;i<cards.length;i++){
+    cards[i].onclick = function(){
+      S.mode = this.getAttribute('data-mode');
+      try{ localStorage.setItem('bayti.prayerMode', S.mode); }catch(e){}
+      startPrayer(S.prayer);
+      showIntro();
+    };
+  }
+  setPraying(true);
   show('intro');
 }
 
@@ -1244,6 +1298,10 @@ window.addEventListener('message', function(e){
 });
 
 /* ---------- ابدأ ---------- */
+try{
+  var savedMode = localStorage.getItem('bayti.prayerMode');
+  if (savedMode === 'imam' || savedMode === 'mamum') S.mode = savedMode;
+}catch(e){}
 buildHome();
 buildArk();
 setPraying(false);
