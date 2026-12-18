@@ -306,7 +306,7 @@ var TASHAHHUD = [
   'التَّحِيَّاتُ لِلَّهِ وَالصَّلَوَاتُ وَالطَّيِّبَاتُ',
   'السَّلَامُ عَلَيْكَ أَيُّهَا النَّبِيُّ وَرَحْمَةُ اللَّهِ وَبَرَكَاتُهُ',
   'السَّلَامُ عَلَيْنَا وَعَلَى عِبَادِ اللَّهِ الصَّالِحِينَ',
-  'أَشْهَدُ أَنْ لَا إِلَهَ إِلَّا اللَّهُ وَأَشْهَدُ أَنَّ مُحَمَّدًا رَسُولُ اللَّهِ'
+  'أَشْهَدُ أَنْ لَا إِلَهَ إِلَّا اللَّهُ وَأَشْهَدُ أَنَّ مُحَمَّدًا عَبْدُهُ وَرَسُولُهُ'
 ];
 
 var SALAWAT = [
@@ -314,6 +314,18 @@ var SALAWAT = [
   'كَمَا صَلَّيْتَ عَلَى إِبْرَاهِيمَ وَعَلَى آلِ إِبْرَاهِيمَ إِنَّكَ حَمِيدٌ مَجِيدٌ',
   'اللَّهُمَّ بَارِكْ عَلَى مُحَمَّدٍ وَعَلَى آلِ مُحَمَّدٍ',
   'كَمَا بَارَكْتَ عَلَى إِبْرَاهِيمَ وَعَلَى آلِ إِبْرَاهِيمَ إِنَّكَ حَمِيدٌ مَجِيدٌ'
+];
+
+/* دعاء قبل التسليم — البخاري ٦٣٨٩ */
+var DUA_DUNYA = ['اللَّهُمَّ رَبَّنَا آتِنَا فِي الدُّنْيَا حَسَنَةً وَفِي الْآخِرَةِ حَسَنَةً وَقِنَا عَذَابَ النَّارِ'];
+
+/* سيد الاستغفار — البخاري ٦٣٠٦ */
+var ISTIGHFAR = [
+  'اللَّهُمَّ أَنْتَ رَبِّي لَا إِلَهَ إِلَّا أَنْتَ',
+  'خَلَقْتَنِي وَأَنَا عَبْدُكَ وَأَنَا عَلَى عَهْدِكَ وَوَعْدِكَ مَا اسْتَطَعْتُ',
+  'أَعُوذُ بِكَ مِنْ شَرِّ مَا صَنَعْتُ',
+  'أَبُوءُ لَكَ بِنِعْمَتِكَ عَلَيَّ وَأَبُوءُ لَكَ بِذَنْبِي',
+  'فَاغْفِرْ لِي فَإِنَّهُ لَا يَغْفِرُ الذُّنُوبَ إِلَّا أَنْتَ'
 ];
 
 /* ============================================================
@@ -416,10 +428,13 @@ function lastSteps(rak){
       meaning:'بقعد في آخر الصلاة، وضهري مستقيم، عشان أقول التشهد الأخير.'},
     {rak:rak, pose:'julus', name:'التشهد الأخير', kind:'ركن', akey:'tashahhud',
       text:TASHAHHUD, note:'قولها بهدوء',
-      meaning:'بقول كلام الحب والسلام لربنا ولنبينا، وبشهد إن مفيش إله غير الله، وإن محمد رسول الله.'},
+      meaning:'بقول كلام الحب والسلام لربنا ولنبينا، وبشهد إن مفيش إله غير الله، وإن محمد عبده ورسوله.'},
     {rak:rak, pose:'julus', name:'الصلاة الإبراهيمية', kind:'سنة', akey:'salawat',
       text:SALAWAT, note:'بعد التشهد',
       meaning:'بنسأل ربنا إنه يصلي على نبينا محمد وعلى أهله، زي ما صلى على سيدنا إبراهيم.'},
+    {rak:rak, pose:'julus', name:'دعاء «ربنا آتنا»', kind:'سنة', akey:'dua_dunya', ikey:'i_dua_dunya',
+      text:DUA_DUNYA, note:'قبل التسليم',
+      meaning:'قبل ما أسلّم، بدعي ربنا بأحلى دعاء: يا رب اديني في الدنيا حاجة حلوة، وفي الآخرة حاجة حلوة، ونجّيني من النار.'},
     {rak:rak, pose:'salam', name:'التسليم', kind:'ركن', akey:'salam',
       text:['السَّلَامُ عَلَيْكُمْ وَرَحْمَةُ اللَّهِ','السَّلَامُ عَلَيْكُمْ وَرَحْمَةُ اللَّهِ'],
       sides:['على اليمين','على الشمال'],
@@ -442,7 +457,22 @@ function ikeyFor(st){
   if (st.name.indexOf('التشهد الأخير') >= 0) return 'i_tashahhud2';
   if (st.name.indexOf('الإبراهيمية') >= 0) return 'i_salawat';
   if (st.name === 'التسليم') return 'i_salam';
+  if (st.name.indexOf('ربنا آتنا') >= 0) return 'i_dua_dunya';
+  if (st.name.indexOf('سيد الاستغفار') >= 0) return 'i_istighfar';
+  if (st.name.indexOf('الصلاة على النبي') >= 0) return 'i_salawat_after';
   return null;
+}
+
+/* بعد السلام — البخاري ٦٣٠٦ و٣٣٧٠ */
+function afterSteps(){
+  return [
+    {rak:0, pose:'julus', name:'سيد الاستغفار', kind:'سنة', akey:'istighfar', ikey:'i_istighfar',
+      text:ISTIGHFAR, note:'أول حاجة بعد السلام',
+      meaning:'بعد ما أسلّم، بستغفر ربنا بأحسن استغفار: اللهم أنت ربي، خلقتني وأنا عبدك… وأطلب منه يغفر لي.'},
+    {rak:0, pose:'julus', name:'الصلاة على النبي', kind:'سنة', akey:'salawat', ikey:'i_salawat_after',
+      text:SALAWAT, note:'بعد الاستغفار',
+      meaning:'وبعدها بصلي على النبي ﷺ، زي ما صليت عليه في التشهد.'}
+  ];
 }
 
 function buildSteps(n){
@@ -451,8 +481,8 @@ function buildSteps(n){
     out = out.concat(rakBody(r));
     if (r >= 2 && r < n) out = out.concat(firstTashahhud(r));
   }
-  out = out.concat(lastSteps(n));
-  for (var i=0;i<out.length;i++) out[i].ikey = ikeyFor(out[i]);
+  out = out.concat(lastSteps(n)).concat(afterSteps());
+  for (var i=0;i<out.length;i++) out[i].ikey = ikeyFor(out[i]) || out[i].ikey;
   return out;
 }
 
@@ -591,7 +621,9 @@ function fig(pose){
 var VOICE = {};          // group -> {key: dataURL}
 var LOADING = {};
 var PLAYER = null, NOW = null, UNLOCKED = false;
-var PRAYER = null, PRAYER_TRIED = false, PRAYER_LOADING = false, PENDING = null;
+var PRAYER = {}, PRAYER_TRIED = false, PRAYER_LOADING = false, PENDING = null;
+var DEFERRED = {dua_dunya:1, istighfar:1};
+var E_TRIED = false, E_LOADING = false, E_WAITERS = [];
 
 function audioEl(){
   if (!PLAYER){
@@ -674,17 +706,18 @@ function loadGroup(name, cb){
 }
 
 function loadPrayer(cb){
-  if (PRAYER || PRAYER_TRIED) { if (cb) cb(!!PRAYER); return; }
+  if (PRAYER_TRIED) { if (cb) cb(true); return; }
   PRAYER_TRIED = true;
   PRAYER_LOADING = true;
-  /* الصيغ والتعليمات مقسومة على ملفات (حد المحرر ٢٥٦ كيلو للملف الواحد):
+  /* الملفات الأساسية اللي بتتحمّل مع الفتح:
      prayer_a.json: takbir, ruku, itidal, sujud, julus, salam
      prayer_b.json: niyyah, tashahhud, salawat
      prayer_c.json: تعليمات الحركة i_*
-     prayer_d.json: معاني الشارات b_* + تنبيه الزرار n_next */
+     prayer_d.json: معاني الشارات b_* + n_next + تعليمات الدعاء والاستغفار
+     prayer_e.json: dua_dunya + istighfar — بيتحمّل بالطلب عند خطوة الدعاء (مش مع الفتح) */
   var parts = ['audio/prayer_a.json', 'audio/prayer_b.json', 'audio/prayer_c.json', 'audio/prayer_d.json'];
-  var acc = {}, done = 0, any = false;
-  var finish = function(){ PRAYER = any ? acc : null; PRAYER_LOADING = false; if (cb) cb(!!PRAYER); };
+  var done = 0;
+  var finish = function(){ PRAYER_LOADING = false; if (cb) cb(true); };
   for (var i=0;i<parts.length;i++){
     (function(url){
       try{
@@ -692,14 +725,35 @@ function loadPrayer(cb){
           if (!r || !r.ok) throw new Error('no');
           return r.json();
         }).then(function(o){
-          for (var k in o){ if (Object.prototype.hasOwnProperty.call(o,k)) acc[k] = o[k]; }
-          any = true;
+          for (var k in o){ if (Object.prototype.hasOwnProperty.call(o,k)) PRAYER[k] = o[k]; }
         }).catch(function(){}).then(function(){
           if (++done === parts.length) finish();
         });
       }catch(e){ if (++done === parts.length) finish(); }
     })(parts[i]);
   }
+}
+
+/* تحميل مؤجل لملف الصوت التقيل: بيتطلب بس لما الطفل يقرب من خطوة محتاجاه */
+function loadE(cb){
+  if (PRAYER['dua_dunya'] && PRAYER['istighfar']){ if (cb) cb(true); return; }
+  if (cb) E_WAITERS.push(cb);
+  if (E_TRIED) return;
+  E_TRIED = true; E_LOADING = true;
+  var flush = function(ok){
+    E_LOADING = false;
+    var w = E_WAITERS; E_WAITERS = [];
+    for (var i=0;i<w.length;i++){ try{ w[i](ok); }catch(e){} }
+  };
+  try{
+    fetch('audio/prayer_e.json').then(function(r){
+      if (!r || !r.ok) throw new Error('no');
+      return r.json();
+    }).then(function(o){
+      for (var k in o){ if (Object.prototype.hasOwnProperty.call(o,k)) PRAYER[k] = o[k]; }
+      flush(true);
+    }).catch(function(){ flush(false); });
+  }catch(e){ flush(false); }
 }
 
 /* ============================================================
@@ -786,7 +840,7 @@ function renderStep(){
   var kindCls = st.kind==='ركن' ? 'rukn'
               : (st.kind==='واجب' ? 'wajib'
               : (st.kind==='شرط' ? 'shart' : 'sunnah'));
-  var rak = RAKNAME[st.rak-1];
+  var rak = st.rak ? RAKNAME[st.rak-1] : 'بعد الصلاة';
   var h = '';
 
   h += '<div class="card">';
@@ -854,10 +908,16 @@ function paintSound(){
       btn.className = 'snd';
       btn.innerHTML = '🔊 اسمعها';
       btn.onclick = function(){ playKey(st.akey); };
-    } else if (PRAYER_LOADING || !PRAYER_TRIED){
+    } else if (DEFERRED[st.akey] && !E_TRIED){
       btn.className = 'snd wait';
       btn.innerHTML = '⏳ الصوت بيتجهز…';
       btn.onclick = function(){ PENDING = st.akey; toast('لحظة واحدة… الصوت لسه بيوصل'); };
+      loadE(function(){ paintSound(); });
+    } else if (E_LOADING || PRAYER_LOADING || !PRAYER_TRIED){
+      btn.className = 'snd wait';
+      btn.innerHTML = '⏳ الصوت بيتجهز…';
+      btn.onclick = function(){ PENDING = st.akey; toast('لحظة واحدة… الصوت لسه بيوصل'); };
+      if (DEFERRED[st.akey]) loadE(function(){ paintSound(); });
     } else {
       btn.className = 'snd off';
       btn.innerHTML = '🔇 الصوت لسه مش متوفر';
@@ -932,7 +992,7 @@ function finish(){
 }
 
 function speakStep(st){
-  if (!PRAYER){ WANT_SPEAK = st; return; }
+  if (!PRAYER_TRIED){ WANT_SPEAK = st; return; }
   var bk = BADGE_KEY[st.kind];
   if (bk && !S.badgesSeen[st.kind]){ S.badgesSeen[st.kind] = 1; qPush(PRAYER[bk]); }
   if (st.ikey) qPush(PRAYER[st.ikey]);
@@ -955,6 +1015,8 @@ function go(i){
   $('next').textContent = (i === STEPS.length-1) ? 'خلّصت الصلاة' : 'اللي بعده';
   setPraying(true);
   speakStep(st);
+  var nxt = STEPS[i+1];
+  if (nxt && nxt.akey && DEFERRED[nxt.akey]) loadE();
 }
 
 /* ============================================================
