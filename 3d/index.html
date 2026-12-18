@@ -58,6 +58,27 @@
 <a id="back" href="../" onclick="return baytiBack(event)">اللعبة القديمة</a>
 <div id="toast"></div>
 <div id="load">بيتحمّل...</div>
+<script>
+// لو الجهاز ماعندهوش WebGL أو السكربت وقع، مايفضلش «بيتحمّل...» على الشاشة للأبد
+(function(){
+  var said = false;
+  function stuck(){
+    var l = document.getElementById('load'), c = document.getElementById('c');
+    if (said || !l) return;
+    if (getComputedStyle(l).display === 'none') return;      // اتحمّل خلاص
+    if (c && (c.width !== 300 || c.height !== 150)) return;  // الـrenderer اشتغل وغيّر مقاس الكانفس
+    said = true;
+    l.textContent = 'البيت مش عارف يفتح على الجهاز ده. دوس ✕ وارجع للعبة.';
+  }
+  try {
+    var t = document.createElement('canvas');
+    var g = t.getContext('webgl2') || t.getContext('webgl') || t.getContext('experimental-webgl');
+    if (!g) stuck();
+  } catch(e){ stuck(); }
+  addEventListener('error', function(){ setTimeout(stuck, 1200); });
+  setTimeout(stuck, 20000);
+})();
+</script>
 <script type="importmap">
 {"imports":{"three":"./three.module.min.js"}}
 </script>
