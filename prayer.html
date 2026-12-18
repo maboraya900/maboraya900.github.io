@@ -155,6 +155,11 @@ h2.stepname{font:700 25px/1.4 'Kufi',sans-serif;margin:0 0 4px;text-align:center
 #done .trophy{font-size:64px;line-height:1}
 #done h2{font:700 26px/1.4 'Kufi',sans-serif;margin:10px 0 6px}
 #done p{color:var(--soft);font:400 15px/1.7 'Kufi',sans-serif;margin:0}
+#notnow.on{display:flex;flex-direction:column;justify-content:center;min-height:100%;padding-bottom:6px}
+#notnow .big{text-align:center;padding:14px 10px 16px}
+#notnow h2{font:700 26px/1.4 'Kufi',sans-serif;margin:6px 0 12px}
+#notnow p{color:var(--ink);font:400 16px/1.75 'Kufi',sans-serif;margin:0 0 8px}
+#notnow p.note{color:var(--soft);font-size:13px;margin:2px 0 0}
 
 /* ---------- toast ---------- */
 #toast{position:fixed;left:50%;bottom:calc(96px + env(safe-area-inset-bottom));transform:translate(-50%,12px);
@@ -233,6 +238,10 @@ h2.stepname{font:700 25px/1.4 'Kufi',sans-serif;margin:0 0 4px;text-align:center
 
     <section class="screen" id="intro">
       <div id="introWrap"></div>
+    </section>
+
+    <section class="screen" id="notnow">
+      <div id="notNowWrap"></div>
     </section>
 
     <section class="screen" id="step"></section>
@@ -832,10 +841,10 @@ function startPrayer(p){
 function show(screen){
   S.screen = screen;
   setHash(screen);
-  var ids = ['home','intro','step','ark','done'];
+  var ids = ['home','intro','notnow','step','ark','done'];
   for (var i=0;i<ids.length;i++) $(ids[i]).classList.toggle('on', ids[i]===screen);
   navEl.style.display = (screen==='step') ? 'flex' : 'none';
-  $('bar').style.display = (screen==='home' || screen==='intro') ? 'none' : 'flex';
+  $('bar').style.display = (screen==='home' || screen==='intro' || screen==='notnow') ? 'none' : 'flex';
   mainEl.scrollTop = 0;
   updateBar();
 }
@@ -1128,7 +1137,7 @@ function showIntro(){
   h += '<button class="bigbtn ghost" id="notNowBtn">مش دلوقتي</button>';
   $('introWrap').innerHTML = h;
   $('beginBtn').onclick = function(){ go(0); };
-  $('notNowBtn').onclick = function(){ show('home'); };
+  $('notNowBtn').onclick = function(){ renderNotNow(); show('notnow'); };
   var gw = $('goWudu');
   if (gw) gw.onclick = function(){
     markWuduAsked();
@@ -1148,6 +1157,24 @@ function showIntro(){
   }
   setPraying(true);
   show('intro');
+}
+
+/* ---------- «مش دلوقتي»: الكارت اللي بيقول الحق قبل ما يخرج ---------- */
+function renderNotNow(){
+  var h = '';
+  h += '<div class="big">';
+  h += '<h2>استنى شوية</h2>';
+  h += '<p>لو خرجت من غير ما تصلي، ده مش صح.</p>';
+  h += '<p>الصلاة أول حاجة من عملنا ربنا هيحاسبنا عليها يوم القيامة.</p>';
+  h += '<p class="note">أبو داود ٨٦٤</p>';
+  h += '</div>';
+  h += '<button class="bigbtn primary" id="backToPray">يلا نصلي</button>';
+  h += '<button class="bigbtn ghost" id="leaveAnyway">مش عايز أصلي</button>';
+  $('notNowWrap').innerHTML = h;
+  $('backToPray').onclick = function(){ showIntro(); };
+  $('leaveAnyway').onclick = function(){ leavePrayer(); };
+  var tryPlay = function(){ if (PRAYER['iq_notnow']){ qClear(); stop(); qPush(PRAYER['iq_notnow']); } };
+  if (PRAYER['iq_notnow'] || !PRAYER_LOADING) tryPlay(); else setTimeout(tryPlay, 700);
 }
 
 /* ============================================================
