@@ -79,7 +79,9 @@ body{
 .fig{height:104px;display:flex;align-items:center;justify-content:center;margin-bottom:2px}
 .fig svg{height:104px;width:auto;display:block}
 .chips{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin:0 0 8px}
-.chip{font:700 12px 'Kufi',sans-serif;padding:6px 11px;border-radius:999px;background:#F4EAD6;color:#8A7A5B}
+.chip{display:inline-flex;align-items:center;font:700 12px 'Kufi',sans-serif;padding:6px 11px;border-radius:999px;background:#F4EAD6;color:#8A7A5B;border:0}
+button.chip{cursor:pointer}
+.chip svg{width:14px;height:14px;fill:currentColor;margin-inline-end:5px;flex:0 0 auto}
 .chip.rukn{background:#E4F6F1;color:#1F7A6C}
 .chip.sunnah{background:#FFF3D6;color:#9A6E10}
 .chip.rak{background:#EAF1FB;color:#3B5F91}
@@ -426,13 +428,32 @@ function lastSteps(rak){
   ];
 }
 
+function ikeyFor(st){
+  if (st.pose === 'niyyah') return 'i_niyyah';
+  if (st.name.indexOf('تكبيرة') === 0) return 'i_takbir';
+  if (st.name === 'القيام للركعة') return 'i_stand';
+  if (st.name === 'الفاتحة') return 'i_fatiha';
+  if (st.name === 'سورة قصيرة') return 'i_surah';
+  if (st.pose === 'ruku') return 'i_ruku';
+  if (st.pose === 'itidal') return 'i_itidal';
+  if (st.pose === 'sujud') return 'i_sujud';
+  if (st.name === 'الجلوس بين السجدتين') return 'i_julus';
+  if (st.name.indexOf('التشهد الأول') >= 0) return 'i_tashahhud1';
+  if (st.name.indexOf('التشهد الأخير') >= 0) return 'i_tashahhud2';
+  if (st.name.indexOf('الإبراهيمية') >= 0) return 'i_salawat';
+  if (st.name === 'التسليم') return 'i_salam';
+  return null;
+}
+
 function buildSteps(n){
   var out = [];
   for (var r=1; r<=n; r++){
     out = out.concat(rakBody(r));
     if (r >= 2 && r < n) out = out.concat(firstTashahhud(r));
   }
-  return out.concat(lastSteps(n));
+  out = out.concat(lastSteps(n));
+  for (var i=0;i<out.length;i++) out[i].ikey = ikeyFor(out[i]);
+  return out;
 }
 
 var STEPS = buildSteps(2);
@@ -469,6 +490,25 @@ var WAJIBAT = [
   {t:'التشهد الأول', d:'بعد الركعة التانية في الصلاة التلاتية والرباعية، وبعد التالتة كمان في الرباعية.'},
   {t:'الجلوس للتشهد الأول', d:'بقعد عشان أقول التشهد الأول.'}
 ];
+
+var BADGE_KEY = {'ركن':'b_rukn','واجب':'b_wajib','سنة':'b_sunnah','شرط':'b_shart'};
+
+function badgeIcon(kind){
+  var s = '<svg viewBox="0 0 20 20" aria-hidden="true">';
+  if (kind === 'ركن'){
+    s += '<rect x="2.4" y="7.2" width="15.2" height="9.6" rx="2"/>'
+       + '<rect x="2.4" y="3.2" width="6.6" height="2.6" rx="1.3" opacity=".55"/>'
+       + '<rect x="11" y="3.2" width="6.6" height="2.6" rx="1.3" opacity=".55"/>';
+  } else if (kind === 'واجب'){
+    s += '<path d="M10 2.4 18.6 17.6H1.4z"/>';
+  } else if (kind === 'سنة'){
+    s += '<path d="M10 1.6l2.6 5.4 5.9.8-4.3 4.1 1.1 5.9L10 14.9l-5.3 2.9 1.1-5.9L1.5 7.8l5.9-.8z"/>';
+  } else {
+    s += '<circle cx="6.2" cy="10" r="4.3"/><rect x="9.4" y="8.8" width="8.2" height="2.4" rx="1.2"/>'
+       + '<rect x="14.4" y="10.9" width="2.3" height="3.6" rx="1.1"/>';
+  }
+  return s + '</svg>';
+}
 
 var KIND_HINT = {
   'ركن':  'الصلاة متصحّش من غيره.',
@@ -602,6 +642,17 @@ function playDataUrl(src, onEnd){
   if (p && p.catch) p.catch(function(){ if (onEnd) onEnd(); });
 }
 
+/* ---------- طابور الصوت: صوت واحد في نفس الوقت ---------- */
+var Q = [], QBUSY = false;
+function qClear(){ Q.length = 0; QBUSY = false; }
+function qPush(src){ if (!src) return; Q.push(src); qRun(); }
+function qRun(){
+  if (QBUSY || !Q.length) return;
+  QBUSY = true;
+  var src = Q.shift();
+  playDataUrl(src, function(){ QBUSY = false; setTimeout(qRun, 200); });
+}
+
 function loadGroup(name, cb){
   if (VOICE[name]) { if (cb) cb(true); return; }
   if (LOADING[name]) { LOADING[name].push(cb); return; }
@@ -626,10 +677,12 @@ function loadPrayer(cb){
   if (PRAYER || PRAYER_TRIED) { if (cb) cb(!!PRAYER); return; }
   PRAYER_TRIED = true;
   PRAYER_LOADING = true;
-  /* الصيغ التسعة مقسومة على ملفين (حد المحرر ٢٥٦ كيلو للملف الواحد):
+  /* الصيغ والتعليمات مقسومة على ملفات (حد المحرر ٢٥٦ كيلو للملف الواحد):
      prayer_a.json: takbir, ruku, itidal, sujud, julus, salam
-     prayer_b.json: niyyah, tashahhud, salawat */
-  var parts = ['audio/prayer_a.json', 'audio/prayer_b.json'];
+     prayer_b.json: niyyah, tashahhud, salawat
+     prayer_c.json: تعليمات الحركة i_*
+     prayer_d.json: معاني الشارات b_* + تنبيه الزرار n_next */
+  var parts = ['audio/prayer_a.json', 'audio/prayer_b.json', 'audio/prayer_c.json', 'audio/prayer_d.json'];
   var acc = {}, done = 0, any = false;
   var finish = function(){ PRAYER = any ? acc : null; PRAYER_LOADING = false; if (cb) cb(!!PRAYER); };
   for (var i=0;i<parts.length;i++){
@@ -656,7 +709,8 @@ function loadPrayer(cb){
 /* ============================================================
    الحالة والتنقل
    ============================================================ */
-var S = { i:0, surah:'112', screen:'home', tasbih:{}, prayer:PRAYERS[0], notified:false };
+var S = { i:0, surah:'112', screen:'home', tasbih:{}, prayer:PRAYERS[0], notified:false, badgesSeen:{}, navHinted:0 };
+var WANT_SPEAK = null;
 var EMBEDDED = (window.parent && window.parent !== window);
 
 var $ = function(id){ return document.getElementById(id); };
@@ -679,6 +733,8 @@ function startPrayer(p){
   S.prayer = p;
   STEPS = buildSteps(p.n);
   S.i = 0; S.tasbih = {}; S.notified = false;
+  S.badgesSeen = {}; S.navHinted = 0;
+  qClear(); stop();
 }
 
 function show(screen){
@@ -729,7 +785,7 @@ function renderStep(){
   h += '<div class="card">';
   h += '<div class="fig">'+fig(st.pose)+'</div>';
   h += '<div class="chips"><span class="chip rak">'+rak+'</span>'
-     + '<span class="chip '+kindCls+'">'+st.kind+'</span></div>';
+     + '<button class="chip '+kindCls+'" data-badge="'+esc(st.kind)+'">'+badgeIcon(st.kind)+esc(st.kind)+'</button></div>';
   if (KIND_HINT[st.kind]) h += '<div class="kindhint"><b>'+esc(st.kind)+'</b>: '+esc(KIND_HINT[st.kind])+'</div>';
   h += '<h2 class="stepname">'+esc(st.name)+'</h2>';
   if (st.note) h += '<p class="note">'+esc(st.note)+'</p>';
@@ -808,7 +864,7 @@ function paintSound(){
 function playKey(k){
   var src = PRAYER ? PRAYER[k] : null;
   if (!src){ toast('الصوت لسه مش متوفر'); return; }
-  playDataUrl(src, null);
+  qPush(src);
 }
 
 /* تشغيل صوت السورة آية آية */
@@ -818,6 +874,7 @@ function playAll(){
   var grp = st.suras ? FATIHA.file : SURAHS[S.surah].file;
   loadGroup(grp, function(ok){
     if (!ok){ toast('الصوت مش وصل — جرّب تاني'); return; }
+    qClear(); stop();
     var i = 0;
     var nextOne = function(){
       if (i >= vs.length) return;
@@ -852,23 +909,32 @@ function playVerse(k, grp){
 }
 
 function leavePrayer(){
-  stop(); clearHi();
+  stop(); clearHi(); qClear();
   if (S.screen === 'step') markAborted();
   show('home');
 }
 
 function finish(){
-  stop(); clearHi();
+  stop(); clearHi(); qClear();
   S.i = STEPS.length - 1;
   $('doneTitle').textContent = 'خلصت صلاة ' + S.prayer.name + '!';
   show('done');
   markDone();
 }
 
+function speakStep(st){
+  if (!PRAYER){ WANT_SPEAK = st; return; }
+  var bk = BADGE_KEY[st.kind];
+  if (bk && !S.badgesSeen[st.kind]){ S.badgesSeen[st.kind] = 1; qPush(PRAYER[bk]); }
+  if (st.ikey) qPush(PRAYER[st.ikey]);
+  if (S.i === 0 && !S.navHinted){ S.navHinted = 1; qPush(PRAYER['n_next']); }
+}
+
 function go(i){
   if (i < 0){ leavePrayer(); return; }
   if (i >= STEPS.length){ finish(); return; }
-  stop(); clearHi();
+  stop(); clearHi(); qClear();
+  WANT_SPEAK = null;
   S.i = i;
   S.tasbih = {};
   show('step');
@@ -878,6 +944,7 @@ function go(i){
   if (st.suras) loadGroup(FATIHA.file);
   if (st.surahPick) loadGroup(SURAHS[S.surah].file);
   $('next').textContent = (i === STEPS.length-1) ? 'خلّصت الصلاة' : 'اللي بعده';
+  speakStep(st);
 }
 
 /* ============================================================
@@ -1023,6 +1090,11 @@ stepEl.addEventListener('click', function(e){
       if (d === dots.length-1) toast('أحسنت! 🌟');
       return;
     }
+    if (t.getAttribute && t.getAttribute('data-badge')){
+      var bkey = BADGE_KEY[t.getAttribute('data-badge')];
+      if (bkey && PRAYER && PRAYER[bkey]) qPush(PRAYER[bkey]);
+      return;
+    }
     if (t.getAttribute && t.getAttribute('data-s')){
       S.surah = t.getAttribute('data-s');
       renderStep();
@@ -1104,6 +1176,7 @@ if (!readHash()) show('home');
 window.addEventListener('hashchange', function(){ if (!readHash()) show('home'); });
 loadPrayer(function(){
   paintSound();
+  if (WANT_SPEAK && S.screen === 'step' && WANT_SPEAK === STEPS[S.i]){ var ws = WANT_SPEAK; WANT_SPEAK = null; speakStep(ws); }
   if (PENDING && PRAYER && PRAYER[PENDING]){ var k = PENDING; PENDING = null; playKey(k); }
 });
 })();

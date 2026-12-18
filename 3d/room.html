@@ -145,7 +145,7 @@ const ROOM = {w:4.2, d:3.6, h:3.2};
 
 // أرضية خشب
 const floorMat = new THREE.MeshStandardMaterial({color:0xE6BE95, roughness:.9, metalness:0});
-const floor = new THREE.Mesh(new THREE.BoxGeometry(ROOM.w, .2, ROOM.d), floorMat);
+let floor = new THREE.Mesh(new THREE.BoxGeometry(ROOM.w, .2, ROOM.d), floorMat);
 floor.position.set(0, -.1, 0); floor.receiveShadow = true; scene.add(floor);
 
 // حيطة خلفية بلون دافي + حيطة جانبية
@@ -155,9 +155,10 @@ function wall(w,h,x,y,z,ry){
   m.position.set(x,y,z); m.rotation.y = ry||0; m.receiveShadow = true; m.castShadow = false;
   scene.add(m); return m;
 }
-wall(ROOM.w, ROOM.h, 0, ROOM.h/2, -ROOM.d/2);
-wall(ROOM.d, ROOM.h, -ROOM.w/2, ROOM.h/2, 0, Math.PI/2);
-wall(ROOM.d, ROOM.h, ROOM.w/2, ROOM.h/2, 0, Math.PI/2);
+const wallMeshes = [];
+wallMeshes.push(wall(ROOM.w, ROOM.h, 0, ROOM.h/2, -ROOM.d/2));
+wallMeshes.push(wall(ROOM.d, ROOM.h, -ROOM.w/2, ROOM.h/2, 0, Math.PI/2));
+wallMeshes.push(wall(ROOM.d, ROOM.h, ROOM.w/2, ROOM.h/2, 0, Math.PI/2));
 
 // ====== الإضاءة ======
 const hemi = new THREE.HemisphereLight(night?0x334466:0xFFF2E0, night?0x101820:0xE8CBA8, night?0.6:1.15);
@@ -177,9 +178,10 @@ lamp.position.set(-1.6, 2.2, 1.4); scene.add(lamp);
 // ====== أدوات بناء ======
 const mat = (c, r=.8, m=0) => new THREE.MeshStandardMaterial({color:c, roughness:r, metalness:m});
 // سقف: يقفل السما الفاضية فوق الأوضة
-const ceil = new THREE.Mesh(new THREE.PlaneGeometry(ROOM.w, ROOM.d), mat(0xf6ece2,.96));
+let ceil = new THREE.Mesh(new THREE.PlaneGeometry(ROOM.w, ROOM.d), mat(0xf6ece2,.96));
 ceil.rotation.x = Math.PI/2; ceil.position.set(0, ROOM.h, 0);
 ceil.receiveShadow = false; ceil.castShadow = false; scene.add(ceil);
+function applyOpenSky(){ if (window.ROOM_DATA && window.ROOM_DATA.openSky) ceil.visible = false; }
 // أرضية واسعة تحت الأوضة عشان ما يبانش الفراغ حوالين الجدران
 const ground = new THREE.Mesh(new THREE.PlaneGeometry(30,30), mat(0xdccbb4,.98));
 ground.rotation.x = -Math.PI/2; ground.position.set(0,-.21,0); ground.receiveShadow = true; scene.add(ground);
@@ -210,10 +212,28 @@ function tag(obj, act, label){
 
 // ====== بناء الأوضة من البيانات ======
 let winLight = null, glass = null, TOY_BOX = null;
+// الصدفة (أرضية وحيطان وسقف) تتبني بأبعاد الأوضة نفسها، مش بأبعاد الحمام
+function buildShell(){
+  floor.geometry.dispose();
+  floor.geometry = new THREE.BoxGeometry(ROOM.w, .2, ROOM.d);
+  floor.position.set(0, -.1, 0);
+  const dims = [[ROOM.w, 0, -ROOM.d/2, 0], [ROOM.d, -ROOM.w/2, 0, Math.PI/2], [ROOM.d, ROOM.w/2, 0, Math.PI/2]];
+  wallMeshes.forEach((m, i) => {
+    const d = dims[i];
+    m.geometry.dispose();
+    m.geometry = new THREE.BoxGeometry(d[0], ROOM.h, .16);
+    m.position.set(d[1], ROOM.h/2, d[2]);
+    m.rotation.y = d[3];
+  });
+  ceil.geometry.dispose();
+  ceil.geometry = new THREE.PlaneGeometry(ROOM.w, ROOM.d);
+  ceil.position.set(0, ROOM.h, 0);
+}
 function applyRoomData(){
 window.ROOM_DATA = (window.ALL_ROOMS_DATA || {})[new URLSearchParams(location.search).get('r') || 'bath'];
 const RD = window.ROOM_DATA;
 if (!RD) throw new Error('no room data');
+  buildShell();
   if (RD.palette){
     if (RD.palette.wall) wallMat.color.setHex(RD.palette.wall);
     if (RD.palette.floor){ floorMat.color.setHex(RD.palette.floor); }
