@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- build 1218-1556 -->
+<!-- build 1218-1551 -->
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
@@ -2114,7 +2114,7 @@ function recordDay(dayStars, dayActs, dayNum){
   saveLearning();
 }
 function saveLearning(){
-  try { localStorage.setItem('bayti.learning', JSON.stringify({xp:L.xp, history:L.history, quran:L.quran||null, rewards:L.rewards||[], prizes:L.prizes||[], badges:L.badges||[], quizSolved:L.quizSolved||0, gamesWon:L.gamesWon||0, factDay:L.factDay||0, facts:L.facts||[], draws:L.draws||[], drawCount:L.drawCount||0, val:L.val||{}, sitSeen:L.sitSeen||{}})); } catch(e){}
+  try { localStorage.setItem('bayti.learning', JSON.stringify({xp:L.xp, history:L.history, quran:L.quran||null, rewards:L.rewards||[], prizes:L.prizes||[], badges:L.badges||[], quizSolved:L.quizSolved||0, gamesWon:L.gamesWon||0, factDay:L.factDay||0, facts:L.facts||[], draws:L.draws||[], drawCount:L.drawCount||0, val:L.val||{}, sitSeen:L.sitSeen||{}, famSeen:L.famSeen||{}, famLast:(L.famLast!=null?L.famLast:null), pray:L.pray||null})); } catch(e){}
 }
 function loadLearning(){
   try {
@@ -2134,6 +2134,9 @@ function loadLearning(){
     L.drawCount = d.drawCount || 0;
     if (d.val) L.val = d.val;
     if (d.sitSeen) L.sitSeen = d.sitSeen;
+    if (d.famSeen) L.famSeen = d.famSeen;
+    if (d.famLast != null) L.famLast = d.famLast;
+    if (d.pray) L.pray = d.pray;
   } catch(e){}
 }
 
@@ -4003,11 +4006,35 @@ function famLoadScenes(cb){
     fetch('3d/family-scenes.json').then(function(r){ return r && r.ok ? r.json() : null; }).then(function(o){
       var arr = o && (Array.isArray(o) ? o : o.scenes);
       if (arr && arr.length){
-        FAM_EXT = arr.filter(function(sc){ return sc && sc.open && sc.opts && sc.opts.length; });
+        var out = [];
+        for (var i=0;i<arr.length;i++){ var a = famAdaptScene(arr[i]); if (a) out.push(a); }
+        FAM_EXT = out;
       }
       if (cb) cb();
     }).catch(function(){ if (cb) cb(); });
   } catch(e){ if (cb) cb(); }
+}
+// ملف المشاهد الجديد ليه صيغة تانية، فبنحوّله لصيغة اللعبة
+function famAdaptScene(sc){
+  if (!sc || !sc.open || !sc.options || !sc.options.length) return null;
+  var opts = [];
+  for (var i=0;i<sc.options.length;i++){
+    var o = sc.options[i] || {};
+    opts.push({t: o.say || '', good: (o.tone === 'kind'), k: null});
+  }
+  var rep = sc.reply || {}, fix = sc.repair || {};
+  return {
+    id: sc.id || null, topic: sc.topic || null, title: sc.title || null,
+    who: sc.who_ar || 'ماما', look: {},
+    open: {t: sc.open, k: null}, pre: null,
+    opts: opts,
+    good: {t: rep.kind || '', k: null},
+    bad: {t: rep.unkind || '', k: null},
+    hurt: {t: fix.hurt || '', k: null},
+    fix: {t: fix.say || '', k: null},
+    fixYes: {t: fix.reply || '', k: null},
+    cons: null, doc: null, close: null, end: null, bad2: null
+  };
 }
 function famAllScenes(){ return (FAM_EXT && FAM_EXT.length) ? DIALOG.concat(FAM_EXT) : DIALOG; }
 function famSceneKey(sc, i){ return sc.id || ('f' + i); }
@@ -4101,6 +4128,11 @@ function famStart(){
   else begin();
 }
 function famEnter(i){
+  // مش بنختار مشهد قبل ما نحاول نحمّل ملف المشاهد الجديد
+  if (!FAM_EXT_TRIED){
+    famLoadScenes(function(){ if (S.screen === 'family') famEnter(i); });
+    return;
+  }
   famStop(); famAudioStop();
   if (typeof audioStopAll === 'function') audioStopAll();
   // صوت العيلة بينزل أول ما القسم يتفتح، مش وقت السطر
@@ -4109,6 +4141,9 @@ function famEnter(i){
   var idx = (i == null) ? famPickScene() : (((i % all.length) + all.length) % all.length);
   S.family = {idx:idx, phase:'open', pick:-1, good:false, said:'', saidBy:'p', audio:null};
   var sc = all[idx];
+  // المشهد بيتحسب مشفوه أول ما يفتح، عشان لو الطفل سابه مايتكررش
+  famMarkSeen(sc, idx);
+  try { saveLearning(); } catch(e){}
   var openScene = function(){
     famSpeak(sc.open, function(){
       if (S.family && S.family.phase === 'open') famPre(sc, 0);
@@ -4286,7 +4321,7 @@ function drawFamily(){
     f = S.family;
   }
   if (!f) return;
-  scn = DIALOG[f.idx];
+  scn = famAllScenes()[f.idx] || DIALOG[0];
 
   if (LANDf) famBubble(f.said, f.saidBy, 140, {x0: Math.round(W*0.455), w: W - Math.round(W*0.455) - 60});
   else famBubble(f.said, f.saidBy, 150);
