@@ -143,21 +143,19 @@ const Z0 = -2.2, Z1 = 4.4;
 const LIFT = {level:0, y:0};
 // [id, الاسم, الدور, x0, x1, لون الأرضية, لون الحيطة, لون الحرف]
 const ROOMS = {
-  dining: {name:'غرفة الطعام', level:0, cx:-3.3, cz:0.0,  rot:0,           floor:0xDCC3A0, wall:0xF7EBDC, line:0xBB9B74, spot:[-3.30,0.10], r:2.2},
-  kitchen:{name:'المطبخ',      level:0, cx:-1.1, cz:0.0,  rot:0,           floor:0xE8C88E, wall:0xF7E7C6, line:0xCDA96A, spot:[-1.10,-1.10], r:2.2},
-  living: {name:'القعدة',      level:0, cx:2.2,  cz:-1.1, rot:Math.PI/2,   floor:0xC9835F, wall:0xF1D8C8, line:0xA96A4A, spot:[1.00,-2.30], r:2.2},
-  play:   {name:'اللعب',       level:0, cx:2.2,  cz:1.1,  rot:Math.PI/2,   floor:0xC9B6E8, wall:0xEEE7F9, line:0xA48FCB, spot:[1.00,-0.10], r:2.2},
-  garden: {name:'الجنينة',     level:0, cx:2.2,  cz:3.3,  rot:Math.PI/2,   floor:0x8FCB6B, wall:0xE4F4D2, line:0x6FA34D, spot:[2.20,3.30], r:2.2},
-  bedroom:{name:'النوم',       level:1, cx:-4.5, cz:-1.2, rot:0,           floor:0xD9AE7C, wall:0xF4E4D0, line:0xB98A5A, spot:[-4.50,-0.30], r:2.2},
-  bath:   {name:'الحمام',      level:1, cx:-2.3, cz:-1.2, rot:0,           floor:0xC9E6F2, wall:0xE6F6FB, line:0x8FBFD0, spot:[-2.30,-1.20], r:2.2},
-  prayer: {name:'ركن الصلاة',  level:1, cx:1.0,  cz:-2.3, rot:Math.PI/2,   floor:0xB9C6E8, wall:0xE6EAF7, line:0x8A9BC9, spot:[1.00,-2.30], r:2.2},
-  balcony:{name:'الشرفة',      level:1, cx:1.0,  cz:-0.1, rot:Math.PI/2,   floor:0xCFC5B2, wall:0xEDE7DB, line:0xA89A84, spot:[1.00,-0.10], r:2.2},
-  landing:{name:'السلم',       level:1, cx:1.0,  cz:2.1,  rot:Math.PI/2,   floor:0xCFC7B8, wall:0xEDE7DB, line:0xA89A84, spot:[1.00,2.10], r:2.2, hidden:true}
+  dining: {name:'غرفة الطعام', level:0, cx:-5.5, cz:0.0,  rot:0,           floor:0xDCC3A0, wall:0xF7EBDC, line:0xBB9B74, spot:[-5.50,0.10], r:2.2},
+  kitchen:{name:'المطبخ',      level:0, cx:-3.3, cz:0.0,  rot:0,           floor:0xE8C88E, wall:0xF7E7C6, line:0xCDA96A, spot:[-3.30,-1.30], r:2.2},
+  living: {name:'القعدة',      level:0, cx:-1.1, cz:0.0,  rot:0,   floor:0xC9835F, wall:0xF1D8C8, line:0xA96A4A, spot:[-1.10,0.00], r:2.2},
+  play:   {name:'اللعب',       level:0, cx:1.1,  cz:0.0,  rot:0,   floor:0xC9B6E8, wall:0xEEE7F9, line:0xA48FCB, spot:[1.10,0.00], r:2.2},
+  garden: {name:'الجنينة',     level:0, cx:3.3,  cz:0.0,  rot:0,   floor:0x8FCB6B, wall:0xE4F4D2, line:0x6FA34D, spot:[2.45,0.90], r:2.2},
+  bedroom:{name:'النوم',       level:1, cx:-3.3, cz:0.0,  rot:0,           floor:0xD9AE7C, wall:0xF4E4D0, line:0xB98A5A, spot:[-3.30,0.90], r:2.2},
+  bath:   {name:'الحمام',      level:1, cx:-1.1, cz:0.0,  rot:0,           floor:0xC9E6F2, wall:0xE6F6FB, line:0x8FBFD0, spot:[-1.10,0.00], r:2.2},
+  prayer: {name:'ركن الصلاة',  level:1, cx:1.1,  cz:0.0,  rot:0,   floor:0xB9C6E8, wall:0xE6EAF7, line:0x8A9BC9, spot:[-1.10,0.00], r:2.2},
+  balcony:{name:'الشرفة',      level:1, cx:-5.5, cz:0.0,  rot:0,   floor:0xCFC5B2, wall:0xEDE7DB, line:0xA89A84, spot:[1.10,0.00], r:2.2},
+  landing:{name:'السلم',       level:1, cx:3.3,  cz:0.0,  rot:0,   floor:0xCFC7B8, wall:0xEDE7DB, line:0xA89A84, spot:[3.30,0.00], r:2.2, hidden:true}
 };
-const LINKS = [['dining','kitchen','D1'], ['kitchen','living','D2'], ['kitchen','play','D3'],
-               ['living','play','D4'], ['play','garden','D5'],
-               ['bedroom','bath','D1'], ['bath','prayer','D2'], ['bath','balcony','D3'],
-               ['prayer','balcony','D4'], ['balcony','landing','D5']];
+const LINKS = [['dining','kitchen'], ['kitchen','living'], ['living','play'], ['play','garden'],
+               ['balcony','bedroom'], ['bedroom','bath'], ['bath','prayer'], ['prayer','landing']];
 const ROOM_LIST = Object.keys(ROOMS).filter(id => !ROOMS[id].hidden);
 const ALL_ROOMS = Object.keys(ROOMS);
 
@@ -238,15 +236,15 @@ for (const id of ALL_ROOMS){
 const WW = 0xF2ECE2;
 const WALLS = {
   dining: {back:'win', left:'outer', right:'door'},
-  kitchen:{back:'win', left:'none',  right:'none'},
-  living: {back:'door',left:'door',  right:'outer'},
-  play:   {back:'door',left:'door',  right:'none'},
-  garden: {back:'outer',left:'outer',right:'none'},
-  bedroom:{back:'win', left:'outer', right:'door'},
+  kitchen:{back:'win', left:'none',  right:'door'},
+  living: {back:'win', left:'none',  right:'door'},
+  play:   {back:'win', left:'none',  right:'door'},
+  garden: {back:'win', left:'none',  right:'outer'},
+  balcony:{back:'win', left:'outer', right:'door'},
+  bedroom:{back:'win', left:'none',  right:'door'},
   bath:   {back:'win', left:'none',  right:'door'},
-  prayer: {back:'door',left:'door',  right:'outer'},
-  balcony:{back:'none',left:'door',  right:'none'},
-  landing:{back:'outer',left:'outer',right:'none'}
+  prayer: {back:'win', left:'none',  right:'door'},
+  landing:{back:'win', left:'none',  right:'outer'}
 };
 for (const id of ALL_ROOMS){
   const R = ROOMS[id], g = R.group, w = ROOM.w, d = ROOM.d, H2 = H/2, sp = WALLS[id] || {};
@@ -267,24 +265,11 @@ for (const id of ALL_ROOMS){
     box(0.14, 0.10, 1.10, 0xffffff, x, H-0.05, 0, g);
   }
 }
-// سطح الدور الأرضي: على مساحة الأرضي بالظبط، والدور الأول متأخر عنه
-box(8.9, 0.16, 6.7, 0xEDE7DB, 0.0, H-0.08, 1.1, scene);
-// طرّاحة قدام الدور الأول (الجزء المكشوف من السطح)
-box(8.9, 0.10, 1.25, 0xE4DACA, 0.0, H+0.02, 3.78, scene);
-box(1.25, 0.10, 6.7, 0xE4DACA, 3.78, H+0.02, 1.1, scene);
-// حرف السطح
-box(11.2, 0.40, 0.12, WW, -0.6, 2*H+0.20, -3.4, scene);
-box(0.12, 0.40, 8.9, WW, -5.6, 2*H+0.20, 0.5, scene);
-box(0.12, 0.40, 8.9, WW, 4.4, 2*H+0.20, 0.5, scene);
-box(4.6, 0.40, 0.12, WW, 2.2, 2*H+0.20, 4.4, scene);
-// سور الشرفة
-(function(){
-  const B = ROOMS.balcony, g = B.group;
-  box(ROOM.w-0.06, 0.46, 0.10, 0xE4DCCB, 0, 0.23, ROOM.d/2-0.06, g, .95);
-  for (let k = 0; k <= 6; k++) box(0.05, 0.42, 0.05, 0xC9BCA4, -1.0 + k*(2.0/6), 0.65, ROOM.d/2-0.06, g, .8);
-  box(ROOM.w-0.06, 0.06, 0.08, 0xD8CDBA, 0, 0.88, ROOM.d/2-0.06, g, .8);
-})();
-
+// حرف السطح بس (البيت مفتوح من فوق زي الدولهاوس)
+box(11.2, 0.42, 0.12, WW, -1.1, 2*H+0.21, -2.3, scene);
+box(0.12, 0.42, 4.7, WW, -6.7, 2*H+0.21, 0, scene);
+box(0.12, 0.42, 4.7, WW, 4.5, 2*H+0.21, 0, scene);
+box(11.2, 0.18, 0.12, WW, -1.1, 2*H+0.09, 2.35, scene);
 
 const PRE_FURN = new Set(scene.children);
 const GG = ROOMS.garden.group;
@@ -716,8 +701,8 @@ function finishAct(){
     LIFT.level = clamp(LIFT.level + st.stairDir, 0, 1);
     LIFT.y = LIFT.level*H;
     kidLift.position.y = LIFT.y;
-    kid.position.set(st.stairDir > 0 ? 0.55 : 3.55, 0, 3.30);
-    kid.rotation.y = st.stairDir > 0 ? -Math.PI/2 : Math.PI/2;
+    kid.position.set(3.30, 0, st.stairDir > 0 ? -1.40 : 1.48);
+    kid.rotation.y = st.stairDir > 0 ? Math.PI : 0;
     legL.rotation.x = legR.rotation.x = 0;
     armL.rotation.x = armR.rotation.x = 0;
     st.act = null; st.actT = 0; st.actObj = null; st.home = null; st.stairDir = 0;
@@ -753,8 +738,8 @@ function startStairs(dir){
   st.stairDir = dir; stairFromY = LIFT.y;
   st.act = 'stairs'; st.actPhase = 'do'; st.actT = 0; st.poseT = 0;
   st.home = null; st.actObj = null;
-  kid.position.set(dir > 0 ? 3.72 : 0.30, 0, 3.30);
-  kid.rotation.y = dir > 0 ? -Math.PI/2 : Math.PI/2;
+  kid.position.set(3.30, 0, dir > 0 ? 1.58 : -1.82);
+  kid.rotation.y = dir > 0 ? Math.PI : 0;
   kid.rotation.x = 0;
   setFace('idle');
   toast(dir > 0 ? 'طالع فوق' : 'نازل تحت');
@@ -762,9 +747,10 @@ function startStairs(dir){
 function checkStairs(dt){
   if (stairCool > 0){ stairCool -= dt; return; }
   if (st.act) return;
-  if (kid.position.z < 2.72 || kid.position.z > 3.88) return;
-  if (LIFT.level === 0 && kid.position.x > 3.40) startStairs(1);
-  else if (LIFT.level === 1 && kid.position.x < 0.95) startStairs(-1);
+  const inStair = kid.position.x > 2.45 && kid.position.x < 4.15;
+  if (!inStair) return;
+  if (LIFT.level === 0 && kid.position.z > 1.55) startStairs(1);
+  else if (LIFT.level === 1 && kid.position.z < -1.68) startStairs(-1);
 }
 
 function setNight(v){
@@ -776,8 +762,8 @@ function setNight(v){
 }
 
 // ====== الكاميرا: دوران + متابعة ======
-const cam = {yaw:Math.PI*0.25, pitch:0.46, dist:17, tx:0, ty:1.9, tz:1.1,
-             mode:'house', focus:null, zoom:1, wTx:0, wTy:1.9, wTz:1.1, wDist:17};
+const cam = {yaw:Math.PI*0.10, pitch:0.50, dist:24, tx:-1.1, ty:1.9, tz:0.15,
+             mode:'house', focus:null, zoom:1, wTx:-1.1, wTy:1.9, wTz:0.15, wDist:24};
 function fitDist(r){
   const vf = camera.fov*Math.PI/180;
   const hf = 2*Math.atan(Math.tan(vf/2)*camera.aspect);
@@ -797,8 +783,8 @@ function applyCam(dt){
   const wantFov = portrait ? 58 : 50;
   if (Math.abs(camera.fov - wantFov) > 0.01){ camera.fov = wantFov; camera.updateProjectionMatrix(); }
   if (cam.mode === 'house'){
-    cam.wTx = 0.1; cam.wTy = 1.62; cam.wTz = 1.0;
-    cam.wDist = fitDist(5.5) * cam.zoom;
+    cam.wTx = -1.1; cam.wTy = 1.45; cam.wTz = 0.15;
+    cam.wDist = fitDist(6.7) * cam.zoom;
   } else {
     const R = ROOMS[cam.focus];
     cam.wTx = R.cx; cam.wTy = R.level*H + 1.02; cam.wTz = R.cz;
@@ -893,8 +879,8 @@ function gotoRoom(id){
   const R = ROOMS[id];
   if (R.level !== LIFT.level){
     const wps = [];
-    if (LIFT.level === 0) wps.push([3.55, 3.30]);
-    else wps.push([0.55, 3.30]);
+    if (LIFT.level === 0) wps.push([2.45, 1.60], [3.30, 1.72]);
+    else wps.push([2.45, -1.30], [3.30, -1.90]);
     route = {id, phase:'stair', i:0, wps, t:0, last:0, same:0};
     toast('يوسف طالع الأوضة');
   } else {
@@ -1107,15 +1093,15 @@ function tick(){
     } else if (st.act === 'stairs'){
       const k = Math.min(1, st.actT/ACTS.stairs.dur);
       if (st.stairDir > 0){
-        kid.position.x = 3.72 - 3.42*k;
+        kid.position.z = 1.58 - 3.42*k;
         kidLift.position.y = stairFromY + H*k;
-        kid.rotation.y = -Math.PI/2;
+        kid.rotation.y = Math.PI;
       } else {
-        kid.position.x = 0.30 + 3.42*k;
+        kid.position.z = -1.82 + 3.42*k;
         kidLift.position.y = stairFromY - H*k;
-        kid.rotation.y = Math.PI/2;
+        kid.rotation.y = 0;
       }
-      kid.position.z = 3.30;
+      kid.position.x = 3.30;
       const sw = Math.sin(st.actT*9)*0.5;
       legL.rotation.x = sw; legR.rotation.x = -sw;
       armL.rotation.x = -sw*0.6; armR.rotation.x = sw*0.6;
