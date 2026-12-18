@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- build 1218-1721-pot -->
+<!-- build 1218-1726-wudu-card -->
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
@@ -2870,8 +2870,13 @@ function prayerOverlayOpen(key, fromAdhan){
     var ov = PRAYER_OV; if (!ov) return;
     var h = '', path = '';
     try { h = ov.frame.contentWindow.location.hash || ''; path = ov.frame.contentWindow.location.pathname || ''; } catch(e){ return; }
-    // لو الصفحة سابت prayer.html (زرار "ارجع للعبة") بنقفل ونرجع للعبة
-    if (path && path.indexOf('prayer.html') < 0){ prayerOverlayClose(false); return; }
+    // لو الصفحة سابت prayer.html: كارت الوضوء بيودّي wudu.html، وغير كده بنرجع للعبة
+    if (path && path.indexOf('prayer.html') < 0){
+      var isWudu = path.indexOf('wudu.html') >= 0, keepKey = ov.key;
+      prayerOverlayClose(false);
+      if (isWudu && typeof wuduOverlayOpen === 'function') wuduOverlayOpen(true, keepKey);
+      return;
+    }
     if (h.indexOf('done') >= 0) prayerOverlayClose(true);
   }, 500);
 }
