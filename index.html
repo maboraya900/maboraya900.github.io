@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- build 1218-1420 -->
+<!-- build 1218-1426 -->
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
@@ -1524,10 +1524,12 @@ function updateMeters(dt){
   if (S.prayerPause){
     S.prayerPause.since += dt;
     if (S.prayerPause.since > 60) S.prayerPause = null;
+    S.hour = (typeof realHourNow === 'function') ? realHourNow() : S.hour;
     return;
   }
   var prevHour = S.hour;
-  S.hour += dt/10.5;
+  // الوقت الحقيقي بتاع الجهاز، بيمشي دقيقة بدقيقة. مفيش تسريع خلاص
+  S.hour = (typeof realHourNow === 'function') ? realHourNow() : S.hour;
   if (typeof prayerCheck === 'function') prayerCheck(prevHour, S.hour);
   var k = dt/10.5, night = S.hour >= 21;
   S.meters.food   = clamp(S.meters.food   - k*6.2*(night?0.5:1), 0, 100);
@@ -1535,7 +1537,6 @@ function updateMeters(dt){
   S.meters.energy = clamp(S.meters.energy - k*5.6*(night?1.7:0.9), 0, 100);
   S.meters.clean  = clamp(S.meters.clean  - k*3.4, 0, 100);
   S.meters.bath   = clamp(S.meters.bath   - k*7.2, 0, 100);
-  if (S.hour > 23.5) S.hour = 23.5;
 }
 function updateFx(dt){
   for (var k in S.fx){
@@ -2564,6 +2565,11 @@ function egyptNow(){
   return {y:e.getUTCFullYear(), m:e.getUTCMonth()+1, d:e.getUTCDate(),
           h:e.getUTCHours()+e.getUTCMinutes()/60, off:off};
 }
+// الساعة في اللعبة = ساعة الجهاز الحقيقية، ونفس المصدر بتتحسب منه مواقيت الصلاة
+function realHourNow(){
+  var d = new Date();
+  return d.getHours() + d.getMinutes()/60 + d.getSeconds()/3600;
+}
 function refreshPrayerTimes(){
   var n = egyptNow();
   S.times = prayerTimesFor(n.y, n.m, n.d);
@@ -3396,7 +3402,6 @@ function drawPillar(){
       addBtn('fast', W/2-160, 620, 320, 90, function(){
         var pp=S.pillar; if(!pp||pp.done) return;
         pp.done = true; speakSeq(['sawm_2','sawm_3'], function(){ pillarBadge('sawm'); });
-        S.hour = Math.max(S.hour, 17.1);
       });
     } else {
       txt('الفطار مع العيلة', W/2, 660, 30, 700, '#2F6B52');
@@ -6830,7 +6835,7 @@ function drawWorld(){
 
 function drawHUD(){
   fillRR(0,0,W,146,0,'rgba(255,255,255,.94)');
-  var hh=Math.floor(S.hour), mm=Math.floor((S.hour-hh)*60/15)*15;
+  var hh=Math.floor(S.hour), mm=Math.floor((S.hour-hh)*60);
   fillRR(W/2-80, 8, 160, 40, 20, '#EEF3FA');
   circle(W/2+56, 28, 11, (S.hour>=20.5||S.hour<6)?'#8A9BD6':'#FFD54F');
   txt(hh+':'+(mm<10?'0':'')+mm, W/2-8, 29, 24, 700, '#2E3A59');
