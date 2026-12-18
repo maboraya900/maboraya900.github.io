@@ -68,7 +68,13 @@ import * as THREE from 'three';
 const ACTS = {
   sleep: {dur:3.0, meter:{energy:70, mood:10}, txt:'نمت كويس!'},
   read:  {dur:2.4, meter:{mood:18, energy:-4}, txt:'قرأت حكاية'},
-  tidy:  {dur:2.8, meter:{mood:22, clean:12}, txt:'أوضتك حلوة'}
+  tidy:  {dur:2.8, meter:{mood:22, clean:12}, txt:'أوضتك حلوة'},
+  sit:   {dur:1.4, meter:{energy:22, mood:8},  txt:'استريحت شوية'},
+  stand: {dur:0.6, meter:{},                   txt:'قومت'},
+  play:  {dur:2.2, meter:{mood:26, energy:-6}, txt:'لعبت باللعب'},
+  clothes:{dur:2.0, meter:{clean:8, mood:6},   txt:'لبست هدوم نضيفة'},
+  window:{dur:0.6, meter:{},                   txt:'الشباك'},
+  light: {dur:0.5, meter:{},                   txt:'النور'}
 };
 const METERS = [
   ['food','أكل','#FF8A65'], ['mood','مزاج','#F06292'],
@@ -93,6 +99,7 @@ function loadSave(){
   };
 }
 const S = loadSave();
+S.flags = S.flags || {winOpen:true, lightOn:false};
 function saveAll(){
   const out = Object.assign({}, S.raw, {
     hour: S.hour, day: S.day, meters: S.meters, stars: S.stars, coins: S.coins,
@@ -204,7 +211,7 @@ box(.74, 1.9, .06, 0xbf8557, .4, 1.05, .34, wardrobe);
 cyl(.035,.035,.18, 0xffd98a, -.1, 1.05, .38, wardrobe, 10);
 cyl(.035,.035,.18, 0xffd98a, .1, 1.05, .38, wardrobe, 10);
 tag(rug, 'tidy', 'رتّب');
-tag(wardrobe, 'tidy', 'رتّب');
+tag(wardrobe, 'clothes', 'هدوم');
 
 // شباك في الحيطة اللي ورا
 const winG = new THREE.Group(); winG.position.set(.35, 1.75, -ROOM.d/2 + .12); scene.add(winG);
@@ -232,6 +239,13 @@ box(.5,1.9,.1, 0xf6d7e2, -1.2, .1, .16, winG);   // ستارة
 box(.5,1.9,.1, 0xf6d7e2, 1.2, .1, .16, winG);
 const winLight = new THREE.PointLight(night?0x9fb8ff:0xfff6df, night?0.8:0.9, 7, 2);
 winLight.position.set(.35, 1.8, -ROOM.d/2 + .7); scene.add(winLight);
+tag(winG, 'window', 'الشباك');
+// زرار النور جنب الباب
+const lampOn = new THREE.PointLight(0xfff2d0, 0.0, 9, 2); lampOn.position.set(.2, 2.2, .2); scene.add(lampOn);
+const switchG = new THREE.Group(); switchG.position.set(1.9, 1.35, ROOM.d/2 - .06); scene.add(switchG);
+box(.16,.24,.05, 0xf4f0e6, 0,0,0, switchG);
+box(.07,.10,.03, 0xffd98a, 0,0,.04, switchG);
+tag(switchG, 'light', 'النور');
 
 // مكتب + كرسي
 const desk = new THREE.Group(); desk.position.set(-1.55, 0, 1.5); scene.add(desk);
@@ -248,6 +262,7 @@ box(.5,.08,.5, 0xb98a5a, 0,.45,0, chair);
 box(.5,.55,.08, 0xb98a5a, 0,.72,-.22, chair);
 box(.07,.45,.07, 0x9a6f45, -.2,.22,0, chair);
 box(.07,.45,.07, 0x9a6f45, .2,.22,0, chair);
+tag(chair, 'sit', 'اقعد');
 
 // رف كتب
 const shelf = new THREE.Group(); shelf.position.set(1.55, 0, 1.6); scene.add(shelf);
@@ -267,6 +282,7 @@ box(.17,.17,.17, 0xff8a65, 0,.09,0, toys);
 box(.15,.15,.15, 0x4db6ac, .24,.08,.12, toys);
 box(.13,.13,.21, 0xffc23c, -.18,.07,.18, toys);
 sph(.10, 0xf06292, .06,.10,-.18, toys);
+tag(toys, 'play', 'العب');
 // سلة الألعاب
 const basket = new THREE.Group(); basket.position.set(2.05,0,0.55); scene.add(basket);
 cyl(.30,.24,.40, 0xc79a6b, 0,.20,0, basket, 14);
@@ -326,6 +342,12 @@ const st = {target:new THREE.Vector2(0,1.2), walking:false, act:null, actPhase:'
 const SPEED = 1.55;
 // وضعية كل فعل: مكانه واتجاهه بالظبط
 const POSES = {
+  sit:   {a:[-1.55, 2.20], p:[-1.55, 0.46, 2.22], ry:Math.PI, rx:0},
+  stand: {a:[-1.55, 2.55], p:[-1.55, 0, 2.55], ry:Math.PI, rx:0},
+  window:{a:[0.35, -1.15], p:[0.35, 0, -1.15], ry:Math.PI, rx:0},
+  light: {a:[1.90, 1.45],  p:[1.90, 0, 1.45],  ry:Math.PI, rx:0},
+  clothes:{a:[1.55, -1.35], p:[1.55, 0, -1.35], ry:Math.PI, rx:0},
+  play:  {a:[0.20, 1.78],  p:[0.20, 0, 1.95],  ry:Math.PI, rx:0},
   sleep: {p:[-2.05, 0.86, -1.32], rx:-Math.PI/2, ry:0, a:[-0.55, -1.00]},
   read:  {p:[-1.55, -0.13, 2.25], rx:0, ry:Math.PI - 0.45, a:[-1.55, 2.55]},
   tidy:  {p:[0.20, 0, 1.02], rx:0, ry:0, a:[0.20, 1.02]}
@@ -457,8 +479,24 @@ function nearestFree(x,z){
   return [clamp(x, -ROOM.w/2+.45, ROOM.w/2-.45), clamp(z, -ROOM.d/2+.45, ROOM.d/2-.45)];
 }
 
+function applyRoomState(){
+  const f = S.flags;
+  winLight.intensity = f.winOpen ? (night?0.8:0.9) : 0.12;
+  glass.material.emissiveIntensity = f.winOpen ? (night?0.55:0.9) : 0.18;
+  lampOn.intensity = f.lightOn ? 1.15 : 0;
+  lamp.intensity = (night?1.5:0.5) + (f.lightOn ? 0.5 : 0);
+  saveAll();
+}
 function startAct(obj){
   const a = ACTS[obj.userData.act]; if (!a) return;
+  const nm = obj.userData.act;
+  if (nm === 'window' || nm === 'light'){
+    if (boxDist(obj) > 2.20){ toast('قرب من ' + obj.userData.label + ' الأول'); return; }
+    if (nm === 'window'){ S.flags.winOpen = !S.flags.winOpen; toast(S.flags.winOpen ? 'فتحت الشباك' : 'قفلت الشباك'); }
+    else { S.flags.lightOn = !S.flags.lightOn; toast(S.flags.lightOn ? 'نورت الأوضة' : 'طفيت النور'); }
+    applyRoomState(); setFace('idle');
+    return;
+  }
   if (boxDist(obj) > 2.20){ toast('قرب من ' + obj.userData.label + ' الأول'); return; }
   const name = obj.userData.act;
   const pose = POSES[name];
@@ -495,6 +533,13 @@ function finishAct(){
     S.meters.bath = clamp(S.meters.bath - 30, 0, 100);
     S.done = {}; S.starsToday = 0;
     setNight(false);
+  }
+  if (st.act === 'sit' && typeof chair !== 'undefined'){ chair.userData.act = 'stand'; chair.userData.label = 'قوم'; }
+  if (st.act === 'stand' && typeof chair !== 'undefined'){ chair.userData.act = 'sit'; chair.userData.label = 'اقعد'; }
+  if (st.act === 'clothes'){
+    const pal = [0xff8a65, 0x4db6ac, 0xffc23c, 0x9575cd, 0x7ed47c, 0xf06292];
+    const c = pal[(S.clothesIdx = ((S.clothesIdx||0)+1) % pal.length)];
+    torso.material.color.setHex(c);
   }
   setFace('idle');
   bookHand.visible = false;
