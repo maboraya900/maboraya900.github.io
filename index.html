@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- build 1218-1505-house-door -->
+<!-- build 1218-1707-wudu -->
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
@@ -720,6 +720,25 @@ function drawSink(x, fy, running){
     }
   }
 }
+// طشت وإبريق الوضوء جنب الحوض
+function drawWuduPot(x, fy){
+  propShadow(x, fy, 66);
+  // الإبريق
+  fillRR(x+18, fy-104, 40, 104, 13, '#FFFFFF');
+  fillRR(x+26, fy-128, 24, 26, 9, '#EAF7FF');
+  fillRR(x+30, fy-136, 16, 12, 5, '#4FB3D9');
+  fillRR(x+52, fy-92, 30, 13, 6, '#FFFFFF');
+  strokeRR(x+18, fy-104, 40, 104, 13, '#4FB3D9', 4);
+  ctx.save(); ctx.strokeStyle = '#4FB3D9'; ctx.lineWidth = 7;
+  ctx.beginPath(); ctx.arc(x+20, fy-64, 17, -Math.PI*0.55, Math.PI*0.55); ctx.stroke(); ctx.restore();
+  // الطشت
+  fillRR(x-54, fy-42, 108, 42, 17, '#FFFFFF');
+  strokeRR(x-54, fy-42, 108, 42, 17, '#4FB3D9', 4);
+  fillRR(x-42, fy-34, 84, 18, 9, '#8FD4EE');
+  // نقط مية
+  circle(x-22, fy-58, 4, '#4FB3D9');
+  circle(x+2, fy-66, 3, '#4FB3D9');
+}
 function drawMirror(x,y,w,h){
   fillRR(x,y,w,h,16,'#CFEFFF'); strokeRR(x,y,w,h,16,'#FFFFFF',9);
   ctx.save(); ctx.globalAlpha=0.45; ctx.fillStyle='#FFFFFF';
@@ -1059,7 +1078,8 @@ function drawRoomBack(room, camX, hour, fx){
     fillRR(r.x+440, r.y+20, 26, 32, 6, '#7ED47C');
     fillRR(r.x+478, r.y+24, 24, 28, 6, '#FF8A65');
     drawMirror(r.x+40, r.y+70, 110, 92);
-    drawSink(r.x+96, fy, fx.sink);
+    drawSink(r.x+176, fy, fx.sink);
+    drawWuduPot(r.x+34, fy);
     drawShower(r.x+250, fy, fx.shower);
     drawTub(r.x+430, fy, fx.tub);
     fillRR(r.x+r.w*0.36, fy+12, 140, 18, 9, '#9BDCF5');
@@ -1331,7 +1351,8 @@ function houseObjects(){
     {id:'sleep', room:0, x:r[0].x+190, stand:r[0].x+372, label:'نام',        act:'sleep', only:'night'},
     {id:'read',  room:0, x:r[0].x+410, stand:r[0].x+368, label:'اقرا',       act:'read'},
     {id:'tidy',  room:0, x:r[0].x+555, stand:r[0].x+442, label:'رتّب اللعب', act:'tidy'},
-    {id:'wash',  room:1, x:r[1].x+96,  stand:r[1].x+216, label:'اغسل إيديك', act:'wash'},
+    {id:'wash',  room:1, x:r[1].x+176, stand:r[1].x+240, label:'اغسل إيديك', act:'wash'},
+    {id:'wudu',  room:1, x:r[1].x+56,  stand:r[1].x+110, label:'اتوضّى',      act:'wudu', hit:60},
     {id:'shower',room:1, x:r[1].x+330, stand:r[1].x+330, label:'استحمى',     act:'shower'},
     {id:'dishes',room:2, x:r[2].x+140, stand:r[2].x+268, label:'ساعد ماما',  act:'dishes'},
     {id:'drink', room:2, x:r[2].x+330, stand:r[2].x+232, label:'هات أكل',    act:'drink'},
@@ -1390,6 +1411,11 @@ function startAct(o){
   if (o.act === 'pray' && typeof prayerOverlayOpen === 'function'){ prayerOverlayOpen('', false); sfx('tap'); return; }
   // الباب بيفتح البيت ثلاثي الأبعاد فوق اللعبة
   if (o.act === 'door' && typeof houseOverlayOpen === 'function'){ if (houseOverlayOpen()) return; }
+  // الحوض: الوضوء صفحة بتتفتح فوق اللعبة زي الصلاة
+  if (o.act === 'wudu'){
+    if (typeof wuduOverlayOpen === 'function' && wuduOverlayOpen(WUDU_HAND, WUDU_KEY)){ sfx('tap'); return; }
+    S.hint = 'استنى شوية'; S.hintT = 1.6; return;
+  }
   S.act = o; S.actT = 0;
   S.kid.facing = (o.x < S.kid.x) ? -1 : 1;
   S.kid.state='idle'; S.kid.sx=1.08; S.kid.sy=0.92;
@@ -2747,6 +2773,7 @@ function gameHidden(){ try { return document.hidden === true; } catch(e){ return
 function childBusy(){
   if (inPrayerNow()) return true;
   if (typeof HOUSE_OV !== 'undefined' && HOUSE_OV) return true;
+  if (typeof WUDU_OV !== 'undefined' && WUDU_OV) return true;
   if (typeof S === 'undefined' || !S) return false;
   if (S.act) return true;
   if (S.screen && S.screen !== 'play') return true;
@@ -2880,6 +2907,68 @@ function houseOverlayClose(){
   HOUSE_OV = null;
   try { ov.el.parentNode.removeChild(ov.el); } catch(e){}
   try { saveGame(); } catch(e){}
+}
+// ============================================================
+//  الوضوء: نفس القشرة، صفحة wudu.html جوه، واللعبة تحتها زي ما هي
+// ============================================================
+var WUDU_OV = null, WUDU_WATCH = null, WUDU_HAND = false, WUDU_KEY = '';
+function wuduOverlayOpen(fromAdhan, key){
+  if (WUDU_OV || PRAYER_OV) return false;
+  WUDU_HAND = !!fromAdhan;
+  WUDU_KEY = (key && PRAYER_NAMES[key]) ? key : '';
+  var src = 'wudu.html' + (WUDU_HAND ? '?from=prayer' : '');
+  var sh = overlayShell('wuduOv', src, 'تعلّم الوضوء', '#EAF7FF');
+  overlayCloseBtn(sh.wrap, function(){ wuduOverlayClose(); });
+  // أي لينك جوه صفحة الوضوء بيقفل الشاشة بدل ما يودّي مكان تاني
+  sh.fr.onload = function(){
+    try {
+      var d = sh.fr.contentDocument; if (!d) return;
+      d.addEventListener('click', function(e){
+        var a = e.target;
+        while (a && a.tagName !== 'A') a = a.parentNode;
+        if (!a) return;
+        var href = a.getAttribute('href') || '';
+        if (href && href.indexOf('http') !== 0 && href.indexOf('#') !== 0){ e.preventDefault(); wuduOverlayClose(); }
+      }, true);
+    } catch(e){}
+  };
+  try { if (typeof audioStopAll === 'function') audioStopAll(); } catch(e){}
+  try { saveGame(); } catch(e){}
+  WUDU_OV = {el:sh.wrap, frame:sh.fr};
+  window.addEventListener('message', wuduOnMessage);
+  // شبكة أمان: لو الصفحة سابت wudu.html (زرار «يلا نصلي») بنكمل في قشرة الصلاة
+  WUDU_WATCH = setInterval(function(){
+    var ov = WUDU_OV; if (!ov) return;
+    var path = '';
+    try { path = ov.frame.contentWindow.location.pathname || ''; } catch(e){ return; }
+    if (path && path.indexOf('wudu.html') < 0){
+      var hand = WUDU_HAND, k = WUDU_KEY, pray = path.indexOf('prayer.html') >= 0;
+      wuduOverlayClose();
+      if (hand && pray && typeof prayerOverlayOpen === 'function') prayerOverlayOpen(k, true);
+    }
+  }, 500);
+  sfx('tap');
+  return true;
+}
+function wuduOverlayClose(){
+  var ov = WUDU_OV; if (!ov) return;
+  WUDU_OV = null; WUDU_HAND = false; WUDU_KEY = '';
+  if (WUDU_WATCH){ clearInterval(WUDU_WATCH); WUDU_WATCH = null; }
+  window.removeEventListener('message', wuduOnMessage);
+  try { if (localStorage.getItem('bayti.praying') === 'wudu') localStorage.removeItem('bayti.praying'); } catch(e){}
+  try { ov.el.parentNode.removeChild(ov.el); } catch(e){}
+  try { saveGame(); } catch(e){}
+}
+function wuduOnMessage(ev){
+  var ov = WUDU_OV; if (!ov) return;
+  if (ev.origin !== location.origin) return;
+  try { if (ev.source !== ov.frame.contentWindow) return; } catch(e){ return; }
+  var d = ev.data || {}, t = (typeof d === 'string') ? d : d.type;
+  if (t !== 'bayti-wudu-done') return;
+  // خلّص الوضوء: من الأذان بنكمّل في الصلاة على طول، ومن الحوض بنرجع للعبة
+  var hand = WUDU_HAND, k = WUDU_KEY;
+  wuduOverlayClose();
+  if (hand && typeof prayerOverlayOpen === 'function') prayerOverlayOpen(k, true);
 }
 function prayerKeepOpen(e){
   if (!PRAYER_OV) return;
@@ -8215,6 +8304,7 @@ function drawPrayerNative(){
 
 function drawAdhanCard(){
   if (!S.adhanCard || S.screen !== 'play' || PRAYER_OV) return;
+  if (typeof WUDU_OV !== 'undefined' && WUDU_OV) return;
   var c = S.adhanCard;
   var w = W - 80, x = 40, y = 196, h = 168;
   ctx.save();
@@ -8223,13 +8313,20 @@ function drawAdhanCard(){
   shadowOff();
   strokeRR(x, y, w, h, 34, '#E8C98A', 4);
   txt(c.name + ' دخل', x + w/2, y + 42, 27, 700, '#8A5A1A');
-  txt('يلا نصلي مع بعض', x + w/2, y + 78, 21, 700, '#6B4E00');
+  txt('يلا نتوضى ونصلي مع بعض', x + w/2, y + 78, 21, 700, '#6B4E00');
   fillRR(x + 26, y + 100, w - 52, 52, 26, '#4DB6AC');
-  txt('يلا نصلي', x + w/2, y + 127, 23, 700, '#FFFFFF');
+  var btxt = 'يلا نتوضى الأول وبعد كده نروح نصلي';
+  var bfs = 23; while (measure(btxt, bfs, 700) > w - 100 && bfs > 14) bfs--;
+  txt(btxt, x + w/2, y + 127, bfs, 700, '#FFFFFF');
   addBtn('praygo', x + 26, y + 100, w - 52, 52, function(){
     var k = (S.adhanCard && S.adhanCard.key) || '';
     sfx('tap');
-    prayerOverlayOpen(k, true);
+    S.adhanCard = null;
+    // الأول يمشي للحمام، ولما يوصل الحوض الوضوء يفتح لوحده
+    var wo = null;
+    for (var wi=0; wi<S.objs.length; wi++) if (S.objs[wi].id === 'wudu') wo = S.objs[wi];
+    if (wo && typeof wuduOverlayOpen === 'function'){ WUDU_KEY = k; WUDU_HAND = true; S.kid.pending = wo; }
+    else prayerOverlayOpen(k, true);
   });
   circle(x + w - 30, y + 28, 19, '#F3E6CD');
   txt('✕', x + w - 30, y + 28, 20, 700, '#8A5A1A');
