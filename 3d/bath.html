@@ -198,15 +198,16 @@ box(ROOM.w-0.08, 0.13, 0.05, 0xC9A87C, 0, 1.24, -ROOM.d/2+0.10, scene, .9);
 box(0.05, 0.13, ROOM.d-0.08, 0xC9A87C, -ROOM.w/2+0.10, 1.24, 0, scene, .9);
 box(0.05, 0.13, ROOM.d-0.08, 0xC9A87C,  ROOM.w/2-0.10, 1.24, 0, scene, .9);
 // بانيو على الحيطة اللي ورا
-box(1.80, 0.56, 0.86, 0xFFFFFF, BT.tubX, 0.28, BT.tubZ, scene, .8);
-box(1.64, 0.12, 0.70, 0xCFE9F5, BT.tubX, 0.55, BT.tubZ, scene, .7);
-box(1.80, 0.08, 0.86, 0xEAF6FB, BT.tubX, 0.62, BT.tubZ, scene, .8);
+box(1.80, 0.82, 0.90, 0xFFFFFF, BT.tubX, 0.41, BT.tubZ, scene, .8);
+box(1.58, 0.10, 0.68, 0xCFE9F5, BT.tubX, 0.74, BT.tubZ, scene, .7);
+box(1.88, 0.08, 0.98, 0xEAF6FB, BT.tubX, 0.84, BT.tubZ, scene, .8);
+box(1.66, 0.06, 0.76, 0xD8EDF7, BT.tubX, 0.86, BT.tubZ, scene, .8);
 cyl(0.03,0.03,0.38, 0xC9D6DC, BT.tubX-0.78, 0.80, BT.tubZ, scene, 10);
 box(0.20,0.06,0.16, 0xC9D6DC, BT.tubX-0.78, 0.99, BT.tubZ, scene, .6);
-box(0.32,0.09,0.24, 0xF6C9D4, BT.tubX+0.62, 0.68, BT.tubZ+0.10, scene, .95);
-box(0.16,0.14,0.16, 0xFFC23C, BT.tubX-0.20, 0.73, BT.tubZ+0.05, scene, .9);
-sph(0.09, 0xF06292, BT.tubX+0.10, 0.74, BT.tubZ+0.12, scene);
-box(0.12,0.12,0.18, 0x4DB6AC, BT.tubX-0.42, 0.72, BT.tubZ-0.08, scene, .9);
+box(0.32,0.09,0.24, 0xF6C9D4, BT.tubX+0.62, 0.92, BT.tubZ+0.10, scene, .95);
+box(0.16,0.14,0.16, 0xFFC23C, BT.tubX-0.20, 0.80, BT.tubZ+0.05, scene, .9);
+sph(0.09, 0xF06292, BT.tubX+0.10, 0.80, BT.tubZ+0.12, scene);
+box(0.12,0.12,0.18, 0x4DB6AC, BT.tubX-0.42, 0.80, BT.tubZ-0.08, scene, .9);
 // دش فوق البانيو
 cyl(0.025,0.025,0.28, 0xC9D6DC, BT.tubX+0.70, 1.72, BT.tubZ+0.30, scene, 10);
 box(0.22,0.05,0.22, 0xC9D6DC, BT.tubX+0.70, 1.60, BT.tubZ+0.34, scene, .6);
@@ -258,7 +259,7 @@ const shade = new THREE.Mesh(new THREE.CylinderGeometry(0.22,0.14,0.20,16,1,true
 shade.position.set(0, 2.28, 0.2); scene.add(shade);
 cyl(0.02,0.02,0.26, 0xC9A87C, 0, 2.44, 0.2, scene, 8);
 // الأفعال
-const tubG  = tag(box(1.80,0.10,0.86, 0xEAF6FB, BT.tubX, 0.65, BT.tubZ, scene, .8), 'shower', 'استحمام');
+const tubG  = tag(box(1.88,0.10,0.98, 0xEAF6FB, BT.tubX, 0.88, BT.tubZ, scene, .8), 'shower', 'استحمام');
 const sinkG = tag(box(0.56,0.16,0.44, 0xFBFDFE, BT.sinkX, 0.84, BT.sinkZ, scene, .7), 'wash', 'غسل إيدين');
 const towelG= tag(box(0.56,0.56,0.09, 0x9AD1A0, ROOM.w/2-0.16, 1.02, -0.56, scene, .95), 'towel', 'منشفة');
 
@@ -548,10 +549,10 @@ function setNight(v){
 }
 
 // ====== الكاميرا: دوران + متابعة ======
-const cam = {yaw:Math.PI*0.04, pitch:0.40, dist:6.0, tx:0, ty:1.10, tz:0};
+const cam = {yaw:Math.PI*0.06, pitch:0.44, dist:8.2, tx:0, ty:1.10, tz:0};
 function applyCam(dt){
   const portrait = innerHeight > innerWidth;
-  const base = portrait ? 6.0 : 4.6;
+  const base = portrait ? 8.8 : 6.2;
   const wantFov = portrait ? 64 : 52;
   if (Math.abs(camera.fov - wantFov) > 0.01){ camera.fov = wantFov; camera.updateProjectionMatrix(); }
   cam.dist += (base - cam.dist) * Math.min(1, dt*3);
