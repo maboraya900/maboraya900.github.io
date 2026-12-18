@@ -64,7 +64,7 @@
 <div id="hint">حرّك بالعصاية · دوس على حيطة أوضة تقرّب منها</div>
 <div id="stick"><div id="knob"></div></div>
 <button id="actbtn"></button>
-<a id="back" href="./index.html">أوضة النوم</a>
+<a id="back" href="./index.html" onclick="return baytiBack(event)">أوضة النوم</a>
 <button id="roombtn">البيت كله</button>
 <div id="rlabel">الدور الأرضي</div>
 <div id="strip"></div>
@@ -1298,6 +1298,19 @@ window.__p3d = {
   calls: () => renderer.info.render.calls
 };
 
+</script>
+
+<script>
+// الرجوع: لو فيه صفحة قبلها نرجع لها زي ما هي، مش نحمّل صفحة جديدة فوق
+// اللعبة (ده اللي كان بيخلي المتصفح يقول «تم إغلاق بيتي»)
+function baytiBack(e){
+  if (e && e.preventDefault) e.preventDefault();
+  try {
+    if (window.history && window.history.length > 1) { window.history.back(); return false; }
+  } catch(err){}
+  window.location.href = './index.html';
+  return false;
+}
 </script>
 </body>
 </html>
