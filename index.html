@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- build 1218-1742-bath-detail -->
+<!-- build 1218-1750-kitchen-detail -->
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
@@ -764,6 +764,32 @@ function drawHangingTowel(x, y, col){
   fillRR(x+6, y+6, 50, 20, 8, 'rgba(255,255,255,.55)');
   fillRR(x+6, y+72, 50, 18, 8, 'rgba(255,255,255,.35)');
 }
+function drawKettle(x, fy){
+  fillRR(x, fy-56, 46, 40, 14, '#E0574F');
+  fillRR(x+8, fy-64, 30, 12, 6, '#F0766E');
+  fillRR(x+42, fy-48, 18, 9, 4, '#E0574F');
+  ctx.save(); ctx.strokeStyle = '#C7453E'; ctx.lineWidth = 7; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.arc(x+2, fy-38, 13, Math.PI*0.5, Math.PI*1.5); ctx.stroke(); ctx.restore();
+  circle(x+23, fy-72, 5, '#F0766E');
+}
+function drawTeaTowel(x, fy){
+  fillRR(x, fy-96, 44, 72, 8, '#FFFFFF');
+  fillRR(x+6, fy-88, 32, 14, 6, '#7ED47C');
+  fillRR(x+6, fy-62, 32, 14, 6, '#7ED47C');
+}
+function drawCurtains(x, y, w, h, col){
+  fillRR(x-8, y-8, w+16, 8, 4, '#B9895E');
+  fillRR(x, y, 22, h, 8, col || '#FFD9A0');
+  fillRR(x+w-22, y, 22, h, 8, col || '#FFD9A0');
+  fillRR(x+4, y+8, 14, h-24, 6, 'rgba(255,255,255,.45)');
+  fillRR(x+w-18, y+8, 14, h-24, 6, 'rgba(255,255,255,.45)');
+}
+function drawFruitBowl(x, fy){
+  fillRR(x-30, fy-26, 60, 20, 10, '#E0A574');
+  circle(x-14, fy-32, 10, '#FF8A65');
+  circle(x+4, fy-36, 11, '#FFC23C');
+  circle(x+20, fy-30, 9, '#7ED47C');
+}
 function drawBathBottles(x, y){
   fillRR(x, y-34, 18, 34, 6, '#7ED47C');
   fillRR(x+4, y-42, 10, 10, 3, '#4FAE60');
@@ -1143,11 +1169,17 @@ function drawRoomBack(room, camX, hour, fx){
     fillRR(r.x+80, r.y+18, 34, 32, 6, '#FF8A65');
     fillRR(r.x+130, r.y+22, 28, 28, 6, '#7E9CFF');
     fillRR(r.x+176, r.y+16, 30, 34, 6, '#7ED47C');
+    drawCurtains(r.x+296, r.y+50, 128, 104, '#FFD9A0');
     fillRR(r.x+300, r.y+56, 120, 92, 10, '#FFF7EA');
     fillRR(r.x+310, r.y+66, 100, 72, 7, '#F7E3C4');
+    drawTiles(r.x+8, fy-236, 244, 78, '#FBE9D2');
     drawCounter(r.x+20, fy, fx.dishesDone);
+    drawKettle(r.x+104, fy-158);
+    drawTeaTowel(r.x+52, fy-8);
     drawFridge(r.x+r.w-330, fy, fx.fridge);
+    ell(r.x+430, fy+14, 150, 26, '#E7CFA8');
     drawTable(r.x+330, fy, !fx.eat);
+    drawFruitBowl(r.x+470, fy-124);
     ell(r.x+r.w*0.4, fy+24, r.w*0.3, 18, '#E0C9A6');
     // clock
     circle(r.x+480, r.y+56, 30, '#FFF7EA');
