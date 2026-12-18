@@ -68,8 +68,8 @@ body{
 .bigbtn.gold{background:var(--gold);color:#5A3D00;box-shadow:0 6px 0 var(--goldD),0 12px 24px rgba(224,161,27,.26)}
 .bigbtn.ghost{background:#fff;color:var(--ink);box-shadow:0 5px 0 #EBD9B8,0 10px 20px rgba(46,74,107,.10);font-size:17px;padding:15px 14px}
 .bigbtn:active{transform:translateY(4px);box-shadow:none}
-#home .foot{margin-top:16px;text-align:center;color:var(--soft);font:400 13px/1.6 'Kufi',sans-serif}
-#home .foot a{color:var(--tealD);font-weight:700;text-decoration:none}
+.foot{margin-top:16px;text-align:center;color:var(--soft);font:400 13px/1.6 'Kufi',sans-serif}
+.foot a{color:var(--tealD);font-weight:700;text-decoration:none}
 
 /* ---------- step card ---------- */
 .card{
@@ -146,7 +146,8 @@ h2.stepname{font:700 25px/1.4 'Kufi',sans-serif;margin:0 0 4px;text-align:center
 .footnote{margin:14px 2px 6px;font:400 12.5px/1.7 'Kufi',sans-serif;color:#9A8C74;text-align:center}
 
 /* ---------- done ---------- */
-#done .big{text-align:center;padding:26px 10px}
+#done.on{display:flex;flex-direction:column;justify-content:center;min-height:100%;padding-bottom:6px}
+#done .big{text-align:center;padding:18px 10px 10px}
 #done .trophy{font-size:64px;line-height:1}
 #done h2{font:700 26px/1.4 'Kufi',sans-serif;margin:10px 0 6px}
 #done p{color:var(--soft);font:400 15px/1.7 'Kufi',sans-serif;margin:0}
