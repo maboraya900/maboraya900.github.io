@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- build 1218-1433-rooms-door -->
+<!-- build 1218-1436-cache -->
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
@@ -2232,6 +2232,9 @@ function loadGroup(name, cb){
   } catch(e){ bad(); }
 }
 // التحميل المسبق: واحد ورا التاني، في وقت الخمول
+var ASSET_V = '1218-1436-cache';
+// ملفات البيانات بتتغير كتير: بنكسّر الكاش بالـbuild عشان مايجيلوش نسخة قديمة
+function dataUrl(p){ return p + (p.indexOf('?') < 0 ? '?' : '&') + 'v=' + ASSET_V; }
 function audioPrefetch(names){
   for (var i=0;i<names.length;i++){
     var n = names[i];
@@ -4049,7 +4052,7 @@ function famLoadScenes(cb){
   if (FAM_EXT || FAM_EXT_TRIED){ if (cb) cb(); return; }
   FAM_EXT_TRIED = true;
   try {
-    fetch('3d/family-scenes.json').then(function(r){ return r && r.ok ? r.json() : null; }).then(function(o){
+    fetch(dataUrl('3d/family-scenes.json')).then(function(r){ return r && r.ok ? r.json() : null; }).then(function(o){
       var arr = o && (Array.isArray(o) ? o : o.scenes);
       if (arr && arr.length){
         var out = [];
