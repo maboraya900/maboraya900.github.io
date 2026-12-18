@@ -1,1371 +1,1371 @@
 {
-  "version": 1,
-  "title": "دكان بيتي",
-  "language": "ar",
-  "age_ar": "من 4 لـ 7 سنين",
-  "file_note_ar": "الملف ده بيانات وتصميم لدكان البيت بس. مفيش فيه كود، ومش بيلمس index.html ولا أي صفحة.",
-  "purpose_ar": "الطفل بيعمل أنشطة حقيقية في أوض البيت وبياخد عليها قروش، والقروش دي بيصرفها في الدكان. الهدف إنه يتعلم إن الشغل بيتحوّل لفلوس، والفلوس بتتحوّل لحاجة، وإنه لازم يجمع قبل ما يشتري.",
-  "how_it_works_ar": [
-    "الطفل بيدخل الدكان من جوه البيت، وبيشوف الحاجات مقسومة تلات أقسام: هدوم للطفل، حاجات للأوضة، ألعاب.",
-    "كل حاجة مكتوب عليها سعرها بالقروش، ولو معاه تمنها بيقدر يشتريها، ولو مش معاه بيتقاله ناقص كام قرش.",
-    "لما يشتري حاجة، بتظهر في المكان المكتوب عليها في الملف: على الحيطة، أو على الأرضية، أو على الرف، أو على الطفل نفسه.",
-    "الحاجة اللي بتتلبس بتغيّر شكل الطفل، والحاجة اللي في الأوضة بتغيّر شكل الأوضة، وكل ده بيفضل محفوظ.",
-    "الدكان فيه حاجات مجانية وحاجات رخيصة في الأول، عشان الطفل يجرّب الشراء من أول يوم من غير ما يستنى.",
-    "أغلى حاجة في الدكان محتاجة جمع أسبوع كامل، عشان الطفل يتعلم إن الحاجة الكبيرة بتاخد وقت وصبر."
-  ],
-  "design_rules_ar": [
-    "عملة واحدة بس: القرش. مفيش عملة تانية ومفيش تبديل.",
-    "كل نشاط بيكمّل في البيت بيدّي قرش واحد، والصلاة بيدّي قرشين. مفيش فلوس من غير شغل.",
-    "الطفل بيشتري بس لما معاه تمن الحاجة كامل. مفيش تقسيط ومفيش دين.",
-    "كل حاجة بتتشرى مرة واحدة وبتفضل معاه.",
-    "السعر ثابت ومفيش عروض، عشان الطفل يتعلم إن الجمع له نتيجة واضحة.",
-    "أثر كل حاجة بسيط ومش بيخرب اللعبة: تغيير لون أو شكل، أو زيادة مزاج صغيرة مش أكتر من 3.",
-    "زيادة المزاج بتحصل مرة واحدة في اليوم لكل حاجة، عشان مفيش جمع سريع من نفس الحاجة.",
-    "كل حاجة ليها أوضة موجودة فعلاً في البيت ومكان محدد جواها. مفيش حاجة في أوضة مش موجودة.",
-    "لو الرف لسه مش متشرى، الحاجة اللي مكانها رف بتتحط على الأرضية جنب الحيطة لحد ما الرف يتشرى.",
-    "مفيش كلمة إنجليزية ظاهرة للطفل ومفيش أسماء ماركات. الأسماء والأسعار كلها من تصميم اللعبة."
-  ],
-  "currency": {
-    "id": "qirsh",
-    "name_ar": "قرش",
-    "name_plural_ar": "قروش",
-    "symbol": "ق",
-    "display_example_ar": "12 ق",
-    "note_ar": "عملة واحدة بس في اللعبة. القرش بيتجمع من الأنشطة في البيت، ومفيش عملة تانية ومفيش تبديل."
+ "version": 1,
+ "title": "دكان بيتي",
+ "language": "ar",
+ "age_ar": "من 4 لـ 7 سنين",
+ "file_note_ar": "الملف ده بيانات وتصميم لدكان البيت بس. مفيش فيه كود، ومش بيلمس index.html ولا أي صفحة.",
+ "purpose_ar": "الطفل بيعمل أنشطة حقيقية في أوض البيت وبياخد عليها قروش، والقروش دي بيصرفها في الدكان. الهدف إنه يتعلم إن الشغل بيتحوّل لفلوس، والفلوس بتتحوّل لحاجة، وإنه لازم يجمع قبل ما يشتري.",
+ "how_it_works_ar": [
+  "الطفل بيدخل الدكان من جوه البيت، وبيشوف الحاجات مقسومة تلات أقسام: هدوم للطفل، حاجات للأوضة، ألعاب.",
+  "كل حاجة مكتوب عليها سعرها بالقروش، ولو معاه تمنها بيقدر يشتريها، ولو مش معاه بيتقاله ناقص كام قرش.",
+  "لما يشتري حاجة، بتظهر في المكان المكتوب عليها في الملف: على الحيطة، أو على الأرضية، أو على الرف، أو على الطفل نفسه.",
+  "الحاجة اللي بتتلبس بتغيّر شكل الطفل، والحاجة اللي في الأوضة بتغيّر شكل الأوضة، وكل ده بيفضل محفوظ.",
+  "الدكان فيه حاجات مجانية وحاجات رخيصة في الأول، عشان الطفل يجرّب الشراء من أول يوم من غير ما يستنى.",
+  "أغلى حاجة في الدكان محتاجة جمع أسبوع كامل، عشان الطفل يتعلم إن الحاجة الكبيرة بتاخد وقت وصبر."
+ ],
+ "design_rules_ar": [
+  "عملة واحدة بس: القرش. مفيش عملة تانية ومفيش تبديل.",
+  "كل نشاط بيكمّل في البيت بيدّي قرش واحد، والصلاة بيدّي قرشين. مفيش فلوس من غير شغل.",
+  "الطفل بيشتري بس لما معاه تمن الحاجة كامل. مفيش تقسيط ومفيش دين.",
+  "كل حاجة بتتشرى مرة واحدة وبتفضل معاه.",
+  "السعر ثابت ومفيش عروض، عشان الطفل يتعلم إن الجمع له نتيجة واضحة.",
+  "أثر كل حاجة بسيط ومش بيخرب اللعبة: تغيير لون أو شكل، أو زيادة مزاج صغيرة مش أكتر من 3.",
+  "زيادة المزاج بتحصل مرة واحدة في اليوم لكل حاجة، عشان مفيش جمع سريع من نفس الحاجة.",
+  "كل حاجة ليها أوضة موجودة فعلاً في البيت ومكان محدد جواها. مفيش حاجة في أوضة مش موجودة.",
+  "لو الرف لسه مش متشرى، الحاجة اللي مكانها رف بتتحط على الأرضية جنب الحيطة لحد ما الرف يتشرى.",
+  "مفيش كلمة إنجليزية ظاهرة للطفل ومفيش أسماء ماركات. الأسماء والأسعار كلها من تصميم اللعبة."
+ ],
+ "currency": {
+  "id": "qirsh",
+  "name_ar": "قرش",
+  "name_plural_ar": "قروش",
+  "symbol": "ق",
+  "display_example_ar": "12 ق",
+  "note_ar": "عملة واحدة بس في اللعبة. القرش بيتجمع من الأنشطة في البيت، ومفيش عملة تانية ومفيش تبديل."
+ },
+ "earning": {
+  "per_action_ar": "كل نشاط بيكمّل بيدّي قرش واحد (الصلاة قرشين).",
+  "day_ar": "اليوم الكامل فيه 23 نشاط في الأوض السبعة، يعني حوالي 23 قرش لو الطفل عمل كل نشاط مرة.",
+  "session_ar": "الجلسة القصيرة (5 لـ 8 أنشطة) بتدّي من 5 لـ 8 قروش.",
+  "week_ar": "الأسبوع بيدّي من 100 لـ 140 قرش لو الطفل لعب كل يوم.",
+  "source_ar": "الأرقام دي مأخوذة من كود اللعبة نفسه: كل نشاط بيزوّد قرش واحد، وعدد الأنشطة متسجل في بيانات الأوض."
+ },
+ "price_ladder": [
+  {
+   "range_ar": "0 لـ 8 قروش",
+   "band_ar": "تجربة أول يوم",
+   "why_ar": "بتتجمع في جلسة أو اتنين، عشان الطفل يجرّب الشراء بسرعة."
   },
-  "earning": {
-    "per_action_ar": "كل نشاط بيكمّل بيدّي قرش واحد (الصلاة قرشين).",
-    "day_ar": "اليوم الكامل فيه 23 نشاط في الأوض السبعة، يعني حوالي 23 قرش لو الطفل عمل كل نشاط مرة.",
-    "session_ar": "الجلسة القصيرة (5 لـ 8 أنشطة) بتدّي من 5 لـ 8 قروش.",
-    "week_ar": "الأسبوع بيدّي من 100 لـ 140 قرش لو الطفل لعب كل يوم.",
-    "source_ar": "الأرقام دي مأخوذة من كود اللعبة نفسه: كل نشاط بيزوّد قرش واحد، وعدد الأنشطة متسجل في بيانات الأوض."
+  {
+   "range_ar": "10 لـ 20 قرش",
+   "band_ar": "يوم شغل واحد",
+   "why_ar": "اليوم الكامل بيدّي حوالي 23 قرش، فالحاجة دي بتتجمع في يوم واحد."
   },
-  "price_ladder": [
-    {
-      "range_ar": "0 لـ 8 قروش",
-      "band_ar": "تجربة أول يوم",
-      "why_ar": "بتتجمع في جلسة أو اتنين، عشان الطفل يجرّب الشراء بسرعة."
-    },
-    {
-      "range_ar": "10 لـ 20 قرش",
-      "band_ar": "يوم شغل واحد",
-      "why_ar": "اليوم الكامل بيدّي حوالي 23 قرش، فالحاجة دي بتتجمع في يوم واحد."
-    },
-    {
-      "range_ar": "22 لـ 30 قرش",
-      "band_ar": "يومين شغل",
-      "why_ar": "حاجة أكبر شوية، محتاجة صبر يومين."
-    },
-    {
-      "range_ar": "35 لـ 50 قرش",
-      "band_ar": "من 3 لـ 4 أيام",
-      "why_ar": "حاجة كبيرة في الأوضة، زي سجادة."
-    },
-    {
-      "range_ar": "75 لـ 120 قرش",
-      "band_ar": "من 4 أيام لأسبوع",
-      "why_ar": "حاجات كبيرة قوي في البيت، وأغلاها محتاج جمع أسبوع كامل."
+  {
+   "range_ar": "22 لـ 30 قرش",
+   "band_ar": "يومين شغل",
+   "why_ar": "حاجة أكبر شوية، محتاجة صبر يومين."
+  },
+  {
+   "range_ar": "35 لـ 50 قرش",
+   "band_ar": "من 3 لـ 4 أيام",
+   "why_ar": "حاجة كبيرة في الأوضة، زي سجادة."
+  },
+  {
+   "range_ar": "75 لـ 120 قرش",
+   "band_ar": "من 4 أيام لأسبوع",
+   "why_ar": "حاجات كبيرة قوي في البيت، وأغلاها محتاج جمع أسبوع كامل."
+  }
+ ],
+ "rooms": [
+  {
+   "id": "kids",
+   "name_ar": "أوضة يوسف"
+  },
+  {
+   "id": "living",
+   "name_ar": "أوضة القعدة"
+  },
+  {
+   "id": "kitchen",
+   "name_ar": "المطبخ"
+  },
+  {
+   "id": "bath",
+   "name_ar": "الحمام"
+  },
+  {
+   "id": "prayer",
+   "name_ar": "ركن الصلاة"
+  },
+  {
+   "id": "entry",
+   "name_ar": "المدخل"
+  },
+  {
+   "id": "garden",
+   "name_ar": "الحوش"
+  }
+ ],
+ "sections": [
+  {
+   "id": "clothes",
+   "name_ar": "هدوم للطفل",
+   "description_ar": "حاجات بتتلبس وبتغيّر شكل الطفل."
+  },
+  {
+   "id": "room",
+   "name_ar": "حاجات للأوضة",
+   "description_ar": "حاجات بتتحط في أوض البيت وبتغيّر شكلها."
+  },
+  {
+   "id": "toys",
+   "name_ar": "ألعاب",
+   "description_ar": "حاجات بيلعب بيها، وفيها حاجات رخيصة ومجانية في الأول."
+  }
+ ],
+ "starter_items": [
+  "qamees_abyad",
+  "zar3a_saghira",
+  "kobaya_molawana",
+  "alwan",
+  "baloon",
+  "teyara_warqeya"
+ ],
+ "items": [
+  {
+   "id": "qamees_abyad",
+   "name_ar": "قميص أبيض",
+   "section": "clothes",
+   "price": 8,
+   "price_reason_ar": "أرخص هدوم في الدكان: بيتجمع في جلسة أو اتنين.",
+   "description_ar": "قميص أبيض بسيط زي نور الصبح.",
+   "look": {
+    "color": "#FFFFFF",
+    "color_name_ar": "أبيض",
+    "shape_ar": "قميص بأكمام قصيرة"
+   },
+   "place": "on_child",
+   "place_ar": "على الطفل",
+   "room_id": "kids",
+   "room_ar": "أوضة يوسف",
+   "spot_ar": "على جسمه",
+   "effect": {
+    "target": "child",
+    "type": "look",
+    "text_ar": "القميص اللي لابسه بيبقى أبيض",
+    "values": {
+     "color": "#FFFFFF",
+     "slot": "shirt"
     }
-  ],
-  "rooms": [
-    {
-      "id": "kids",
-      "name_ar": "أوضة يوسف"
-    },
-    {
-      "id": "living",
-      "name_ar": "أوضة القعدة"
-    },
-    {
-      "id": "kitchen",
-      "name_ar": "المطبخ"
-    },
-    {
-      "id": "bath",
-      "name_ar": "الحمام"
-    },
-    {
-      "id": "prayer",
-      "name_ar": "ركن الصلاة"
-    },
-    {
-      "id": "entry",
-      "name_ar": "المدخل"
-    },
-    {
-      "id": "garden",
-      "name_ar": "الحوش"
+   },
+   "starter": true
+  },
+  {
+   "id": "taaqeya_soof",
+   "name_ar": "طاقية صوف",
+   "section": "clothes",
+   "price": 8,
+   "price_reason_ar": "قطعة واحدة صغيرة على الراس، وبتتجمع في جلسة أو اتنين.",
+   "description_ar": "طاقية دافية بلون الكريم.",
+   "look": {
+    "color": "#C98B5E",
+    "color_name_ar": "بني فاتح",
+    "shape_ar": "طاقية مدورة"
+   },
+   "place": "on_child",
+   "place_ar": "على الطفل",
+   "room_id": "kids",
+   "room_ar": "أوضة يوسف",
+   "spot_ar": "على رأسه",
+   "effect": {
+    "target": "child",
+    "type": "look",
+    "text_ar": "الطاقية بتظهر على راسه وبتدفّيه",
+    "values": {
+     "color": "#C98B5E",
+     "slot": "hat"
     }
-  ],
-  "sections": [
-    {
-      "id": "clothes",
-      "name_ar": "هدوم للطفل",
-      "description_ar": "حاجات بتتلبس وبتغيّر شكل الطفل."
-    },
-    {
-      "id": "room",
-      "name_ar": "حاجات للأوضة",
-      "description_ar": "حاجات بتتحط في أوض البيت وبتغيّر شكلها."
-    },
-    {
-      "id": "toys",
-      "name_ar": "ألعاب",
-      "description_ar": "حاجات بيلعب بيها، وفيها حاجات رخيصة ومجانية في الأول."
+   },
+   "starter": false
+  },
+  {
+   "id": "cap_ahmar",
+   "name_ar": "كاب أحمر",
+   "section": "clothes",
+   "price": 10,
+   "price_reason_ar": "زي الطاقية بس ليه غطاء قدامي، ويوم شغل واحد في البيت بيدّي حوالي 23 قرش، فبيتجمع في يوم.",
+   "description_ar": "كاب بيحمي عينيك من الشمس.",
+   "look": {
+    "color": "#D93F32",
+    "color_name_ar": "أحمر",
+    "shape_ar": "كاب بغطاء قدامي"
+   },
+   "place": "on_child",
+   "place_ar": "على الطفل",
+   "room_id": "kids",
+   "room_ar": "أوضة يوسف",
+   "spot_ar": "على رأسه",
+   "effect": {
+    "target": "child",
+    "type": "look",
+    "text_ar": "الكاب بيظهر على راسه",
+    "values": {
+     "color": "#D93F32",
+     "slot": "hat"
     }
-  ],
-  "starter_items": [
-    "qamees_abyad",
-    "zar3a_saghira",
-    "kobaya_molawana",
-    "alwan",
-    "baloon",
-    "teyara_warqeya"
-  ],
-  "items": [
-    {
-      "id": "qamees_abyad",
-      "name_ar": "قميص أبيض",
-      "section": "clothes",
-      "price": 8,
-      "price_reason_ar": "أرخص هدوم في الدكان: بيتجمع في جلسة أو اتنين.",
-      "description_ar": "قميص أبيض بسيط زي نور الصبح.",
-      "look": {
-        "color": "#FFFFFF",
-        "color_name_ar": "أبيض",
-        "shape_ar": "قميص بأكمام قصيرة"
-      },
-      "place": "on_child",
-      "place_ar": "على الطفل",
-      "room_id": "child",
-      "room_ar": "على الطفل",
-      "spot_ar": "على جسمه",
-      "effect": {
-        "target": "child",
-        "type": "look",
-        "text_ar": "القميص اللي لابسه بيبقى أبيض",
-        "values": {
-          "color": "#FFFFFF",
-          "slot": "shirt"
-        }
-      },
-      "starter": true
-    },
-    {
-      "id": "taaqeya_soof",
-      "name_ar": "طاقية صوف",
-      "section": "clothes",
-      "price": 8,
-      "price_reason_ar": "قطعة واحدة صغيرة على الراس، وبتتجمع في جلسة أو اتنين.",
-      "description_ar": "طاقية دافية بلون الكريم.",
-      "look": {
-        "color": "#C98B5E",
-        "color_name_ar": "بني فاتح",
-        "shape_ar": "طاقية مدورة"
-      },
-      "place": "on_child",
-      "place_ar": "على الطفل",
-      "room_id": "child",
-      "room_ar": "على الطفل",
-      "spot_ar": "على رأسه",
-      "effect": {
-        "target": "child",
-        "type": "look",
-        "text_ar": "الطاقية بتظهر على راسه وبتدفّيه",
-        "values": {
-          "color": "#C98B5E",
-          "slot": "hat"
-        }
-      },
-      "starter": false
-    },
-    {
-      "id": "cap_ahmar",
-      "name_ar": "كاب أحمر",
-      "section": "clothes",
-      "price": 10,
-      "price_reason_ar": "زي الطاقية بس ليه غطاء قدامي، ويوم شغل واحد في البيت بيدّي حوالي 23 قرش، فبيتجمع في يوم.",
-      "description_ar": "كاب بيحمي عينيك من الشمس.",
-      "look": {
-        "color": "#D93F32",
-        "color_name_ar": "أحمر",
-        "shape_ar": "كاب بغطاء قدامي"
-      },
-      "place": "on_child",
-      "place_ar": "على الطفل",
-      "room_id": "child",
-      "room_ar": "على الطفل",
-      "spot_ar": "على رأسه",
-      "effect": {
-        "target": "child",
-        "type": "look",
-        "text_ar": "الكاب بيظهر على راسه",
-        "values": {
-          "color": "#D93F32",
-          "slot": "hat"
-        }
-      },
-      "starter": false
-    },
-    {
-      "id": "shebsheb_azraq",
-      "name_ar": "شبشب أزرق",
-      "section": "clothes",
-      "price": 12,
-      "price_reason_ar": "للبيت بس ومش بيتلبس بره، عشان كده سعره أقل من الجزمة، وبياخد يوم.",
-      "description_ar": "شبشب أزرق مريح للبيت.",
-      "look": {
-        "color": "#3E7CB1",
-        "color_name_ar": "أزرق",
-        "shape_ar": "شبشب بشرطة"
-      },
-      "place": "on_child",
-      "place_ar": "على الطفل",
-      "room_id": "child",
-      "room_ar": "على الطفل",
-      "spot_ar": "على رجليه",
-      "effect": {
-        "target": "child",
-        "type": "look",
-        "text_ar": "الشبشب بيظهر في رجليه",
-        "values": {
-          "color": "#3E7CB1",
-          "slot": "shoes"
-        }
-      },
-      "starter": false
-    },
-    {
-      "id": "qamees_ahmar",
-      "name_ar": "قميص أحمر",
-      "section": "clothes",
-      "price": 14,
-      "price_reason_ar": "أغلى من الأبيض بقروش، لأن الأحمر لون قوي بيبان في أي نور، وبياخد يوم كامل.",
-      "description_ar": "قميص أحمر زي التفاحة.",
-      "look": {
-        "color": "#E5533D",
-        "color_name_ar": "أحمر",
-        "shape_ar": "قميص بأكمام قصيرة"
-      },
-      "place": "on_child",
-      "place_ar": "على الطفل",
-      "room_id": "child",
-      "room_ar": "على الطفل",
-      "spot_ar": "على جسمه",
-      "effect": {
-        "target": "child",
-        "type": "look",
-        "text_ar": "القميص اللي لابسه بيبقى أحمر",
-        "values": {
-          "color": "#E5533D",
-          "slot": "shirt"
-        }
-      },
-      "starter": false
-    },
-    {
-      "id": "gezma_bayda",
-      "name_ar": "جزمة بيضاء",
-      "section": "clothes",
-      "price": 16,
-      "price_reason_ar": "الجزمة قطعة مهمة بتتلبس بره، عشان كده أغلى من الشبشب، وبتاخد يوم كامل.",
-      "description_ar": "جزمة بيضا بتخلي مشيتك حلوة.",
-      "look": {
-        "color": "#F2F2F2",
-        "color_name_ar": "أبيض",
-        "shape_ar": "جزمة بكاوتش أبيض"
-      },
-      "place": "on_child",
-      "place_ar": "على الطفل",
-      "room_id": "child",
-      "room_ar": "على الطفل",
-      "spot_ar": "على رجليه",
-      "effect": {
-        "target": "child",
-        "type": "look",
-        "text_ar": "الجزمة بتظهر في رجليه",
-        "values": {
-          "color": "#F2F2F2",
-          "slot": "shoes"
-        }
-      },
-      "starter": false
-    },
-    {
-      "id": "qamees_mqallam",
-      "name_ar": "قميص مقلّم",
-      "section": "clothes",
-      "price": 18,
-      "price_reason_ar": "فيه لونين مع بعض، وده شغل أكتر من القميص السادة، فبياخد يوم كامل.",
-      "description_ar": "قميص بخطوط زرقا وبيضا زي البحر.",
-      "look": {
-        "color": "#4A6FA5",
-        "color_name_ar": "أزرق وأبيض",
-        "shape_ar": "قميص بخطوط عرضية"
-      },
-      "place": "on_child",
-      "place_ar": "على الطفل",
-      "room_id": "child",
-      "room_ar": "على الطفل",
-      "spot_ar": "على جسمه",
-      "effect": {
-        "target": "child",
-        "type": "look",
-        "text_ar": "القميص اللي لابسه بيبقى بخطوط",
-        "values": {
-          "color": "#4A6FA5",
-          "slot": "shirt",
-          "pattern": "خطوط"
-        }
-      },
-      "starter": false
-    },
-    {
-      "id": "shanta_zahr",
-      "name_ar": "شنطة صغيرة",
-      "section": "clothes",
-      "price": 22,
-      "price_reason_ar": "الشنطة فيها جيوب وشغل أكتر من قميص، فبتاخد يومين شغل.",
-      "description_ar": "شنطة صغيرة تشيل حاجتك.",
-      "look": {
-        "color": "#7A4A66",
-        "color_name_ar": "بني غامق",
-        "shape_ar": "شنطة بشرطة على الكتف"
-      },
-      "place": "on_child",
-      "place_ar": "على الطفل",
-      "room_id": "child",
-      "room_ar": "على الطفل",
-      "spot_ar": "على ضهره",
-      "effect": {
-        "target": "child",
-        "type": "look",
-        "text_ar": "الشنطة بتظهر على ضهره",
-        "values": {
-          "color": "#7A4A66",
-          "slot": "bag"
-        }
-      },
-      "starter": false
-    },
-    {
-      "id": "blover_soof",
-      "name_ar": "بلوفر صوف",
-      "section": "clothes",
-      "price": 28,
-      "price_reason_ar": "أغلى هدوم لأنه بيدفّي أكتر وبيتلبس فوق القميص، وبياخد يومين شغل.",
-      "description_ar": "بلوفر دافي بيتلبس فوق القميص.",
-      "look": {
-        "color": "#8E6BB5",
-        "color_name_ar": "بنفسجي",
-        "shape_ar": "بلوفر بأكمام طويلة"
-      },
-      "place": "on_child",
-      "place_ar": "على الطفل",
-      "room_id": "child",
-      "room_ar": "على الطفل",
-      "spot_ar": "على جسمه",
-      "effect": {
-        "target": "child",
-        "type": "look",
-        "text_ar": "البلوفر بيتلبس فوق القميص",
-        "values": {
-          "color": "#8E6BB5",
-          "slot": "top"
-        }
-      },
-      "starter": false
-    },
-    {
-      "id": "zar3a_saghira",
-      "name_ar": "زرعة صغيرة",
-      "section": "room",
-      "price": 6,
-      "price_reason_ar": "رخيصة عشان يجرّب الشراء من أول يوم، وبتكبر لوحدها بعد كده.",
-      "description_ar": "زرعة صغيرة في أصيص، اسقيها تكبر.",
-      "look": {
-        "color": "#7ED47C",
-        "color_name_ar": "أخضر",
-        "shape_ar": "أصيص صغير بورقة خضرا"
-      },
-      "place": "floor",
-      "place_ar": "على الأرضية",
-      "room_id": "kids",
-      "room_ar": "أوضة يوسف",
-      "spot_ar": "في الركن جنب الشباك",
-      "effect": {
-        "target": "room",
-        "type": "grow",
-        "text_ar": "الزرعة بتكبر شوية كل يوم، والمزاج بيزيد قليل لما يشوفها",
-        "values": {
-          "stages": 3,
-          "mood": 1
-        }
-      },
-      "starter": true
-    },
-    {
-      "id": "mekhadda_nogoom",
-      "name_ar": "مخدة نجوم",
-      "section": "room",
-      "price": 10,
-      "price_reason_ar": "أول حاجة في الأوضة، ويوم شغل واحد في البيت بيدّي حوالي 23 قرش، فبتتجمع في يوم.",
-      "description_ar": "مخدة فيها نجوم تنام عليها.",
-      "look": {
-        "color": "#4A6FA5",
-        "color_name_ar": "أزرق",
-        "shape_ar": "مخدة مدورة بنقشة نجوم"
-      },
-      "place": "floor",
-      "place_ar": "على الأرضية",
-      "room_id": "kids",
-      "room_ar": "أوضة يوسف",
-      "spot_ar": "على السرير",
-      "effect": {
-        "target": "room",
-        "type": "decor",
-        "text_ar": "المخدة بتظهر على السرير",
-        "values": {
-          "color": "#4A6FA5"
-        }
-      },
-      "starter": false
-    },
-    {
-      "id": "soura_qamar",
-      "name_ar": "صورة قمر ونجوم",
-      "section": "room",
-      "price": 10,
-      "price_reason_ar": "صورة صغيرة على الحيطة، بتاخد يوم شغل واحد.",
-      "description_ar": "صورة قمر ونجوم تعلّقها فوق سريرك.",
-      "look": {
-        "color": "#3E5A8A",
-        "color_name_ar": "أزرق غامق",
-        "shape_ar": "برواز مربع فيه قمر"
-      },
-      "place": "wall",
-      "place_ar": "على الحيطة",
-      "room_id": "kids",
-      "room_ar": "أوضة يوسف",
-      "spot_ar": "على الحيطة فوق السرير",
-      "effect": {
-        "target": "room",
-        "type": "decor",
-        "text_ar": "الصورة بتتعلّق على الحيطة فوق السرير",
-        "values": {
-          "color": "#3E5A8A"
-        }
-      },
-      "starter": false
-    },
-    {
-      "id": "raff_saghir",
-      "name_ar": "رف صغير",
-      "section": "room",
-      "price": 12,
-      "price_reason_ar": "الرف بيعمل مكان للحاجات الصغيرة، وبياخد يوم شغل واحد.",
-      "description_ar": "رف خشب صغير تحط عليه لعبتك.",
-      "look": {
-        "color": "#C98B5E",
-        "color_name_ar": "بني خشب",
-        "shape_ar": "رف بعرض الذراع"
-      },
-      "place": "wall",
-      "place_ar": "على الحيطة",
-      "room_id": "kids",
-      "room_ar": "أوضة يوسف",
-      "spot_ar": "على الحيطة جنب السرير",
-      "effect": {
-        "target": "room",
-        "type": "shelf",
-        "text_ar": "الرف بيفتح مكان للحاجات الصغيرة في الأوضة",
-        "values": {
-          "slots": 4
-        }
-      },
-      "starter": false
-    },
-    {
-      "id": "meraya_saghira",
-      "name_ar": "مراية صغيرة",
-      "section": "room",
-      "price": 12,
-      "price_reason_ar": "زي الصورة في السعر، لأنها نفس الشغل على الحيطة.",
-      "description_ar": "مراية تشوف نفسك فيها قبل ما تخرج.",
-      "look": {
-        "color": "#BFD7EA",
-        "color_name_ar": "أزرق فاتح",
-        "shape_ar": "مراية بيضاوية ببرواز"
-      },
-      "place": "wall",
-      "place_ar": "على الحيطة",
-      "room_id": "kids",
-      "room_ar": "أوضة يوسف",
-      "spot_ar": "على الحيطة قصاد السرير",
-      "effect": {
-        "target": "room",
-        "type": "decor",
-        "text_ar": "المراية بتتعلّق على الحيطة",
-        "values": {
-          "color": "#BFD7EA"
-        }
-      },
-      "starter": false
-    },
-    {
-      "id": "lamba_dafya",
-      "name_ar": "لمبة نور دافي",
-      "section": "room",
-      "price": 14,
-      "price_reason_ar": "فيها شغل كهربا ونور، عشان كده أغلى من الصورة، وبتاخد يوم شغل.",
-      "description_ar": "لمبة بتنوّر أوضتك بالليل.",
-      "look": {
-        "color": "#FFD98A",
-        "color_name_ar": "أصفر دافي",
-        "shape_ar": "لمبة مدورة معلّقة"
-      },
-      "place": "wall",
-      "place_ar": "على الحيطة",
-      "room_id": "kids",
-      "room_ar": "أوضة يوسف",
-      "spot_ar": "على الحيطة في نص الأوضة",
-      "effect": {
-        "target": "room",
-        "type": "light",
-        "text_ar": "اللمبة بتنوّر الأوضة بالليل",
-        "values": {
-          "color": "#FFD98A",
-          "only_at_night": true
-        }
-      },
-      "starter": false
-    },
-    {
-      "id": "soura_3ela",
-      "name_ar": "صورة العيلة",
-      "section": "room",
-      "price": 14,
-      "price_reason_ar": "صورة كبيرة فيها ناس، عشان كده أغلى من صورة القمر، وبتاخد يوم شغل.",
-      "description_ar": "صورة فيها بابا وماما وانت.",
-      "look": {
-        "color": "#E8A87C",
-        "color_name_ar": "برتقالي فاتح",
-        "shape_ar": "برواز عريض فيه ناس"
-      },
-      "place": "wall",
-      "place_ar": "على الحيطة",
-      "room_id": "kids",
-      "room_ar": "أوضة يوسف",
-      "spot_ar": "على الحيطة فوق السرير",
-      "effect": {
-        "target": "room",
-        "type": "decor",
-        "text_ar": "صورة العيلة بتتعلّق على الحيطة",
-        "values": {
-          "color": "#E8A87C"
-        }
-      },
-      "starter": false
-    },
-    {
-      "id": "sa3a_hayt",
-      "name_ar": "ساعة على الحيطة",
-      "section": "room",
-      "price": 18,
-      "price_reason_ar": "فيها عقارب بتتحرك، فشغلها أكتر من الصورة، وبتاخد يوم شغل.",
-      "description_ar": "ساعة تقولك الساعة كام في البيت.",
-      "look": {
-        "color": "#FFFFFF",
-        "color_name_ar": "أبيض",
-        "shape_ar": "ساعة مدورة بعقارب"
-      },
-      "place": "wall",
-      "place_ar": "على الحيطة",
-      "room_id": "kids",
-      "room_ar": "أوضة يوسف",
-      "spot_ar": "على الحيطة جنب الباب",
-      "effect": {
-        "target": "room",
-        "type": "time",
-        "text_ar": "الساعة بتوريك الساعة كام",
-        "values": {
-          "face": "#FFFFFF"
-        }
-      },
-      "starter": false
-    },
-    {
-      "id": "fanous",
-      "name_ar": "فانوس",
-      "section": "room",
-      "price": 18,
-      "price_reason_ar": "بينوّر نور صغير، وسعره زي الساعة، وبياخد يوم شغل.",
-      "description_ar": "فانوس صغير يفرح الأوضة.",
-      "look": {
-        "color": "#E8B84B",
-        "color_name_ar": "أصفر",
-        "shape_ar": "فانوس بزجاج ملوّن"
-      },
-      "place": "shelf",
-      "place_ar": "على الرف",
-      "room_id": "kids",
-      "room_ar": "أوضة يوسف",
-      "spot_ar": "على الرف",
-      "effect": {
-        "target": "room",
-        "type": "light",
-        "text_ar": "الفانوس بينوّر نور صغير على الرف",
-        "values": {
-          "color": "#E8B84B",
-          "only_at_night": true
-        }
-      },
-      "starter": false
-    },
-    {
-      "id": "melaya_nogoom",
-      "name_ar": "ملاية بنقشة نجوم",
-      "section": "room",
-      "price": 20,
-      "price_reason_ar": "الملاية بتغطي السرير كله، عشان كده أغلى من المخدة، وبتاخد يوم شغل.",
-      "description_ar": "ملاية زرقا فيها نجوم للنوم.",
-      "look": {
-        "color": "#34508C",
-        "color_name_ar": "أزرق غامق",
-        "shape_ar": "ملاية واسعة بنقشة"
-      },
-      "place": "floor",
-      "place_ar": "على الأرضية",
-      "room_id": "kids",
-      "room_ar": "أوضة يوسف",
-      "spot_ar": "على السرير",
-      "effect": {
-        "target": "room",
-        "type": "decor",
-        "text_ar": "الملاية بتتفرش على السرير",
-        "values": {
-          "color": "#34508C"
-        }
-      },
-      "starter": false
-    },
-    {
-      "id": "zar3a_kabira",
-      "name_ar": "زرعة كبيرة",
-      "section": "room",
-      "price": 24,
-      "price_reason_ar": "محتاجة أصيص أكبر ومية أكتر، فبتاخد يومين شغل.",
-      "description_ar": "زرعة كبيرة بتعمل جو حلو في الأوضة.",
-      "look": {
-        "color": "#4CAF50",
-        "color_name_ar": "أخضر",
-        "shape_ar": "أصيص كبير بورق عريض"
-      },
-      "place": "floor",
-      "place_ar": "على الأرضية",
-      "room_id": "kids",
-      "room_ar": "أوضة يوسف",
-      "spot_ar": "في الركن",
-      "effect": {
-        "target": "room",
-        "type": "grow",
-        "text_ar": "الزرعة الكبيرة بتكبر، والمزاج بيزيد لما يشوفها",
-        "values": {
-          "stages": 4,
-          "mood": 2
-        }
-      },
-      "starter": false
-    },
-    {
-      "id": "lamba_wardeya",
-      "name_ar": "لمبة ضوء وردي",
-      "section": "room",
-      "price": 24,
-      "price_reason_ar": "بتغيّر لون الأوضة كلها، فشغلها أكتر من اللمبة العادية، وبتاخد يومين شغل.",
-      "description_ar": "لمبة بتعمل نور وردي حلو.",
-      "look": {
-        "color": "#FF9EC4",
-        "color_name_ar": "وردي",
-        "shape_ar": "لمبة مدورة معلّقة"
-      },
-      "place": "wall",
-      "place_ar": "على الحيطة",
-      "room_id": "kids",
-      "room_ar": "أوضة يوسف",
-      "spot_ar": "على الحيطة في نص الأوضة",
-      "effect": {
-        "target": "room",
-        "type": "light",
-        "text_ar": "اللمبة الوردية بتنوّر الأوضة بلون وردي",
-        "values": {
-          "color": "#FF9EC4",
-          "only_at_night": true
-        }
-      },
-      "starter": false
-    },
-    {
-      "id": "saggada_zarqa",
-      "name_ar": "سجادة زرقا",
-      "section": "room",
-      "price": 35,
-      "price_reason_ar": "السجادة بتغطي أرضية الأوضة كلها، فبتاخد يومين أو تلاتة شغل.",
-      "description_ar": "سجادة زرقا تخلي الأرضية دافية.",
-      "look": {
-        "color": "#4A6FA5",
-        "color_name_ar": "أزرق",
-        "shape_ar": "سجادة سادة بشكل مستطيل"
-      },
-      "place": "floor",
-      "place_ar": "على الأرضية",
-      "room_id": "kids",
-      "room_ar": "أوضة يوسف",
-      "spot_ar": "وسط الأرضية",
-      "effect": {
-        "target": "room",
-        "type": "floor",
-        "text_ar": "السجادة بتغيّر لون أرضية الأوضة",
-        "values": {
-          "color": "#4A6FA5",
-          "pattern": "سادة"
-        }
-      },
-      "starter": false
-    },
-    {
-      "id": "saggada_nogoom",
-      "name_ar": "سجادة بنقشة نجوم",
-      "section": "room",
-      "price": 45,
-      "price_reason_ar": "السجادة المنقوشة أغلى من السادة لأن نقشتها شغل زيادة، وبتاخد 3-4 أيام شغل.",
-      "description_ar": "سجادة زرقا فيها نجوم صغيرة.",
-      "look": {
-        "color": "#2F4A80",
-        "color_name_ar": "أزرق غامق",
-        "shape_ar": "سجادة بنقشة نجوم"
-      },
-      "place": "floor",
-      "place_ar": "على الأرضية",
-      "room_id": "kids",
-      "room_ar": "أوضة يوسف",
-      "spot_ar": "وسط الأرضية",
-      "effect": {
-        "target": "room",
-        "type": "floor",
-        "text_ar": "السجادة بتغيّر شكل الأرضية وتضيف نجوم",
-        "values": {
-          "color": "#2F4A80",
-          "pattern": "نجوم"
-        }
-      },
-      "starter": false
-    },
-    {
-      "id": "mekhadda_kanaba",
-      "name_ar": "مخدة للكنبة",
-      "section": "room",
-      "price": 14,
-      "price_reason_ar": "حاجة صغيرة على الكنبة، وبتاخد يوم شغل واحد.",
-      "description_ar": "مخدة ملوّنة تتحط على الكنبة.",
-      "look": {
-        "color": "#C86A96",
-        "color_name_ar": "وردي",
-        "shape_ar": "مخدة مربعة بنقشة"
-      },
-      "place": "floor",
-      "place_ar": "على الأرضية",
-      "room_id": "living",
-      "room_ar": "أوضة القعدة",
-      "spot_ar": "على الكنبة",
-      "effect": {
-        "target": "room",
-        "type": "decor",
-        "text_ar": "المخدة بتظهر على الكنبة في أوضة القعدة",
-        "values": {
-          "color": "#C86A96"
-        }
-      },
-      "starter": false
-    },
-    {
-      "id": "soura_kanaba",
-      "name_ar": "صورة للحيطة",
-      "section": "room",
-      "price": 18,
-      "price_reason_ar": "صورة كبيرة على حيطة أوضة القعدة، وبتاخد يوم شغل.",
-      "description_ar": "صورة حلوة تعلّقها في أوضة القعدة.",
-      "look": {
-        "color": "#6B88F0",
-        "color_name_ar": "أزرق",
-        "shape_ar": "برواز مستطيل"
-      },
-      "place": "wall",
-      "place_ar": "على الحيطة",
-      "room_id": "living",
-      "room_ar": "أوضة القعدة",
-      "spot_ar": "على الحيطة فوق الكنبة",
-      "effect": {
-        "target": "room",
-        "type": "decor",
-        "text_ar": "الصورة بتتعلّق على الحيطة فوق الكنبة",
-        "values": {
-          "color": "#6B88F0"
-        }
-      },
-      "starter": false
-    },
-    {
-      "id": "zar3a_kanaba",
-      "name_ar": "زرعة للركن",
-      "section": "room",
-      "price": 24,
-      "price_reason_ar": "بتكبر لوحدها وبتاخد يومين شغل.",
-      "description_ar": "زرعة كبيرة تتحط في ركن أوضة القعدة.",
-      "look": {
-        "color": "#3E9B5A",
-        "color_name_ar": "أخضر غامق",
-        "shape_ar": "أصيص كبير بورق طويل"
-      },
-      "place": "floor",
-      "place_ar": "على الأرضية",
-      "room_id": "living",
-      "room_ar": "أوضة القعدة",
-      "spot_ar": "في الركن جنب الكنبة",
-      "effect": {
-        "target": "room",
-        "type": "grow",
-        "text_ar": "الزرعة بتكبر، والمزاج بيزيد لما يشوفها",
-        "values": {
-          "stages": 3,
-          "mood": 1
-        }
-      },
-      "starter": false
-    },
-    {
-      "id": "kobaya_molawana",
-      "name_ar": "كوباية ملوّنة",
-      "section": "room",
-      "price": 6,
-      "price_reason_ar": "أرخص حاجة في المطبخ، بتتجمع في جلسة واحدة.",
-      "description_ar": "كوباية ملوّنة تشرب بيها.",
-      "look": {
-        "color": "#5B8DEF",
-        "color_name_ar": "أزرق",
-        "shape_ar": "كوباية بيد"
-      },
-      "place": "shelf",
-      "place_ar": "على الرف",
-      "room_id": "kitchen",
-      "room_ar": "المطبخ",
-      "spot_ar": "على الرف",
-      "effect": {
-        "target": "room",
-        "type": "decor",
-        "text_ar": "الكوباية بتظهر على رف المطبخ",
-        "values": {
-          "color": "#5B8DEF"
-        }
-      },
-      "starter": true
-    },
-    {
-      "id": "manashfa_molawana",
-      "name_ar": "منشفة ملوّنة",
-      "section": "room",
-      "price": 10,
-      "price_reason_ar": "بتتعلّق على الحيطة، وبتاخد يوم شغل واحد.",
-      "description_ar": "منشفة ملوّنة تنشف بيها إيديك.",
-      "look": {
-        "color": "#F2A65A",
-        "color_name_ar": "برتقالي",
-        "shape_ar": "منشفة معلّقة"
-      },
-      "place": "wall",
-      "place_ar": "على الحيطة",
-      "room_id": "bath",
-      "room_ar": "الحمام",
-      "spot_ar": "على الحيطة جنب الحوض",
-      "effect": {
-        "target": "room",
-        "type": "decor",
-        "text_ar": "المنشفة بتتعلّق على حيطة الحمام",
-        "values": {
-          "color": "#F2A65A"
-        }
-      },
-      "starter": false
-    },
-    {
-      "id": "dawasa_hamam",
-      "name_ar": "دواسة الحمام",
-      "section": "room",
-      "price": 12,
-      "price_reason_ar": "دواسة صغيرة على الأرضية، وبتاخد يوم شغل واحد.",
-      "description_ar": "دواسة ناعمة تحت رجلك في الحمام.",
-      "look": {
-        "color": "#7ED47C",
-        "color_name_ar": "أخضر",
-        "shape_ar": "دواسة مستطيلة"
-      },
-      "place": "floor",
-      "place_ar": "على الأرضية",
-      "room_id": "bath",
-      "room_ar": "الحمام",
-      "spot_ar": "على الأرضية قصاد الحوض",
-      "effect": {
-        "target": "room",
-        "type": "decor",
-        "text_ar": "الدواسة بتظهر على أرضية الحمام",
-        "values": {
-          "color": "#7ED47C"
-        }
-      },
-      "starter": false
-    },
-    {
-      "id": "sebha",
-      "name_ar": "سبحة",
-      "section": "room",
-      "price": 8,
-      "price_reason_ar": "حاجة صغيرة، بتتجمع في جلسة أو اتنين.",
-      "description_ar": "سبحة تعدّ بيها.",
-      "look": {
-        "color": "#4B3427",
-        "color_name_ar": "بني",
-        "shape_ar": "سبحة بخرزات"
-      },
-      "place": "shelf",
-      "place_ar": "على الرف",
-      "room_id": "prayer",
-      "room_ar": "ركن الصلاة",
-      "spot_ar": "على الرف",
-      "effect": {
-        "target": "room",
-        "type": "decor",
-        "text_ar": "السبحة بتظهر على رف ركن الصلاة",
-        "values": {
-          "color": "#4B3427"
-        }
-      },
-      "starter": false
-    },
-    {
-      "id": "saggadet_salah",
-      "name_ar": "سجادة صلاة صغيرة",
-      "section": "room",
-      "price": 20,
-      "price_reason_ar": "سجادة صغيرة مخصوصة للصلاة، وبتاخد يوم شغل واحد.",
-      "description_ar": "سجادة صلاة صغيرة تفرشها في الركن.",
-      "look": {
-        "color": "#2F6B52",
-        "color_name_ar": "أخضر غامق",
-        "shape_ar": "سجادة صغيرة بنقشة"
-      },
-      "place": "floor",
-      "place_ar": "على الأرضية",
-      "room_id": "prayer",
-      "room_ar": "ركن الصلاة",
-      "spot_ar": "على الأرضية في الركن",
-      "effect": {
-        "target": "room",
-        "type": "decor",
-        "text_ar": "السجادة بتتفرش في ركن الصلاة",
-        "values": {
-          "color": "#2F6B52"
-        }
-      },
-      "starter": false
-    },
-    {
-      "id": "dawaset_bab",
-      "name_ar": "دواسة الباب",
-      "section": "room",
-      "price": 8,
-      "price_reason_ar": "حاجة صغيرة عند الباب، بتتجمع في جلسة أو اتنين.",
-      "description_ar": "دواسة تحط عليها رجلك لما تدخل.",
-      "look": {
-        "color": "#8E6BB5",
-        "color_name_ar": "بنفسجي",
-        "shape_ar": "دواسة مستطيلة"
-      },
-      "place": "floor",
-      "place_ar": "على الأرضية",
-      "room_id": "entry",
-      "room_ar": "المدخل",
-      "spot_ar": "على الأرضية عند الباب",
-      "effect": {
-        "target": "room",
-        "type": "decor",
-        "text_ar": "الدواسة بتظهر عند باب البيت",
-        "values": {
-          "color": "#8E6BB5"
-        }
-      },
-      "starter": false
-    },
-    {
-      "id": "souret_madkhal",
-      "name_ar": "صورة للمدخل",
-      "section": "room",
-      "price": 14,
-      "price_reason_ar": "صورة على حيطة المدخل، وبتاخد يوم شغل واحد.",
-      "description_ar": "صورة ترحيب للناس اللي تدخل.",
-      "look": {
-        "color": "#E8B84B",
-        "color_name_ar": "أصفر",
-        "shape_ar": "برواز مستطيل"
-      },
-      "place": "wall",
-      "place_ar": "على الحيطة",
-      "room_id": "entry",
-      "room_ar": "المدخل",
-      "spot_ar": "على الحيطة جنب الباب",
-      "effect": {
-        "target": "room",
-        "type": "decor",
-        "text_ar": "الصورة بتتعلّق على حيطة المدخل",
-        "values": {
-          "color": "#E8B84B"
-        }
-      },
-      "starter": false
-    },
-    {
-      "id": "asisa_ward",
-      "name_ar": "أصيص ورد",
-      "section": "room",
-      "price": 18,
-      "price_reason_ar": "بيكبر بالمية، وبياخد يوم شغل واحد.",
-      "description_ar": "أصيص ورد يفرّح الحوش.",
-      "look": {
-        "color": "#FF6B9D",
-        "color_name_ar": "وردي",
-        "shape_ar": "أصيص فيه ورد"
-      },
-      "place": "floor",
-      "place_ar": "على الأرضية",
-      "room_id": "garden",
-      "room_ar": "الحوش",
-      "spot_ar": "في ركن الحوش",
-      "effect": {
-        "target": "room",
-        "type": "grow",
-        "text_ar": "الورد بيكبر، والحوش بيبقى أحلى",
-        "values": {
-          "stages": 3,
-          "mood": 2
-        }
-      },
-      "starter": false
-    },
-    {
-      "id": "alwan",
-      "name_ar": "علبة ألوان",
-      "section": "toys",
-      "price": 0,
-      "price_reason_ar": "مجانية، هدية من الدكان عشان يجرّب الشراء من أول يوم.",
-      "description_ar": "علبة ألوان ترسم بيها.",
-      "look": {
-        "color": "#E5533D",
-        "color_name_ar": "أحمر",
-        "shape_ar": "علبة فيها ألوان"
-      },
-      "place": "shelf",
-      "place_ar": "على الرف",
-      "room_id": "kids",
-      "room_ar": "أوضة يوسف",
-      "spot_ar": "على الرف",
-      "effect": {
-        "target": "room",
-        "type": "mood",
-        "text_ar": "بعد كده تقدر ترسم، والمزاج بيزيد شوية",
-        "values": {
-          "amount": 2,
-          "once_per_day": true
-        }
-      },
-      "starter": true
-    },
-    {
-      "id": "baloon",
-      "name_ar": "بالونة",
-      "section": "toys",
-      "price": 2,
-      "price_reason_ar": "أرخص حاجة بسعر، بتتجمع في جلسة واحدة.",
-      "description_ar": "بالونة حمرا تلعب بيها.",
-      "look": {
-        "color": "#FF6B6B",
-        "color_name_ar": "أحمر فاتح",
-        "shape_ar": "بالونة مدورة"
-      },
-      "place": "floor",
-      "place_ar": "على الأرضية",
-      "room_id": "kids",
-      "room_ar": "أوضة يوسف",
-      "spot_ar": "وسط الأرضية",
-      "effect": {
-        "target": "room",
-        "type": "decor",
-        "text_ar": "بالونة بتظهر في الأوضة وبتتحرك",
-        "values": {
-          "color": "#FF6B6B"
-        }
-      },
-      "starter": true
-    },
-    {
-      "id": "teyara_warqeya",
-      "name_ar": "طيارة ورقية",
-      "section": "toys",
-      "price": 2,
-      "price_reason_ar": "بتتعمل من ورقة واحدة، عشان كده أرخص حاجة.",
-      "description_ar": "طيارة ورقية تطير في الأوضة.",
-      "look": {
-        "color": "#FFFFFF",
-        "color_name_ar": "أبيض",
-        "shape_ar": "طيارة ورق مثلثة"
-      },
-      "place": "shelf",
-      "place_ar": "على الرف",
-      "room_id": "kids",
-      "room_ar": "أوضة يوسف",
-      "spot_ar": "على الرف",
-      "effect": {
-        "target": "room",
-        "type": "mood",
-        "text_ar": "الطيارة الورقية بتظهر، والمزاج بيزيد شوية",
-        "values": {
-          "amount": 1,
-          "once_per_day": true
-        }
-      },
-      "starter": true
-    },
-    {
-      "id": "kora",
-      "name_ar": "كورة",
-      "section": "toys",
-      "price": 8,
-      "price_reason_ar": "بتخليك تلعب في الأوضة، وبتتجمع في جلسة أو اتنين.",
-      "description_ar": "كورة تلعب بيها.",
-      "look": {
-        "color": "#FFC23C",
-        "color_name_ar": "أصفر",
-        "shape_ar": "كورة مدورة"
-      },
-      "place": "floor",
-      "place_ar": "على الأرضية",
-      "room_id": "kids",
-      "room_ar": "أوضة يوسف",
-      "spot_ar": "وسط الأرضية",
-      "effect": {
-        "target": "room",
-        "type": "mood",
-        "text_ar": "لما تلعب بالكورة المزاج بيزيد شوية",
-        "values": {
-          "amount": 2,
-          "once_per_day": true
-        }
-      },
-      "starter": false
-    },
-    {
-      "id": "3arabeya",
-      "name_ar": "عربية صغيرة",
-      "section": "toys",
-      "price": 10,
-      "price_reason_ar": "عربية بعجل، بتاخد يوم شغل واحد.",
-      "description_ar": "عربية صغيرة تجري بيها.",
-      "look": {
-        "color": "#3E7CB1",
-        "color_name_ar": "أزرق",
-        "shape_ar": "عربية بأربع عجل"
-      },
-      "place": "floor",
-      "place_ar": "على الأرضية",
-      "room_id": "kids",
-      "room_ar": "أوضة يوسف",
-      "spot_ar": "وسط الأرضية",
-      "effect": {
-        "target": "room",
-        "type": "mood",
-        "text_ar": "لما تلعب بالعربية المزاج بيزيد شوية",
-        "values": {
-          "amount": 2,
-          "once_per_day": true
-        }
-      },
-      "starter": false
-    },
-    {
-      "id": "dobdoob",
-      "name_ar": "دبدوب",
-      "section": "toys",
-      "price": 14,
-      "price_reason_ar": "بيدفّي وقت النوم، وبياخد يوم شغل واحد.",
-      "description_ar": "دبدوب بني تنام جنبه.",
-      "look": {
-        "color": "#C98B5E",
-        "color_name_ar": "بني",
-        "shape_ar": "دبدوب طري"
-      },
-      "place": "shelf",
-      "place_ar": "على الرف",
-      "room_id": "kids",
-      "room_ar": "أوضة يوسف",
-      "spot_ar": "على الرف",
-      "effect": {
-        "target": "room",
-        "type": "mood",
-        "text_ar": "الدبدوب بيخلي النوم أحلى، والمزاج بيزيد شوية",
-        "values": {
-          "amount": 2,
-          "once_per_day": true
-        }
-      },
-      "starter": false
-    },
-    {
-      "id": "ketab_hakayat",
-      "name_ar": "كتاب حكايات",
-      "section": "toys",
-      "price": 14,
-      "price_reason_ar": "بيخلي وقت القراءة أحلى، وبياخد يوم شغل واحد.",
-      "description_ar": "كتاب فيه حكايات حلوة.",
-      "look": {
-        "color": "#8E6BB5",
-        "color_name_ar": "بنفسجي",
-        "shape_ar": "كتاب مفتوح برسومات"
-      },
-      "place": "shelf",
-      "place_ar": "على الرف",
-      "room_id": "kids",
-      "room_ar": "أوضة يوسف",
-      "spot_ar": "على الرف",
-      "effect": {
-        "target": "room",
-        "type": "mood",
-        "text_ar": "بعد القراءة المزاج بيزيد شوية لما الكتاب موجود",
-        "values": {
-          "amount": 2,
-          "once_per_day": true
-        }
-      },
-      "starter": false
-    },
-    {
-      "id": "mek3abat",
-      "name_ar": "مكعبات",
-      "section": "toys",
-      "price": 16,
-      "price_reason_ar": "فيها قطع كتير، عشان كده أغلى من الكورة، وبتاخد يوم شغل.",
-      "description_ar": "مكعبات تبني بيها بيت.",
-      "look": {
-        "color": "#7ED47C",
-        "color_name_ar": "أخضر",
-        "shape_ar": "مكعبات ملوّنة صغيرة"
-      },
-      "place": "shelf",
-      "place_ar": "على الرف",
-      "room_id": "kids",
-      "room_ar": "أوضة يوسف",
-      "spot_ar": "على الرف",
-      "effect": {
-        "target": "room",
-        "type": "mood",
-        "text_ar": "لما تبني بالمكعبات المزاج بيزيد شوية",
-        "values": {
-          "amount": 2,
-          "once_per_day": true
-        }
-      },
-      "starter": false
-    },
-    {
-      "id": "bazl",
-      "name_ar": "بازل",
-      "section": "toys",
-      "price": 18,
-      "price_reason_ar": "فيه صور كتير بتتجمع، فشغله أكتر من المكعبات، وبياخد يوم شغل.",
-      "description_ar": "بازل تجمّع قطعه وتطلع صورة.",
-      "look": {
-        "color": "#F2A65A",
-        "color_name_ar": "برتقالي",
-        "shape_ar": "بازل بقطع صغيرة"
-      },
-      "place": "shelf",
-      "place_ar": "على الرف",
-      "room_id": "kids",
-      "room_ar": "أوضة يوسف",
-      "spot_ar": "على الرف",
-      "effect": {
-        "target": "room",
-        "type": "mood",
-        "text_ar": "لما تخلّص البازل المزاج بيزيد شوية",
-        "values": {
-          "amount": 3,
-          "once_per_day": true
-        }
-      },
-      "starter": false
-    },
-    {
-      "id": "beit_la3b",
-      "name_ar": "بيت لعب صغير",
-      "section": "toys",
-      "price": 75,
-      "price_reason_ar": "حاجة كبيرة بتتحط في الحوش، وبتاخد حوالي 4 أيام شغل.",
-      "description_ar": "بيت صغير تلعب فيه في الحوش.",
-      "look": {
-        "color": "#E8A87C",
-        "color_name_ar": "برتقالي فاتح",
-        "shape_ar": "بيت بسقف ملوّن"
-      },
-      "place": "floor",
-      "place_ar": "على الأرضية",
-      "room_id": "garden",
-      "room_ar": "الحوش",
-      "spot_ar": "وسط الحوش",
-      "effect": {
-        "target": "room",
-        "type": "mood",
-        "text_ar": "بيت اللعب بيظهر في الحوش، والمزاج بيزيد لما يلعب فيه",
-        "values": {
-          "amount": 3,
-          "once_per_day": true
-        }
-      },
-      "starter": false
-    },
-    {
-      "id": "orgooha",
-      "name_ar": "أرجوحة صغيرة",
-      "section": "toys",
-      "price": 120,
-      "price_reason_ar": "أغلى حاجة في الدكان، محتاجة جمع أسبوع كامل، عشان يتعلم إن الحاجة الكبيرة بتاخد وقت.",
-      "description_ar": "أرجوحة تتونس عليها في الحوش.",
-      "look": {
-        "color": "#E09B12",
-        "color_name_ar": "ذهبي",
-        "shape_ar": "أرجوحة بحبل ومقعد"
-      },
-      "place": "floor",
-      "place_ar": "على الأرضية",
-      "room_id": "garden",
-      "room_ar": "الحوش",
-      "spot_ar": "في ركن الحوش",
-      "effect": {
-        "target": "room",
-        "type": "mood",
-        "text_ar": "الأرجوحة بتظهر في الحوش، ولما يتونس عليها المزاج بيزيد",
-        "values": {
-          "amount": 3,
-          "once_per_day": true
-        }
-      },
-      "starter": false
+   },
+   "starter": false
+  },
+  {
+   "id": "shebsheb_azraq",
+   "name_ar": "شبشب أزرق",
+   "section": "clothes",
+   "price": 12,
+   "price_reason_ar": "للبيت بس ومش بيتلبس بره، عشان كده سعره أقل من الجزمة، وبياخد يوم.",
+   "description_ar": "شبشب أزرق مريح للبيت.",
+   "look": {
+    "color": "#3E7CB1",
+    "color_name_ar": "أزرق",
+    "shape_ar": "شبشب بشرطة"
+   },
+   "place": "on_child",
+   "place_ar": "على الطفل",
+   "room_id": "kids",
+   "room_ar": "أوضة يوسف",
+   "spot_ar": "على رجليه",
+   "effect": {
+    "target": "child",
+    "type": "look",
+    "text_ar": "الشبشب بيظهر في رجليه",
+    "values": {
+     "color": "#3E7CB1",
+     "slot": "shoes"
     }
-  ]
+   },
+   "starter": false
+  },
+  {
+   "id": "qamees_ahmar",
+   "name_ar": "قميص أحمر",
+   "section": "clothes",
+   "price": 14,
+   "price_reason_ar": "أغلى من الأبيض بقروش، لأن الأحمر لون قوي بيبان في أي نور، وبياخد يوم كامل.",
+   "description_ar": "قميص أحمر زي التفاحة.",
+   "look": {
+    "color": "#E5533D",
+    "color_name_ar": "أحمر",
+    "shape_ar": "قميص بأكمام قصيرة"
+   },
+   "place": "on_child",
+   "place_ar": "على الطفل",
+   "room_id": "kids",
+   "room_ar": "أوضة يوسف",
+   "spot_ar": "على جسمه",
+   "effect": {
+    "target": "child",
+    "type": "look",
+    "text_ar": "القميص اللي لابسه بيبقى أحمر",
+    "values": {
+     "color": "#E5533D",
+     "slot": "shirt"
+    }
+   },
+   "starter": false
+  },
+  {
+   "id": "gezma_bayda",
+   "name_ar": "جزمة بيضاء",
+   "section": "clothes",
+   "price": 16,
+   "price_reason_ar": "الجزمة قطعة مهمة بتتلبس بره، عشان كده أغلى من الشبشب، وبتاخد يوم كامل.",
+   "description_ar": "جزمة بيضا بتخلي مشيتك حلوة.",
+   "look": {
+    "color": "#F2F2F2",
+    "color_name_ar": "أبيض",
+    "shape_ar": "جزمة بكاوتش أبيض"
+   },
+   "place": "on_child",
+   "place_ar": "على الطفل",
+   "room_id": "kids",
+   "room_ar": "أوضة يوسف",
+   "spot_ar": "على رجليه",
+   "effect": {
+    "target": "child",
+    "type": "look",
+    "text_ar": "الجزمة بتظهر في رجليه",
+    "values": {
+     "color": "#F2F2F2",
+     "slot": "shoes"
+    }
+   },
+   "starter": false
+  },
+  {
+   "id": "qamees_mqallam",
+   "name_ar": "قميص مقلّم",
+   "section": "clothes",
+   "price": 18,
+   "price_reason_ar": "فيه لونين مع بعض، وده شغل أكتر من القميص السادة، فبياخد يوم كامل.",
+   "description_ar": "قميص بخطوط زرقا وبيضا زي البحر.",
+   "look": {
+    "color": "#4A6FA5",
+    "color_name_ar": "أزرق وأبيض",
+    "shape_ar": "قميص بخطوط عرضية"
+   },
+   "place": "on_child",
+   "place_ar": "على الطفل",
+   "room_id": "kids",
+   "room_ar": "أوضة يوسف",
+   "spot_ar": "على جسمه",
+   "effect": {
+    "target": "child",
+    "type": "look",
+    "text_ar": "القميص اللي لابسه بيبقى بخطوط",
+    "values": {
+     "color": "#4A6FA5",
+     "slot": "shirt",
+     "pattern": "خطوط"
+    }
+   },
+   "starter": false
+  },
+  {
+   "id": "shanta_zahr",
+   "name_ar": "شنطة صغيرة",
+   "section": "clothes",
+   "price": 22,
+   "price_reason_ar": "الشنطة فيها جيوب وشغل أكتر من قميص، فبتاخد يومين شغل.",
+   "description_ar": "شنطة صغيرة تشيل حاجتك.",
+   "look": {
+    "color": "#7A4A66",
+    "color_name_ar": "بني غامق",
+    "shape_ar": "شنطة بشرطة على الكتف"
+   },
+   "place": "on_child",
+   "place_ar": "على الطفل",
+   "room_id": "kids",
+   "room_ar": "أوضة يوسف",
+   "spot_ar": "على ضهره",
+   "effect": {
+    "target": "child",
+    "type": "look",
+    "text_ar": "الشنطة بتظهر على ضهره",
+    "values": {
+     "color": "#7A4A66",
+     "slot": "bag"
+    }
+   },
+   "starter": false
+  },
+  {
+   "id": "blover_soof",
+   "name_ar": "بلوفر صوف",
+   "section": "clothes",
+   "price": 28,
+   "price_reason_ar": "أغلى هدوم لأنه بيدفّي أكتر وبيتلبس فوق القميص، وبياخد يومين شغل.",
+   "description_ar": "بلوفر دافي بيتلبس فوق القميص.",
+   "look": {
+    "color": "#8E6BB5",
+    "color_name_ar": "بنفسجي",
+    "shape_ar": "بلوفر بأكمام طويلة"
+   },
+   "place": "on_child",
+   "place_ar": "على الطفل",
+   "room_id": "kids",
+   "room_ar": "أوضة يوسف",
+   "spot_ar": "على جسمه",
+   "effect": {
+    "target": "child",
+    "type": "look",
+    "text_ar": "البلوفر بيتلبس فوق القميص",
+    "values": {
+     "color": "#8E6BB5",
+     "slot": "top"
+    }
+   },
+   "starter": false
+  },
+  {
+   "id": "zar3a_saghira",
+   "name_ar": "زرعة صغيرة",
+   "section": "room",
+   "price": 6,
+   "price_reason_ar": "رخيصة عشان يجرّب الشراء من أول يوم، وبتكبر لوحدها بعد كده.",
+   "description_ar": "زرعة صغيرة في أصيص، اسقيها تكبر.",
+   "look": {
+    "color": "#7ED47C",
+    "color_name_ar": "أخضر",
+    "shape_ar": "أصيص صغير بورقة خضرا"
+   },
+   "place": "floor",
+   "place_ar": "على الأرضية",
+   "room_id": "kids",
+   "room_ar": "أوضة يوسف",
+   "spot_ar": "في الركن جنب الشباك",
+   "effect": {
+    "target": "room",
+    "type": "grow",
+    "text_ar": "الزرعة بتكبر شوية كل يوم، والمزاج بيزيد قليل لما يشوفها",
+    "values": {
+     "stages": 3,
+     "mood": 1
+    }
+   },
+   "starter": true
+  },
+  {
+   "id": "mekhadda_nogoom",
+   "name_ar": "مخدة نجوم",
+   "section": "room",
+   "price": 10,
+   "price_reason_ar": "أول حاجة في الأوضة، ويوم شغل واحد في البيت بيدّي حوالي 23 قرش، فبتتجمع في يوم.",
+   "description_ar": "مخدة فيها نجوم تنام عليها.",
+   "look": {
+    "color": "#4A6FA5",
+    "color_name_ar": "أزرق",
+    "shape_ar": "مخدة مدورة بنقشة نجوم"
+   },
+   "place": "floor",
+   "place_ar": "على الأرضية",
+   "room_id": "kids",
+   "room_ar": "أوضة يوسف",
+   "spot_ar": "على السرير",
+   "effect": {
+    "target": "room",
+    "type": "decor",
+    "text_ar": "المخدة بتظهر على السرير",
+    "values": {
+     "color": "#4A6FA5"
+    }
+   },
+   "starter": false
+  },
+  {
+   "id": "soura_qamar",
+   "name_ar": "صورة قمر ونجوم",
+   "section": "room",
+   "price": 10,
+   "price_reason_ar": "صورة صغيرة على الحيطة، بتاخد يوم شغل واحد.",
+   "description_ar": "صورة قمر ونجوم تعلّقها فوق سريرك.",
+   "look": {
+    "color": "#3E5A8A",
+    "color_name_ar": "أزرق غامق",
+    "shape_ar": "برواز مربع فيه قمر"
+   },
+   "place": "wall",
+   "place_ar": "على الحيطة",
+   "room_id": "kids",
+   "room_ar": "أوضة يوسف",
+   "spot_ar": "على الحيطة فوق السرير",
+   "effect": {
+    "target": "room",
+    "type": "decor",
+    "text_ar": "الصورة بتتعلّق على الحيطة فوق السرير",
+    "values": {
+     "color": "#3E5A8A"
+    }
+   },
+   "starter": false
+  },
+  {
+   "id": "raff_saghir",
+   "name_ar": "رف صغير",
+   "section": "room",
+   "price": 12,
+   "price_reason_ar": "الرف بيعمل مكان للحاجات الصغيرة، وبياخد يوم شغل واحد.",
+   "description_ar": "رف خشب صغير تحط عليه لعبتك.",
+   "look": {
+    "color": "#C98B5E",
+    "color_name_ar": "بني خشب",
+    "shape_ar": "رف بعرض الذراع"
+   },
+   "place": "wall",
+   "place_ar": "على الحيطة",
+   "room_id": "kids",
+   "room_ar": "أوضة يوسف",
+   "spot_ar": "على الحيطة جنب السرير",
+   "effect": {
+    "target": "room",
+    "type": "shelf",
+    "text_ar": "الرف بيفتح مكان للحاجات الصغيرة في الأوضة",
+    "values": {
+     "slots": 4
+    }
+   },
+   "starter": false
+  },
+  {
+   "id": "meraya_saghira",
+   "name_ar": "مراية صغيرة",
+   "section": "room",
+   "price": 12,
+   "price_reason_ar": "زي الصورة في السعر، لأنها نفس الشغل على الحيطة.",
+   "description_ar": "مراية تشوف نفسك فيها قبل ما تخرج.",
+   "look": {
+    "color": "#BFD7EA",
+    "color_name_ar": "أزرق فاتح",
+    "shape_ar": "مراية بيضاوية ببرواز"
+   },
+   "place": "wall",
+   "place_ar": "على الحيطة",
+   "room_id": "kids",
+   "room_ar": "أوضة يوسف",
+   "spot_ar": "على الحيطة قصاد السرير",
+   "effect": {
+    "target": "room",
+    "type": "decor",
+    "text_ar": "المراية بتتعلّق على الحيطة",
+    "values": {
+     "color": "#BFD7EA"
+    }
+   },
+   "starter": false
+  },
+  {
+   "id": "lamba_dafya",
+   "name_ar": "لمبة نور دافي",
+   "section": "room",
+   "price": 14,
+   "price_reason_ar": "فيها شغل كهربا ونور، عشان كده أغلى من الصورة، وبتاخد يوم شغل.",
+   "description_ar": "لمبة بتنوّر أوضتك بالليل.",
+   "look": {
+    "color": "#FFD98A",
+    "color_name_ar": "أصفر دافي",
+    "shape_ar": "لمبة مدورة معلّقة"
+   },
+   "place": "wall",
+   "place_ar": "على الحيطة",
+   "room_id": "kids",
+   "room_ar": "أوضة يوسف",
+   "spot_ar": "على الحيطة في نص الأوضة",
+   "effect": {
+    "target": "room",
+    "type": "light",
+    "text_ar": "اللمبة بتنوّر الأوضة بالليل",
+    "values": {
+     "color": "#FFD98A",
+     "only_at_night": true
+    }
+   },
+   "starter": false
+  },
+  {
+   "id": "soura_3ela",
+   "name_ar": "صورة العيلة",
+   "section": "room",
+   "price": 14,
+   "price_reason_ar": "صورة كبيرة فيها ناس، عشان كده أغلى من صورة القمر، وبتاخد يوم شغل.",
+   "description_ar": "صورة فيها بابا وماما وانت.",
+   "look": {
+    "color": "#E8A87C",
+    "color_name_ar": "برتقالي فاتح",
+    "shape_ar": "برواز عريض فيه ناس"
+   },
+   "place": "wall",
+   "place_ar": "على الحيطة",
+   "room_id": "kids",
+   "room_ar": "أوضة يوسف",
+   "spot_ar": "على الحيطة فوق السرير",
+   "effect": {
+    "target": "room",
+    "type": "decor",
+    "text_ar": "صورة العيلة بتتعلّق على الحيطة",
+    "values": {
+     "color": "#E8A87C"
+    }
+   },
+   "starter": false
+  },
+  {
+   "id": "sa3a_hayt",
+   "name_ar": "ساعة على الحيطة",
+   "section": "room",
+   "price": 18,
+   "price_reason_ar": "فيها عقارب بتتحرك، فشغلها أكتر من الصورة، وبتاخد يوم شغل.",
+   "description_ar": "ساعة تقولك الساعة كام في البيت.",
+   "look": {
+    "color": "#FFFFFF",
+    "color_name_ar": "أبيض",
+    "shape_ar": "ساعة مدورة بعقارب"
+   },
+   "place": "wall",
+   "place_ar": "على الحيطة",
+   "room_id": "kids",
+   "room_ar": "أوضة يوسف",
+   "spot_ar": "على الحيطة جنب الباب",
+   "effect": {
+    "target": "room",
+    "type": "time",
+    "text_ar": "الساعة بتوريك الساعة كام",
+    "values": {
+     "face": "#FFFFFF"
+    }
+   },
+   "starter": false
+  },
+  {
+   "id": "fanous",
+   "name_ar": "فانوس",
+   "section": "room",
+   "price": 18,
+   "price_reason_ar": "بينوّر نور صغير، وسعره زي الساعة، وبياخد يوم شغل.",
+   "description_ar": "فانوس صغير يفرح الأوضة.",
+   "look": {
+    "color": "#E8B84B",
+    "color_name_ar": "أصفر",
+    "shape_ar": "فانوس بزجاج ملوّن"
+   },
+   "place": "shelf",
+   "place_ar": "على الرف",
+   "room_id": "kids",
+   "room_ar": "أوضة يوسف",
+   "spot_ar": "على الرف",
+   "effect": {
+    "target": "room",
+    "type": "light",
+    "text_ar": "الفانوس بينوّر نور صغير على الرف",
+    "values": {
+     "color": "#E8B84B",
+     "only_at_night": true
+    }
+   },
+   "starter": false
+  },
+  {
+   "id": "melaya_nogoom",
+   "name_ar": "ملاية بنقشة نجوم",
+   "section": "room",
+   "price": 20,
+   "price_reason_ar": "الملاية بتغطي السرير كله، عشان كده أغلى من المخدة، وبتاخد يوم شغل.",
+   "description_ar": "ملاية زرقا فيها نجوم للنوم.",
+   "look": {
+    "color": "#34508C",
+    "color_name_ar": "أزرق غامق",
+    "shape_ar": "ملاية واسعة بنقشة"
+   },
+   "place": "floor",
+   "place_ar": "على الأرضية",
+   "room_id": "kids",
+   "room_ar": "أوضة يوسف",
+   "spot_ar": "على السرير",
+   "effect": {
+    "target": "room",
+    "type": "decor",
+    "text_ar": "الملاية بتتفرش على السرير",
+    "values": {
+     "color": "#34508C"
+    }
+   },
+   "starter": false
+  },
+  {
+   "id": "zar3a_kabira",
+   "name_ar": "زرعة كبيرة",
+   "section": "room",
+   "price": 24,
+   "price_reason_ar": "محتاجة أصيص أكبر ومية أكتر، فبتاخد يومين شغل.",
+   "description_ar": "زرعة كبيرة بتعمل جو حلو في الأوضة.",
+   "look": {
+    "color": "#4CAF50",
+    "color_name_ar": "أخضر",
+    "shape_ar": "أصيص كبير بورق عريض"
+   },
+   "place": "floor",
+   "place_ar": "على الأرضية",
+   "room_id": "kids",
+   "room_ar": "أوضة يوسف",
+   "spot_ar": "في الركن",
+   "effect": {
+    "target": "room",
+    "type": "grow",
+    "text_ar": "الزرعة الكبيرة بتكبر، والمزاج بيزيد لما يشوفها",
+    "values": {
+     "stages": 4,
+     "mood": 2
+    }
+   },
+   "starter": false
+  },
+  {
+   "id": "lamba_wardeya",
+   "name_ar": "لمبة ضوء وردي",
+   "section": "room",
+   "price": 24,
+   "price_reason_ar": "بتغيّر لون الأوضة كلها، فشغلها أكتر من اللمبة العادية، وبتاخد يومين شغل.",
+   "description_ar": "لمبة بتعمل نور وردي حلو.",
+   "look": {
+    "color": "#FF9EC4",
+    "color_name_ar": "وردي",
+    "shape_ar": "لمبة مدورة معلّقة"
+   },
+   "place": "wall",
+   "place_ar": "على الحيطة",
+   "room_id": "kids",
+   "room_ar": "أوضة يوسف",
+   "spot_ar": "على الحيطة في نص الأوضة",
+   "effect": {
+    "target": "room",
+    "type": "light",
+    "text_ar": "اللمبة الوردية بتنوّر الأوضة بلون وردي",
+    "values": {
+     "color": "#FF9EC4",
+     "only_at_night": true
+    }
+   },
+   "starter": false
+  },
+  {
+   "id": "saggada_zarqa",
+   "name_ar": "سجادة زرقا",
+   "section": "room",
+   "price": 35,
+   "price_reason_ar": "السجادة بتغطي أرضية الأوضة كلها، فبتاخد يومين أو تلاتة شغل.",
+   "description_ar": "سجادة زرقا تخلي الأرضية دافية.",
+   "look": {
+    "color": "#4A6FA5",
+    "color_name_ar": "أزرق",
+    "shape_ar": "سجادة سادة بشكل مستطيل"
+   },
+   "place": "floor",
+   "place_ar": "على الأرضية",
+   "room_id": "kids",
+   "room_ar": "أوضة يوسف",
+   "spot_ar": "وسط الأرضية",
+   "effect": {
+    "target": "room",
+    "type": "floor",
+    "text_ar": "السجادة بتغيّر لون أرضية الأوضة",
+    "values": {
+     "color": "#4A6FA5",
+     "pattern": "سادة"
+    }
+   },
+   "starter": false
+  },
+  {
+   "id": "saggada_nogoom",
+   "name_ar": "سجادة بنقشة نجوم",
+   "section": "room",
+   "price": 45,
+   "price_reason_ar": "السجادة المنقوشة أغلى من السادة لأن نقشتها شغل زيادة، وبتاخد 3-4 أيام شغل.",
+   "description_ar": "سجادة زرقا فيها نجوم صغيرة.",
+   "look": {
+    "color": "#2F4A80",
+    "color_name_ar": "أزرق غامق",
+    "shape_ar": "سجادة بنقشة نجوم"
+   },
+   "place": "floor",
+   "place_ar": "على الأرضية",
+   "room_id": "kids",
+   "room_ar": "أوضة يوسف",
+   "spot_ar": "وسط الأرضية",
+   "effect": {
+    "target": "room",
+    "type": "floor",
+    "text_ar": "السجادة بتغيّر شكل الأرضية وتضيف نجوم",
+    "values": {
+     "color": "#2F4A80",
+     "pattern": "نجوم"
+    }
+   },
+   "starter": false
+  },
+  {
+   "id": "mekhadda_kanaba",
+   "name_ar": "مخدة للكنبة",
+   "section": "room",
+   "price": 14,
+   "price_reason_ar": "حاجة صغيرة على الكنبة، وبتاخد يوم شغل واحد.",
+   "description_ar": "مخدة ملوّنة تتحط على الكنبة.",
+   "look": {
+    "color": "#C86A96",
+    "color_name_ar": "وردي",
+    "shape_ar": "مخدة مربعة بنقشة"
+   },
+   "place": "floor",
+   "place_ar": "على الأرضية",
+   "room_id": "living",
+   "room_ar": "أوضة القعدة",
+   "spot_ar": "على الكنبة",
+   "effect": {
+    "target": "room",
+    "type": "decor",
+    "text_ar": "المخدة بتظهر على الكنبة في أوضة القعدة",
+    "values": {
+     "color": "#C86A96"
+    }
+   },
+   "starter": false
+  },
+  {
+   "id": "soura_kanaba",
+   "name_ar": "صورة للحيطة",
+   "section": "room",
+   "price": 18,
+   "price_reason_ar": "صورة كبيرة على حيطة أوضة القعدة، وبتاخد يوم شغل.",
+   "description_ar": "صورة حلوة تعلّقها في أوضة القعدة.",
+   "look": {
+    "color": "#6B88F0",
+    "color_name_ar": "أزرق",
+    "shape_ar": "برواز مستطيل"
+   },
+   "place": "wall",
+   "place_ar": "على الحيطة",
+   "room_id": "living",
+   "room_ar": "أوضة القعدة",
+   "spot_ar": "على الحيطة فوق الكنبة",
+   "effect": {
+    "target": "room",
+    "type": "decor",
+    "text_ar": "الصورة بتتعلّق على الحيطة فوق الكنبة",
+    "values": {
+     "color": "#6B88F0"
+    }
+   },
+   "starter": false
+  },
+  {
+   "id": "zar3a_kanaba",
+   "name_ar": "زرعة للركن",
+   "section": "room",
+   "price": 24,
+   "price_reason_ar": "بتكبر لوحدها وبتاخد يومين شغل.",
+   "description_ar": "زرعة كبيرة تتحط في ركن أوضة القعدة.",
+   "look": {
+    "color": "#3E9B5A",
+    "color_name_ar": "أخضر غامق",
+    "shape_ar": "أصيص كبير بورق طويل"
+   },
+   "place": "floor",
+   "place_ar": "على الأرضية",
+   "room_id": "living",
+   "room_ar": "أوضة القعدة",
+   "spot_ar": "في الركن جنب الكنبة",
+   "effect": {
+    "target": "room",
+    "type": "grow",
+    "text_ar": "الزرعة بتكبر، والمزاج بيزيد لما يشوفها",
+    "values": {
+     "stages": 3,
+     "mood": 1
+    }
+   },
+   "starter": false
+  },
+  {
+   "id": "kobaya_molawana",
+   "name_ar": "كوباية ملوّنة",
+   "section": "room",
+   "price": 6,
+   "price_reason_ar": "أرخص حاجة في المطبخ، بتتجمع في جلسة واحدة.",
+   "description_ar": "كوباية ملوّنة تشرب بيها.",
+   "look": {
+    "color": "#5B8DEF",
+    "color_name_ar": "أزرق",
+    "shape_ar": "كوباية بيد"
+   },
+   "place": "shelf",
+   "place_ar": "على الرف",
+   "room_id": "kitchen",
+   "room_ar": "المطبخ",
+   "spot_ar": "على الرف",
+   "effect": {
+    "target": "room",
+    "type": "decor",
+    "text_ar": "الكوباية بتظهر على رف المطبخ",
+    "values": {
+     "color": "#5B8DEF"
+    }
+   },
+   "starter": true
+  },
+  {
+   "id": "manashfa_molawana",
+   "name_ar": "منشفة ملوّنة",
+   "section": "room",
+   "price": 10,
+   "price_reason_ar": "بتتعلّق على الحيطة، وبتاخد يوم شغل واحد.",
+   "description_ar": "منشفة ملوّنة تنشف بيها إيديك.",
+   "look": {
+    "color": "#F2A65A",
+    "color_name_ar": "برتقالي",
+    "shape_ar": "منشفة معلّقة"
+   },
+   "place": "wall",
+   "place_ar": "على الحيطة",
+   "room_id": "bath",
+   "room_ar": "الحمام",
+   "spot_ar": "على الحيطة جنب الحوض",
+   "effect": {
+    "target": "room",
+    "type": "decor",
+    "text_ar": "المنشفة بتتعلّق على حيطة الحمام",
+    "values": {
+     "color": "#F2A65A"
+    }
+   },
+   "starter": false
+  },
+  {
+   "id": "dawasa_hamam",
+   "name_ar": "دواسة الحمام",
+   "section": "room",
+   "price": 12,
+   "price_reason_ar": "دواسة صغيرة على الأرضية، وبتاخد يوم شغل واحد.",
+   "description_ar": "دواسة ناعمة تحت رجلك في الحمام.",
+   "look": {
+    "color": "#7ED47C",
+    "color_name_ar": "أخضر",
+    "shape_ar": "دواسة مستطيلة"
+   },
+   "place": "floor",
+   "place_ar": "على الأرضية",
+   "room_id": "bath",
+   "room_ar": "الحمام",
+   "spot_ar": "على الأرضية قصاد الحوض",
+   "effect": {
+    "target": "room",
+    "type": "decor",
+    "text_ar": "الدواسة بتظهر على أرضية الحمام",
+    "values": {
+     "color": "#7ED47C"
+    }
+   },
+   "starter": false
+  },
+  {
+   "id": "sebha",
+   "name_ar": "سبحة",
+   "section": "room",
+   "price": 8,
+   "price_reason_ar": "حاجة صغيرة، بتتجمع في جلسة أو اتنين.",
+   "description_ar": "سبحة تعدّ بيها.",
+   "look": {
+    "color": "#4B3427",
+    "color_name_ar": "بني",
+    "shape_ar": "سبحة بخرزات"
+   },
+   "place": "shelf",
+   "place_ar": "على الرف",
+   "room_id": "prayer",
+   "room_ar": "ركن الصلاة",
+   "spot_ar": "على الرف",
+   "effect": {
+    "target": "room",
+    "type": "decor",
+    "text_ar": "السبحة بتظهر على رف ركن الصلاة",
+    "values": {
+     "color": "#4B3427"
+    }
+   },
+   "starter": false
+  },
+  {
+   "id": "saggadet_salah",
+   "name_ar": "سجادة صلاة صغيرة",
+   "section": "room",
+   "price": 20,
+   "price_reason_ar": "سجادة صغيرة مخصوصة للصلاة، وبتاخد يوم شغل واحد.",
+   "description_ar": "سجادة صلاة صغيرة تفرشها في الركن.",
+   "look": {
+    "color": "#2F6B52",
+    "color_name_ar": "أخضر غامق",
+    "shape_ar": "سجادة صغيرة بنقشة"
+   },
+   "place": "floor",
+   "place_ar": "على الأرضية",
+   "room_id": "prayer",
+   "room_ar": "ركن الصلاة",
+   "spot_ar": "على الأرضية في الركن",
+   "effect": {
+    "target": "room",
+    "type": "decor",
+    "text_ar": "السجادة بتتفرش في ركن الصلاة",
+    "values": {
+     "color": "#2F6B52"
+    }
+   },
+   "starter": false
+  },
+  {
+   "id": "dawaset_bab",
+   "name_ar": "دواسة الباب",
+   "section": "room",
+   "price": 8,
+   "price_reason_ar": "حاجة صغيرة عند الباب، بتتجمع في جلسة أو اتنين.",
+   "description_ar": "دواسة تحط عليها رجلك لما تدخل.",
+   "look": {
+    "color": "#8E6BB5",
+    "color_name_ar": "بنفسجي",
+    "shape_ar": "دواسة مستطيلة"
+   },
+   "place": "floor",
+   "place_ar": "على الأرضية",
+   "room_id": "entry",
+   "room_ar": "المدخل",
+   "spot_ar": "على الأرضية عند الباب",
+   "effect": {
+    "target": "room",
+    "type": "decor",
+    "text_ar": "الدواسة بتظهر عند باب البيت",
+    "values": {
+     "color": "#8E6BB5"
+    }
+   },
+   "starter": false
+  },
+  {
+   "id": "souret_madkhal",
+   "name_ar": "صورة للمدخل",
+   "section": "room",
+   "price": 14,
+   "price_reason_ar": "صورة على حيطة المدخل، وبتاخد يوم شغل واحد.",
+   "description_ar": "صورة ترحيب للناس اللي تدخل.",
+   "look": {
+    "color": "#E8B84B",
+    "color_name_ar": "أصفر",
+    "shape_ar": "برواز مستطيل"
+   },
+   "place": "wall",
+   "place_ar": "على الحيطة",
+   "room_id": "entry",
+   "room_ar": "المدخل",
+   "spot_ar": "على الحيطة جنب الباب",
+   "effect": {
+    "target": "room",
+    "type": "decor",
+    "text_ar": "الصورة بتتعلّق على حيطة المدخل",
+    "values": {
+     "color": "#E8B84B"
+    }
+   },
+   "starter": false
+  },
+  {
+   "id": "asisa_ward",
+   "name_ar": "أصيص ورد",
+   "section": "room",
+   "price": 18,
+   "price_reason_ar": "بيكبر بالمية، وبياخد يوم شغل واحد.",
+   "description_ar": "أصيص ورد يفرّح الحوش.",
+   "look": {
+    "color": "#FF6B9D",
+    "color_name_ar": "وردي",
+    "shape_ar": "أصيص فيه ورد"
+   },
+   "place": "floor",
+   "place_ar": "على الأرضية",
+   "room_id": "garden",
+   "room_ar": "الحوش",
+   "spot_ar": "في ركن الحوش",
+   "effect": {
+    "target": "room",
+    "type": "grow",
+    "text_ar": "الورد بيكبر، والحوش بيبقى أحلى",
+    "values": {
+     "stages": 3,
+     "mood": 2
+    }
+   },
+   "starter": false
+  },
+  {
+   "id": "alwan",
+   "name_ar": "علبة ألوان",
+   "section": "toys",
+   "price": 0,
+   "price_reason_ar": "مجانية، هدية من الدكان عشان يجرّب الشراء من أول يوم.",
+   "description_ar": "علبة ألوان ترسم بيها.",
+   "look": {
+    "color": "#E5533D",
+    "color_name_ar": "أحمر",
+    "shape_ar": "علبة فيها ألوان"
+   },
+   "place": "shelf",
+   "place_ar": "على الرف",
+   "room_id": "kids",
+   "room_ar": "أوضة يوسف",
+   "spot_ar": "على الرف",
+   "effect": {
+    "target": "room",
+    "type": "mood",
+    "text_ar": "بعد كده تقدر ترسم، والمزاج بيزيد شوية",
+    "values": {
+     "amount": 2,
+     "once_per_day": true
+    }
+   },
+   "starter": true
+  },
+  {
+   "id": "baloon",
+   "name_ar": "بالونة",
+   "section": "toys",
+   "price": 2,
+   "price_reason_ar": "أرخص حاجة بسعر، بتتجمع في جلسة واحدة.",
+   "description_ar": "بالونة حمرا تلعب بيها.",
+   "look": {
+    "color": "#FF6B6B",
+    "color_name_ar": "أحمر فاتح",
+    "shape_ar": "بالونة مدورة"
+   },
+   "place": "floor",
+   "place_ar": "على الأرضية",
+   "room_id": "kids",
+   "room_ar": "أوضة يوسف",
+   "spot_ar": "وسط الأرضية",
+   "effect": {
+    "target": "room",
+    "type": "decor",
+    "text_ar": "بالونة بتظهر في الأوضة وبتتحرك",
+    "values": {
+     "color": "#FF6B6B"
+    }
+   },
+   "starter": true
+  },
+  {
+   "id": "teyara_warqeya",
+   "name_ar": "طيارة ورقية",
+   "section": "toys",
+   "price": 2,
+   "price_reason_ar": "بتتعمل من ورقة واحدة، عشان كده أرخص حاجة.",
+   "description_ar": "طيارة ورقية تطير في الأوضة.",
+   "look": {
+    "color": "#FFFFFF",
+    "color_name_ar": "أبيض",
+    "shape_ar": "طيارة ورق مثلثة"
+   },
+   "place": "shelf",
+   "place_ar": "على الرف",
+   "room_id": "kids",
+   "room_ar": "أوضة يوسف",
+   "spot_ar": "على الرف",
+   "effect": {
+    "target": "room",
+    "type": "mood",
+    "text_ar": "الطيارة الورقية بتظهر، والمزاج بيزيد شوية",
+    "values": {
+     "amount": 1,
+     "once_per_day": true
+    }
+   },
+   "starter": true
+  },
+  {
+   "id": "kora",
+   "name_ar": "كورة",
+   "section": "toys",
+   "price": 8,
+   "price_reason_ar": "بتخليك تلعب في الأوضة، وبتتجمع في جلسة أو اتنين.",
+   "description_ar": "كورة تلعب بيها.",
+   "look": {
+    "color": "#FFC23C",
+    "color_name_ar": "أصفر",
+    "shape_ar": "كورة مدورة"
+   },
+   "place": "floor",
+   "place_ar": "على الأرضية",
+   "room_id": "kids",
+   "room_ar": "أوضة يوسف",
+   "spot_ar": "وسط الأرضية",
+   "effect": {
+    "target": "room",
+    "type": "mood",
+    "text_ar": "لما تلعب بالكورة المزاج بيزيد شوية",
+    "values": {
+     "amount": 2,
+     "once_per_day": true
+    }
+   },
+   "starter": false
+  },
+  {
+   "id": "3arabeya",
+   "name_ar": "عربية صغيرة",
+   "section": "toys",
+   "price": 10,
+   "price_reason_ar": "عربية بعجل، بتاخد يوم شغل واحد.",
+   "description_ar": "عربية صغيرة تجري بيها.",
+   "look": {
+    "color": "#3E7CB1",
+    "color_name_ar": "أزرق",
+    "shape_ar": "عربية بأربع عجل"
+   },
+   "place": "floor",
+   "place_ar": "على الأرضية",
+   "room_id": "kids",
+   "room_ar": "أوضة يوسف",
+   "spot_ar": "وسط الأرضية",
+   "effect": {
+    "target": "room",
+    "type": "mood",
+    "text_ar": "لما تلعب بالعربية المزاج بيزيد شوية",
+    "values": {
+     "amount": 2,
+     "once_per_day": true
+    }
+   },
+   "starter": false
+  },
+  {
+   "id": "dobdoob",
+   "name_ar": "دبدوب",
+   "section": "toys",
+   "price": 14,
+   "price_reason_ar": "بيدفّي وقت النوم، وبياخد يوم شغل واحد.",
+   "description_ar": "دبدوب بني تنام جنبه.",
+   "look": {
+    "color": "#C98B5E",
+    "color_name_ar": "بني",
+    "shape_ar": "دبدوب طري"
+   },
+   "place": "shelf",
+   "place_ar": "على الرف",
+   "room_id": "kids",
+   "room_ar": "أوضة يوسف",
+   "spot_ar": "على الرف",
+   "effect": {
+    "target": "room",
+    "type": "mood",
+    "text_ar": "الدبدوب بيخلي النوم أحلى، والمزاج بيزيد شوية",
+    "values": {
+     "amount": 2,
+     "once_per_day": true
+    }
+   },
+   "starter": false
+  },
+  {
+   "id": "ketab_hakayat",
+   "name_ar": "كتاب حكايات",
+   "section": "toys",
+   "price": 14,
+   "price_reason_ar": "بيخلي وقت القراءة أحلى، وبياخد يوم شغل واحد.",
+   "description_ar": "كتاب فيه حكايات حلوة.",
+   "look": {
+    "color": "#8E6BB5",
+    "color_name_ar": "بنفسجي",
+    "shape_ar": "كتاب مفتوح برسومات"
+   },
+   "place": "shelf",
+   "place_ar": "على الرف",
+   "room_id": "kids",
+   "room_ar": "أوضة يوسف",
+   "spot_ar": "على الرف",
+   "effect": {
+    "target": "room",
+    "type": "mood",
+    "text_ar": "بعد القراءة المزاج بيزيد شوية لما الكتاب موجود",
+    "values": {
+     "amount": 2,
+     "once_per_day": true
+    }
+   },
+   "starter": false
+  },
+  {
+   "id": "mek3abat",
+   "name_ar": "مكعبات",
+   "section": "toys",
+   "price": 16,
+   "price_reason_ar": "فيها قطع كتير، عشان كده أغلى من الكورة، وبتاخد يوم شغل.",
+   "description_ar": "مكعبات تبني بيها بيت.",
+   "look": {
+    "color": "#7ED47C",
+    "color_name_ar": "أخضر",
+    "shape_ar": "مكعبات ملوّنة صغيرة"
+   },
+   "place": "shelf",
+   "place_ar": "على الرف",
+   "room_id": "kids",
+   "room_ar": "أوضة يوسف",
+   "spot_ar": "على الرف",
+   "effect": {
+    "target": "room",
+    "type": "mood",
+    "text_ar": "لما تبني بالمكعبات المزاج بيزيد شوية",
+    "values": {
+     "amount": 2,
+     "once_per_day": true
+    }
+   },
+   "starter": false
+  },
+  {
+   "id": "bazl",
+   "name_ar": "بازل",
+   "section": "toys",
+   "price": 18,
+   "price_reason_ar": "فيه صور كتير بتتجمع، فشغله أكتر من المكعبات، وبياخد يوم شغل.",
+   "description_ar": "بازل تجمّع قطعه وتطلع صورة.",
+   "look": {
+    "color": "#F2A65A",
+    "color_name_ar": "برتقالي",
+    "shape_ar": "بازل بقطع صغيرة"
+   },
+   "place": "shelf",
+   "place_ar": "على الرف",
+   "room_id": "kids",
+   "room_ar": "أوضة يوسف",
+   "spot_ar": "على الرف",
+   "effect": {
+    "target": "room",
+    "type": "mood",
+    "text_ar": "لما تخلّص البازل المزاج بيزيد شوية",
+    "values": {
+     "amount": 3,
+     "once_per_day": true
+    }
+   },
+   "starter": false
+  },
+  {
+   "id": "beit_la3b",
+   "name_ar": "بيت لعب صغير",
+   "section": "toys",
+   "price": 75,
+   "price_reason_ar": "حاجة كبيرة بتتحط في الحوش، وبتاخد حوالي 4 أيام شغل.",
+   "description_ar": "بيت صغير تلعب فيه في الحوش.",
+   "look": {
+    "color": "#E8A87C",
+    "color_name_ar": "برتقالي فاتح",
+    "shape_ar": "بيت بسقف ملوّن"
+   },
+   "place": "floor",
+   "place_ar": "على الأرضية",
+   "room_id": "garden",
+   "room_ar": "الحوش",
+   "spot_ar": "وسط الحوش",
+   "effect": {
+    "target": "room",
+    "type": "mood",
+    "text_ar": "بيت اللعب بيظهر في الحوش، والمزاج بيزيد لما يلعب فيه",
+    "values": {
+     "amount": 3,
+     "once_per_day": true
+    }
+   },
+   "starter": false
+  },
+  {
+   "id": "orgooha",
+   "name_ar": "أرجوحة صغيرة",
+   "section": "toys",
+   "price": 120,
+   "price_reason_ar": "أغلى حاجة في الدكان، محتاجة جمع أسبوع كامل، عشان يتعلم إن الحاجة الكبيرة بتاخد وقت.",
+   "description_ar": "أرجوحة تتونس عليها في الحوش.",
+   "look": {
+    "color": "#E09B12",
+    "color_name_ar": "ذهبي",
+    "shape_ar": "أرجوحة بحبل ومقعد"
+   },
+   "place": "floor",
+   "place_ar": "على الأرضية",
+   "room_id": "garden",
+   "room_ar": "الحوش",
+   "spot_ar": "في ركن الحوش",
+   "effect": {
+    "target": "room",
+    "type": "mood",
+    "text_ar": "الأرجوحة بتظهر في الحوش، ولما يتونس عليها المزاج بيزيد",
+    "values": {
+     "amount": 3,
+     "once_per_day": true
+    }
+   },
+   "starter": false
+  }
+ ]
 }
