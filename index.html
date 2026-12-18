@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- build 1218-1852-qa-hook -->
+<!-- build 1218-1856-prayer-one-layer -->
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
@@ -2877,50 +2877,7 @@ function prayerOverlayOpen(key, fromAdhan){
   var _sh = overlayShell('prayerOv', prayerUrl(key), 'تعليم الصلاة', '#FFF3DC');
   var wrap = _sh.wrap, fr = _sh.fr;
   fr.id = 'prayerFrame';   // نفس الـid القديم لأي حاجة بتدور عليه
-  // لحظة البداية: العيلة واقفة معاه في جماعة قبل ما الصلاة تبدأ
-  var intro = document.createElement('div');
-  intro.id = 'prayerIntro';
-  intro.style.cssText = 'position:absolute;inset:0;z-index:2;background:#FFF3DC;display:flex;flex-direction:column;align-items:center;justify-content:center;transition:opacity .55s ease;';
-  var fig = function(shirt, label){
-    return '<div style="display:flex;flex-direction:column;align-items:center;gap:8px">' +
-      '<div style="width:34px;height:34px;border-radius:17px;background:#F7C9A3"></div>' +
-      '<div style="width:58px;height:84px;border-radius:26px 26px 16px 16px;background:' + shirt + '"></div>' +
-      '<div style="font-size:16px;font-weight:700;color:#6B4E00">' + label + '</div></div>';
-  };
-  intro.innerHTML =
-    '<div style="font-size:36px;font-weight:700;color:#8A5A1A;margin-bottom:6px">بدأنا الصلاة</div>' +
-    '<div style="font-size:19px;color:#6B4E00;margin-bottom:20px">' +
-      (key && PRAYER_NAMES[key] ? (PRAYER_NAMES[key] + ' · ') : '') + 'ماما وبابا معاك في نفس الصلاة</div>' +
-    '<div style="display:flex;align-items:flex-end;gap:26px">' +
-      fig('#3B4A6B', 'بابا') + fig('#C86A96', 'ماما') + fig('#FF8A65', CHILD_NAME) + '</div>' +
-    '<div style="font-size:16px;color:#A97B52;margin-top:26px">اقف جنبهم وابدأ</div>';
-  wrap.appendChild(intro);
-  setTimeout(function(){
-    intro.style.opacity = '0';
-    setTimeout(function(){ try { intro.parentNode.removeChild(intro); } catch(e){} }, 600);
-  }, 2600);
-
-  // من ركن الصلاة: اختيار واضح بين «صلّي دلوقتي» و«أركان الصلاة»
-  if (!key){
-    var pick = document.createElement('div');
-    pick.id = 'prayerPick';
-    pick.style.cssText = 'position:absolute;left:0;right:0;bottom:0;z-index:3;display:flex;gap:12px;justify-content:center;padding:16px 14px 20px;background:linear-gradient(to top,rgba(255,243,220,.99),rgba(255,243,220,0));';
-    var mkBtn = function(label, bg, fn){
-      var b = document.createElement('button');
-      b.type = 'button'; b.textContent = label;
-      b.style.cssText = 'flex:1;max-width:230px;height:58px;border-radius:29px;border:0;background:' + bg + ';color:#FFFFFF;font-size:20px;font-weight:700;box-shadow:0 6px 16px rgba(20,60,50,.18);';
-      b.onclick = fn; return b;
-    };
-    pick.appendChild(mkBtn('صلّي دلوقتي', '#4DB6AC', function(){
-      try { pick.parentNode.removeChild(pick); } catch(e){}
-    }));
-    pick.appendChild(mkBtn('أركان الصلاة', '#E8A317', function(){
-      try { fr.src = 'prayer.html#ark'; } catch(e){}
-      try { pick.parentNode.removeChild(pick); } catch(e){}
-    }));
-    wrap.appendChild(pick);
-  }
-
+  // الصفحة بقت هي اللي بتعمل شاشة البداية واختيار الصلاة، فمفيش طبقة فوقها هنا
   overlayCloseBtn(wrap, function(){ prayerOverlayClose(false); });
   // أي لينك جوه صفحة الصلاة بيتقفل بيه الشاشة بدل ما يودّي مكان تاني
   fr.onload = function(){
