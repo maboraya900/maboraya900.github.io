@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- build 1218-1734-return-prayer -->
+<!-- build 1218-1742-bath-detail -->
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
@@ -739,6 +739,50 @@ function drawWuduPot(x, fy){
   circle(x+10, fy-72, 5, '#8FD4EE');
   circle(x+36, fy-82, 4, '#8FD4EE');
 }
+// تفاصيل الحمام: سيراميك، رف المنظرة، فوطة، إزاز، سجادة، ستارة
+function drawTiles(x, y, w, h, col){
+  fillRR(x, y, w, h, 0, col || '#E4F4FA');
+  ctx.save(); ctx.strokeStyle = 'rgba(255,255,255,.8)'; ctx.lineWidth = 3;
+  for (var gx = x; gx <= x+w; gx += 54){ ctx.beginPath(); ctx.moveTo(gx, y); ctx.lineTo(gx, y+h); ctx.stroke(); }
+  for (var gy = y; gy <= y+h; gy += 46){ ctx.beginPath(); ctx.moveTo(x, gy); ctx.lineTo(x+w, gy); ctx.stroke(); }
+  ctx.restore();
+  fillRR(x, y, w, 10, 5, '#F4FCFE');
+}
+function drawBathShelf(x, y){
+  fillRR(x, y, 118, 12, 6, '#FFFFFF');
+  fillRR(x+4, y+12, 110, 6, 3, '#CFE9F0');
+  // كوب فرش أسنان
+  fillRR(x+8, y-34, 26, 34, 7, '#8FD4EE');
+  fillRR(x+15, y-52, 5, 24, 2, '#FFFFFF');
+  fillRR(x+23, y-48, 5, 20, 2, '#FF8A65');
+  // طبق صابونة
+  fillRR(x+50, y-16, 46, 16, 8, '#FFFFFF');
+  fillRR(x+58, y-22, 30, 10, 5, '#FFD54F');
+}
+function drawHangingTowel(x, y, col){
+  fillRR(x, y, 62, 96, 10, col || '#FFD9E2');
+  fillRR(x+6, y+6, 50, 20, 8, 'rgba(255,255,255,.55)');
+  fillRR(x+6, y+72, 50, 18, 8, 'rgba(255,255,255,.35)');
+}
+function drawBathBottles(x, y){
+  fillRR(x, y-34, 18, 34, 6, '#7ED47C');
+  fillRR(x+4, y-42, 10, 10, 3, '#4FAE60');
+  fillRR(x+24, y-28, 16, 28, 6, '#FFB74D');
+  fillRR(x+28, y-36, 8, 10, 3, '#E08E20');
+  fillRR(x+46, y-38, 18, 38, 6, '#9AA7F0');
+  fillRR(x+50, y-46, 10, 10, 3, '#6E7BD8');
+}
+function drawBathMat(x, fy){
+  fillRR(x, fy-16, 132, 26, 12, '#BFE3F2');
+  fillRR(x+10, fy-12, 112, 6, 3, 'rgba(255,255,255,.7)');
+  fillRR(x+10, fy-2, 112, 6, 3, 'rgba(255,255,255,.5)');
+}
+function drawShowerCurtain(x, fy){
+  fillRR(x, fy-272, 168, 10, 5, '#B9C7D6');
+  for (var i=0;i<4;i++){
+    fillRR(x+6+i*22, fy-264, 18, 44, 6, i%2 ? '#DFF3FB' : '#CFEAF6');
+  }
+}
 function drawMirror(x,y,w,h){
   fillRR(x,y,w,h,16,'#CFEFFF'); strokeRR(x,y,w,h,16,'#FFFFFF',9);
   ctx.save(); ctx.globalAlpha=0.45; ctx.fillStyle='#FFFFFF';
@@ -1073,15 +1117,21 @@ function drawRoomBack(room, camX, hour, fx){
     drawHangingPlant(r.x+470, r.y+238);
     drawPinboard(r.x+44, r.y+300, 108, 96);
   } else if (r.id==='bathroom'){
+    drawTiles(r.x, r.y+128, r.w, fy-(r.y+128), '#E4F4FA');
     drawWindow(r.x+r.w-150, r.y+36, 120, 100, hour, true);
     fillRR(r.x+430, r.y+50, 90, 16, 8, '#DCE9F5');
     fillRR(r.x+440, r.y+20, 26, 32, 6, '#7ED47C');
     fillRR(r.x+478, r.y+24, 24, 28, 6, '#FF8A65');
     drawMirror(r.x+40, r.y+70, 110, 92);
+    drawBathShelf(r.x+34, r.y+180);
+    drawBathBottles(r.x+52, r.y+312);
+    drawHangingTowel(r.x+200, r.y+232, '#FFD9E2');
+    drawShowerCurtain(r.x+246, fy);
     drawSink(r.x+176, fy, fx.sink);
     drawWuduPot(r.x+64, fy);
     drawShower(r.x+250, fy, fx.shower);
     drawTub(r.x+430, fy, fx.tub);
+    drawBathMat(r.x+474, fy);
     fillRR(r.x+r.w*0.36, fy+12, 140, 18, 9, '#9BDCF5');
     drawTowelRail(r.x+186, r.y+226, 170);
     drawWallShelf(r.x+40, r.y+312, 148, 'jars');
