@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- build 1218-1430 -->
+<!-- build 1218-1524 -->
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
@@ -1386,6 +1386,8 @@ function startAct(o){
   if (o.fam){ famStart(); return; }
   if (o.act==='draw' && typeof openDrawRoom === 'function'){ openDrawRoom(); return; }
   if (o.minLevel && typeof levelOf === 'function' && levelOf() < o.minLevel){ S.hint='لسه مش فاتح ده، كمّل شوية'; S.hintT=2.6; sfx('tap'); return; }
+  // ركن الصلاة بيفتح الصلاة جوه اللعبة، ودي مش صلاة أذان
+  if (o.act === 'pray' && typeof prayerOverlayOpen === 'function'){ prayerOverlayOpen('', false); sfx('tap'); return; }
   S.act = o; S.actT = 0;
   S.kid.facing = (o.x < S.kid.x) ? -1 : 1;
   S.kid.state='idle'; S.kid.sx=1.08; S.kid.sy=0.92;
@@ -1530,6 +1532,14 @@ function updateKid(dt){
 
 function updateMeters(dt){
   if (!S.times && typeof refreshPrayerTimes === 'function') refreshPrayerTimes();
+  if (PRAYER_OV){ S.hour = (typeof realHourNow === 'function') ? realHourNow() : S.hour; return; }
+  // أول لقطة بعد الفتح: بنظبط الساعة على الوقت الحقيقي من غير ما نطلق أذان.
+  // الساعة بتبدأ 7، فالقفزة للوقت الحقيقي كانت بتعدّي على صلوات النهار وتطلع أذان وهمي
+  if (!S.clockInit){
+    S.clockInit = true;
+    S.hour = (typeof realHourNow === 'function') ? realHourNow() : S.hour;
+    return;
+  }
   if (S.prayerPause){
     S.prayerPause.since += dt;
     if (S.prayerPause.since > 60) S.prayerPause = null;
@@ -2611,9 +2621,9 @@ function prayerCheck(prev, cur){
     if (t == null) continue;
     if (prev < t && cur >= t && !S.prayedToday[k]){
       S.prayerPause = {key:k, name:PRAYER_LIST[i][1], t:t, since:0};
+      // كارت الأذان: بيقول الصلاة اللي دخلت، والزرار بيفتح الصلاة جوه اللعبة
+      S.adhanCard = {key:k, name:PRAYER_LIST[i][1], t:t};
       say('salat_' + k);
-      S.hint = PRAYER_LIST[i][1] + ' دخل، روح لركن الصلاة';
-      S.hintT = 5;
       return;
     }
   }
@@ -2623,6 +2633,94 @@ function onPrayDone(){
   else { S.prayedToday['extra'] = true; }
   say('salat_done');
   refreshPrayerTimes();
+}
+
+// ============================================================
+//  الصلاة جوه اللعبة: شاشة كاملة بتحمّل prayer.html في iframe
+//  الصفحة بتفضل صفحة لوحدها، واللعبة بتقفلها وترجع زي ما كانت
+// ============================================================
+var PRAYER_OV = null, PRAYER_WATCH = null;
+var PRAYER_NAMES = {fajr:'الفجر', dhuhr:'الظهر', asr:'العصر', maghrib:'المغرب', isha:'العشا'};
+function prayerUrl(key, step){
+  var q = [];
+  if (key) q.push('prayer=' + encodeURIComponent(key));
+  if (step) q.push('step=' + step);
+  return 'prayer.html' + (q.length ? ('#' + q.join('&')) : '#home');
+}
+function prayerOverlayOpen(key, fromAdhan){
+  if (PRAYER_OV) return;
+  key = (key && PRAYER_NAMES[key]) ? key : '';
+  var wrap = document.createElement('div');
+  wrap.id = 'prayerOv';
+  wrap.setAttribute('dir', 'rtl');
+  wrap.style.cssText = 'position:fixed;inset:0;z-index:99999;background:#FFF3DC;overflow:hidden;';
+  var fr = document.createElement('iframe');
+  fr.id = 'prayerFrame';
+  fr.setAttribute('allow', 'autoplay; fullscreen');
+  fr.setAttribute('title', 'تعليم الصلاة');
+  fr.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;border:0;display:block;background:#FFF3DC;';
+  fr.src = prayerUrl(key);
+  wrap.appendChild(fr);
+  var x = document.createElement('button');
+  x.type = 'button';
+  x.setAttribute('aria-label', 'رجوع للعبة');
+  x.textContent = '✕';
+  x.style.cssText = 'position:absolute;top:12px;left:10px;z-index:3;width:46px;height:46px;border-radius:23px;border:0;background:rgba(255,255,255,.94);color:#8A5A1A;font-size:22px;font-weight:700;box-shadow:0 4px 12px rgba(90,60,20,.20);';
+  x.onclick = function(){ prayerOverlayClose(false); };
+  wrap.appendChild(x);
+  document.body.appendChild(wrap);
+  PRAYER_OV = {el:wrap, frame:fr, key:key, adhan:!!fromAdhan};
+  try { if (typeof audioStopAll === 'function') audioStopAll(); } catch(e){}
+  try { saveGame(); } catch(e){}
+  window.addEventListener('message', prayerOnMessage);
+  // شبكة أمان: بنتابع هاش الصفحة. لما توصل #done يبقى الطفل خلّص
+  PRAYER_WATCH = setInterval(function(){
+    var ov = PRAYER_OV; if (!ov) return;
+    var h = '', path = '';
+    try { h = ov.frame.contentWindow.location.hash || ''; path = ov.frame.contentWindow.location.pathname || ''; } catch(e){ return; }
+    // لو الصفحة سابت prayer.html (زرار "ارجع للعبة") بنقفل ونرجع للعبة
+    if (path && path.indexOf('prayer.html') < 0){ prayerOverlayClose(false); return; }
+    if (h.indexOf('done') >= 0) prayerOverlayClose(true);
+  }, 500);
+}
+function prayerOnMessage(ev){
+  var ov = PRAYER_OV; if (!ov) return;
+  if (ev.origin !== location.origin) return;
+  try { if (ev.source !== ov.frame.contentWindow) return; } catch(e){ return; }
+  var d = ev.data || {}, t = (typeof d === 'string') ? d : d.type;
+  if (t === 'bayti-prayer-done' || t === 'prayer-done'){
+    if (d && d.prayer && PRAYER_NAMES[d.prayer]) ov.key = d.prayer;
+    prayerOverlayClose(true);
+  }
+}
+function prayerOverlayClose(finished){
+  var ov = PRAYER_OV; if (!ov) return;
+  PRAYER_OV = null;
+  if (PRAYER_WATCH){ clearInterval(PRAYER_WATCH); PRAYER_WATCH = null; }
+  window.removeEventListener('message', prayerOnMessage);
+  try { ov.el.parentNode.removeChild(ov.el); } catch(e){}
+  if (finished) prayerReward(ov.key, ov.adhan);
+  else { try { saveGame(); } catch(e){} }
+}
+// نفس جزاء الصلاة اللي اللعبة بتديه في ركن الصلاة
+function prayerReward(key, fromAdhan){
+  S.adhanCard = null;
+  S.prayerPause = null;
+  if (!S.prayedToday) S.prayedToday = {};
+  if (key && PRAYER_NAMES[key]) S.prayedToday[key] = true;
+  else S.prayedToday['extra'] = true;
+  if (!S.done.pray){ S.done.pray = true; S.stars++; S.starsToday = (S.starsToday||0)+1; }
+  if (typeof addCoins === 'function') addCoins(2);
+  var dom = ACTION_DOMAIN['pray'];
+  if (dom){ addXP(dom, 2); }
+  S.meters.mood = clamp(S.meters.mood + 12, 0, 100);
+  S.meters.energy = clamp(S.meters.energy + 6, 0, 100);
+  L.doneCount = (L.doneCount||0) + 1;
+  if (L.doneCount % 3 === 0 && typeof addSticker === 'function') addSticker();
+  say('salat_done');
+  sfx('win');
+  try { saveGame(); saveLearning(); } catch(e){}
+  if (typeof dayActCount === 'function' && dayActCount() >= DAY_ACTS){ closeDay(); saveGame(); }
 }
 
 // ---------- the prayer corner drawing ----------
@@ -7031,6 +7129,30 @@ function drawNewDay(){
 // ============================================================
 //  علامة تحميل الصوت: بتظهر طول ما فيه ملف صوت بينزل، وبتختفي لما يخلص
 // ============================================================
+function drawAdhanCard(){
+  if (!S.adhanCard || S.screen !== 'play' || PRAYER_OV) return;
+  var c = S.adhanCard;
+  var w = W - 80, x = 40, y = 196, h = 168;
+  ctx.save();
+  shadowOn(22, 'rgba(90,60,20,.22)', 8);
+  fillRR(x, y, w, h, 34, '#FFF8E8');
+  shadowOff();
+  strokeRR(x, y, w, h, 34, '#E8C98A', 4);
+  txt(c.name + ' دخل', x + w/2, y + 42, 27, 700, '#8A5A1A');
+  txt('يلا نصلي مع بعض', x + w/2, y + 78, 21, 700, '#6B4E00');
+  fillRR(x + 26, y + 100, w - 52, 52, 26, '#4DB6AC');
+  txt('يلا نصلي', x + w/2, y + 127, 23, 700, '#FFFFFF');
+  addBtn('praygo', x + 26, y + 100, w - 52, 52, function(){
+    var k = (S.adhanCard && S.adhanCard.key) || '';
+    sfx('tap');
+    prayerOverlayOpen(k, true);
+  });
+  circle(x + w - 30, y + 28, 19, '#F3E6CD');
+  txt('✕', x + w - 30, y + 28, 20, 700, '#8A5A1A');
+  addBtn('prayx', x + w - 52, y + 6, 44, 44, function(){ S.adhanCard = null; sfx('tap'); });
+  ctx.restore();
+}
+
 function drawAudioBadge(){
   var info = null;
   try { info = audioLoading(); } catch(e){ info = null; }
@@ -7070,6 +7192,7 @@ function render(){
   ctx.clearRect(0,0,W,H);
   BTNS.length = 0;
   drawScreen();
+  drawAdhanCard();
   drawAudioBadge();
 }
 function drawScreen(){
