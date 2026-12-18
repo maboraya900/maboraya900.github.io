@@ -111,6 +111,8 @@ h2.stepname{font:700 25px/1.4 'Kufi',sans-serif;margin:0 0 4px;text-align:center
 .snd:active{transform:translateY(3px);box-shadow:none}
 .snd.off{background:#EFE6D6;color:#9A8C74;box-shadow:0 4px 0 #E0D2BB;font-size:14px}
 .snd.off:active{transform:none;box-shadow:0 4px 0 #E0D2BB}
+.snd.wait{background:#EFE8D8;color:#7A6E58;box-shadow:0 4px 0 #E0D5C0;font-size:14px}
+.snd.wait:active{transform:none;box-shadow:0 4px 0 #E0D5C0}
 .tasbih{display:flex;gap:10px;justify-content:center;align-items:center;margin-top:12px}
 .dot{width:38px;height:38px;border-radius:50%;background:#F1E5CE;border:0;cursor:pointer;
   display:flex;align-items:center;justify-content:center;font:700 15px 'Kufi',sans-serif;color:#B8A783}
@@ -549,7 +551,7 @@ function fig(pose){
 var VOICE = {};          // group -> {key: dataURL}
 var LOADING = {};
 var PLAYER = null, NOW = null, UNLOCKED = false;
-var PRAYER = null, PRAYER_TRIED = false;   // audio/prayer.json (لسه مش موجود)
+var PRAYER = null, PRAYER_TRIED = false, PRAYER_LOADING = false, PENDING = null;
 
 function audioEl(){
   if (!PLAYER){
@@ -623,12 +625,13 @@ function loadGroup(name, cb){
 function loadPrayer(cb){
   if (PRAYER || PRAYER_TRIED) { if (cb) cb(!!PRAYER); return; }
   PRAYER_TRIED = true;
+  PRAYER_LOADING = true;
   /* الصيغ التسعة مقسومة على ملفين (حد المحرر ٢٥٦ كيلو للملف الواحد):
      prayer_a.json: takbir, ruku, itidal, sujud, julus, salam
      prayer_b.json: niyyah, tashahhud, salawat */
   var parts = ['audio/prayer_a.json', 'audio/prayer_b.json'];
   var acc = {}, done = 0, any = false;
-  var finish = function(){ PRAYER = any ? acc : null; if (cb) cb(!!PRAYER); };
+  var finish = function(){ PRAYER = any ? acc : null; PRAYER_LOADING = false; if (cb) cb(!!PRAYER); };
   for (var i=0;i<parts.length;i++){
     (function(url){
       try{
@@ -788,6 +791,10 @@ function paintSound(){
       btn.className = 'snd';
       btn.innerHTML = '🔊 اسمعها';
       btn.onclick = function(){ playKey(st.akey); };
+    } else if (PRAYER_LOADING || !PRAYER_TRIED){
+      btn.className = 'snd wait';
+      btn.innerHTML = '⏳ الصوت بيتجهز…';
+      btn.onclick = function(){ PENDING = st.akey; toast('لحظة واحدة… الصوت لسه بيوصل'); };
     } else {
       btn.className = 'snd off';
       btn.innerHTML = '🔇 الصوت لسه مش متوفر';
@@ -1095,7 +1102,10 @@ buildHome();
 buildArk();
 if (!readHash()) show('home');
 window.addEventListener('hashchange', function(){ if (!readHash()) show('home'); });
-loadPrayer(function(){ paintSound(); });
+loadPrayer(function(){
+  paintSound();
+  if (PENDING && PRAYER && PRAYER[PENDING]){ var k = PENDING; PENDING = null; playKey(k); }
+});
 })();
 </script>
 </body>
