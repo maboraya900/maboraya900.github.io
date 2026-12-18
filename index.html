@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- build 1218-1542 -->
+<!-- build 1218-1556 -->
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
@@ -2698,6 +2698,27 @@ function prayerOverlayOpen(key, fromAdhan){
     setTimeout(function(){ try { intro.parentNode.removeChild(intro); } catch(e){} }, 600);
   }, 2600);
 
+  // من ركن الصلاة: اختيار واضح بين «صلّي دلوقتي» و«أركان الصلاة»
+  if (!key){
+    var pick = document.createElement('div');
+    pick.id = 'prayerPick';
+    pick.style.cssText = 'position:absolute;left:0;right:0;bottom:0;z-index:3;display:flex;gap:12px;justify-content:center;padding:16px 14px 20px;background:linear-gradient(to top,rgba(255,243,220,.99),rgba(255,243,220,0));';
+    var mkBtn = function(label, bg, fn){
+      var b = document.createElement('button');
+      b.type = 'button'; b.textContent = label;
+      b.style.cssText = 'flex:1;max-width:230px;height:58px;border-radius:29px;border:0;background:' + bg + ';color:#FFFFFF;font-size:20px;font-weight:700;box-shadow:0 6px 16px rgba(20,60,50,.18);';
+      b.onclick = fn; return b;
+    };
+    pick.appendChild(mkBtn('صلّي دلوقتي', '#4DB6AC', function(){
+      try { pick.parentNode.removeChild(pick); } catch(e){}
+    }));
+    pick.appendChild(mkBtn('أركان الصلاة', '#E8A317', function(){
+      try { fr.src = 'prayer.html#ark'; } catch(e){}
+      try { pick.parentNode.removeChild(pick); } catch(e){}
+    }));
+    wrap.appendChild(pick);
+  }
+
   var x = document.createElement('button');
   x.type = 'button';
   x.setAttribute('aria-label', 'رجوع للعبة');
@@ -3279,7 +3300,179 @@ function drawBuddyMood(x, y){
 //  mini-games and the five pillars
 // ============================================================
 var GCOL = ['#FF8A65','#7E9CFF','#7ED47C'];
-function openGame(kind){
+
+// ============================================================
+//  محرّك الألعاب: كل لعبة نوع + بيانات + رسم صغير
+//  عشان نضيف لعبة جديدة بعدين: GAMES['id'] = {title, say, make, draw, isDone}
+//  والمحرّك بيتولّى النجوم والعملات وتقدّم اليوم
+// ============================================================
+var GAMES = {};
+function registerGame(id, def){ GAMES[id] = def; }
+function openTypedGame(id, data){
+  var def = GAMES[id];
+  if (!def) return false;
+  var g = {kind:id, def:def, data:data||{}, t:0, done:false, winT:0, tries:0};
+  g.st = def.make ? def.make(g.data, g) : {};
+  S.game = g;
+  say(def.say || 'game_count');
+  sfx('tap');
+  return true;
+}
+function gamePick(g, ok, why){
+  if (!g || g.done) return;
+  if (ok){
+    sfx('deed'); burst(W/2, 420, 12, ['#FFC23C','#FFFFFF','#7ED47C'], {max:220, up:110});
+    if (!g.def.isDone || g.def.isDone(g)) gameWin();
+  } else {
+    g.tries = (g.tries||0) + 1;
+    sfx('click'); say('wrong');
+  }
+}
+// كارت/زرار موحّد للّعبات الجديدة
+function gCard(x, y, w, h, label, col, edge, onTap, id){
+  fillRR(x, y, w, h, 26, col || '#FFFFFF');
+  strokeRR(x, y, w, h, 26, edge || '#DCE6F2', 4);
+  if (label != null) txt(label, x + w/2, y + h/2, Math.min(34, h*0.42), 700, '#2E3A59');
+  if (onTap) addBtn(id || ('gc' + x + '_' + y), x, y, w, h, onTap);
+}
+function gShuffle(a){ for (var i=a.length-1;i>0;i--){ var j=Math.floor(Math.random()*(i+1)); var t=a[i]; a[i]=a[j]; a[j]=t; } return a; }
+
+// --- ذاكرة: كروت مقلوبة، افتح اتنين متشابهين ---
+registerGame('memory', {
+  title:'لعبة الذاكرة', say:'game_pairs',
+  make:function(data){
+    var pairs = (data && data.pairs && data.pairs.length) ? data.pairs : [{icon:'نجمة'},{icon:'قطة'},{icon:'زهرة'}];
+    var cards = [];
+    for (var i=0;i<pairs.length;i++){ cards.push({icon:pairs[i].icon, open:false, done:false}); cards.push({icon:pairs[i].icon, open:false, done:false}); }
+    return {cards:gShuffle(cards), first:-1, lock:0};
+  },
+  draw:function(g){
+    var st = g.st, n = st.cards.length, cols = 3, cw = 180, chh = 150, gapx = 24, gapy = 22;
+    var x0 = W/2 - (cols*cw + (cols-1)*gapx)/2, y0 = 300;
+    for (var i=0;i<n;i++){
+      var c = st.cards[i], cx = x0 + (i%cols)*(cw+gapx), cy = y0 + Math.floor(i/cols)*(chh+gapy);
+      var face = c.open || c.done;
+      gCard(cx, cy, cw, chh, face ? c.icon : '؟', face ? (c.done?'#E7F7EA':'#FFF6DC') : '#EEF3FA', face ? '#7ED47C' : '#C9D6E8',
+        (function(ii){ return function(){ memoryTap(ii); }; })(i), 'mem'+i);
+    }
+    txt('لاقي الأزواج المتشابهة', W/2, 250, 24, 700, '#3E4E6E');
+  },
+  isDone:function(g){ return g.st.cards.every(function(c){ return c.done; }); }
+});
+function memoryTap(i){
+  var g = S.game; if (!g || !g.def || g.kind !== 'memory') return;
+  var st = g.st, c = st.cards[i];
+  if (!c || c.done || c.open || st.lock > 0) return;
+  c.open = true; sfx('tap');
+  if (st.first < 0){ st.first = i; return; }
+  var a = st.cards[st.first], b = c;
+  if (a.icon === b.icon){ a.done = b.done = true; st.first = -1; gamePick(g, true); }
+  else {
+    st.lock = 0.9; st.first = -1;
+    gamePick(g, false);
+    setTimeout(function(){ a.open = false; b.open = false; if (S.game === g) g.st.lock = 0; }, 900);
+  }
+}
+
+// --- ترتيب: دوس على الحاجات بالترتيب الصح ---
+registerGame('order', {
+  title:'رتّب بالترتيب', say:'game_sort',
+  make:function(data){
+    var items = (data && data.items && data.items.length) ? data.items : [{t:'١'},{t:'٢'},{t:'٣'},{t:'٤'}];
+    var arr = items.map(function(it,i){ return {t:it.t, order:i}; });
+    return {items:gShuffle(arr.slice()), next:0};
+  },
+  draw:function(g){
+    var st = g.st, n = st.items.length, cw = Math.min(170, (W-120-(n-1)*16)/n), y = 430;
+    for (var i=0;i<n;i++){
+      var it = st.items[i], x = 60 + i*(cw+16);
+      gCard(x, y, cw, 170, it.t, it.done ? '#E7F7EA' : '#FFFFFF', it.done ? '#7ED47C' : '#DCE6F2',
+        (function(ii){ return function(){ orderTap(ii); }; })(i), 'ord'+i);
+    }
+    txt('دوس عليهم بالترتيب من الأول', W/2, 320, 24, 700, '#3E4E6E');
+  },
+  isDone:function(g){ return g.st.next >= g.st.items.length; }
+});
+function orderTap(i){
+  var g = S.game; if (!g || g.kind !== 'order') return;
+  var it = g.st.items[i]; if (!it || it.done) return;
+  if (it.order === g.st.next){ it.done = true; g.st.next++; sfx('tap'); gamePick(g, true); }
+  else { gamePick(g, false); }
+}
+
+// --- حرف ناقص: اختار الحرف اللي بيكمّل الكلمة ---
+registerGame('letter', {
+  title:'الحرف الناقص', say:'game_count',
+  make:function(data){
+    var d = (data && data.word && data.options) ? data : {word:'قمر', missing:1, options:['م','ب','ت']};
+    return {word:d.word, missing:d.missing, options:gShuffle(d.options.slice()), solved:false};
+  },
+  draw:function(g){
+    var st = g.st, chars = st.word.split('');
+    var shown = chars.map(function(c,i){ return i===st.missing ? '_' : c; }).join(' ');
+    txt(shown, W/2, 340, 64, 700, '#2E3A59');
+    txt('إيه الحرف الناقص؟', W/2, 250, 24, 700, '#3E4E6E');
+    var n = st.options.length, cw = 140, y = 460;
+    var x0 = W/2 - (n*cw + (n-1)*22)/2;
+    for (var i=0;i<n;i++){
+      gCard(x0 + i*(cw+22), y, cw, 140, st.options[i], '#FFFFFF', '#DCE6F2',
+        (function(ii){ return function(){ letterTap(ii); }; })(i), 'let'+i);
+    }
+  },
+  isDone:function(g){ return g.st.solved; }
+});
+function letterTap(i){
+  var g = S.game; if (!g || g.kind !== 'letter') return;
+  var st = g.st, pick = st.options[i], right = st.word.charAt(st.missing);
+  if (pick === right){ st.solved = true; gamePick(g, true); } else { gamePick(g, false); }
+}
+
+// --- أشكال: اختار الشكل اللي اسمه اتقال ---
+registerGame('shapes', {
+  title:'الأشكال', say:'game_count',
+  make:function(data){
+    var d = (data && data.target && data.options) ? data : {target:'دايرة', options:['دايرة','مربع','مثلث']};
+    return {target:d.target, options:gShuffle(d.options.slice()), solved:false};
+  },
+  draw:function(g){
+    var st = g.st, n = st.options.length, cw = 180, y = 430;
+    var x0 = W/2 - (n*cw + (n-1)*24)/2;
+    txt('فين ' + st.target + '؟', W/2, 300, 30, 700, '#3E4E6E');
+    for (var i=0;i<n;i++){
+      var x = x0 + i*(cw+24);
+      gCard(x, y, cw, cw, null, '#FFFFFF', '#DCE6F2',
+        (function(ii){ return function(){ shapeTap(ii); }; })(i), 'shp'+i);
+      var cx = x + cw/2, cy = y + cw/2, col = ['#FF8A65','#4DB6AC','#7E9CFF','#FFC23C'][i % 4];
+      var nm = st.options[i];
+      if (nm === 'دايرة' || nm === 'دائرة') circle(cx, cy, 52, col);
+      else if (nm === 'مربع') fillRR(cx-50, cy-50, 100, 100, 10, col);
+      else if (nm === 'مثلث'){ ctx.beginPath(); ctx.moveTo(cx, cy-56); ctx.lineTo(cx+56, cy+44); ctx.lineTo(cx-56, cy+44); ctx.closePath(); ctx.fillStyle=col; ctx.fill(); }
+      else if (nm === 'نجمة') drawStar(cx, cy, 52, col, null, 0);
+      else if (nm === 'قلب'){ heartPath(cx, cy+16, 46); ctx.fillStyle=col; ctx.fill(); }
+      else txt(nm, cx, cy, 30, 700, col);
+    }
+  },
+  isDone:function(g){ return g.st.solved; }
+});
+function shapeTap(i){
+  var g = S.game; if (!g || g.kind !== 'shapes') return;
+  var st = g.st, pick = st.options[i];
+  if (pick === st.target){ st.solved = true; gamePick(g, true); } else { gamePick(g, false); }
+}
+
+// كل ركن في البيت بيفتح أكتر من نوع لعبة بالتبادل، عشان مش نفس اللعبة كل مرة
+var GAME_MIX = {
+  pairs:   ['pairs','memory'],
+  sort:    ['sort','order'],
+  count:   ['count','letter','shapes'],
+  bubbles: ['bubbles','memory','shapes']
+};
+function openGame(kind, data){
+  if (!data && GAME_MIX[kind]){
+    var list = GAME_MIX[kind];
+    kind = list[Math.floor(Math.random()*list.length)];
+  }
+  if (GAMES[kind]) return openTypedGame(kind, data);
   S.game = {kind:kind, t:0, done:false, winT:0};
   var g = S.game;
   if (kind==='sort'){
@@ -3317,10 +3510,31 @@ function gameWin(){
   saveLearning();
   if (typeof missionTick === 'function') { /* games are their own reward */ }
 }
+function drawTypedGame(g){
+  ctx.save(); ctx.globalAlpha = 0.55; ctx.fillStyle='#16233C'; ctx.fillRect(0,0,W,H); ctx.globalAlpha=1;
+  fillRR(24, 120, W-48, H-200, 40, '#FFFFFF');
+  var cbx = W-70, cby = 168;
+  circle(cbx,cby,28,'#EEF3FA');
+  ctx.strokeStyle='#2E3A59'; ctx.lineWidth=6; ctx.lineCap='round';
+  ctx.beginPath(); ctx.moveTo(cbx-8,cby-8); ctx.lineTo(cbx+8,cby+8);
+  ctx.moveTo(cbx+8,cby-8); ctx.lineTo(cbx-8,cby+8); ctx.stroke();
+  addBtn('gclose', cbx-34, cby-34, 68, 68, function(){ closeGame(); say('ui_lock'); sfx('tap'); });
+  txt(g.def.title || 'لعبة', W/2, 172, 34, 700, '#2E3A59');
+  try { g.def.draw(g); } catch(e){ txt('لعبة', W/2, 400, 24, 700, '#2E3A59'); }
+  if (g.done){
+    ctx.save(); ctx.globalAlpha = Math.min(1, g.winT*2);
+    fillRR(W/2-180, H*0.44-70, 360, 140, 32, '#FFF6DC');
+    drawStar(W/2, H*0.44-30, 26, '#FFC23C', null, 0);
+    txt('برافو! خدت ستيكر', W/2, H*0.44+42, 26, 700, '#7A5A3A');
+    ctx.restore();
+  }
+  ctx.restore();
+}
 function updateGame(dt){
   var g = S.game; if (!g) return;
   g.t += dt;
   if (g.done){ g.winT += dt; if (g.winT > 2.2) closeGame(); return; }
+  if (g.def){ if (g.def.update) g.def.update(g, dt); return; }
   if (g.kind==='bubbles'){
     g.spawn -= dt;
     if (g.spawn <= 0 && g.bub.length < 7){
@@ -3336,6 +3550,7 @@ function updateGame(dt){
 }
 function drawGame(){
   var g = S.game; if (!g) return;
+  if (g.def){ drawTypedGame(g); return; }
   ctx.save(); ctx.globalAlpha = 0.55; ctx.fillStyle='#16233C'; ctx.fillRect(0,0,W,H); ctx.globalAlpha=1;
   fillRR(24, 120, W-48, H-200, 40, '#FFFFFF');
   var cbx = W-70, cby = 168;
@@ -3778,6 +3993,48 @@ var CONS_TEXT = {
  cons_08:'ماما فضلت على التليفون، وأنا قعدت لوحدي، ومكنتش عارف أقولها إني محتاجها.',
  cons_09:'دماغي وجعتني، وعيني تعبت، ورحنا للدكتور.'
 };
+// مشاهد العيلة: الملف الجاي من 3d/family-scenes.json، ولو مش موجود
+// بنفضل على المشاهد التسعة الأصلية
+var FAM_EXT = null, FAM_EXT_TRIED = false;
+function famLoadScenes(cb){
+  if (FAM_EXT || FAM_EXT_TRIED){ if (cb) cb(); return; }
+  FAM_EXT_TRIED = true;
+  try {
+    fetch('3d/family-scenes.json').then(function(r){ return r && r.ok ? r.json() : null; }).then(function(o){
+      var arr = o && (Array.isArray(o) ? o : o.scenes);
+      if (arr && arr.length){
+        FAM_EXT = arr.filter(function(sc){ return sc && sc.open && sc.opts && sc.opts.length; });
+      }
+      if (cb) cb();
+    }).catch(function(){ if (cb) cb(); });
+  } catch(e){ if (cb) cb(); }
+}
+function famAllScenes(){ return (FAM_EXT && FAM_EXT.length) ? DIALOG.concat(FAM_EXT) : DIALOG; }
+function famSceneKey(sc, i){ return sc.id || ('f' + i); }
+function famSceneTopic(sc, i){ return sc.topic || famSceneKey(sc, i); }
+// مشهد مشافهوش قبل كده، ومش نفس موضوع اللي فات
+function famPickScene(){
+  var all = famAllScenes();
+  if (!L.famSeen) L.famSeen = {};
+  var unseen = [], i;
+  for (i=0;i<all.length;i++){ if (!L.famSeen[famSceneKey(all[i], i)]) unseen.push(i); }
+  if (!unseen.length){
+    L.famSeen = {};
+    for (i=0;i<all.length;i++) unseen.push(i);
+  }
+  var pool = unseen;
+  if (L.famLast != null && unseen.length > 1){
+    var alt = unseen.filter(function(k){ return famSceneTopic(all[k], k) !== L.famLast; });
+    if (alt.length) pool = alt;
+  }
+  return pool[Math.floor(Math.random() * pool.length)];
+}
+function famMarkSeen(sc, i){
+  if (!L.famSeen) L.famSeen = {};
+  L.famSeen[famSceneKey(sc, i)] = 1;
+  L.famLast = famSceneTopic(sc, i);
+}
+
 var FAM_T = null;
 function famStop(){ if (FAM_T){ clearTimeout(FAM_T); FAM_T = null; } }
 function famAudioStop(){
@@ -3830,6 +4087,7 @@ function famStart(){
   if (typeof speakCancel === 'function') speakCancel();
   S.famStarting = true;
   S.famBaba = true;
+  famLoadScenes();
   // صوت الترحيب بينزل من دلوقتي، بس المشهد مش مستنيه: بيفتح على طول
   if (typeof audioPriority === 'function') audioPriority('family');
   var began = false;
@@ -3847,9 +4105,10 @@ function famEnter(i){
   if (typeof audioStopAll === 'function') audioStopAll();
   // صوت العيلة بينزل أول ما القسم يتفتح، مش وقت السطر
   if (typeof audioPriority === 'function') audioPriority('family');
-  var idx = ((i % DIALOG.length) + DIALOG.length) % DIALOG.length;
+  var all = famAllScenes();
+  var idx = (i == null) ? famPickScene() : (((i % all.length) + all.length) % all.length);
   S.family = {idx:idx, phase:'open', pick:-1, good:false, said:'', saidBy:'p', audio:null};
-  var sc = DIALOG[idx];
+  var sc = all[idx];
   var openScene = function(){
     famSpeak(sc.open, function(){
       if (S.family && S.family.phase === 'open') famPre(sc, 0);
@@ -3970,6 +4229,7 @@ function famDone(){
   L.family.i = (L.family.i || 0) + 1;
   L.family.done = (L.family.done || 0) + 1;
   if (f.good) S.stars++;
+  famMarkSeen(famAllScenes()[f.idx] || {}, f.idx);
   S.done.fam = true;
   addXP('values', 2);
   if (typeof dayTick === 'function') dayTick();
@@ -4007,8 +4267,9 @@ function drawFamily(){
   fillRR(0,0,W,132,0,'#FFFFFF');
   txt('مع العيلة', W/2, LANDf ? 50 : 54, 38, 700, '#8A3E63');
   var f = S.family;
-  var scn = f ? (f.idx + 1) : (((L.family && L.family.i) || 0) % DIALOG.length) + 1;
-  txt('مشهد ' + scn + ' من ' + DIALOG.length, W/2, LANDf ? 94 : 100, 21, 500, '#A26B87');
+  var famAll = famAllScenes();
+  var scn = f ? (f.idx + 1) : (((L.family && L.family.i) || 0) % famAll.length) + 1;
+  txt('مشهد ' + scn + ' من ' + famAll.length, W/2, LANDf ? 94 : 100, 21, 500, '#A26B87');
   // في الأفقي: الكلام فوق ناحية اليمين، والخيارات في عمود على الشمال
   var cxP = LANDf ? Math.round(W*0.70) : W/2;
   var fcolX = 60, fcolW = LANDf ? Math.round(W*0.42) - 60 : W - 120;
@@ -4021,7 +4282,7 @@ function drawFamily(){
 
   if (!f){
     if (!L.family) L.family = {i:0, done:0};
-    if (!S.famStarting) famEnter(L.family.i || 0);
+    if (!S.famStarting) famEnter();
     f = S.family;
   }
   if (!f) return;
@@ -4108,9 +4369,8 @@ function drawFamily(){
     fillRR(nx, ny, nw, nh, 40, '#C86A96');
     txt('اللي بعدها', W/2, ny + 52, 28, 700, '#FFFFFF');
     addBtn('famnext', nx, ny, nw, nh, function(){
-      var next = (L.family && L.family.i) || 0;
       S.family = null;
-      famEnter(next);
+      famEnter();          // مشهد تاني مشافهوش
       sfx('tap');
     });
   }
