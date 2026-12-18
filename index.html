@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- build 1218-1551 -->
+<!-- build 1218-1554 -->
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
@@ -4023,9 +4023,17 @@ function famAdaptScene(sc){
     opts.push({t: o.say || '', good: (o.tone === 'kind'), k: null});
   }
   var rep = sc.reply || {}, fix = sc.repair || {};
+  // كل شخصية بلبسها ولونها، عشان اللي بيتكلم يبان صح
+  var LOOKS = {
+    mama:    {shirt:'#C86A96', pants:'#8A3E63', hair:'#4B3427', scale:0.62},
+    baba:    {shirt:'#3B4A6B', pants:'#2E3A59', hair:'#3A2A20', scale:0.64},
+    sister:  {shirt:'#E58BB0', pants:'#8A3E63', hair:'#4B3427', scale:0.54},
+    brother: {shirt:'#FFB74D', pants:'#3B4A6B', hair:'#4B3427', scale:0.54}
+  };
+  var look = LOOKS[sc.who] || LOOKS.mama;
   return {
     id: sc.id || null, topic: sc.topic || null, title: sc.title || null,
-    who: sc.who_ar || 'ماما', look: {},
+    who: sc.who_ar || 'ماما', look: look,
     open: {t: sc.open, k: null}, pre: null,
     opts: opts,
     good: {t: rep.kind || '', k: null},
