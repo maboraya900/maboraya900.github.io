@@ -51,7 +51,8 @@ body{
 .screen.on{display:block}
 
 /* ---------- home ---------- */
-#home .homewrap{min-height:100%;display:flex;flex-direction:column;justify-content:center;padding:10px 2px 30px}
+#home.on{display:flex;flex-direction:column;justify-content:center;min-height:100%;padding-bottom:8px}
+#home .homewrap{display:flex;flex-direction:column}
 #home .hero{text-align:center;padding:6px 6px 8px}
 #home .sun{width:74px;height:74px;margin:0 auto 10px;border-radius:50%;
   background:radial-gradient(circle at 35% 30%,#FFE9A8,#FFC23C 70%);
@@ -489,8 +490,10 @@ function stop(){
   var a = PLAYER;
   NOW = null;
   if (a){ try{ a.onended = null; a.pause(); }catch(e){} }
-  var el = document.querySelector('.verse.playing');
-  if (el) el.classList.remove('playing');
+}
+function clearHi(){
+  var els = document.querySelectorAll('.verse.playing');
+  for (var i=0;i<els.length;i++) els[i].classList.remove('playing');
 }
 
 function playDataUrl(src, onEnd){
@@ -716,7 +719,7 @@ function playVerse(k, grp){
 function go(i){
   if (i < 0){ show('home'); return; }
   if (i >= STEPS.length){ stop(); show('done'); return; }
-  stop();
+  stop(); clearHi();
   S.i = i;
   S.tasbih = {};
   show('step');
@@ -743,7 +746,7 @@ $('next').onclick = function(){ go(S.i + 1); };
 $('prev').onclick = function(){ go(S.i - 1); };
 
 function openArk(){
-  stop();
+  stop(); clearHi();
   show('ark');
   var pl = $('prelist');
   if (!pl.dataset.done){
