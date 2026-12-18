@@ -125,12 +125,12 @@ const camera = new THREE.PerspectiveCamera(52, 1, 0.1, 60);
 const ROOM = {w:6.4, d:5.2, h:4.5};
 
 // أرضية خشب
-const floorMat = new THREE.MeshStandardMaterial({color:0xd8b98d, roughness:.85, metalness:0});
+const floorMat = new THREE.MeshStandardMaterial({color:0xC89A63, roughness:.85, metalness:0});
 const floor = new THREE.Mesh(new THREE.BoxGeometry(ROOM.w, .2, ROOM.d), floorMat);
 floor.position.set(0, -.1, 0); floor.receiveShadow = true; scene.add(floor);
 
 // حيطة خلفية بلون دافي + حيطة جانبية
-const wallMat = new THREE.MeshStandardMaterial({color:0xf3e7d6, roughness:.95});
+const wallMat = new THREE.MeshStandardMaterial({color:0xF7E3CC, roughness:.95});
 function wall(w,h,x,y,z,ry){
   const m = new THREE.Mesh(new THREE.BoxGeometry(w,h,.16), wallMat);
   m.position.set(x,y,z); m.rotation.y = ry||0; m.receiveShadow = true; m.castShadow = false;
@@ -205,9 +205,9 @@ tag(bed, 'sleep', 'نام');
 
 // دولاب (على اليمين)
 const wardrobe = new THREE.Group(); wardrobe.position.set(2.5, 0, -1.35); scene.add(wardrobe);
-box(1.6, 2.1, .65, 0xa9744b, 0, 1.05, 0, wardrobe);
-box(.74, 1.9, .06, 0xbf8557, -.4, 1.05, .34, wardrobe);
-box(.74, 1.9, .06, 0xbf8557, .4, 1.05, .34, wardrobe);
+box(1.6, 2.1, .65, 0xB07A46, 0, 1.05, 0, wardrobe);
+box(.74, 1.9, .06, 0xC98A54, -.4, 1.05, .34, wardrobe);
+box(.74, 1.9, .06, 0xC98A54, .4, 1.05, .34, wardrobe);
 cyl(.035,.035,.18, 0xffd98a, -.1, 1.05, .38, wardrobe, 10);
 cyl(.035,.035,.18, 0xffd98a, .1, 1.05, .38, wardrobe, 10);
 tag(rug, 'tidy', 'رتّب');
@@ -222,7 +222,7 @@ const skyTex = (() => {
   if (night){ g.addColorStop(0,'#1b2a52'); g.addColorStop(1,'#3b4f86'); }
   else { g.addColorStop(0,'#8fd4ff'); g.addColorStop(1,'#dff3ff'); }
   x.fillStyle = g; x.fillRect(0,0,64,64);
-  if (!night){ x.fillStyle = '#ffe27a'; x.beginPath(); x.arc(46,16,9,0,7); x.fill(); }
+  if (!night){ x.fillStyle = '#ffe9a8'; x.beginPath(); x.arc(46,14,6,0,7); x.fill(); }
   else { x.fillStyle = '#e9eefc'; for (let i=0;i<16;i++){ x.fillRect(Math.random()*64, Math.random()*64, 1.6, 1.6); } }
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
 })();
@@ -265,7 +265,7 @@ box(.07,.45,.07, 0x9a6f45, .2,.22,0, chair);
 tag(chair, 'sit', 'اقعد');
 
 // رف كتب
-const shelf = new THREE.Group(); shelf.position.set(1.55, 0, 1.6); scene.add(shelf);
+const shelf = new THREE.Group(); shelf.position.set(2.55, 0, 1.65); shelf.rotation.y = -Math.PI/2; scene.add(shelf);
 box(1.4, 1.9, .38, 0xa9744b, 0, .95, 0, shelf);
 for (let i=0;i<4;i++) box(1.28,.05,.34, 0xc79a6b, 0, .32+i*.46, .02, shelf);
 const bookColors = [0xff8a65,0x4db6ac,0xffc23c,0x9575cd,0x7ed47c,0xf06292];
@@ -273,6 +273,85 @@ for (let i=0;i<4;i++) for (let b=0;b<6;b++){
   box(.1, .32+Math.random()*.1, .22, bookColors[(i+b)%6], -.52+b*.19, .48+i*.46, .06, shelf);
 }
 tag(shelf, 'read', 'اقرا');
+
+
+// ====== لمسة دفا: ورق حيطة، حواف، سجادة منقوشة، ستاير، صور، زرعة، أباجورة ======
+(function makeover(){
+  const W = ROOM.w, D = ROOM.d, Hh = ROOM.h;
+  // عارضة خشب تحت (وزرة)
+  box(W-0.04, 0.22, 0.06, 0xF2D9BE, 0, 0.11, -D/2+0.10, scene, .9);
+  box(0.06, 0.22, D-0.04, 0xF2D9BE, -W/2+0.10, 0.11, 0, scene, .9);
+  box(0.06, 0.22, D-0.04, 0xF2D9BE,  W/2-0.10, 0.11, 0, scene, .9);
+  // شرائح الباركيه
+  for (let i = 0; i < 9; i++){
+    box(0.02, 0.005, D-0.1, 0xB07F4C, -W/2 + 0.42 + i*0.62, 0.005, 0, scene, .95);
+  }
+  // سجادة منقوشة
+  const r1 = new THREE.Mesh(new THREE.CylinderGeometry(1.55,1.55,.045,32), mat(0xE9C7D6,.96));
+  r1.position.set(.2,.03,.6); r1.receiveShadow = true; scene.add(r1);
+  const r2 = new THREE.Mesh(new THREE.CylinderGeometry(1.20,1.20,.05,32), mat(0xF6E1EA,.96));
+  r2.position.set(.2,.04,.6); r2.receiveShadow = true; scene.add(r2);
+  const r3 = new THREE.Mesh(new THREE.CylinderGeometry(0.72,0.72,.055,32), mat(0xE2AFC6,.96));
+  r3.position.set(.2,.045,.6); r3.receiveShadow = true; scene.add(r3);
+  for (let i = 0; i < 8; i++){
+    const a = i/8*Math.PI*2;
+    box(.13,.02,.13, i%2 ? 0xF2B8CF : 0xD79CC0, .2+Math.cos(a)*1.36, .055, .6+Math.sin(a)*1.36, scene, .95);
+  }
+  // لحاف ومخدتين
+  box(1.36, .20, 1.30, 0x9FC3E8, 0, .74, .42, bed, .95);
+  box(1.40, .12, .42, 0xBFD9F2, 0, .82, -.18, bed, .95);
+  box(.62, .18, .40, 0xFFFFFF, -.34, .80, -.86, bed, .95);
+  box(.62, .18, .40, 0xFFFFFF,  .34, .80, -.86, bed, .95);
+  box(1.52, .06, 1.34, 0x8FB6E0, 0, .66, .44, bed, .95);
+  // ستاير
+  box(2.30,.045,.06, 0xC9A87C, 0, 2.50, -ROOM.d/2+.16, scene, .8);
+  for (const sx of [-1.24, 1.24]){
+    const c = box(.52, 1.55, .12, 0xF3B6C8, sx, 1.70, -ROOM.d/2+.20, scene, .95);
+    c.scale.z = 1.2;
+  }
+  box(.26, .08, .09, 0xE79BB4, -1.24, 2.44, -ROOM.d/2+.22, scene, .9);
+  box(.26, .08, .09, 0xE79BB4,  1.24, 2.44, -ROOM.d/2+.22, scene, .9);
+  // صور على الحيطة
+  const arts = [[0xFFB74D, 0x8FB6E0], [0x9AD1A0, 0xF2B8CF]];
+  arts.forEach((pair, i) => {
+    const gz = -1.75 + i*1.30;
+    box(.05,.52,.66, 0xFFFFFF, -ROOM.w/2+.12, 2.35, gz, scene, .9);
+    box(.03,.42,.56, pair[0], -ROOM.w/2+.15, 2.35, gz, scene, .95);
+    box(.02,.20,.34, pair[1], -ROOM.w/2+.17, 2.30, gz, scene, .95);
+  });
+  // زرعة في الركن
+  cyl(.20,.16,.34, 0xD98F6A, -2.72, .17, 2.05, scene, 14);
+  for (let i = 0; i < 5; i++){
+    const a = i/5*Math.PI*2;
+    sph(.17, 0x6FBF73, -2.72+Math.cos(a)*.16, .52+Math.sin(i)*.08, 2.05+Math.sin(a)*.16, scene);
+  }
+  sph(.20, 0x7ED47C, -2.72, .62, 2.05, scene);
+  // أباجورة أرضية
+  cyl(.16,.20,.05, 0xC9A87C, -2.85, .03, 1.75, scene, 14);
+  cyl(.035,.035,1.35, 0xC9A87C, -2.85, .70, 1.75, scene, 10);
+  const shade = new THREE.Mesh(new THREE.CylinderGeometry(.26,.34,.42,18,1,true), mat(0xFFF0D2,.9));
+  shade.position.set(-2.85, 1.52, 1.75); shade.castShadow = false; scene.add(shade);
+  const warm = new THREE.PointLight(0xFFE0B0, 0.85, 4.5, 2);
+  warm.position.set(-2.85, 1.45, 1.75); scene.add(warm);
+  // تفاصيل الدولاب: إطار ومسكات
+  box(1.70,.10,.72, 0x8C5A33, 2.50, 2.12, -1.35, scene, .8);
+  box(.70,.06,.60, 0x9A6438, 2.50, .06, -1.35, scene, .9);
+  box(.035,1.9,.03, 0x8C5A33, 2.50, 1.05, -1.02, scene, .9);
+  box(.62,.30,.04, 0xB07A46, 2.12, 1.72, -1.00, scene, .9);
+  box(.62,.30,.04, 0xB07A46, 2.88, 1.72, -1.00, scene, .9);
+  box(.62,.30,.04, 0xB07A46, 2.12, .95, -1.00, scene, .9);
+  box(.62,.30,.04, 0xB07A46, 2.88, .95, -1.00, scene, .9);
+  box(.06,.18,.06, 0xFFD98A, -.12, 1.05, -1.00, scene, .7);
+  box(.06,.18,.06, 0xFFD98A,  .12, 1.05, -1.00, scene, .7);
+  // نجفة بسيطة
+  const pl = new THREE.PointLight(0xFFE9C4, 0.55, 8, 2); pl.position.set(0.2, 2.9, 1.2); scene.add(pl);
+  // كومودينو جانب السرير
+  box(.55,.52,.45, 0xB07A46, -2.72, .26, -1.15, scene, .9);
+  box(.30,.10,.30, 0xFFF3DA, -2.72, .57, -1.15, scene, .9);
+  box(.10,.16,.10, 0xC9A87C, -2.72, .66, -1.15, scene, .8);
+  // كرسي بمخدة
+  box(.44,.08,.44, 0xF2B8CF, -1.55, .50, 2.25, scene, .95);
+})();
 
 // ====== ألعاب على السجادة + سلة ======
 const TOY_HOME = new THREE.Vector3(0.20, 0.02, 1.78);
@@ -361,8 +440,7 @@ const SOLIDS = [
   {x:-2.05,z:-1.10,hw:1.15,hd:1.00},  // السرير
   {x: 2.50,z:-1.35,hw:0.70,hd:0.50},  // الدولاب
   {x:-1.55,z: 1.50,hw:0.80,hd:0.45},  // المكتب
-  {x:-1.55,z: 2.25,hw:0.38,hd:0.38},  // الكرسي
-  {x: 1.55,z: 1.60,hw:0.65,hd:0.36}   // المكتبة
+  {x: 2.55,z: 1.65,hw:0.30,hd:0.72}   // المكتبة
 ];
 function blocked(x,z){
   if (Math.abs(x) > ROOM.w/2-0.42 || Math.abs(z) > ROOM.d/2-0.42) return true;
@@ -547,6 +625,10 @@ function finishAct(){
     S.done = {}; S.starsToday = 0;
     setNight(false);
   }
+  const _p = POSES[st.act];
+  if (_p && ['sleep','sit','read','play','clothes'].indexOf(st.act) >= 0){
+    kid.position.set(_p.a[0], 0, _p.a[1]); kid.rotation.x = 0;
+  }
   if (st.act === 'sit' && typeof chair !== 'undefined'){ chair.userData.act = 'stand'; chair.userData.label = 'قوم'; }
   if (st.act === 'stand' && typeof chair !== 'undefined'){ chair.userData.act = 'sit'; chair.userData.label = 'اقعد'; }
   if (st.act === 'clothes'){
@@ -676,8 +758,9 @@ function tick(){
     const ml = Math.hypot(mx, mz) || 1; mx /= ml; mz /= ml;
     const spd = Math.min(1, Math.hypot(ix, iz));
     const nx = kid.position.x + mx*SPEED*spd*dt, nz = kid.position.z + mz*SPEED*spd*dt;
-    if (!blocked(nx, kid.position.z)) kid.position.x = nx;
-    if (!blocked(kid.position.x, nz)) kid.position.z = nz;
+    const stuckNow = blocked(kid.position.x, kid.position.z);
+    if (stuckNow || !blocked(nx, kid.position.z)) kid.position.x = nx;
+    if (stuckNow || !blocked(kid.position.x, nz)) kid.position.z = nz;
     // لف ناعم ناحية اتجاه المشي
     const want = Math.atan2(mx, mz);
     let dyaw = want - kid.rotation.y;
