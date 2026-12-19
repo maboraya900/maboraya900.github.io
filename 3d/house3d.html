@@ -64,9 +64,9 @@
   #wafter{display:none;font-size:19px;line-height:1.9;color:#ffe9a8;font-weight:700;margin-top:8px}
   #wafter.on{display:block}
 </style>
-<meta name="bayti-build" content="2026-12-19.w11">
+<meta name="bayti-build" content="2026-12-19.w12">
 <script>
-window.__BUILD='2026-12-19.w11';
+window.__BUILD='2026-12-19.w12';
 window.__fatal=function(msg){try{var d=document.getElementById('fatal');if(!d){d=document.createElement('div');d.id='fatal';d.style.cssText='position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:24px;background:#0e1a2e;color:#fff;font-family:system-ui,sans-serif;text-align:center;z-index:99999;line-height:1.7';document.body.appendChild(d);}d.innerHTML='<div><div style="font-size:20px;font-weight:700;margin-bottom:10px">اللعبة محتاجة تحديث</div><div style="font-size:15px;opacity:.9">الصفحة مش قادرة تشغّل الرسم ثلاثي الأبعاد على الجهاز ده.<br>جرّب تحديث الصفحة، ولو ما اشتغلتش ابعت الرسالة دي:</div><div style="margin-top:12px;font-size:12px;opacity:.75;word-break:break-word">'+String(msg||'').slice(0,220)+'</div></div>';}catch(e){}};
 window.addEventListener('error',function(e){window.__fatal((e.message||'')+' @'+(e.filename||'').split('/').pop()+':'+(e.lineno||''));});
 // منع الزوم بالصوابع على الموبايل — الزوم بيلخبط مكان الدوسة
@@ -945,7 +945,7 @@ const stream = new THREE.Mesh(new THREE.CylinderGeometry(0.013, 0.021, 1, 10, 1,
 stream.visible = false; stream.frustumCulled = false; scene.add(stream);
 const stream2 = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.018, 1, 10, 1, true), streamMat);
 stream2.visible = false; stream2.frustumCulled = false; scene.add(stream2);
-const waterBase = new THREE.Vector3(); const waterBase2 = new THREE.Vector3(); let waterOn = false; let waterSrc = null; let waterSrc2 = null; let waterEnd = null; let waterFloorY = 0.02; let waterDropFloorY = 0.02; let waterCap = 0.16;
+const waterBase = new THREE.Vector3(); const waterBase2 = new THREE.Vector3(); let waterOn = false; let waterSrc = null; let waterSrc2 = null; let waterEnd = null; let waterThick = 1; let waterFloorY = 0.02; let waterDropFloorY = 0.02; let waterCap = 0.16;
 const _wA = new THREE.Vector3(), _wB = new THREE.Vector3(), _wD = new THREE.Vector3(), _wUp = new THREE.Vector3(0,1,0);
 function waterStart(v){ waterBase.copy(v); waterOn = true; drops.visible = true; stream.visible = true; stream2.visible = false;
   for (let i=0;i<DROPS;i++){ dropPos[i*3] = v.x + dropOff[i][0]; dropPos[i*3+1] = v.y + dropOff[i][1] - Math.random()*0.06; dropPos[i*3+2] = v.z + dropOff[i][2]; }
@@ -971,7 +971,7 @@ function waterStep(dt){
     const len = Math.max(0.05, _wD.length());
     stream.position.copy(_wA).addScaledVector(_wD, 0.5);
     stream.quaternion.setFromUnitVectors(_wUp, _wD.normalize());
-    stream.scale.set(0.75, len, 0.75);
+    stream.scale.set(waterThick, len, waterThick);
     stream.visible = true;
     stream2.visible = false;
     drops.visible = false;
@@ -979,7 +979,7 @@ function waterStep(dt){
   const sTop = waterBase.y + 0.04, sBot = waterFloorY, sLen = Math.min(waterCap, Math.max(0.02, sTop - sBot));
   stream.position.set(waterBase.x, sBot + sLen*0.5, waterBase.z);
   stream.quaternion.identity();
-  stream.scale.set(1, sLen, 1);
+  stream.scale.set(waterThick, sLen, waterThick);
   // خيط مية تاني للإيد التانية
   if (waterSrc2){
     waterSrc2(waterBase2); waterBase2.y += 0.06;
@@ -1155,7 +1155,7 @@ function wuduShow(){
   const isMasah = (tkey === 'head' || tkey === 'ears');
   if (!isMasah && tkey && partHit[tkey]){
     const wv = new THREE.Vector3();
-    waterSrc2 = null; waterEnd = null; let tapFloorY = null;
+    waterSrc2 = null; waterEnd = null; waterThick = 1; let tapFloorY = null;
     const partMesh = partHit[tkey][0];
     if (tkey === 'feet' && kidB && kidB.userData.jugSpout){
       const js = kidB.userData.jugSpout;
@@ -1190,12 +1190,7 @@ function wuduShow(){
         out.y -= 0.02;
       };
       waterSrc2 = null;
-      if (basinM){
-        waterEnd = (out) => {
-          basinM.getWorldPosition(basinV);
-          out.set(basinV.x, Math.max(0.5, basinV.y - 0.14), basinV.z);
-        };
-      }
+      waterThick = 1.8;            // خيط المية أتخن عشان يبان في حجم التليفون
     } else {
       waterSrc = (out) => { partMesh.getWorldPosition(out); };
     }
@@ -1214,7 +1209,7 @@ function wuduShow(){
       waterCap = Math.max(0.16, wv.y - tapFloorY);
       waterDropFloorY = waterFloorY;
     } else {
-      waterFloorY = (tkey === 'hands') ? Math.max(0.5, (partHit.water && partHit.water[0] ? (new THREE.Vector3().setFromMatrixPosition(partHit.water[0].matrixWorld)).y - 0.14 : 0.82)) : (tkey === 'face' ? Math.max(0.02, wv.y - 0.06) : Math.max(0.02, wv.y - 0.10));
+      waterFloorY = (tkey === 'hands') ? (((PLACED.find(q => q.k === 'bath') || {y:0}).y) + 0.846) : (tkey === 'face' ? Math.max(0.02, wv.y - 0.06) : Math.max(0.02, wv.y - 0.10));
       waterCap = 0.16; waterDropFloorY = waterFloorY;
     }
 
