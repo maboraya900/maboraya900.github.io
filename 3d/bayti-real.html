@@ -758,12 +758,12 @@ streamEdge.visible = false; streamEdge.frustumCulled = false; scene.add(streamEd
 const splash = new THREE.Mesh(new THREE.RingGeometry(0.022, 0.055, 22),
   new THREE.MeshBasicMaterial({color:0xEAF6FF, transparent:true, opacity:0.55, depthWrite:false, side:THREE.DoubleSide}));
 splash.rotation.x = -Math.PI/2; splash.visible = false; scene.add(splash);
-const palmPool = new THREE.Mesh(new THREE.SphereGeometry(0.042, 16, 12),
+const palmPool = new THREE.Mesh(new THREE.SphereGeometry(0.050, 16, 12),
   new THREE.MeshBasicMaterial({color:0xBFE3F5, transparent:true, opacity:0.55, depthWrite:false}));
 palmPool.scale.set(1, 0.42, 1); palmPool.visible = false; palmPool.frustumCulled = false; scene.add(palmPool);
 const sheen = new THREE.Mesh(new THREE.SphereGeometry(0.075, 16, 12),
-  new THREE.MeshBasicMaterial({color:0xD8EFFB, transparent:true, opacity:0.30, depthWrite:false}));
-sheen.scale.set(1, 0.32, 1); sheen.visible = false; sheen.frustumCulled = false; scene.add(sheen);
+  new THREE.MeshBasicMaterial({color:0xD8EFFB, transparent:true, opacity:0.38, depthWrite:false}));
+sheen.scale.set(1.25, 0.38, 1.25); sheen.visible = false; sheen.frustumCulled = false; scene.add(sheen);
 let waterThread = true, waterPool = false, waterSheen = false, waterVertical = false;
 const waterBase = new THREE.Vector3(); let waterOn = false; let waterSrc = null; let waterFloorY = 0.02; let waterDropFloorY = 0.02; let waterCap = 0.16; let waterTop = null;   // مصدر الخيط بالظبط (فوهة الصنبور) — الخيط بيبدأ منه مش من الهوا
 function waterStart(v){ waterBase.copy(v); waterOn = true; drops.visible = true; stream.visible = true; streamEdge.visible = true; splash.visible = true;
@@ -797,8 +797,16 @@ function waterStep(dt){
   }
   const sBotV = new THREE.Vector3(waterBase.x, waterFloorY, waterBase.z);
   if (waterVertical){ sTopV.x = sBotV.x; sTopV.z = sBotV.z; }   // خطوة القدم: المية تنزل عمودي على القدم
-  if (waterPool){ const hw = (MOTION && MOTION.handsWorld) ? MOTION.handsWorld() : null; if (hw && hw.mid){ palmPool.position.copy(hw.mid); palmPool.visible = true; } }
+  // المية الملمومة في الكف اللي على الوش — الكف نفسه، مش نص المسافة بين الإيدين
+  if (waterPool){ const h = (MOTION && MOTION.HANDS && MOTION.HANDS.R) ? MOTION.HANDS.R.hand.getWorldPosition(new THREE.Vector3()) : null; if (h){ palmPool.position.copy(h); palmPool.visible = true; } }
   if (waterSheen){ const fp = (MOTION && MOTION.ANCHOR) ? MOTION.ANCHOR.forearm('R', 0.55) : null; if (fp){ sheen.position.copy(fp); sheen.visible = true; } }
+  // خطوة القدم: الكوز نفسه يتزح فوق القدم كل فريم، والمية تنزل منه عمودي عليها
+  if (waterVertical && kidB && kidB.userData && kidB.userData.jug && MOTION && MOTION.HANDS && MOTION.HANDS.R && partHit.feet){
+    const hand = MOTION.HANDS.R.hand; const hp = hand.getWorldPosition(new THREE.Vector3());
+    const fw2 = partHit.feet[0].getWorldPosition(new THREE.Vector3());
+    const want = new THREE.Vector3(fw2.x, hp.y, fw2.z);
+    kidB.userData.jug.position.copy(hand.worldToLocal(want));
+  }
   stream.visible = waterThread; streamEdge.visible = waterThread; splash.visible = waterThread;
   // الخيط بيتحرك — من غير حركة العين مش شايفاه مية
   if (streamMat.map){ streamMat.map.wrapT = THREE.RepeatWrapping; streamMat.map.repeat.y = 3; streamMat.map.offset.y -= dt * 2.2; }
