@@ -322,9 +322,9 @@ export function createChildMotion(THREE, opt){
     // إيد تحت الصنبور بباطن لفوق وإيد فوقها بتفرك ضهرها
     handInHand(p){ p = p || {}; const { F, U, R } = AX();
       const sp = (window.__tapSpout ? window.__tapSpout.clone() : ANCHOR.chest().clone().add(F.clone().multiplyScalar(0.30)));
-      const drop = p.drop == null ? -0.215 : p.drop;
+      const drop = p.drop == null ? -0.225 : p.drop;
       const slide = p.slide == null ? 0 : p.slide;
-      const base = sp.clone().add(U.clone().multiplyScalar(drop)).add(F.clone().multiplyScalar(-0.020));
+      const base = sp.clone().add(U.clone().multiplyScalar(drop)).add(F.clone().multiplyScalar(0.030));
       const lo = base.clone();
       const hi = base.clone().add(U.clone().multiplyScalar(0.030)).add(R.clone().multiplyScalar(slide*0.026));
       return [
@@ -376,7 +376,7 @@ export function createChildMotion(THREE, opt){
   // أي مجموعة خطوات جديدة (صلاة، سنن، حركات يومية) تتضاف هنا كصفوف.
   const STEPDEF = {
     hands: { base:'idle_breathe', gesture:'handInHand', loop:true,
-      args:(t)=>({ drop:-0.215, slide:Math.sin(t*1.7), curl:0.28 + Math.sin(t*4.2)*0.06 }),
+      args:(t)=>({ drop:-0.225, slide:Math.sin(t*1.7), curl:0.28 + Math.sin(t*4.2)*0.06 }),
       overlay:{ spx:0.14, chx:0.24, nkx:-0.10, hdx:-0.55, hdy:0.0 } },
     face: { base:'idle_breathe', gesture:'palmOnFace', loop:true,
       args:(t)=>({ side:'R', slide:0.5 + Math.sin(t*1.35)*0.45 }),
