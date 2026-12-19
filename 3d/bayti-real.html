@@ -649,19 +649,19 @@ const partHit = {};
   tapRiser.position.set(BX + 0.70, BY + 0.955, BZ + 0.55); tapRiser.castShadow = true; sinkG.add(tapRiser);
   const tapElbow = new THREE.Mesh(new THREE.SphereGeometry(0.014, 12, 10), tapMat);
   tapElbow.position.set(BX + 0.70, BY + 1.075, BZ + 0.55); sinkG.add(tapElbow);
-  const tapArm = new THREE.Mesh(new THREE.CylinderGeometry(0.010,0.010,0.44,12), tapMat);
-  tapArm.rotation.z = Math.PI/2; tapArm.position.set(BX + 0.48, BY + 1.075, BZ + 0.55); tapArm.castShadow = true; sinkG.add(tapArm);
+  const tapArm = new THREE.Mesh(new THREE.CylinderGeometry(0.010,0.010,0.38,12), tapMat);
+  tapArm.rotation.z = Math.PI/2; tapArm.position.set(BX + 0.51, BY + 1.075, BZ + 0.55); tapArm.castShadow = true; sinkG.add(tapArm);
   const tapDown = new THREE.Mesh(new THREE.CylinderGeometry(0.009,0.011,0.055,12), tapMat);
-  tapDown.position.set(BX + 0.26, BY + 1.048, BZ + 0.55); tapDown.castShadow = true; sinkG.add(tapDown);
+  tapDown.position.set(BX + 0.32, BY + 1.048, BZ + 0.55); tapDown.castShadow = true; sinkG.add(tapDown);
   const tapSpout = new THREE.Object3D();
-  tapSpout.position.set(BX + 0.26, BY + 1.018, BZ + 0.55); sinkG.add(tapSpout);
+  tapSpout.position.set(BX + 0.32, BY + 1.018, BZ + 0.55); sinkG.add(tapSpout);
   // أرضية مبلولة حوالين قاعدة الحوض
   const wetMat = new THREE.MeshStandardMaterial({color:0xC9D8DE, roughness:0.18, metalness:0.05, transparent:true, opacity:0.26});
   const wet = new THREE.Mesh(new THREE.CircleGeometry(0.40, 26), wetMat);
   wet.rotation.x = -Math.PI/2; wet.position.set(BX + 0.55, BY + 0.006, BZ + 0.55); sinkG.add(wet);
   br.add(sinkG);
   sinkG.position.x = -0.06;   // الحوض اتحرك ٦ سم ناحيته بدل ما نمدّ دراعه
-  window.__tapSpout = new THREE.Vector3(BX + 0.20, BY + 1.018, BZ + 0.55);   // مخرج الصنبور بعد ما المجموعة اتزحزحت ٦ سم
+  window.__tapSpout = new THREE.Vector3(BX + 0.26, BY + 1.018, BZ + 0.55);   // مخرج الصنبور بعد ما المجموعة اتزحزحت ٦ سم
   // بلوك صغير جنبه — الرجل بتترفع عليه في خطوة الرجلين
   const stoolMat = new THREE.MeshStandardMaterial({color:0xE4D6BE, roughness:0.85});
   const stool = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.17, 0.26), stoolMat);
