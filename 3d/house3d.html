@@ -437,16 +437,14 @@ function buildKid(x, y, z, ry){
   }
   kid.userData.legs = legs;
   // ===== الجسم: بيخصّر عند الوسط ويوسّع عند الصدر =====
-  const waist = tube(0.105, 0.115, 0.10, SHIRT, 18); waist.position.y = 0.775; kid.add(waist);
+  const waist = tube(0.105, 0.115, 0.10, SHIRT, 18); waist.position.y = 0.775; waist.receiveShadow = false; kid.add(waist);
   const chest = new THREE.Mesh(new THREE.CylinderGeometry(0.132, 0.108, 0.30, 18), sm(SHIRT));
-  chest.position.y = 0.965; chest.castShadow = true; kid.add(chest);
-  const chestTop = ball(0.132, SHIRT, 1.12, 0.62, 0.92, 18); chestTop.position.y = 1.105; kid.add(chestTop);
-  const collar = tube(0.052, 0.058, 0.03, SHIRT_D, 14); collar.position.y = 1.155; kid.add(collar);
+  chest.position.y = 0.965; chest.castShadow = true; chest.receiveShadow = false; kid.add(chest);
   const neck = tube(0.042, 0.046, 0.075, SKIN, 14); neck.position.y = 1.19; kid.add(neck);
   // ===== الرقبة والكتفين والدراعات (بمفصل كتف ومفصل كوع) =====
   const arms = {};
   for (const sx of [-1, 1]){
-    const shoulder = ball(0.074, SHIRT, 1.05, 1.0, 1.05, 18); shoulder.position.set(sx*0.120, 1.082, 0); kid.add(shoulder);
+    const shoulder = ball(0.074, SHIRT, 1.05, 1.0, 1.05, 18); shoulder.position.set(sx*0.120, 1.082, 0); shoulder.castShadow = false; kid.add(shoulder);
     // مجموعة الكتف: بلفّها عشان الدراع تروح للوش أو للكفّ
     const arm = new THREE.Group(); arm.position.set(sx*0.122, 1.070, 0); kid.add(arm);
     const sleeve = tube(0.052, 0.060, 0.105, SHIRT, 14); sleeve.position.set(sx*0.016, -0.020, 0); arm.add(sleeve);
@@ -808,6 +806,7 @@ const partHit = {};
     new THREE.MeshStandardMaterial({color:0xF3E8D4, roughness:0.8}));
   stoolTop.position.set(stool.position.x, BY + 0.434, stool.position.z);
   stoolTop.castShadow = true; br.add(stoolTop);
+  stool.visible = false; stoolTop.visible = false;
   // كوز صغير في الإيد اليمين، بيتنزل منه مية على القدم في خطوة الرجلين
   const jugMat = new THREE.MeshStandardMaterial({color:0xA9C0D2, roughness:0.55, metalness:0});
   const jugG = new THREE.Group();
@@ -925,12 +924,12 @@ const POSES = {
   // الرأس: الكف مبسوطة على قمة الراس والصوابع لورا (مسح، مفيش مية)
   head:  {L:{ax:-0.10,az:0.10,ex:-0.10,hx:0.00,hz:0.00}, R:{ax:-2.80,az:0.25,ar:-2.05,ex:-1.00,hx:-1.40,hy:0.80,hz:1.00}},
   // الأذنين: سبابة مفرودة جوّه الودن والإبهام بره، باقي الصوابع مقفولة
-  ears:  {L:{ax:-2.20,az:-0.55,ex:-1.60,hx:0.40,hy:-0.50,hz:1.80, thz:-1.45, pt:1, fg:[0.05,-1.45,-1.55,-1.60], fg2:[0,-1.60,-1.70,-1.70]}, R:{ax:-2.40,az:0.55,ex:-1.45,hx:-1.70,hy:0.00,hz:-1.00, thz: 1.45, pt:1, fg:[0.05,-1.45,-1.55,-1.60], fg2:[0,-1.60,-1.70,-1.70]}},
+  ears:  {L:{ax:-2.40,az:-0.55,ex:-1.45,hx:-1.70,hy:0.00,hz:1.00, thz:-1.45, pt:1, fg:[0.05,-1.45,-1.55,-1.60], fg2:[0,-1.60,-1.70,-1.70]}, R:{ax:-2.40,az:0.55,ex:-1.45,hx:-1.70,hy:0.00,hz:-1.00, thz: 1.45, pt:1, fg:[0.05,-1.45,-1.55,-1.60], fg2:[0,-1.60,-1.70,-1.70]}},
   // الذراعين: الدراع الشمال ممدودة قدام وعبر الصدر، والإيد اليمين بتغسل ساعدها
-  arms:  {L:{ax:-0.40,az:1.60,ar:-1.00,ex:-2.20,hx:-1.20,hy:-1.20,hz:1.60, fg:[-1.35,-1.45,-1.50,-1.55]}, R:{ax:-0.60,az:-1.10,ar:0.90,ex:-2.30}},
+  arms:  {L:{ax:-0.40,az:1.70,ar:-1.00,ex:-2.20,hx:0.00,hy:0.00,hz:0.40, fg:[-1.35,-1.45,-1.50,-1.55]}, R:{ax:-0.60,az:-1.10,ar:0.90,ex:-2.30}},
   // الرجلين: الرجل الشمال مرفوعة والقدم مايلة لفوق والإيدين على القدم
-  feet:  {L:{ax:-0.60,az:-0.30,ex: 0.22,hx:-1.21,hz:-0.70, hip:-2.00, hipz:-1.20, knee: 1.90, foot:-0.10},
-          R:{ax:-0.60,az:-0.66,ex: 0.22,hx:-0.95,hz:-0.45}, kx:-0.45, kz:0.395},
+  feet:  {L:{ax:-0.30,az:0.20,ex: 0.00,hx:0.00,hy:1.20,hz:0.00},
+          R:{ax:-0.30,az:-0.20,ex: 0.00,hx:0.00,hy:1.20,hz:-0.60, hip: 0.10, hipz:-0.40, knee:-1.60, foot: 0.25}, kx:-0.45, kz:0.395},
   rest:  {L:{ax: 0,az: 0,ex: 0},          R:{ax: 0,az: 0,ex: 0}}
 };
 let poseTarget = null;
@@ -1044,6 +1043,7 @@ function wuduNeed(){ const s = WSTEPS[W.i]; return Math.max(1, (s && s.taps) || 
 function wuduPlaceRing(){
   const key = WTARGET[W.i];
   ring.userData.bs = (key === 'head' || key === 'ears') ? 0.5 : 1;
+  if (key === 'feet' && kidB && kidB.userData.legs){ const fv = new THREE.Vector3(); kidB.userData.legs.R.foot.getWorldPosition(fv); fv.y += 0.04; ring.position.copy(fv); ring.visible = true; return; }
   if (!key || !partHit[key]) { ring.visible = false; return; }
   // في مسح الراس والودان الحلقة تروح على الإيد نفسها مش على نقطة ثابتة فوق الدماغ
   const A = kidB && kidB.userData.arms;
@@ -1085,9 +1085,10 @@ function wuduShow(){
       const js = kidB.userData.jugSpout;
       waterSrc = (out) => {
         js.getWorldPosition(out);
-        const fw = new THREE.Vector3(); partHit.feet[0].getWorldPosition(fw);
-        out.x = fw.x; out.z = fw.z;      // المية تنزل من الكوز على القدم بالظبط
-        waterFloorY = fw.y;              // وتقف عند سطح القدم
+        const fw = new THREE.Vector3();
+        if (kidB && kidB.userData.legs) kidB.userData.legs.R.foot.getWorldPosition(fw); else partHit.feet[0].getWorldPosition(fw);
+        out.x = fw.x; out.z = fw.z;
+        waterFloorY = fw.y + 0.03;
       };
     } else if (tkey === 'hands' && kidB && kidB.userData.arms){
       const a = kidB.userData.arms;
