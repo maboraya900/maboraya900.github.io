@@ -1112,22 +1112,6 @@ Promise.all([ loadGLBParts('./child-body-barefoot', 5).catch(e => { window.__boy
   if (window.__boySource === 'barefoot') a.scene.position.y -= 1.068;
   bindKid(kidB);
   applyPose('rest');
-  // النموذج الجديد محوره أعلى من القدمين — ننزّله لنفس أرضية النموذج القديم (بعد ما الوضع يستقر)
-  try {
-    const fixFloor = () => {
-      const fb = kidB.getObjectByName('Bip01_L_Foot') || kidB.getObjectByName('Bip01_R_Foot');
-      if (!fb) return;
-      kidB.updateMatrixWorld(true);
-      const f = new THREE.Vector3(); fb.getWorldPosition(f);
-      const drop = f.y - 0.03;
-      if (Math.abs(drop) < 0.02) return;
-      let node = fb;
-      while (node.parent && node.name !== 'Scene') node = node.parent;
-      if (node && node.name === 'Scene' && node.parent){ node.position.y -= drop; kidB.updateMatrixWorld(true); }
-      window.__floorDrop = +drop.toFixed(3);
-    };
-    requestAnimationFrame(() => requestAnimationFrame(() => { fixFloor(); setTimeout(fixFloor, 400); }));
-  } catch(e){ window.__floorDropErr = e.message; }
   window.__clips = CLIPSET.map(c => c.name);
   window.__boyReady = true;
 }).catch(e => { window.__boyErr = String((e && e.message) || e); });
