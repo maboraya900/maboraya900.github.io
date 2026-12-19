@@ -1882,20 +1882,50 @@ function buildGarden(root, anim) {
    أي شخصية لازم ترجع مجموعة فيها userData: { armL, armR, bird, eyes }
    عشان أنيميشن التلويح والترميش يشتغل عليها زي الحالية بالظبط. */
 export const CHARACTERS = [
-  { id: 'youssef', name: 'يوسف', type: 'procedural', bird: true, hero: true },
-  { id: 'mama', name: 'ماما', type: 'procedural', shirt: 0x9b7bb8, pants: 0x6e4a7a,
-    hijab: 0xf0e2c8, dress: true, scale: .92, x: 4.35, y: .24, z: -2.1, ry: -2.35,
-    rooms: ['kitchen', 'dining'] },
-  { id: 'baba', name: 'بابا', type: 'procedural', shirt: 0x33526b, pants: 0x2e3a59,
-    beard: true, scale: 1.02, x: 2.85, y: 4.42, z: -1.15, ry: 3.0, rooms: ['office'] },
-  { id: 'anas', name: 'أنس', type: 'procedural', shirt: 0x3a7bd5, pants: 0x2e4a6b,
-    cap: 0xe4572e, scale: .8, x: 8.6, y: 4.42, z: -2.2, ry: 2.9, rooms: ['guest'] },
-  { id: 'layan', name: 'ليان', type: 'procedural', shirt: 0xe26a8a, pants: 0xc95a7a,
-    bow: true, dress: true, scale: .78, x: 7.0, y: 4.42, z: 4.6, ry: 3.0, rooms: ['play'] },
+  // الشخصيات الحقيقية: موديلات GLB بمقاساتها بالمتر (وحدة البيت = نص متر)
+  { id: 'boy', name: 'يوسف', type: 'model', src: './models/boy.glb', units: 2.36, hero: true },
+  { id: 'mother', name: 'ماما', type: 'model', src: './models/mother.glb', units: 3.24,
+    x: -5.0, y: 4.42, z: 2.0, ry: 2.0, rooms: ['parents'] },
+  { id: 'father', name: 'بابا', type: 'model', src: './models/father.glb', units: 3.56,
+    x: -6.6, y: 4.42, z: 1.2, ry: 2.4, rooms: ['parents'] },
+  { id: 'sister', name: 'ليان', type: 'model', src: './models/sister.glb', units: 3.08,
+    x: 7.0, y: 4.42, z: 4.6, ry: 3.0, rooms: ['play'] },
+  { id: 'grandpa', name: 'الجد', type: 'model', src: './models/grandpa.glb', units: 3.24,
+    x: -6.4, y: .26, z: 6.1, ry: 2.2, rooms: ['guestRoom'] },
+  { id: 'grandma', name: 'الجدة', type: 'model', src: './models/grandma.glb', units: 3.00,
+    x: -5.2, y: .26, z: 6.4, ry: 2.5, rooms: ['guestRoom'] },
+  { id: 'rabbit', name: 'الأرنب', type: 'model', src: './models/rabbit.glb', units: 0.80,
+    x: -7.4, y: 4.42, z: 2.4, ry: 2.6, rooms: ['bedroom'] },
 ];
 /* بناء شخصية من تعريفها: procedural (الحالية) أو sprite (صورة) أو model (GLB).
    الصورة/الموديل بيتحمّلوا في الخلفية ولو فشلوا الشخصية الإجرائية بتفضل. */
-function buildCharacter(root, def) {
+const charModels = new Map();   // id -> مشهد GLB محمّل مقدمًا
+async function preloadCharacters(defs) {
+  const loader = new GLTFLoader();
+  await Promise.all(defs.filter(d => d.type === 'model' && d.src).map(async (d) => {
+    try {
+      const gltf = await loader.loadAsync(d.src);
+      charModels.set(d.id, gltf.scene);
+    } catch (e) { console.warn('[bayty] شخصية مش متاحة: ' + d.id, e); }
+  }));
+}
+/* تركيب موديل بمقاسه الحقيقي:
+   units = طول الشخصية بوحدات البيت (نص متر للوحدة).
+   parent = مقاس الأب اللي الشخصية هتتحط جواه (world متوسّع 1.52×1.2×1.52)،
+   outer = أي تكبير برّه الشخصية (الولد البطل مثلًا)، فبنقسم عليهم عشان
+   الطول النهائي يطلع بالظبط وبعرض ما يتشوّهش. */
+function fitCharacterModel(o, def, parent, outer) {
+  const box = new THREE.Box3().setFromObject(o);
+  const h = Math.max(.001, box.max.y - box.min.y);
+  const H = def.units || 2.4;
+  const py = h * (parent.y || 1) * (outer || 1);
+  const pxz = h * (parent.x || 1) * (outer || 1);
+  o.scale.set(H / pxz, H / py, H / pxz);
+  o.position.set(0, -box.min.y * (H / py), 0);
+  o.traverse(m => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; } });
+  return o;
+}
+function buildCharacter(root, def, parentScale = { x: 1, y: 1, z: 1 }, outerScale = 1) {
   const g = buildYoussef(root, def);
   if (def.type === 'sprite' && def.src) {
     new THREE.TextureLoader().load(def.src, (tex) => {
@@ -1905,14 +1935,19 @@ function buildCharacter(root, def) {
       g.children.forEach(c => { if (c !== sp) c.visible = false; });
     }, undefined, () => { /* الصورة فشلت: الإجرائية تفضل باينة */ });
   } else if (def.type === 'model' && def.src) {
-    new GLTFLoader().load(def.src, (gltf) => {
-      const o = gltf.scene;
-      const box = new THREE.Box3().setFromObject(o);
-      const h = Math.max(.01, box.max.y - box.min.y);
-      o.scale.setScalar(2.25 / h); o.position.y = -box.min.y * (2.25 / h);
+    const mount = (src) => {
+      const o = src.clone(true);
+      fitCharacterModel(o, def, parentScale, outerScale);
       g.add(o);
       g.children.forEach(c => { if (c !== o) c.visible = false; });
-    }, undefined, () => { /* الموديل فشل: الإجرائية تفضل باينة */ });
+      g.userData.isModel = true;
+      g.userData.modelH = def.units;
+      return o;
+    };
+    const cached = charModels.get(def.id);
+    if (cached) mount(cached);
+    else new GLTFLoader().load(def.src, (gltf) => { charModels.set(def.id, gltf.scene); mount(gltf.scene); },
+      undefined, () => { /* الموديل فشل: الإجرائية تفضل باينة */ });
   }
   return g;
 }
@@ -2050,6 +2085,33 @@ function mergeStatic(world, anim, kid, groups) {
   const groupOf = new Map();
   for (const [name, grp] of Object.entries(groups || {})) groupOf.set(grp, name);
   const findGroup = (o) => { let c = o; while (c) { if (groupOf.has(c)) return c; c = c.parent; } return world; };
+  /* دمج الخامات المتكررة: أي خامتين ليهم نفس النوع واللون والخريطة والإعدادات
+     بيبقوا خامة واحدة. مفيش أي فرق بصري، بس الـ merge اللي بعده بيبقى بيفرق. */
+  const matKey = (m) => [
+    m.type, m.color ? m.color.getHexString() : '',
+    m.map ? m.map.uuid : '', m.emissive ? m.emissive.getHexString() : '',
+    m.emissiveIntensity ?? '', m.emissiveMap ? m.emissiveMap.uuid : '',
+    m.opacity, m.transparent, m.side, m.vertexColors, m.alphaTest, m.depthWrite,
+    m.flatShading, m.wireframe, m.toneMapped,
+  ].join('|');
+  const matUniq = new Map();
+  let matSaved = 0;
+  world.traverse(o => {
+    if (!o.isMesh || dynamic.has(o) || !o.material) return;
+    if (Array.isArray(o.material)) {
+      o.material = o.material.map(m => {
+        const k = matKey(m);
+        if (matUniq.has(k)) { matSaved++; return matUniq.get(k); }
+        matUniq.set(k, m); return m;
+      });
+    } else {
+      const k = matKey(o.material);
+      if (matUniq.has(k)) { o.material = matUniq.get(k); matSaved++; }
+      else matUniq.set(k, o.material);
+    }
+  });
+  if (typeof window !== 'undefined') window.__matSaved = matSaved;
+
   const byKey = new Map();
   world.traverse(o => {
     if (!o.isMesh || dynamic.has(o)) return;
@@ -2061,15 +2123,27 @@ function mergeStatic(world, anim, kid, groups) {
     if (gname === 'garden') { // الجنينة بس خلايا: تقسيم الهيكل زوّد الرسمات أكتر ما وفّر
       // خلايا مكانية: اللي برّه الكاميرا (أو في دور تاني) ما يترسمش خالص
       const e = o.matrixWorld.elements;
-      cell = Math.floor((e[12] + 24) / 16) + ',' + Math.floor((e[14] + 16) / 16);
+      cell = ''; // دمج الجنينة كلها في قطعة واحدة لكل خامة (الرسمات أقل بكتير)
     }
-    const key = gname + '|' + o.material.uuid + '|' + cell;
+    // برّه البيت (جنينة/سما/تراس/هيكل) بنلم كل حاجة في قطعة واحدة لكل خامة،
+    // لأنها كلها بتظهر مع بعض. جوّه البيت بنسيب التقسيم لكل أوضة عشان الإخفاء.
+    const OUT = { garden: 'ext', sky: 'ext', terrace: 'ext', shell: 'shell' };
+    const key = (OUT[gname] || gname) + '|' + o.material.uuid + '|' + cell;
     if (!byKey.has(key)) byKey.set(key, { grp, gname, mat: o.material, items: [] });
     byKey.get(key).items.push(o);
   });
+  const outBuckets = {};
+  for (const nm of ['ext', 'shell']) {
+    const bg = new THREE.Group(); bg.name = '__' + nm; world.add(bg); outBuckets[nm] = bg;
+  }
+  world.updateMatrixWorld(true);
+  const outInv = { ext: new THREE.Matrix4().copy(outBuckets.ext.matrixWorld).invert(),
+                   shell: new THREE.Matrix4().copy(outBuckets.shell.matrixWorld).invert() };
   for (const { grp, gname, mat, items } of byKey.values()) {
-    if (items.length < 2) continue;
-    const grpInv = new THREE.Matrix4().copy(grp.matrixWorld).invert();
+    const isOut = (gname === 'garden' || gname === 'sky' || gname === 'terrace' || gname === 'shell');
+    if (items.length < 2 && !isOut) continue;
+    const bk = (gname === 'shell') ? 'shell' : (isOut ? 'ext' : null);
+    const grpInv = bk ? outInv[bk] : new THREE.Matrix4().copy(grp.matrixWorld).invert();
     let vCount = 0, iCount = 0;
     const geos = items.map(o => {
       let geo = o.geometry.index ? o.geometry : o.geometry.toNonIndexed();
@@ -2111,9 +2185,10 @@ function mergeStatic(world, anim, kid, groups) {
     mesh.castShadow = ['shell', 'garden', 'terrace'].includes(gname) &&
       !mat.transparent && items.some(o => o.castShadow);
     mesh.receiveShadow = true;
-    grp.add(mesh);
+    (bk ? outBuckets[bk] : grp).add(mesh);
     items.forEach(o => o.parent && o.parent.remove(o));
   }
+  if (anim) anim.outBuckets = outBuckets;
 }
 
 /* ============================ 9) أماكن الكاميرا لكل أوضة ============================ */
@@ -2151,6 +2226,9 @@ export async function initHouse3D(container, opts = {}) {
     'justify-content:center;font-weight:900;color:#2e3a59;font-size:21px;background:#9fd4f2;' +
     'font-family:system-ui">🏰 بنجهّز البيت…</div>';
   await Promise.race([preloadModels(),
+    new Promise(r => setTimeout(r, 9000))]);
+  // شخصيات العيلة: نحمّلها قبل بناء البيت عشان تظهر من أول لحظة من غير قفزة
+  await Promise.race([preloadCharacters(opts.characters || CHARACTERS),
     new Promise(r => setTimeout(r, 9000))]);
   // توسعة الجولة 12: البيت والأرض أوسع بكتير (1.52× أفقيًا و1.2× ارتفاعًا)
   // أوض وممرات وسلالم أعرض وسقوف أعلى وجنينة وحمام سباحة أرحب — صفر حشر
@@ -2264,12 +2342,15 @@ export async function initHouse3D(container, opts = {}) {
   // العيلة من سجلّ الشخصيات CHARACTERS (جاهز لشخصيات محمود اللي هيبعتها)
   const charDefs = (opts.characters || CHARACTERS);
   for (const fd of charDefs.filter(c => !c.hero)) {
-    const member = buildCharacter(world, fd);
+    const member = buildCharacter(world, fd, { x: SX, y: SY, z: SZ }, 1);
+    member.position.set(fd.x ?? 0, fd.y ?? 0, fd.z ?? 0);
+    if (fd.ry != null) member.rotation.y = fd.ry;
     anim.family.push({ g: member, baseY: fd.y, phase: rnd(0, 6), rooms: fd.rooms, id: fd.id });
   }
   const heroDef = charDefs.find(c => c.hero) || { bird: true };
-  const kid = buildCharacter(world, { ...heroDef, bird: true });
-  world.remove(kid); scene.add(kid); kid.scale.setScalar(.74 * SY);
+  const kidOuter = .74 * SY;
+  const kid = buildCharacter(world, { ...heroDef, bird: true }, { x: 1, y: 1, z: 1 }, kidOuter);
+  world.remove(kid); scene.add(kid); kid.scale.setScalar(kidOuter);
   for (const l of [...roomLights, poolLight]) l.position.set(l.position.x * SX, l.position.y * SY, l.position.z * SZ);
   for (const d of (anim.doors || [])) {
     d.pos = scalePt(d.pos);
@@ -2316,6 +2397,11 @@ export async function initHouse3D(container, opts = {}) {
                           ...(ROOM_GROUPS[roomId] || [])]);
     visibleGroups = [...show];
     for (const [name, grp] of Object.entries(groups)) grp.visible = show.has(name);
+    if (anim.outBuckets) {
+      anim.outBuckets.ext.visible = ['garden', 'sky', 'terrace'].some(g => show.has(g));
+      anim.outBuckets.shell.visible = show.has('shell');
+    }
+
     for (const f of anim.family) f.g.visible = f.rooms.includes(roomId);
     for (const b of anim.butterflies || []) b.g.visible = show.has('garden');
     if (typeof markDayNightDirty === 'function') markDayNightDirty();
@@ -2323,6 +2409,7 @@ export async function initHouse3D(container, opts = {}) {
   const kidTarget = new THREE.Vector3(-.8 * SX, -.7 * SY, 16.5 * SZ);
   /* ---- واجهة التحكم ---- */
   const ui = document.createElement('div');
+  ui.className = 'h3d-ui';
   ui.innerHTML = `
     <style>
       .h3d-top{position:absolute;top:0;right:0;left:0;z-index:6;display:flex;flex-direction:column;gap:6px;
@@ -2340,6 +2427,17 @@ export async function initHouse3D(container, opts = {}) {
         text-shadow:0 2px 6px rgba(0,0,0,.6);background:rgba(20,28,44,.35);
         border-radius:999px;padding:3px 12px;pointer-events:none}
       @media (max-width:560px){ .h3d-title{display:none} }
+      /* الوضع العرضي: شريط الأوض يلتف على سطرين وكل زرار يفضل كامل،
+         وما يتداخلش مع شاشة المحتوى لما تكون مفتوحة */
+      @media (orientation:landscape) and (max-height:620px){
+        .h3d-ui [data-role="rooms"]{flex-wrap:nowrap !important;overflow-x:auto !important;
+          overflow-y:hidden !important;align-items:center !important;justify-content:flex-start !important;
+          gap:6px !important;padding:4px 14px !important;height:48px !important;box-sizing:border-box !important;
+          -webkit-mask-image:linear-gradient(90deg,transparent 0,#000 18px,#000 calc(100% - 18px),transparent 100%);
+          mask-image:linear-gradient(90deg,transparent 0,#000 18px,#000 calc(100% - 18px),transparent 100%)}
+        .h3d-ui [data-role="rooms"] button{padding:7px 12px !important;font-size:12.5px !important;line-height:1.1 !important}
+        .h3d-ui.pr-open [data-role="rooms"]{right:calc(min(48vw,430px) + 14px) !important}
+      }
     </style>
     <div class="h3d-top">
       <div class="h3d-row">
@@ -2462,7 +2560,7 @@ export async function initHouse3D(container, opts = {}) {
       if (state.room !== 'prayer') return;
       // بالعرض الشاشة بتبقى على اليمين، فنلف الكاميرا شوية عشان الولد يفضل باين على الشمال
       const land = container.clientWidth > container.clientHeight * 1.15;
-      if (land) camTo([2.85 * SX, 6.17 * SY, 2.1 * SZ], [1.3 * SX, 4.33 * SY, 4.85 * SZ], .9);
+      if (land) camTo([3.145 * SX, 6.517 * SY, 1.579 * SZ], [1.303 * SX, 4.333 * SY, 4.849 * SZ], .9);
       else camTo(PRAYER_CONTENT_CAM.pos, PRAYER_CONTENT_CAM.look, .9);
     } else {
       const r = ROOMS.find(x => x.id === state.room);
@@ -2540,8 +2638,8 @@ export async function initHouse3D(container, opts = {}) {
   /* أوضة الصلاة: المحتوى بقى جوّه البيت نفسه — مفيش صفحة برّه ولا تاب جديد.
      نفس النصوص بالحرف من prayer.html و wudu.html (شوف prayerRoomData.js). */
   const prayerRoom = createPrayerRoomUI(container, {
-    onOpen: () => framePrayerContent(true),
-    onClose: () => framePrayerContent(false),
+    onOpen: () => { ui.classList.add('pr-open'); framePrayerContent(true); },
+    onClose: () => { ui.classList.remove('pr-open'); framePrayerContent(false); },
   });
   ui.querySelector('[data-act="roomcontent"]').onclick = () => prayerRoom.open('prayer');
   function goRoom(id, animate = true) {
@@ -3388,14 +3486,17 @@ export async function initHouse3D(container, opts = {}) {
     // العيلة حية: تمايل خفيف وترميش وتلويح
     for (const f of anim.family) {
       if (!f.g.visible) continue;
-      f.g.position.y = f.baseY + Math.sin(elapsed * 2 + f.phase) * .03;
+      f.g.position.y = f.baseY + Math.sin(elapsed * 2 + f.phase) * .02;
+      if (f.g.userData.isModel) continue;   // الموديلات الحقيقية: مفيش تلويح ولا ترميش
       f.g.rotation.z = Math.sin(elapsed * 1.6 + f.phase) * .035;
       f.g.userData.armR.rotation.x = -2.4 + Math.sin(elapsed * 4 + f.phase) * .4;
       const blink = (elapsed + f.phase) % 3.4 < .12 ? .12 : 1;
       (f.g.userData.eyes || []).forEach(e => e.scale.y = blink);
     }
-    const kidBlink = elapsed % 3.1 < .12 ? .12 : 1;
-    (kid.userData.eyes || []).forEach(e => e.scale.y = kidBlink);
+    if (!kid.userData.isModel) {
+      const kidBlink = elapsed % 3.1 < .12 ? .12 : 1;
+      (kid.userData.eyes || []).forEach(e => e.scale.y = kidBlink);
+    }
     // فراشات الجنينة (بس لو الجنينة باينة والجودة تسمح)
     for (const b of (groups.garden.visible && qualityLevel < 2) ? (anim.butterflies || []) : []) {
       const t = elapsed * .45 + b.phase;
@@ -3430,7 +3531,7 @@ export async function initHouse3D(container, opts = {}) {
 
   const api = {
     goRoom, setNight, setFP, prayerRoom,
-    _test: { applyQualityMode, collides, groundY, moveWithCollision, fp, kid, camera, renderer, scene, COLLIDERS, doors, setDoor, nearDoor: () => nearDoor, interactives: anim.interactives, triggerInteractive, groups, applyCulling, camTo, PRAYER_CONTENT_CAM },
+    _test: { THREE, family: anim.family, applyQualityMode, collides, groundY, moveWithCollision, fp, kid, camera, renderer, scene, COLLIDERS, doors, setDoor, nearDoor: () => nearDoor, interactives: anim.interactives, triggerInteractive, groups, applyCulling, camTo, PRAYER_CONTENT_CAM },
     pause() { state.running = false; },
     resume() { if (!state.running) { state.running = true; clock.getDelta(); tick(); } },
     state: () => ({ room: state.room, night: state.night, nightMix, fp: fp.on, pathLeft: kidPath.length,
