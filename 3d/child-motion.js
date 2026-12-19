@@ -327,7 +327,7 @@ export function createChildMotion(THREE, opt){
         : ANCHOR.chest().clone().add(F.clone().multiplyScalar(0.34)).add(U.clone().multiplyScalar(0.08));
       const drop = p.drop == null ? -0.225 : p.drop;
       const slide = p.slide == null ? 0 : p.slide;
-      const base = sp.clone().add(U.clone().multiplyScalar(drop)).add(F.clone().multiplyScalar(0.055));
+      const base = sp.clone().add(U.clone().multiplyScalar(drop)).add(F.clone().multiplyScalar(0.030));
       const lo = base.clone();
       const hi = base.clone().add(U.clone().multiplyScalar(0.030)).add(R.clone().multiplyScalar(slide*0.026));
       return [
