@@ -46,6 +46,12 @@
   #walkHint{position:fixed;left:50%;transform:translateX(-50%);top:56px;z-index:9;display:none;
     background:rgba(20,32,52,.86);color:#fff;padding:9px 16px;border-radius:14px;font-size:14px;white-space:nowrap}
   #walkHint.on{display:block}
+  #orbitBtn{position:fixed;bottom:22px;right:12px;z-index:9;display:none;
+    background:rgba(20,32,52,.9);color:#FFD54F;border:1px solid rgba(255,213,79,.55);
+    border-radius:16px;padding:13px 18px;font-size:16px;font-weight:800;font-family:inherit;
+    box-shadow:0 6px 18px rgba(0,0,0,.35)}
+  #orbitBtn.on{background:#FFD54F;color:#20304A}
+  #orbitBtn.show{display:block}
   #sndBtn{position:fixed;top:10px;left:10px;z-index:11;background:rgba(20,32,52,.82);color:#fff;border:1px solid rgba(255,255,255,.25);
     border-radius:14px;padding:8px 12px;font-size:15px;font-weight:700;font-family:inherit;display:flex;align-items:center;gap:6px}
   #sndBtn.off{opacity:.55}
@@ -83,6 +89,7 @@ setTimeout(function(){
 <div id="hint">دوس على أي أوضة عشان تدخلها</div>
 <div id="bar"><span id="barName"></span></div>
 <button id="back">رجوع للبيت</button>
+<button id="orbitBtn">لفّة ٣٦٠</button>
 <button id="walkBtn">امشي في البيت</button>
 <button id="walkExit">وقف المشي</button>
 <div id="walkHint">دوس على الأرض وهو هيمشي</div>
@@ -539,6 +546,8 @@ function enterRoom(k){
   tweenTo(roomTarget(k), 900, () => showRoom(k), () => { if (k === 'bath') wuduStart(); });
 }
 function exitRoom(){
+  const _ob2=document.getElementById('orbitBtn'); if(_ob2){ _ob2.classList.remove('show'); _ob2.textContent='لفّة ٣٦٠'; _ob2.classList.remove('on'); }
+  if(typeof ORB!=='undefined') ORB.on=false;
   if (st.mode !== 'room') return;
   wuduStop();
   st.mode = 'house';
@@ -716,7 +725,7 @@ const POSES = {
   hands: {L:{ax:-0.257,ay:-0.046,az:-0.013,ex:-1.636,ey: 0.441,ez:-0.406},
           R:{ax:-0.254,ay: 0.028,az: 0.109,ex:-1.671,ey:-0.318,ez: 0.374}},
   face:  {L:REST_ARM.L,
-          R:{ax:-1.086,ay: 0.064,az: 0.200,ex: 3.026,ey: 1.357,ez: 1.020}},
+          R:{ax:-1.406,ay: 0.054,az: 0.239,ex:-2.188,ey: 0.621,ez: 0.196}},
   head:  {L:REST_ARM.L,
           R:{ax:-0.387,ay:-0.357,az: 2.079,ex: 0.471,ey:-0.498,ez: 1.381}},
   ears:  {L:{ax:-1.366,ay: 0.539,az:-1.088,ex:-1.564,ey: 0.829,ez:-0.965},
@@ -899,7 +908,7 @@ function wuduShow(){
 }
 function wuduTarget(){
   const p = PLACED.find(q => q.k === 'bath');
-  return {yaw: Math.PI*0.12, pitch: 0.20, dist: 1.95, tx: p.x + 1.12, ty: p.y + 0.55, tz: p.z + 0.95};
+  return {yaw: Math.PI*0.12, pitch: 0.22, dist: 3.0, tx: p.x + 1.10, ty: p.y + 0.66, tz: p.z + 0.92};
 }
 // لو مكان الخطوة وقع تحت الكارت، نرفع الكادر لحد ما يبان
 function wuduFit(){
@@ -920,6 +929,7 @@ function wuduFit(){
   }
 }
 function wuduStart(){
+  const _ob=document.getElementById('orbitBtn'); if(_ob) _ob.classList.add('show');
   if (!WSTEPS.length || !kidB) return;
   W.on = true; W.i = 0; W.taps = 0; W.lock = false;
   if (roomGs.bath) roomGs.bath.traverse(o => { if (o.userData && o.userData.isActionLabel) o.visible = false; });
@@ -1023,7 +1033,7 @@ new GLTFLoader().load('./boy.glb', (gl) => {
     const m = o.material;
     if (m.name === 'boy skin'){ m.color.setHex(0xB9855C); m.roughness = 0.62; }
     else if (m.name === 'boy hair'){ m.color.setHex(0x241811); }
-    else if (m.name === 'boy eyes'){ m.color.setHex(0xDDD6CC); }
+    else if (m.name === 'boy eyes'){ m.color.setHex(0xFFFFFF); m.roughness = 0.42; m.emissive.setHex(0x1a1a1a); }
     m.needsUpdate = true;
   });
   BOYSRC = src;
@@ -1141,6 +1151,28 @@ function resolveTap(x, y){
 }
 // المسار الأساسي: pointer events (بتشتغل باللمس والماوس)
 let downAt = null;
+
+// ====== لفّة ٣٦٠: دوسة تشغّل الدوران، والسحب بيثبّته في أي زاوية ======
+const orbitBtn = document.getElementById('orbitBtn');
+const ORB = {on:false, speed:1.0, drag:null};
+function orbitSet(on){
+  ORB.on = on;
+  orbitBtn.classList.toggle('on', on);
+  orbitBtn.textContent = on ? 'وقّف اللفّة' : 'لفّة ٣٦٠';
+}
+orbitBtn.addEventListener('click', e => { e.stopPropagation(); orbitSet(!ORB.on); });
+canvas.addEventListener('pointerdown', e => {
+  if (!ORB.on) return;
+  ORB.drag = {x:e.clientX, yaw:cam.yaw};
+}, {passive:true});
+canvas.addEventListener('pointermove', e => {
+  if (!ORB.on || !ORB.drag) return;
+  const dx = e.clientX - ORB.drag.x;
+  cam.yaw = ORB.drag.yaw - dx*0.012;
+  apply();
+}, {passive:true});
+canvas.addEventListener('pointerup', () => { ORB.drag = null; }, {passive:true});
+canvas.addEventListener('pointercancel', () => { ORB.drag = null; }, {passive:true});
 canvas.addEventListener('pointerdown', e => { downAt = {x:e.clientX, y:e.clientY}; }, {passive:true});
 canvas.addEventListener('pointerup', e => {
   if (!downAt) return;
@@ -1189,6 +1221,7 @@ function tick(){
   const dt = Math.min(0.06, (nowMs - lastFrame)/1000); lastFrame = nowMs;
   t += dt;
   stepTween();
+  if (ORB.on && !ORB.drag && !st.tween){ cam.yaw += ORB.speed*dt; apply(); }
   if (WK.on){
     if (WK.moving){
       const dx = WK.tx - walkKid.position.x, dz = WK.tz - walkKid.position.z;
