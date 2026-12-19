@@ -360,7 +360,7 @@ export function createChildMotion(THREE, opt){
   // أي مجموعة خطوات جديدة (صلاة، سنن، حركات يومية) تتضاف هنا كصفوف.
   const STEPDEF = {
     hands: { base:'idle_breathe', gesture:'palmsTogether', loop:true,
-      args:(t)=>({ up:-0.060 + Math.sin(t*2.1)*0.008, fwd:0.40 + Math.cos(t*2.1)*0.006, tilt:0.30, curl:0.55 + Math.sin(t*4.2)*0.12 }),
+      args:(t)=>({ up:-0.215 + Math.sin(t*2.1)*0.008, fwd:0.50 + Math.cos(t*2.1)*0.006, tilt:0.30, curl:0.55 + Math.sin(t*4.2)*0.12 }),
       overlay:{ spx:0.10, chx:0.06, nkx:0.08, hdx:0.05, hdy:0.0 } },
     face: { base:'idle_breathe', gesture:'palmOnFace', loop:true,
       args:(t)=>({ side:'R', slide:0.5 + Math.sin(t*1.35)*0.45 }),
