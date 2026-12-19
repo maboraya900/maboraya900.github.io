@@ -117,7 +117,7 @@ import './wudu-steps.js';
 import { GLTFLoader } from './GLTFLoader.js';
 import { clone as skelClone } from './SkeletonUtils.js';
 import { MeshoptDecoder } from './meshopt_decoder.module.js';
-import { createChildMotion } from './child-motion.js?v=3';
+import { createChildMotion } from './child-motion.js?v=4';
 try{ const t=document.createElement('canvas'); if(!(t.getContext('webgl2')||t.getContext('webgl'))) throw new Error('no webgl'); }catch(e){ window.__fatal('webgl unavailable'); throw e; }
 
 const canvas = document.getElementById('c');
@@ -801,7 +801,7 @@ function applyPose(name){
 }
 function poseStep(dt){ if (MOTION) MOTION.update(dt); }
 
-const ring = new THREE.Mesh(new THREE.RingGeometry(.014,.030,26), ringMat);
+const ring = new THREE.Mesh(new THREE.RingGeometry(.006,.013,26), ringMat);
 ring.renderOrder = 999; ring.visible = false; scene.add(ring);
 
 // ====== شاشة ضبط مؤقتة (?dbg=1): كورة حمرا عند مكان الإيد المطلوب، وخضرا عند مكانها الحقيقي ======
@@ -845,7 +845,14 @@ function wuduPlaceRing(){
   if (!key || !partHit[key]) { ring.visible = false; return; }
   const v = new THREE.Vector3();
   if (key === 'hands' && window.__tapSpout) v.copy(window.__tapSpout);   // الحلقة على الصنبور: مكان ما الطفل بيدوس يفتح المية
-  else partHit[key][0].getWorldPosition(v);
+  else {   // باقي الخطوات: حلقة صغيرة على الإيد الشغالة — مش على الوش
+    const hw = (MOTION && MOTION.handsWorld) ? MOTION.handsWorld() : null;
+    let p = (hw && hw.R) || (hw && hw.L) || null;
+    if (hw && hw.L && hw.R && hw.L.distanceTo(hw.R) < 0.12) p = hw.L.clone().add(hw.R).multiplyScalar(0.5);
+    if (!p && partHit[key] && partHit[key][0]) p = partHit[key][0].getWorldPosition(new THREE.Vector3());
+    if (!p) { ring.visible = false; return; }
+    v.copy(p);
+  }
   ring.position.copy(v); ring.visible = true;
 }
 function wuduShow(){
@@ -929,7 +936,7 @@ function wuduTarget(i){
     // ٥ الودنين — الصوابع والودن
     ears:  {yaw:0.35, pitch:0.10, dist:0.95, tx:kx, ty:ky + 1.15, tz:kz},
     // ٦ الرجلين — القدم والقاع
-    feet:  {yaw:0.80, pitch:0.22, dist:1.60, tx:kx, ty:ky + 0.55, tz:kz}
+    feet:  {yaw:-0.45, pitch:0.45, dist:1.45, tx:kx + 0.04, ty:ky + 0.33, tz:kz + 0.11}
   };
   return Object.assign({}, T[key] || T.hands);
 }
