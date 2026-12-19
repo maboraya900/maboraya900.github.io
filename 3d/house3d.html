@@ -437,18 +437,18 @@ function buildKid(x, y, z, ry){
   }
   kid.userData.legs = legs;
   // ===== الجسم: بيخصّر عند الوسط ويوسّع عند الصدر =====
-  const waist = tube(0.105, 0.115, 0.10, SHIRT, 18); waist.position.y = 0.775; waist.receiveShadow = false; waist.material = new THREE.MeshLambertMaterial({color:SHIRT}); kid.add(waist);
+  const waist = tube(0.105, 0.115, 0.10, SHIRT, 18); waist.position.y = 0.775; waist.receiveShadow = false; waist.material.roughness = 1; kid.add(waist);
   const chest = new THREE.Mesh(new THREE.CylinderGeometry(0.132, 0.108, 0.30, 18), sm(SHIRT));
-  chest.material = new THREE.MeshLambertMaterial({color:SHIRT});
+  chest.material.roughness = 1;
   chest.position.y = 0.965; chest.castShadow = true; chest.receiveShadow = false; kid.add(chest);
   const neck = tube(0.042, 0.046, 0.075, SKIN, 14); neck.position.y = 1.19; kid.add(neck);
   // ===== الرقبة والكتفين والدراعات (بمفصل كتف ومفصل كوع) =====
   const arms = {};
   for (const sx of [-1, 1]){
-    const shoulder = ball(0.074, SHIRT, 1.05, 1.0, 1.05, 18); shoulder.position.set(sx*0.120, 1.082, 0); shoulder.castShadow = false; shoulder.material = new THREE.MeshLambertMaterial({color:SHIRT}); kid.add(shoulder);
+    const shoulder = ball(0.074, SHIRT, 1.05, 1.0, 1.05, 18); shoulder.position.set(sx*0.120, 1.082, 0); shoulder.castShadow = false; shoulder.material.roughness = 1; kid.add(shoulder);
     // مجموعة الكتف: بلفّها عشان الدراع تروح للوش أو للكفّ
     const arm = new THREE.Group(); arm.position.set(sx*0.122, 1.070, 0); kid.add(arm);
-    const sleeve = tube(0.052, 0.060, 0.105, SHIRT, 14); sleeve.position.set(sx*0.016, -0.020, 0); sleeve.material = new THREE.MeshLambertMaterial({color:SHIRT}); arm.add(sleeve);
+    const sleeve = tube(0.052, 0.060, 0.105, SHIRT, 14); sleeve.position.set(sx*0.016, -0.020, 0); sleeve.material.roughness = 1; arm.add(sleeve);
     const upper = tube(0.038, 0.048, 0.190, SKIN, 14); upper.position.set(sx*0.022, -0.150, 0); arm.add(upper);
     const elbowG = new THREE.Group(); elbowG.position.set(sx*0.026, -0.253, 0); arm.add(elbowG);
     const elbow = ball(0.041, SKIN, 1, 1, 1, 12); elbowG.add(elbow);
@@ -888,7 +888,7 @@ const stream2 = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.018, 1, 10, 1
 stream2.visible = false; stream2.frustumCulled = false; scene.add(stream2);
 const waterBase = new THREE.Vector3(); const waterBase2 = new THREE.Vector3(); let waterOn = false; let waterSrc = null; let waterSrc2 = null; let waterFloorY = 0.02; let waterDropFloorY = 0.02; let waterCap = 0.16;
 function waterStart(v){ waterBase.copy(v); waterOn = true; drops.visible = true; stream.visible = true; stream2.visible = false;
-  for (let i=0;i<DROPS;i++){ dropPos[i*3] = v.x + dropOff[i][0]; dropPos[i*3+1] = v.y + dropOff[i][1] + Math.random()*0.22; dropPos[i*3+2] = v.z + dropOff[i][2]; }
+  for (let i=0;i<DROPS;i++){ dropPos[i*3] = v.x + dropOff[i][0]; dropPos[i*3+1] = v.y + dropOff[i][1] - Math.random()*0.06; dropPos[i*3+2] = v.z + dropOff[i][2]; }
   dropGeo.attributes.position.needsUpdate = true; }
 function waterStop(){ waterOn = false; drops.visible = false; stream.visible = false; stream2.visible = false; waterSrc = null; waterSrc2 = null; }
 function waterStep(dt){
@@ -1081,7 +1081,7 @@ function wuduShow(){
   const isMasah = (tkey === 'head' || tkey === 'ears');
   if (!isMasah && tkey && partHit[tkey]){
     const wv = new THREE.Vector3();
-    waterSrc2 = null;
+    waterSrc2 = null; let tapFloorY = null;
     const partMesh = partHit[tkey][0];
     if (tkey === 'feet' && kidB && kidB.userData.jugSpout){
       const js = kidB.userData.jugSpout;
@@ -1092,6 +1092,19 @@ function wuduShow(){
         out.x = fw.x; out.z = fw.z;
         waterFloorY = fw.y + 0.03;
       };
+    } else if (tkey === 'arms' && partHit.water && partHit.water[0]){
+      // الدراعات: المية من الحنفية وتنزل على الساعد
+      const tapM = partHit.water[0];
+      const pv0 = new THREE.Vector3();
+      waterSrc = (out) => {
+        tapM.getWorldPosition(out);
+        partMesh.getWorldPosition(pv0);
+        out.x = pv0.x; out.z = pv0.z;
+        waterFloorY = Math.max(0.02, pv0.y + 0.02);
+        waterCap = Math.max(0.16, out.y + 0.06 - waterFloorY);
+        waterDropFloorY = waterFloorY;
+      };
+      tapFloorY = 1;
     } else if (tkey === 'hands' && kidB && kidB.userData.arms){
       const a = kidB.userData.arms;
       waterSrc = (out) => {
@@ -1113,6 +1126,10 @@ function wuduShow(){
       waterFloorY = fv.y;            // المية تنزل من الكوز لحد القدم نفسها
       waterCap = 0.55;
       waterDropFloorY = 0.02;        // وبعد كده القطرات تكمّل لحد الأرض
+    } else if (tapFloorY != null){
+      waterFloorY = tapFloorY;
+      waterCap = Math.max(0.16, wv.y - tapFloorY);
+      waterDropFloorY = waterFloorY;
     } else {
       waterFloorY = (tkey === 'hands') ? 0.76 : (tkey === 'face' ? Math.max(0.02, wv.y - 0.06) : Math.max(0.02, wv.y - 0.10));
       waterCap = 0.16; waterDropFloorY = waterFloorY;
