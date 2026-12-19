@@ -964,23 +964,32 @@ function wuduTarget(i){
   const F = CAM_FRAME[key] || {up:0.45, down:0.15};
   let topY = P.y + F.up, botY = P.y - F.down;
   let ax = P.x, az = P.z, halfW = 0.24;
+  const ry = (kidB && typeof kidB.rotation.y === 'number') ? kidB.rotation.y : Math.PI/2;
+  const yaw = ry + CAM_YAW_OFF;
   // حدود الجسم من عضمه نفسه (مش من هندسة الميش — الميش المستنسخ بيرجّع وضع التحميل مش الوضع الحالي)
   if (kidB && MOTION && MOTION.bones){
     kidB.updateMatrixWorld(true);
-    const tmp = new THREE.Vector3();
-    let x0=1e9,x1=-1e9,z0=1e9,z1=-1e9,y0=1e9,y1=-1e9, n=0;
+    const tmp = new THREE.Vector3(); const pts = [];
+    let x0=1e9,x1=-1e9,z0=1e9,z1=-1e9,y0=1e9,y1=-1e9;
     for (const bn in MOTION.bones){
       const b = MOTION.bones[bn]; if (!b) continue;
-      b.getWorldPosition(tmp); n++;
+      b.getWorldPosition(tmp); pts.push(tmp.clone());
       if (tmp.x<x0) x0=tmp.x; if (tmp.x>x1) x1=tmp.x;
       if (tmp.y<y0) y0=tmp.y; if (tmp.y>y1) y1=tmp.y;
       if (tmp.z<z0) z0=tmp.z; if (tmp.z>z1) z1=tmp.z;
     }
-    if (n > 4 && isFinite(x0) && (x1-x0) < 2.5 && (y1-y0) < 2.5){
+    if (pts.length > 4 && isFinite(x0) && (x1-x0) < 2.5 && (y1-y0) < 2.5){
       topY = Math.min(topY, y1 + 0.10);   // مش بنطلع فوق راسه
       botY = Math.max(botY, y0 - 0.05);   // ومش بننزل تحت رجليه
       ax = (x0 + x1)/2; az = (z0 + z1)/2; // أفقيًا: نص الجسم عشان محدش يتقطع
-      halfW = Math.max(x1 - ax, z1 - az) + 0.06;
+      // العرض على شاشة الكاميرا: المسافة على محور يمين الكاميرا، مش على محور العالم
+      const cy2 = Math.cos(yaw), sy2 = Math.sin(yaw);
+      let hw = 0;
+      for (const q of pts){
+        const r = (q.x - ax)*cy2 - (q.z - az)*sy2;
+        if (Math.abs(r) > hw) hw = Math.abs(r);
+      }
+      halfW = hw + 0.06;
     }
   }
   const H = Math.max(0.22, topY - botY);
@@ -990,8 +999,7 @@ function wuduTarget(i){
   const distV = H / (usableV * 2 * tanH);
   const distH = (2 * halfW) / ((1 - 2*CAM_PAD) * 2 * tanH * aspect);
   const dist = Math.max(distV, distH, 0.55);
-  const ry = (kidB && typeof kidB.rotation.y === 'number') ? kidB.rotation.y : Math.PI/2;
-  return { yaw: ry + CAM_YAW_OFF, pitch: 0.10, dist,
+  return { yaw: yaw, pitch: 0.10, dist,
     tx: ax, ty: (topY + botY)/2, tz: az };
 }
 // أمان: لو العضو لمس الكارت أو طلع فوق الحد، نرفع/ننزّل الكادر
