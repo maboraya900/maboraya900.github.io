@@ -924,7 +924,9 @@ function wuduTarget(i){
   const k = (i === undefined) ? W.i : i;
   const key = WTARGET[k];
   // كاميرا لكل خطوة: الكادر بيتظبط على الحاجة اللي الخطوة بتعلّمها
-  const kx = KID0 ? KID0.x : p.x + 0.21, ky = KID0 ? KID0.y : p.y, kz = KID0 ? KID0.z : p.z + 0.55;
+  let kx = KID0 ? KID0.x : p.x + 0.21, ky = KID0 ? KID0.y : p.y, kz = KID0 ? KID0.z : p.z + 0.55;
+  // خطوة الرجلين: هو واقف في وسط الأوضة — الكاميرا تتبعه بنفس أرقام باقي الخطوات
+  if (key === 'feet' && kidB){ kx = kidB.position.x; ky = kidB.position.y; kz = kidB.position.z; }
   const T = {
     // ١ الكفين — متجمّدة، متتلمسش
     hands: {yaw:0.72, pitch:0.36, dist:1.80, tx:p.x + 0.45, ty:p.y + 0.88, tz:p.z + 0.58},
