@@ -644,24 +644,24 @@ const partHit = {};
   // الصنبور: قاعدة على حرف الحوض + جسم طالع + كوع + ماسورة نازلة على نص الحوض
   const tapMat = new THREE.MeshStandardMaterial({color:0xC6D0D6, roughness:0.28, metalness:0.6});
   const tapBase = new THREE.Mesh(new THREE.CylinderGeometry(0.030,0.034,0.045,14), tapMat);
-  tapBase.position.set(BX + 0.80, BY + 0.825, BZ + 0.55); tapBase.castShadow = true; sinkG.add(tapBase);
+  tapBase.position.set(BX + 0.70, BY + 0.825, BZ + 0.55); tapBase.castShadow = true; sinkG.add(tapBase);
   const tapRiser = new THREE.Mesh(new THREE.CylinderGeometry(0.011,0.011,0.24,12), tapMat);
-  tapRiser.position.set(BX + 0.80, BY + 0.955, BZ + 0.55); tapRiser.castShadow = true; sinkG.add(tapRiser);
+  tapRiser.position.set(BX + 0.70, BY + 0.955, BZ + 0.55); tapRiser.castShadow = true; sinkG.add(tapRiser);
   const tapElbow = new THREE.Mesh(new THREE.SphereGeometry(0.014, 12, 10), tapMat);
-  tapElbow.position.set(BX + 0.80, BY + 1.075, BZ + 0.55); sinkG.add(tapElbow);
+  tapElbow.position.set(BX + 0.70, BY + 1.075, BZ + 0.55); sinkG.add(tapElbow);
   const tapArm = new THREE.Mesh(new THREE.CylinderGeometry(0.010,0.010,0.24,12), tapMat);
-  tapArm.rotation.z = Math.PI/2; tapArm.position.set(BX + 0.68, BY + 1.075, BZ + 0.55); tapArm.castShadow = true; sinkG.add(tapArm);
+  tapArm.rotation.z = Math.PI/2; tapArm.position.set(BX + 0.58, BY + 1.075, BZ + 0.55); tapArm.castShadow = true; sinkG.add(tapArm);
   const tapDown = new THREE.Mesh(new THREE.CylinderGeometry(0.009,0.011,0.055,12), tapMat);
-  tapDown.position.set(BX + 0.56, BY + 1.048, BZ + 0.55); tapDown.castShadow = true; sinkG.add(tapDown);
+  tapDown.position.set(BX + 0.46, BY + 1.048, BZ + 0.55); tapDown.castShadow = true; sinkG.add(tapDown);
   const tapSpout = new THREE.Object3D();
-  tapSpout.position.set(BX + 0.56, BY + 1.018, BZ + 0.55); sinkG.add(tapSpout);
+  tapSpout.position.set(BX + 0.46, BY + 1.018, BZ + 0.55); sinkG.add(tapSpout);
   // أرضية مبلولة حوالين قاعدة الحوض
   const wetMat = new THREE.MeshStandardMaterial({color:0xC9D8DE, roughness:0.18, metalness:0.05, transparent:true, opacity:0.26});
   const wet = new THREE.Mesh(new THREE.CircleGeometry(0.40, 26), wetMat);
   wet.rotation.x = -Math.PI/2; wet.position.set(BX + 0.55, BY + 0.006, BZ + 0.55); sinkG.add(wet);
   br.add(sinkG);
   sinkG.position.x = -0.06;   // الحوض اتحرك ٦ سم ناحيته بدل ما نمدّ دراعه
-  window.__tapSpout = new THREE.Vector3(BX + 0.50, BY + 1.018, BZ + 0.55);
+  window.__tapSpout = new THREE.Vector3(BX + 0.46, BY + 1.018, BZ + 0.55);
   // بلوك صغير جنبه — الرجل بتترفع عليه في خطوة الرجلين
   const stoolMat = new THREE.MeshStandardMaterial({color:0xE4D6BE, roughness:0.85});
   const stool = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.17, 0.26), stoolMat);
@@ -758,11 +758,18 @@ function streamTexture(){
 const streamMat = new THREE.MeshBasicMaterial({color:0xFFFFFF, map:streamTexture(), transparent:true, opacity:1.0, depthWrite:false, side:THREE.DoubleSide});
 const stream = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.050, 1, 12, 1, true), streamMat);
 stream.visible = false; stream.frustumCulled = false; scene.add(stream);
+// حرف غامق حوالين العمود عشان المية تبان على الحيطة الفاتحة
+const streamEdge = new THREE.Mesh(new THREE.CylinderGeometry(0.046, 0.070, 1, 14, 1, true),
+  new THREE.MeshBasicMaterial({color:0x6E93A8, transparent:true, opacity:0.55, depthWrite:false, side:THREE.DoubleSide}));
+streamEdge.visible = false; streamEdge.frustumCulled = false; scene.add(streamEdge);
+const splash = new THREE.Mesh(new THREE.RingGeometry(0.035, 0.085, 22),
+  new THREE.MeshBasicMaterial({color:0xEAF6FF, transparent:true, opacity:0.55, depthWrite:false, side:THREE.DoubleSide}));
+splash.rotation.x = -Math.PI/2; splash.visible = false; scene.add(splash);
 const waterBase = new THREE.Vector3(); let waterOn = false; let waterSrc = null; let waterFloorY = 0.02; let waterDropFloorY = 0.02; let waterCap = 0.16;
-function waterStart(v){ waterBase.copy(v); waterOn = true; drops.visible = true; stream.visible = true;
+function waterStart(v){ waterBase.copy(v); waterOn = true; drops.visible = true; stream.visible = true; streamEdge.visible = true; splash.visible = true;
   for (let i=0;i<DROPS;i++){ dropPos[i*3] = v.x + dropOff[i][0]; dropPos[i*3+1] = v.y + dropOff[i][1] + Math.random()*0.22; dropPos[i*3+2] = v.z + dropOff[i][2]; }
   dropGeo.attributes.position.needsUpdate = true; }
-function waterStop(){ waterOn = false; drops.visible = false; stream.visible = false; waterSrc = null; }
+function waterStop(){ waterOn = false; drops.visible = false; stream.visible = false; streamEdge.visible = false; splash.visible = false; waterSrc = null; }
 function waterStep(dt){
   if (!waterOn) return;
   if (waterSrc){ waterSrc(waterBase); waterBase.y += 0.06; }   // المية تفضل مع الإيد وهي بتتحرك
@@ -779,6 +786,9 @@ function waterStep(dt){
   const sTop = waterBase.y + 0.04, sBot = waterFloorY, sLen = Math.min(waterCap, Math.max(0.02, sTop - sBot));
   stream.position.set(waterBase.x, sBot + sLen*0.5, waterBase.z);
   stream.scale.set(1, sLen, 1);
+  streamEdge.position.copy(stream.position); streamEdge.scale.copy(stream.scale);
+  splash.position.set(waterBase.x, waterFloorY + 0.004, waterBase.z);
+  splash.scale.setScalar(0.9 + Math.sin(performance.now()*0.012)*0.18);
 }
 
 // ====== الحركة: كليب حقيقي أساس + IK على الذراع + أوضاع لمس (child-motion.js) ======
