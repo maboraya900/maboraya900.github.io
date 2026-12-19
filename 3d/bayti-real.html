@@ -117,7 +117,7 @@ import './wudu-steps.js';
 import { GLTFLoader } from './GLTFLoader.js';
 import { clone as skelClone } from './SkeletonUtils.js';
 import { MeshoptDecoder } from './meshopt_decoder.module.js';
-import { createChildMotion } from './child-motion.js?v=5';
+import { createChildMotion } from './child-motion.js?v=6';
 try{ const t=document.createElement('canvas'); if(!(t.getContext('webgl2')||t.getContext('webgl'))) throw new Error('no webgl'); }catch(e){ window.__fatal('webgl unavailable'); throw e; }
 
 const canvas = document.getElementById('c');
@@ -938,7 +938,7 @@ function wuduTarget(i){
     // ٥ الودنين — الصوابع والودن
     ears:  {yaw:0.35, pitch:0.10, dist:0.95, tx:kx, ty:ky + 1.15, tz:kz},
     // ٦ الرجلين — القدم والقاع
-    feet:  {yaw:-1.35, pitch:0.30, dist:1.20, tx:kx - 0.02, ty:ky + 0.30, tz:kz - 0.10}
+    feet:  {yaw:-0.90, pitch:0.25, dist:1.70, tx:kx - 0.076, ty:ky + 0.35, tz:kz + 0.119}
   };
   return Object.assign({}, T[key] || T.hands);
 }
@@ -1054,6 +1054,8 @@ function bindKid(kid){
   kid.userData.ready = true;
   MOTION = createChildMotion(THREE, { kid, model, clips: CLIPSET });
   window.__motion = MOTION;
+  // الكرسي الصغير: الأوضة هي اللي بتقول للوحدة فين القدم تترفع عليه
+  if (window.__stoolTop) MOTION.vars.footPlace = window.__stoolTop.clone().add(new THREE.Vector3(0, 0.05, 0));
   placeHits();
   return true;
 }
