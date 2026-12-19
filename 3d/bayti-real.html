@@ -937,7 +937,7 @@ function wuduTarget(i){
     // ٥ الودنين — الصوابع والودن
     ears:  {yaw:0.35, pitch:0.10, dist:0.95, tx:kx, ty:ky + 1.15, tz:kz},
     // ٦ الرجلين — القدم والقاع
-    feet:  {yaw:0.55, pitch:0.12, dist:2.35, tx:kx + 0.02, ty:ky + 0.55, tz:kz}
+    feet:  {yaw:0.55, pitch:0.16, dist:1.55, tx:kx + 0.22, ty:ky + 0.88, tz:kz + 0.04}
   };
   return Object.assign({}, T[key] || T.hands);
 }
@@ -1319,6 +1319,16 @@ function tick(){
       }
     } else { walkKid.position.y = 0; }
     walkCamera();
+  }
+  if (MOTION && kidB){
+    if (!window.__home0){ window.__home0 = {x:kidB.position.x, z:kidB.position.z, ry:kidB.rotation.y}; }
+    const H0 = window.__home0;
+    if (MOTION.step === 'feet'){
+      kidB.position.x = H0.x + 0.63; kidB.position.z = H0.z + 1.02;
+      kidB.rotation.y = H0.ry - 1.55;
+    } else {
+      kidB.position.x = H0.x; kidB.position.z = H0.z; kidB.rotation.y = H0.ry;
+    }
   }
   waterStep(dt); poseStep(dt);
   if (W.on && ring.visible) wuduPlaceRing();   // الحلقة تتبع العضو وهو بيتحرك
