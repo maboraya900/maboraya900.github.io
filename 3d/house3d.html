@@ -407,13 +407,13 @@ function buildKid(x, y, z, ry){
     palm.position.set(0, -0.030, 0.002); palm.castShadow = true; hand.add(palm);
     const heel = ball(0.026, SKIN, 1.0, 0.85, 0.72, 14); heel.position.set(0, -0.006, 0.001); hand.add(heel);
     const knuck = ball(0.027, SKIN, 1.0, 0.55, 0.75, 14); knuck.position.set(0, -0.056, 0.003); hand.add(knuck);
-    const L1 = [0.024, 0.027, 0.026, 0.020], L2 = [0.019, 0.022, 0.021, 0.016];
+    const L1 = [0.020, 0.028, 0.027, 0.018], L2 = [0.016, 0.023, 0.022, 0.014];
     for (let f = 0; f < 4; f++){
-      const fx = (f - 1.5) * 0.0142;
-      const j1 = new THREE.Group(); j1.position.set(fx, -0.058, 0.003); j1.rotation.x = -0.20; hand.add(j1);
+      const fx = (f - 1.5) * 0.0152;
+      const j1 = new THREE.Group(); j1.position.set(fx, -0.058, 0.003); j1.rotation.x = -0.30; hand.add(j1);
       const s1 = new THREE.Mesh(new THREE.CapsuleGeometry(0.0068, L1[f], 4, 8), sm(SKIN, 0.75));
       s1.position.set(0, -L1[f]*0.5 - 0.003, 0); s1.castShadow = true; j1.add(s1);
-      const j2 = new THREE.Group(); j2.position.set(0, -L1[f] - 0.004, 0); j2.rotation.x = -0.30; j1.add(j2);
+      const j2 = new THREE.Group(); j2.position.set(0, -L1[f] - 0.004, 0); j2.rotation.x = -0.45; j1.add(j2);
       const s2 = new THREE.Mesh(new THREE.CapsuleGeometry(0.0056, L2[f], 4, 8), sm(SKIN, 0.75));
       s2.position.set(0, -L2[f]*0.5 - 0.003, 0); s2.castShadow = true; j2.add(s2);
     }
@@ -676,7 +676,7 @@ const partHit = {};
     mouth:[[0,1.222,0.17,0.075]],
     nose: [[0,1.300,0.17,0.070]],
     face: [[0,1.300,0.12,0.20]],
-    arms: [[-0.27,0.92,0,0.14],[0.27,0.92,0,0.14]],
+    arms: [[-0.135,0.86,0.02,0.11],[0.135,0.86,0.02,0.11]],
     head: [[0,1.380,0,0.26]],
     ears: [[-0.19,1.300,0,0.090],[0.19,1.300,0,0.090]],
     feet: [[-0.10,0.05,0.06,0.14],[0.10,0.05,0.06,0.14]]
@@ -748,11 +748,11 @@ function waterStep(dt){
 
 // ====== أوضاع الدراعات لكل خطوة ======
 const POSES = {
-  hands: {L:{ax:-0.30,az: 0.26,ex:-1.75,hx:-1.30,hz: 0.22}, R:{ax:-0.30,az:-0.26,ex:-1.75,hx:-1.30,hz:-0.22}},
-  face:  {L:{ax:-0.18,az: 0.10,ex:-0.22}, R:{ax:-1.60,az:-0.60,ex:-1.70,hx:-1.20}},
-  head:  {L:{ax:-0.12,az: 0.10,ex:-0.18}, R:{ax:-2.50,az:-0.40,ex:-1.00,hx:-0.90}},
-  ears:  {L:{ax:-2.20,az: 0.00,ex:-1.80,hx: 0.30}, R:{ax:-2.20,az: 0.00,ex:-1.80,hx: 0.30}},
-  arms:  {L:{ax:-0.40,az: 0.60,ex:-1.70,hx:-0.90}, R:{ax:-0.70,az: 0.00,ex:-1.50,hx:-0.90}},
+  hands: {L:{ax:-0.30,az: 0.26,ex:-1.75,hx:-1.57,hz: 1.35}, R:{ax:-0.30,az:-0.26,ex:-1.75,hx:-1.57,hz:-1.35}},
+  face:  {L:{ax:-0.18,az: 0.10,ex:-0.22}, R:{ax:-1.70,az:-0.45,ex:-1.95,hx:-1.15}},
+  head:  {L:{ax:-0.12,az: 0.10,ex:-0.18}, R:{ax:-2.45,az:-0.55,ex:-1.65,hx:-0.85}},
+  ears:  {L:{ax:-1.60,az: 0.05,ex:-2.35,hx: 0.10}, R:{ax:-1.60,az:-0.05,ex:-2.35,hx: 0.10}},
+  arms:  {L:{ax:-0.95,az: 0.55,ex:-1.85,hx:-0.60}, R:{ax:-0.30,az:-0.10,ex:-0.55}},
   feet:  {L:{ax: 0.20,az: 0.00,ex:-0.80}, R:{ax: 0.10,az:-0.10,ex:-0.80}},
   rest:  {L:{ax: 0,az: 0,ex: 0},          R:{ax: 0,az: 0,ex: 0}}
 };
