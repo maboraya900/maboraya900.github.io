@@ -90,7 +90,7 @@ setTimeout(function(){
 <button id="walkExit">وقف المشي</button>
 <div id="walkHint">دوس على الأرض وهو هيمشي</div>
 <button id="sndBtn"><span id="sndIco">🔊</span><span>الصوت</span></button>
-<button id="turnBtn"><span>↻</span><span>لفّة ٣٦٠</span></button>
+<button id="turnBtn"><span>↻</span><span>لفّة كاملة</span></button>
 <div id="wcard">
   <div id="wtop"><span id="wcount"></span><span id="wkind"></span></div>
   <div id="wname"></div>
@@ -195,6 +195,49 @@ function storeyWalls(i, withDoor){
 storeyWalls(0, true);
 storeyWalls(1, false);
 storeyWalls(2, false);
+
+// ====== واجهة البيت من برّه: شبابيك بإطارات وحواف وأركان ======
+(function exteriorDetail(){
+  const pane = 0xBFE4EC, frame = 0xFBF4E6, sill = 0xE2D2B8, trim = 0xEBDCC4, plinth = 0xDCC9AC;
+  const H = 1.15, W = 0.95, OUT = WALL/2;          // وش الحيطة من برّه
+  // شباك على حيطة ورا/قدّام (عمودي على z)
+  const winZ = (x, wy, zFace, dir) => {
+    const zf = zFace + dir*OUT;
+    box(W+0.20, H+0.20, 0.06, frame, x, wy, zf + dir*0.02, .9);
+    box(W,      H,      0.05, pane,  x, wy, zf + dir*0.055, .3);
+    box(0.05,   H,      0.03, frame, x, wy, zf + dir*0.085, .9);
+    box(W+0.36, 0.09,   0.22, sill,  x, wy-H/2-0.10, zf + dir*0.10, .9);
+  };
+  // شباك على حيطة يمين/شمال (عمودي على x)
+  const winX = (z, wy, xFace, dir) => {
+    const xf = xFace + dir*OUT;
+    box(0.06, H+0.20, W+0.20, frame, xf + dir*0.02, wy, z, .9);
+    box(0.05, H,      W,      pane,  xf + dir*0.055, wy, z, .3);
+    box(0.03, H,      0.05,   frame, xf + dir*0.085, wy, z, .9);
+    box(0.22, 0.09, W+0.36,   sill,  xf + dir*0.10, wy-H/2-0.10, z, .9);
+  };
+  for (let i=0;i<3;i++){
+    const wy = Y[i] + 1.85;
+    winZ(-2.3, wy, -GD/2, -1); winZ(2.3, wy, -GD/2, -1);
+    winX(-2.0, wy, -GW/2, -1); winX(2.0, wy, -GW/2, -1);
+    winX(-1.65, Y[i]+1.75, GW/2, 1); winX(1.7, Y[i]+1.75, GW/2, 1);
+  }
+  // حواف الأركان
+  for (const sx of [-1,1]) for (const sz of [-1,1]){
+    box(0.22, ROOF, 0.22, trim, sx*(GW/2+0.03), ROOF/2, sz*(GD/2+0.03), .95);
+  }
+  // شرايط بين الأدوار
+  for (let i=1;i<3;i++){
+    const yb = Y[i] - SLAB/2;
+    box(GW+0.20, 0.13, 0.10, trim, 0, yb, -GD/2-OUT-0.03, .95);
+    box(0.10, 0.13, GD+0.20, trim, -GW/2-OUT-0.03, yb, 0, .95);
+    box(0.10, 0.13, GD+0.20, trim,  GW/2+OUT+0.03, yb, 0, .95);
+  }
+  // قاعدة تحت
+  box(GW+0.20, 0.34, 0.10, plinth, 0, 0.17, -GD/2-OUT-0.03, .95);
+  box(0.10, 0.34, GD+0.20, plinth, -GW/2-OUT-0.03, 0.17, 0, .95);
+  box(0.10, 0.34, GD+0.20, plinth,  GW/2+OUT+0.03, 0.17, 0, .95);
+})();
 
 // ====== باب البيت في نص الواجهة ======
 box(1.46, 2.34, 0.10, 0xC9A87C, 0, 1.17, GD/2 + 0.02, .85);
