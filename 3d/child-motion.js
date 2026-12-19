@@ -321,7 +321,10 @@ export function createChildMotion(THREE, opt){
                { side:'R', target: c.clone().add(R.clone().multiplyScalar(g)),  fingers: U.clone(), palm: F.clone().multiplyScalar(-1), curl: 0.5, pole: R.clone().multiplyScalar(-1).add(U.clone().multiplyScalar(-1)) } ]; },
     // إيد تحت الصنبور بباطن لفوق وإيد فوقها بتفرك ضهرها
     handInHand(p){ p = p || {}; const { F, U, R } = AX();
-      const sp = (window.__tapSpout ? window.__tapSpout.clone() : ANCHOR.chest().clone().add(F.clone().multiplyScalar(0.30)));
+      // المكان هو اللي بيقول الإيد تروح فين (p.at). من غير p.at: قدام الصدر على مسافة متناول اليد.
+      const sp = (p.at && typeof p.at.clone === 'function')
+        ? p.at.clone()
+        : ANCHOR.chest().clone().add(F.clone().multiplyScalar(0.34)).add(U.clone().multiplyScalar(0.08));
       const drop = p.drop == null ? -0.225 : p.drop;
       const slide = p.slide == null ? 0 : p.slide;
       const base = sp.clone().add(U.clone().multiplyScalar(drop)).add(F.clone().multiplyScalar(0.030));
@@ -374,6 +377,8 @@ export function createChildMotion(THREE, opt){
 
   // ---- بيانات الخطوات: كل خطوة = كليب أساس + وضع + معاملات (بيانات، مش كود) ----
   // أي مجموعة خطوات جديدة (صلاة، سنن، حركات يومية) تتضاف هنا كصفوف.
+  // أي حاجة المكان عايز يمرّرها للوضع (زي مكان الحوض) تتخزن هنا — الموديول مبيعرفش أثاث المكان
+  const STEPEXTRA = {};
   const STEPDEF = {
     hands: { base:'idle_breathe', gesture:'handInHand', loop:true,
       args:(t)=>({ drop:-0.225, slide:Math.sin(t*1.7), curl:0.28 + Math.sin(t*4.2)*0.06 }),
@@ -460,7 +465,7 @@ export function createChildMotion(THREE, opt){
     }
     lastSpecs = [];
     if (def.gesture && GESTURES[def.gesture]){
-      const args = (typeof def.args === 'function') ? def.args(t) : (def.args || {});
+      const args = Object.assign({}, (typeof def.args === 'function') ? def.args(t) : (def.args || {}), STEPEXTRA[cur] || {});
       const specs = GESTURES[def.gesture](args);
       for (const sp of specs){
         if (sp.extra) continue;
@@ -521,6 +526,16 @@ export function createChildMotion(THREE, opt){
     return out;
   }
 
-  return { vars, PELVIS_RATIO, mixer, ACT, setStep, setBase, update, measure, GESTURES, STEPDEF, HANDS, TIPS, tipWorld, get specs(){ return lastSpecs; },
+  function setStepArgs(key, extra){ STEPEXTRA[key] = Object.assign({}, STEPEXTRA[key] || {}, extra || {}); }
+  function handsWorld(){
+    const out = {};
+    for (const sd of ['L','R']){
+      const h = HANDS && HANDS[sd];
+      out[sd] = h ? h.getWorldPosition(new THREE.Vector3()) : null;
+    }
+    out.mid = (out.L && out.R) ? out.L.clone().add(out.R).multiplyScalar(0.5) : (out.L || out.R);
+    return out;
+  }
+  return { vars, PELVIS_RATIO, mixer, ACT, setStep, setStepArgs, handsWorld, setBase, update, measure, GESTURES, STEPDEF, HANDS, TIPS, tipWorld, get specs(){ return lastSpecs; },
     ANCHOR, REACH, bones:B, meshes, get step(){ return cur; }, get base(){ return baseName; } };
 }
