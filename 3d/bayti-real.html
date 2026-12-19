@@ -1113,6 +1113,24 @@ Promise.all([ loadGLBParts('./child-body-barefoot', 5).catch(e => { window.__boy
   // محور النموذج الجديد أعلى من القدمين بـ١.٠٦٨ م — ننزّله لأرضية النموذج القديم
   bindKid(kidB);
   applyPose('rest');
+  // تصحيح الأرضية مرة واحدة بس: نقيس القدم بعد أول فريم وننزّل النموذج للفرق (حارس عشان ما يتطبّقش مرتين)
+  if (window.__boySource === 'barefoot'){
+    const fixOnce = () => {
+      if (window.__floorFixed) return;
+      const fb = kidB.getObjectByName('Bip01_L_Foot') || kidB.getObjectByName('Bip01_R_Foot');
+      if (!fb) return;
+      kidB.updateMatrixWorld(true);
+      const f = new THREE.Vector3(); fb.getWorldPosition(f);
+      const drop = f.y - 0.03;
+      if (Math.abs(drop) > 0.02){
+        let node = fb; while (node.parent && node.name !== 'Scene') node = node.parent;
+        if (node && node.name === 'Scene' && node.parent){ node.position.y -= drop; kidB.updateMatrixWorld(true); }
+        window.__floorDrop = +drop.toFixed(3);
+      } else { window.__floorDrop = 0; }
+      window.__floorFixed = true;
+    };
+    requestAnimationFrame(() => requestAnimationFrame(fixOnce));
+  }
   window.__clips = CLIPSET.map(c => c.name);
   window.__boyReady = true;
 }).catch(e => { window.__boyErr = String((e && e.message) || e); });
