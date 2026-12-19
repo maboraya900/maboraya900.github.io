@@ -781,13 +781,16 @@ function waterStep(dt){
     }
   }
   dropGeo.attributes.position.needsUpdate = true;
-  let sTopY = waterBase.y + 0.04;
+  // الخيط بينزل من صنبور الكوز على العضو — عمود مايل من المصدر لسطح العضو، مش عمود واقف
+  const sTopV = new THREE.Vector3(waterBase.x, waterBase.y + 0.04, waterBase.z);
   { const sp = (kidB && kidB.userData && kidB.userData.jugSpout) ? kidB.userData.jugSpout.getWorldPosition(new THREE.Vector3()) : null;
-    if (sp && sp.y > waterBase.y + 0.03 && sp.distanceTo(waterBase) < 0.75) sTopY = sp.y; }
-  const sTop = sTopY, sBot = waterFloorY, sLen = Math.max(0.02, sTop - sBot);
-  stream.position.set(waterBase.x, sBot + sLen*0.5, waterBase.z);
-  stream.scale.set(1, sLen, 1);
-  streamEdge.position.copy(stream.position); streamEdge.scale.copy(stream.scale);
+    if (sp && sp.y > waterBase.y + 0.03 && sp.distanceTo(waterBase) < 1.2) sTopV.copy(sp); }
+  const sBotV = new THREE.Vector3(waterBase.x, waterFloorY, waterBase.z);
+  const sDir = sTopV.clone().sub(sBotV); const sLen = Math.max(0.02, sDir.length());
+  const sQ = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0), sDir.clone().normalize());
+  stream.position.copy(sBotV).add(sDir.clone().multiplyScalar(0.5));
+  stream.quaternion.copy(sQ); stream.scale.set(1, sLen, 1);
+  streamEdge.position.copy(stream.position); streamEdge.quaternion.copy(sQ); streamEdge.scale.copy(stream.scale);
   splash.position.set(waterBase.x, waterFloorY + 0.004, waterBase.z);
   splash.scale.setScalar(0.9 + Math.sin(performance.now()*0.012)*0.18);
 }
