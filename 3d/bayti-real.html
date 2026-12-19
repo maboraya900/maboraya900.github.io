@@ -748,21 +748,28 @@ function streamTexture(){
   c2.fillStyle = g; c2.fillRect(0,0,8,128);
   const t = new THREE.CanvasTexture(cv); t.needsUpdate = true; return t;
 }
-const streamMat = new THREE.MeshBasicMaterial({color:0xFFFFFF, map:streamTexture(), transparent:true, opacity:0.78, depthWrite:false, side:THREE.DoubleSide});
-const stream = new THREE.Mesh(new THREE.CylinderGeometry(0.007, 0.011, 1, 12, 1, true), streamMat);
+const streamMat = new THREE.MeshBasicMaterial({color:0xFFFFFF, map:streamTexture(), transparent:true, opacity:0.60, depthWrite:false, side:THREE.DoubleSide});
+const stream = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.0045, 1, 12, 1, true), streamMat);
 stream.visible = false; stream.frustumCulled = false; scene.add(stream);
 // حرف غامق حوالين العمود عشان المية تبان على الحيطة الفاتحة
-const streamEdge = new THREE.Mesh(new THREE.CylinderGeometry(0.010, 0.014, 1, 14, 1, true),
-  new THREE.MeshBasicMaterial({color:0x93AEBF, transparent:true, opacity:0.55, depthWrite:false, side:THREE.DoubleSide}));
+const streamEdge = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.007, 1, 14, 1, true),
+  new THREE.MeshBasicMaterial({color:0x9DB8C8, transparent:true, opacity:0.28, depthWrite:false, side:THREE.DoubleSide}));
 streamEdge.visible = false; streamEdge.frustumCulled = false; scene.add(streamEdge);
 const splash = new THREE.Mesh(new THREE.RingGeometry(0.022, 0.055, 22),
   new THREE.MeshBasicMaterial({color:0xEAF6FF, transparent:true, opacity:0.55, depthWrite:false, side:THREE.DoubleSide}));
 splash.rotation.x = -Math.PI/2; splash.visible = false; scene.add(splash);
+const palmPool = new THREE.Mesh(new THREE.SphereGeometry(0.042, 16, 12),
+  new THREE.MeshBasicMaterial({color:0xBFE3F5, transparent:true, opacity:0.55, depthWrite:false}));
+palmPool.scale.set(1, 0.42, 1); palmPool.visible = false; palmPool.frustumCulled = false; scene.add(palmPool);
+const sheen = new THREE.Mesh(new THREE.SphereGeometry(0.075, 16, 12),
+  new THREE.MeshBasicMaterial({color:0xD8EFFB, transparent:true, opacity:0.30, depthWrite:false}));
+sheen.scale.set(1, 0.32, 1); sheen.visible = false; sheen.frustumCulled = false; scene.add(sheen);
+let waterThread = true, waterPool = false, waterSheen = false, waterVertical = false;
 const waterBase = new THREE.Vector3(); let waterOn = false; let waterSrc = null; let waterFloorY = 0.02; let waterDropFloorY = 0.02; let waterCap = 0.16; let waterTop = null;   // مصدر الخيط بالظبط (فوهة الصنبور) — الخيط بيبدأ منه مش من الهوا
 function waterStart(v){ waterBase.copy(v); waterOn = true; drops.visible = true; stream.visible = true; streamEdge.visible = true; splash.visible = true;
   for (let i=0;i<DROPS;i++){ dropPos[i*3] = v.x + dropOff[i][0]; dropPos[i*3+1] = v.y + dropOff[i][1] + Math.random()*0.22; dropPos[i*3+2] = v.z + dropOff[i][2]; }
   dropGeo.attributes.position.needsUpdate = true; }
-function waterStop(){ waterOn = false; waterTop = null; drops.visible = false; stream.visible = false; streamEdge.visible = false; splash.visible = false; waterSrc = null; }
+function waterStop(){ waterOn = false; waterTop = null; waterThread = true; waterPool = false; waterSheen = false; waterVertical = false; palmPool.visible = false; sheen.visible = false; drops.visible = false; stream.visible = false; streamEdge.visible = false; splash.visible = false; waterSrc = null; }
 function waterStep(dt){
   if (!waterOn) return;
   if (waterSrc){ waterSrc(waterBase); waterBase.y += 0.06; }   // المية تفضل مع الإيد وهي بتتحرك
@@ -789,6 +796,10 @@ function waterStep(dt){
     if (sp && sp.y > waterFloorY + 0.02 && sp.distanceTo(waterBase) < 1.2) sTopV.copy(sp);
   }
   const sBotV = new THREE.Vector3(waterBase.x, waterFloorY, waterBase.z);
+  if (waterVertical){ sTopV.x = sBotV.x; sTopV.z = sBotV.z; }   // خطوة القدم: المية تنزل عمودي على القدم
+  if (waterPool){ const hw = (MOTION && MOTION.handsWorld) ? MOTION.handsWorld() : null; if (hw && hw.mid){ palmPool.position.copy(hw.mid); palmPool.visible = true; } }
+  if (waterSheen){ const fp = (MOTION && MOTION.ANCHOR) ? MOTION.ANCHOR.forearm('R', 0.55) : null; if (fp){ sheen.position.copy(fp); sheen.visible = true; } }
+  stream.visible = waterThread; streamEdge.visible = waterThread; splash.visible = waterThread;
   // الخيط بيتحرك — من غير حركة العين مش شايفاه مية
   if (streamMat.map){ streamMat.map.wrapT = THREE.RepeatWrapping; streamMat.map.repeat.y = 3; streamMat.map.offset.y -= dt * 2.2; }
   const sDir = sTopV.clone().sub(sBotV); const sLen = Math.max(0.02, sDir.length());
@@ -926,6 +937,7 @@ function wuduShow(){
         out.x = fw.x; out.z = fw.z;      // المية تنزل من الكوز على القدم بالظبط
         waterFloorY = fw.y;              // وتقف عند سطح القدم
       };
+      waterThread = true; waterVertical = true;
     } else if (tkey === 'arms' && MOTION && MOTION.ANCHOR){
       // خطوة الساعد: الخيط من فوهة الصنبور لحد نص الساعد بالظبط
       waterSrc = (out) => {
@@ -933,15 +945,15 @@ function wuduShow(){
         out.copy(fp);
         waterFloorY = fp.y;
       };
-      waterTop = tapP();
+      waterThread = false; waterSheen = true; waterTop = null;
     } else if (tkey === 'face'){
-      // خطوة الوجه: الخيط من فوهة الصنبور لحد نقطة الوش بالظبط
+      // خطوة الوجه: مفيش خيط — مية ملمومة في الكف المقبّبة وقطرات على الوش
       waterSrc = (out) => {
         const fp = partMesh.getWorldPosition(new THREE.Vector3());
         out.copy(fp);
         waterFloorY = fp.y;
       };
-      waterTop = tapP();
+      waterThread = false; waterPool = true; waterTop = null;
     } else if (tkey === 'hands' && MOTION && MOTION.handsWorld){
       // خطوة الكفين: الخيط من فوهة الصنبور لحد الكفوف بالظبط
       waterSrc = (out) => {
@@ -950,7 +962,7 @@ function wuduShow(){
         out.copy(hw.mid);
         waterFloorY = hw.mid.y;
       };
-      waterTop = tapP();
+      waterThread = true; waterTop = tapP();
     } else {
       waterSrc = (out) => { partMesh.getWorldPosition(out); };
     }
@@ -1190,7 +1202,7 @@ function bindKid(kid){
     const jn = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.020, 0.034, 12), jm);
     jn.position.set(0, 0.050, 0.015); jn.rotation.x = 0.55; jg.add(jn);
     const js = new THREE.Object3D(); js.position.set(0, 0.066, 0.042); jg.add(js);
-    jg.position.set(0, -0.085, 0.045); jg.rotation.x = 1.85; jg.scale.setScalar(1.45); jg.visible = false;
+    jg.position.set(0, -0.02, 0.02); jg.rotation.x = 1.85; jg.scale.setScalar(1.45); jg.visible = false;
     kid.userData.arms.R.hand.add(jg); kid.userData.jug = jg; kid.userData.jugSpout = js;
   }
   kid.userData.ready = true;
@@ -1541,7 +1553,7 @@ window.__house = {cam, apply, camera, WK,
   wdbg:{
     ringPx:()=>{ if(!ring.visible) return 'absent'; const v=ring.getWorldPosition(new THREE.Vector3()); const s2=v.clone().project(camera); return [Math.round((s2.x*0.5+0.5)*innerWidth), Math.round((-s2.y*0.5+0.5)*innerHeight)]; },
     jugPx:()=>{ const j=kidB&&kidB.userData.jug; if(!j) return 'nojug'; const v=j.getWorldPosition(new THREE.Vector3()); const s2=v.clone().project(camera); return {vis:j.visible, y:+v.y.toFixed(2), px:[Math.round((s2.x*0.5+0.5)*innerWidth), Math.round((-s2.y*0.5+0.5)*innerHeight)]}; },
-    water:()=>({on:waterOn, stream:stream.visible, edge:streamEdge.visible, splash:splash.visible, drops:drops.visible, base:[+waterBase.x.toFixed(2),+waterBase.y.toFixed(2),+waterBase.z.toFixed(2)], cap:+waterCap.toFixed(2), floor:+waterFloorY.toFixed(2), sLen:+stream.scale.y.toFixed(2)}),
+    water:()=>({on:waterOn, thread:waterThread, pool:waterPool, sheen:waterSheen, stream:stream.visible, edge:streamEdge.visible, splash:splash.visible, drops:drops.visible, base:[+waterBase.x.toFixed(2),+waterBase.y.toFixed(2),+waterBase.z.toFixed(2)], cap:+waterCap.toFixed(2), floor:+waterFloorY.toFixed(2), sLen:+stream.scale.y.toFixed(2)}),
     err:()=>window.__wuduErr||null,
     cam:()=>({d:+cam.dist.toFixed(2), ty:+cam.ty.toFixed(2), yaw:+cam.yaw.toFixed(2), tx:+cam.tx.toFixed(2), tz:+cam.tz.toFixed(2)}),
     step:()=>(MOTION?MOTION.step:null),
