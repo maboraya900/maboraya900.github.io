@@ -398,8 +398,10 @@ export function createChildMotion(THREE, opt){
     // ٦ الرجلين: قرفصاء حقيقية — الحوض ينزل والقدمان ثابتين على الأرض والجذع ينثني فوق القدم
     feet: { base:'idle_breathe', gesture:'palmOnFoot', loop:true,
       args:(t)=>({ side:'R' }),
-      hipsDrop:-0.42,
-      overlay:{ spx:0.80, chx:0.80, nkx:-0.25, hdx:-0.55, hdy:0.06 } },
+      hipsDrop:-0.40,
+      // القدم بتترفع على المكان اللي الأوضة بتقوله (vars.footPlace) — مش رقم جوّه الوحدة
+      legIK:{ side:'R', at:()=> vars.footPlace || null },
+      overlay:{ spx:1.25, chx:0.90, nkx:-0.18, hdx:-0.42, hdy:0.06 } },
     rest: { base:'idle_breathe', gesture:null, overlay:{} }
   };
   let cur = 'rest', lastSpecs = [], lastMeasure = {}, LEGERR = null;
