@@ -46,6 +46,9 @@
   #walkHint{position:fixed;left:50%;transform:translateX(-50%);top:56px;z-index:9;display:none;
     background:rgba(20,32,52,.86);color:#fff;padding:9px 16px;border-radius:14px;font-size:14px;white-space:nowrap}
   #walkHint.on{display:block}
+  #sndBtn{position:fixed;top:10px;left:10px;z-index:11;background:rgba(20,32,52,.82);color:#fff;border:1px solid rgba(255,255,255,.25);
+    border-radius:14px;padding:8px 12px;font-size:15px;font-weight:700;font-family:inherit;display:flex;align-items:center;gap:6px}
+  #sndBtn.off{opacity:.55}
   #wfoot{display:none;font-size:15px;line-height:1.6;color:#cfe0f7;margin-top:8px}
   #wfoot.on{display:block}
   #wlink{display:none;margin-top:8px;background:#243b5e;color:#ffe9a8;border:1px solid rgba(255,213,79,.5);
@@ -83,6 +86,7 @@ setTimeout(function(){
 <button id="walkBtn">امشي في البيت</button>
 <button id="walkExit">وقف المشي</button>
 <div id="walkHint">دوس على الأرض وهو هيمشي</div>
+<button id="sndBtn"><span id="sndIco">🔊</span><span>الصوت</span></button>
 <div id="wcard">
   <div id="wtop"><span id="wcount"></span><span id="wkind"></span></div>
   <div id="wname"></div>
@@ -96,6 +100,7 @@ setTimeout(function(){
   <button id="wlink"></button>
   <button id="wdone">تمام</button>
 </div>
+<script src="wudu-audio.js"></script>
 <script type="importmap">{"imports":{"three":"./three.module.min.js"}}</script>
 <script type="module">
 import * as THREE from 'three';
@@ -535,6 +540,36 @@ const wcardEl = document.getElementById('wcard'), wcountEl = document.getElement
       wlinkEl = document.getElementById('wlink');
 function toAr(n){ return String(n).replace(/[0-9]/g, d => '٠١٢٣٤٥٦٧٨٩'[+d]); }
 
+// ====== الصوت: مقطع لكل خطوة، ومفيش تراكب ======
+const sndBtn = document.getElementById('sndBtn'), sndIco = document.getElementById('sndIco');
+const AU = { on: true, cur: null };
+try { AU.on = localStorage.getItem('bayti_sound') !== '0'; } catch(e){}
+function sndPaint(){ sndIco.textContent = AU.on ? '🔊' : '🔇'; sndBtn.classList.toggle('off', !AU.on); }
+sndPaint();
+sndBtn.addEventListener('click', () => {
+  AU.on = !AU.on;
+  try { localStorage.setItem('bayti_sound', AU.on ? '1' : '0'); } catch(e){}
+  if (!AU.on) auStop();
+  sndPaint();
+});
+function auStop(){
+  try { if (AU.cur){ AU.cur.pause(); AU.cur.currentTime = 0; } } catch(e){}
+  AU.cur = null;
+}
+function auPlay(key, onEnd){
+  try {
+    auStop();
+    if (!AU.on) return;
+    const src = (window.BAYTI_AUDIO || {})[key];
+    if (!src) return;
+    const a = new Audio(src);
+    AU.cur = a;
+    if (onEnd) a.addEventListener('ended', onEnd);
+    const p = a.play();
+    if (p && p.catch) p.catch(() => {});     // لو المتصفح رفض، الخطوة تكمل بصمت
+  } catch(e){}
+}
+
 let kidB = null;
 const partHit = {};
 (function buildBathKid(){
@@ -599,6 +634,7 @@ function wuduShow(){
   wtapsEl.textContent = need > 1 ? ('دوس ' + toAr(need) + ' مرات — ' + toAr(W.taps) + ' من ' + toAr(need)) : '';
   wdoneEl.classList.remove('on');
   wuduPlaceRing();
+  auPlay('s' + (W.i + 1));
 }
 function wuduTarget(){
   const p = PLACED.find(q => q.k === 'bath');
@@ -630,6 +666,7 @@ function wuduStart(){
 }
 function wuduStop(){
   W.on = false; W.lock = false; ring.visible = false;
+  auStop();
   if (roomGs.bath) roomGs.bath.traverse(o => { if (o.userData && o.userData.isActionLabel) o.visible = true; });
   wcardEl.classList.remove('on'); wdoneEl.classList.remove('on');
 }
@@ -673,6 +710,7 @@ function wuduDone(){
   wlinkEl.classList.add('on');
   ring.visible = false;
   wdoneEl.classList.add('on');
+  auPlay('done', () => auPlay('dhikr'));
 }
 wlinkEl.addEventListener('click', () => { location.href = '../wudu.html'; });
 wdoneEl.addEventListener('click', () => { wuduStop(); tweenTo(roomTarget('bath'), 700); });
