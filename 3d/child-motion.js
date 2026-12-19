@@ -377,7 +377,7 @@ export function createChildMotion(THREE, opt){
   const STEPDEF = {
     hands: { base:'idle_breathe', gesture:'handInHand', loop:true,
       args:(t)=>({ drop:-0.225, slide:Math.sin(t*1.7), curl:0.28 + Math.sin(t*4.2)*0.06 }),
-      overlay:{ spx:0.14, chx:0.24, nkx:-0.10, hdx:-0.55, hdy:0.0 } },
+      overlay:{ spx:0.16, chx:0.34, nkx:-0.10, hdx:-0.55, hdy:0.0 } },
     face: { base:'idle_breathe', gesture:'palmOnFace', loop:true,
       args:(t)=>({ side:'R', slide:0.5 + Math.sin(t*1.35)*0.45 }),
       overlay:{ spx:0.04, chx:0.02, nkx:-0.06, hdx:-0.34, hdy:-0.06 } },
