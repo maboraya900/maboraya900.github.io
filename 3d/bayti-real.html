@@ -1131,7 +1131,18 @@ function bindKid(kid){
   }
   kid.userData.arms = A; kid.userData.legs = L;
   kid.userData.bones = { spine: bn('Bip01_Spine1'), chest: bn('Bip01_Spine2'), neck: bn('Bip01_Neck'), head: bn('Bip01_Head') };
+  // الكوز يتعمل على إيد الموديل الحقيقي (الكوز القديم كان على الجسم القديم)
   kid.userData.jug = null; kid.userData.jugSpout = null;
+  if (kid.userData.arms && kid.userData.arms.R && kid.userData.arms.R.hand){
+    const jm = new THREE.MeshStandardMaterial({color:0xA9C0D2, roughness:0.55, metalness:0});
+    const jg = new THREE.Group();
+    const jb = new THREE.Mesh(new THREE.CylinderGeometry(0.030, 0.036, 0.075, 14), jm); jb.castShadow = true; jg.add(jb);
+    const jn = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.020, 0.034, 12), jm);
+    jn.position.set(0, 0.050, 0.015); jn.rotation.x = 0.55; jg.add(jn);
+    const js = new THREE.Object3D(); js.position.set(0, 0.066, 0.042); jg.add(js);
+    jg.position.set(0, -0.085, 0.045); jg.rotation.x = 1.85; jg.scale.setScalar(1.45); jg.visible = false;
+    kid.userData.arms.R.hand.add(jg); kid.userData.jug = jg; kid.userData.jugSpout = js;
+  }
   kid.userData.ready = true;
   MOTION = createChildMotion(THREE, { kid, model, clips: CLIPSET });
   window.__motion = MOTION;
