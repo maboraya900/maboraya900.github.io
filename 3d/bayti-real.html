@@ -117,7 +117,7 @@ import './wudu-steps.js';
 import { GLTFLoader } from './GLTFLoader.js';
 import { clone as skelClone } from './SkeletonUtils.js';
 import { MeshoptDecoder } from './meshopt_decoder.module.js';
-import { createChildMotion } from './child-motion.js?v=4';
+import { createChildMotion } from './child-motion.js?v=5';
 try{ const t=document.createElement('canvas'); if(!(t.getContext('webgl2')||t.getContext('webgl'))) throw new Error('no webgl'); }catch(e){ window.__fatal('webgl unavailable'); throw e; }
 
 const canvas = document.getElementById('c');
@@ -876,6 +876,8 @@ function wuduShow(){
   // الوضع: الدراعات تروح للعضو. والغسل: مية بتنزل. المسح: مفيش مية
   const tkey = WTARGET[W.i];
   applyPose(tkey || 'rest');
+  // خطوة الرجلين: يلف ١٨٠ درجة عشان وشه يبقى ناحية الأرض المفتوحة والكاميرا تشوفه — الحوض وراه
+  if (kidB) kidB.rotation.y = (tkey === 'feet') ? (Math.PI/2 + Math.PI) : Math.PI/2;
   if (kidB && kidB.userData.jug) kidB.userData.jug.visible = (tkey === 'feet');
   const isMasah = (tkey === 'head' || tkey === 'ears');
   if (!isMasah && tkey && partHit[tkey]){
@@ -936,7 +938,7 @@ function wuduTarget(i){
     // ٥ الودنين — الصوابع والودن
     ears:  {yaw:0.35, pitch:0.10, dist:0.95, tx:kx, ty:ky + 1.15, tz:kz},
     // ٦ الرجلين — القدم والقاع
-    feet:  {yaw:-0.45, pitch:0.45, dist:1.45, tx:kx + 0.04, ty:ky + 0.33, tz:kz + 0.11}
+    feet:  {yaw:-1.35, pitch:0.30, dist:1.20, tx:kx - 0.02, ty:ky + 0.30, tz:kz - 0.10}
   };
   return Object.assign({}, T[key] || T.hands);
 }
