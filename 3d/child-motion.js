@@ -289,10 +289,12 @@ export function createChildMotion(THREE, opt){
       p = p || {}; const { F, U, R } = AX();
       const out = [];
       for (const side of ['L','R']){
-        const ear = ANCHOR.ear(side);
+        // الودن بتيجي من الأوضة (نقطة اللمس الحقيقية)، ولو مجاتش نقدّرها من الراس
+        const inj = (p.ears || []).find(e => e && e.side === side);
+        const ear = (inj && inj.p) ? new THREE.Vector3(inj.p.x, inj.p.y, inj.p.z) : ANCHOR.ear(side);
         const sideOut = R.clone().multiplyScalar(side === 'R' ? -1 : 1);
         out.push({ side,
-          target: ear.clone().add(sideOut.clone().multiplyScalar(0.052)).add(U.clone().multiplyScalar(-0.01)),
+          target: ear.clone().add(sideOut.clone().multiplyScalar(0.012)),
           fingers: U.clone(), palm: sideOut.clone().multiplyScalar(-1),
           probe:{ p: ear.clone(), n: sideOut.clone().multiplyScalar(-1) },
           curl: 1.15, curlFinger: [0.12, 0.05, 1.2, 1.25], thumb: 0.2, thumbZ: 0.55,

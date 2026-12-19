@@ -117,7 +117,7 @@ import './wudu-steps.js';
 import { GLTFLoader } from './GLTFLoader.js';
 import { clone as skelClone } from './SkeletonUtils.js';
 import { MeshoptDecoder } from './meshopt_decoder.module.js';
-import { createChildMotion } from './child-motion.js?v=16';
+import { createChildMotion } from './child-motion.js?v=17';
 try{ const t=document.createElement('canvas'); if(!(t.getContext('webgl2')||t.getContext('webgl'))) throw new Error('no webgl'); }catch(e){ window.__fatal('webgl unavailable'); throw e; }
 
 const canvas = document.getElementById('c');
@@ -673,7 +673,7 @@ const partHit = {};
   const jugNeck = new THREE.Mesh(new THREE.CylinderGeometry(0.013, 0.019, 0.032, 12), jugMat);
   jugNeck.position.set(0, 0.048, 0.014); jugNeck.rotation.x = 0.55; jugG.add(jugNeck);
   const jugSpout = new THREE.Object3D(); jugSpout.position.set(0, 0.062, 0.040); jugG.add(jugSpout);
-  jugG.position.set(0, -0.050, 0.030); jugG.rotation.x = 1.25; jugG.visible = false;
+  jugG.position.set(0, -0.085, 0.045); jugG.rotation.x = 1.85; jugG.scale.setScalar(1.45); jugG.visible = false;
   kidB.userData.arms.R.hand.add(jugG);
   kidB.userData.jug = jugG; kidB.userData.jugSpout = jugSpout;
   ADD = shellG;
@@ -878,6 +878,12 @@ function wuduShow(){
   wuduPlaceRing();
   // الوضع: الدراعات تروح للعضو. والغسل: مية بتنزل. المسح: مفيش مية
   const tkey = WTARGET[W.i];
+  // الودنين: نقطة اللمس الحقيقية بتيجي من الأوضة للموديول
+  if (MOTION && MOTION.setStepArgs && partHit.ears){
+    const er = partHit.ears[1].getWorldPosition(new THREE.Vector3());
+    const el = partHit.ears[0].getWorldPosition(new THREE.Vector3());
+    MOTION.setStepArgs('ears', { ears:[{ side:'R', p:{x:er.x,y:er.y,z:er.z} }, { side:'L', p:{x:el.x,y:el.y,z:el.z} }] });
+  }
   applyPose(tkey || 'rest');
   // خطوة الرجلين: يلف ١٨٠ درجة عشان وشه يبقى ناحية الأرض المفتوحة والكاميرا تشوفه — الحوض وراه
   if (kidB) kidB.rotation.y = (tkey === 'feet') ? (Math.PI/2 + Math.PI) : Math.PI/2;
@@ -1470,7 +1476,7 @@ requestAnimationFrame(tick);
 })();
 
 window.__house = {cam, apply, camera, WK,
-  wudu:{
+  wdbg:{
     ringPx:()=>{ if(!ring.visible) return 'absent'; const v=ring.getWorldPosition(new THREE.Vector3()); const s2=v.clone().project(camera); return [Math.round((s2.x*0.5+0.5)*innerWidth), Math.round((-s2.y*0.5+0.5)*innerHeight)]; },
     jugPx:()=>{ const j=kidB&&kidB.userData.jug; if(!j) return 'nojug'; const v=j.getWorldPosition(new THREE.Vector3()); const s2=v.clone().project(camera); return {vis:j.visible, y:+v.y.toFixed(2), px:[Math.round((s2.x*0.5+0.5)*innerWidth), Math.round((-s2.y*0.5+0.5)*innerHeight)]}; },
     water:()=>({on:waterOn, stream:stream.visible, edge:streamEdge.visible, splash:splash.visible, drops:drops.visible, base:[+waterBase.x.toFixed(2),+waterBase.y.toFixed(2),+waterBase.z.toFixed(2)], cap:+waterCap.toFixed(2), floor:+waterFloorY.toFixed(2), sLen:+stream.scale.y.toFixed(2)}),
