@@ -302,6 +302,26 @@ export function createChildMotion(THREE, opt){
       return out;
     },
     // إيد على القدم
+    // الإيد ماسكة الكوز فوق القدم — المية بتنزل من الكوز على القدم
+    holdOverFoot(p){
+      p = p || {}; const { F, U, R } = AX();
+      const ft = bn('Bip01_R_Foot').getWorldPosition(new THREE.Vector3());
+      const t = ft.clone().add(U.clone().multiplyScalar(p.h == null ? 0.50 : p.h))
+        .add(F.clone().multiplyScalar(p.fwd == null ? 0.03 : p.fwd));
+      const hip = bn('Bip01_L_Thigh').getWorldPosition(new THREE.Vector3());
+      const lt = hip.clone().add(R.clone().multiplyScalar(-0.115)).add(U.clone().multiplyScalar(-0.115));
+      return [{ side:'R', target:t,
+        fingers: F.clone().multiplyScalar(0.8).add(U.clone().multiplyScalar(-1)).normalize(),
+        palm: R.clone().multiplyScalar(-1),
+        curl: 0.8, thumb: 0.55, thumbZ: 0.5,
+        pole: R.clone().multiplyScalar(-1).add(U.clone().multiplyScalar(-0.5)) },
+        // الإيد التانية سايبة على جنبه، مش متنية على بطنه
+        { side:'L', target: lt,
+          fingers: U.clone().multiplyScalar(-1).add(F.clone().multiplyScalar(0.15)).normalize(),
+          palm: R.clone(),
+          curl: 0.3, thumb: 0.25,
+          pole: R.clone().multiplyScalar(-1) }];
+    },
     palmOnFoot(p){
       p = p || {}; const { F, U, R } = AX();
       const side = p.side || 'R';
@@ -396,11 +416,12 @@ export function createChildMotion(THREE, opt){
       args:(t)=>({ wob:Math.sin(t*3.4)*0.004 }),
       overlay:{ spx:0.01, nkx:-0.02, hdx:-0.10 } },
     // ٦ الرجلين: قرفصاء حقيقية — الحوض ينزل والقدمان ثابتين على الأرض والجذع ينثني فوق القدم
-    feet: { base:'idle_breathe', gesture:'palmOnFoot', loop:true,
+    feet: { base:'idle_breathe', gesture:'holdOverFoot', loop:true,
       args:(t)=>({ side:'R' }),
-      // واقف على رجله الشمال — اليمين بتتنى من الورك والركبة (زوايا مفاصل، مش IK)
-      legPose:{ side:'R', hip:[0, 0, 1.45], knee:[0, 0, -1.40], ankle:[0, 0, 0.20] },
-      overlay:{ spx:0.35, chx:0.25, nkx:-0.06, hdx:-0.16, hdy:0.02 } },
+      // واقف على رجله الشمال — اليمين مرفوعة قدامه: الفخذ لفوق شوية والركبة بتتنى والساق بتتدلى
+      legPose:{ side:'R', hip:[0, 0.75, 0.40], knee:[0, 0.40, 0], ankle:[0, 0, 0] },
+      lookAt:'foot',
+      overlay:{ spx:0.10, chx:0.06, nkx:-0.06, hdx:-0.10, hdy:0.02 } },
     rest: { base:'idle_breathe', gesture:null, overlay:{} }
   };
   let cur = 'rest', lastSpecs = [], lastMeasure = {}, LEGERR = null;
@@ -494,7 +515,9 @@ export function createChildMotion(THREE, opt){
     if (def.gesture && def.look !== false && HANDS.L && HANDS.R){
       const l = HANDS.L.hand.getWorldPosition(new THREE.Vector3());
       const r = HANDS.R.hand.getWorldPosition(new THREE.Vector3());
-      const mid = l.add(r).multiplyScalar(0.5);
+      let mid = l.add(r).multiplyScalar(0.5);
+      // خطوة القدم: يبص على القدم اللي بيغسلها، مش على نص الطريق بين إيديه
+      if (def.lookAt === 'foot'){ const fb = bn('Bip01_R_Foot'); if (fb) mid = fb.getWorldPosition(new THREE.Vector3()); }
       const head = bn('Bip01_Head');
       if (head){
         const local = head.worldToLocal(mid.clone());

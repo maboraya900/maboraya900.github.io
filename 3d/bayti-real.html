@@ -117,7 +117,7 @@ import './wudu-steps.js';
 import { GLTFLoader } from './GLTFLoader.js';
 import { clone as skelClone } from './SkeletonUtils.js';
 import { MeshoptDecoder } from './meshopt_decoder.module.js';
-import { createChildMotion } from './child-motion.js?v=11';
+import { createChildMotion } from './child-motion.js?v=12';
 try{ const t=document.createElement('canvas'); if(!(t.getContext('webgl2')||t.getContext('webgl'))) throw new Error('no webgl'); }catch(e){ window.__fatal('webgl unavailable'); throw e; }
 
 const canvas = document.getElementById('c');
@@ -841,6 +841,9 @@ function wuduPlaceRing(){
   if (!key || !partHit[key]) { ring.visible = false; return; }
   const v = new THREE.Vector3();
   if (key === 'hands' && window.__tapSpout) v.copy(window.__tapSpout);   // الحلقة على الصنبور: مكان ما الطفل بيدوس يفتح المية
+  else if (key === 'feet' && partHit.feet && partHit.feet[0]) {   // الحلقة على القدم المرفوعة نفسها
+    partHit.feet[0].getWorldPosition(v); v.y += 0.02;
+  }
   else {   // باقي الخطوات: حلقة صغيرة على الإيد الشغالة — مش على الوش
     const hw = (MOTION && MOTION.handsWorld) ? MOTION.handsWorld() : null;
     let p = (hw && hw.R) || (hw && hw.L) || null;
@@ -944,7 +947,7 @@ function wuduTarget(i){
     // ٥ الودنين — الصوابع والودن
     ears:  {yaw:0.35, pitch:0.10, dist:0.95, tx:kx, ty:ky + 1.15, tz:kz},
     // ٦ الرجلين — القدم والقاع
-    feet:  {yaw:0.55, pitch:0.16, dist:2.15, tx:kx + 0.10, ty:ky + 0.55, tz:kz + 0.02}
+    feet:  {yaw:1.16, pitch:0.14, dist:1.92, tx:kx + 0.20, ty:ky + 0.55, tz:kz + 0.09}
   };
   return Object.assign({}, T[key] || T.hands);
 }
