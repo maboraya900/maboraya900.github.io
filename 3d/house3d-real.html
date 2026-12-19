@@ -752,6 +752,30 @@ const POSES = {
           R:{ax:-0.468,ay: 0.017,az: 0.272,ex:-0.715,ey:-0.064,ez: 0.230}},
   rest:  {L:REST_ARM.L, R:REST_ARM.R}
 };
+
+// ===== الحياة في الوقفة: ميل، وزن، ركبة مشدودة، رقبة وراس بيتابعوا الإيد، ونَفَس =====
+let lifeT = 0;
+const LIFE_POSE = {
+  default:{spx:0.020, spz:0.000, chx:0.020, chz:0.000, nkx:0.020, nky:0.000, hdx:0.020, hdy:0.000, hdz:0.000, knee:0.050, stance:0.020, lean:0.000},
+  hands:  {spx:0.055, spz:0.018, chx:0.035, chz:0.020, nkx:0.060, nky:0.030, hdx:0.150, hdy:-0.055, hdz:0.030, knee:0.065, stance:0.026, lean:0.022},
+  face:   {spx:0.060, spz:-0.022,chx:0.030, chz:-0.022,nkx:0.050, nky:0.060, hdx:0.120, hdy:-0.110, hdz:0.040, knee:0.065, stance:0.026, lean:0.030},
+  arms:   {spx:0.030, spz:0.032, chx:0.022, chz:0.040, nkx:0.020, nky:0.100, hdx:0.055, hdy:-0.230, hdz:-0.035,knee:0.055, stance:0.024, lean:-0.022},
+  head:   {spx:0.022, spz:0.024, chx:0.020, chz:0.030, nkx:0.000, nky:0.050, hdx:0.020,hdy:-0.070, hdz:0.045, knee:0.055, stance:0.024, lean:0.020},
+  ears:   {spx:0.020, spz:0.000, chx:0.020, chz:0.000, nkx:0.020, nky:0.000, hdx:0.030, hdy:0.000, hdz:0.000, knee:0.050, stance:0.022, lean:0.000},
+  feet:   {spx:0.100, spz:0.020, chx:0.050, chz:0.020, nkx:0.090, nky:-0.080,hdx:0.230, hdy:0.100,hdz:0.030, knee:0.105, stance:0.030, lean:0.020}
+};
+// نابض تنعيم للعظام: بيوصل في حوالي 1/3 ثانية، بيتجاوز شوية ويرجع يستقر
+const EASE_K = 190, EASE_D = 17.5;
+const easeS = {x:{}, v:{}};
+function easeBone(key, target, dt){
+  const st = easeS;
+  if (st.x[key] === undefined){ st.x[key] = target; st.v[key] = 0; return target; }
+  let x = st.x[key], v = st.v[key] || 0;
+  v += ((target - x) * EASE_K - v * EASE_D) * dt;
+  x += v * dt;
+  st.x[key] = x; st.v[key] = v;
+  return x;
+}
 let poseTarget = null;
 function applyPose(name){
   const P = POSES[name] || POSES.rest;
@@ -760,6 +784,9 @@ function applyPose(name){
 function poseStep(dt){
   if (!poseTarget || !kidB || !kidB.userData.arms) return;
   const arms = kidB.userData.arms, k = Math.min(1, dt*7);
+  lifeT += dt;
+  const L = LIFE_POSE[(typeof W !== 'undefined' && WTARGET[W.i]) ? WTARGET[W.i] : 'default'] || LIFE_POSE.default;
+  const kL = Math.min(1, dt*3.2);
   for (const side of ['L','R']){
     const t = poseTarget[side], a = arms[side];
     if (!t || !a) continue;
@@ -796,8 +823,8 @@ function poseStep(dt){
     if (lg){
       lg.hip.rotation.x += ((t.hip||0) - lg.hip.rotation.x)*k;
       lg.hip.rotation.y += ((t.hipy||0) - lg.hip.rotation.y)*k;
-      lg.hip.rotation.z += ((t.hipz||0) - lg.hip.rotation.z)*k;
-      lg.knee.rotation.x += ((t.knee||0) - lg.knee.rotation.x)*k;
+      lg.hip.rotation.z += (((t.hipz||0) + (a.sx > 0 ? L.stance : -L.stance)) - lg.hip.rotation.z)*k;
+      lg.knee.rotation.x += (((t.knee||0) + L.knee) - lg.knee.rotation.x)*k;
       lg.knee.rotation.y += ((t.kneey||0) - lg.knee.rotation.y)*k;
       lg.knee.rotation.z += ((t.kneez||0) - lg.knee.rotation.z)*k;
       lg.foot.rotation.x += ((t.foot||0) - lg.foot.rotation.x)*k;
@@ -805,6 +832,21 @@ function poseStep(dt){
   }
   if (kidB){
     kidB.rotation.x += ((poseTarget.bow||0) - kidB.rotation.x)*k;
+    kidB.rotation.z += ((L.lean||0) - kidB.rotation.z)*kL;
+    const bn = kidB.userData.bones;
+    if (bn && bn.spine && bn.chest && bn.neck && bn.head){
+      const breath = Math.sin(lifeT*1.55)*0.028;
+      // تنعيم بين الخطوات: ease-in-out حوالَي 1/3 ثانية مع تجاوز صغير بيرجع يستقر
+      bn.spine.rotation.x = easeBone('spx', L.spx, dt);
+      bn.spine.rotation.z = easeBone('spz', L.spz, dt);
+      bn.chest.rotation.x = easeBone('chx', L.chx + breath, dt);
+      bn.chest.rotation.z = easeBone('chz', L.chz, dt);
+      bn.neck.rotation.x = easeBone('nkx', L.nkx, dt);
+      bn.neck.rotation.y = easeBone('nky', L.nky, dt);
+      bn.head.rotation.x = easeBone('hdx', L.hdx, dt);
+      bn.head.rotation.y = easeBone('hdy', L.hdy, dt);
+      bn.head.rotation.z = easeBone('hdz', L.hdz, dt);
+    }
     // الطفل يتحرك خطوة للجنب في خطوة الرجلين عشان يبقى في النص المفتوح
     if (KID0){
       kidB.position.x += ((KID0.x + (poseTarget.kx||0)) - kidB.position.x)*k;
