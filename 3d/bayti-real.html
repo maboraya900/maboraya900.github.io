@@ -964,14 +964,23 @@ function wuduTarget(i){
   const F = CAM_FRAME[key] || {up:0.45, down:0.15};
   let topY = P.y + F.up, botY = P.y - F.down;
   let ax = P.x, az = P.z, halfW = 0.24;
-  if (kidB){
+  // حدود الجسم من عضمه نفسه (مش من هندسة الميش — الميش المستنسخ بيرجّع وضع التحميل مش الوضع الحالي)
+  if (kidB && MOTION && MOTION.bones){
     kidB.updateMatrixWorld(true);
-    const bb = new THREE.Box3().setFromObject(kidB);
-    if (isFinite(bb.min.x) && isFinite(bb.max.x)){
-      topY = Math.min(topY, bb.max.y + 0.04);   // مش بنطلع فوق راسه
-      botY = Math.max(botY, bb.min.y);          // ومش بننزل تحت رجليه
-      ax = (bb.min.x + bb.max.x)/2; az = (bb.min.z + bb.max.z)/2;   // أفقيًا: نص الجسم عشان محدش يتقطع
-      halfW = Math.max(bb.max.x - ax, bb.max.z - az) + 0.04;
+    const tmp = new THREE.Vector3();
+    let x0=1e9,x1=-1e9,z0=1e9,z1=-1e9,y0=1e9,y1=-1e9, n=0;
+    for (const bn in MOTION.bones){
+      const b = MOTION.bones[bn]; if (!b) continue;
+      b.getWorldPosition(tmp); n++;
+      if (tmp.x<x0) x0=tmp.x; if (tmp.x>x1) x1=tmp.x;
+      if (tmp.y<y0) y0=tmp.y; if (tmp.y>y1) y1=tmp.y;
+      if (tmp.z<z0) z0=tmp.z; if (tmp.z>z1) z1=tmp.z;
+    }
+    if (n > 4 && isFinite(x0) && (x1-x0) < 2.5 && (y1-y0) < 2.5){
+      topY = Math.min(topY, y1 + 0.10);   // مش بنطلع فوق راسه
+      botY = Math.max(botY, y0 - 0.05);   // ومش بننزل تحت رجليه
+      ax = (x0 + x1)/2; az = (z0 + z1)/2; // أفقيًا: نص الجسم عشان محدش يتقطع
+      halfW = Math.max(x1 - ax, z1 - az) + 0.06;
     }
   }
   const H = Math.max(0.22, topY - botY);
