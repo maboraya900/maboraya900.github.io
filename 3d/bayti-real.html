@@ -793,7 +793,12 @@ function waterStep(dt){
 
 // ====== الحركة: كليب حقيقي أساس + IK على الذراع + أوضاع لمس (child-motion.js) ======
 let MOTION = null;
-function applyPose(name){ if (MOTION) MOTION.setStep(name || 'rest'); }
+function applyPose(name){
+  if (!MOTION) return;
+  // الأوضة هي اللي بتقول الطفل إيده تروح فين — الموديول مبيدورش على حنفية الحمام دي
+  if (name === 'hands' && window.__tapSpout) MOTION.setStepArgs('hands', { at: window.__tapSpout });
+  MOTION.setStep(name || 'rest');
+}
 function poseStep(dt){ if (MOTION) MOTION.update(dt); }
 
 const ring = new THREE.Mesh(new THREE.RingGeometry(.014,.030,26), ringMat);
@@ -877,14 +882,12 @@ function wuduShow(){
         out.x = fw.x; out.z = fw.z;      // المية تنزل من الكوز على القدم بالظبط
         waterFloorY = fw.y;              // وتقف عند سطح القدم
       };
-    } else if (tkey === 'hands' && kidB && kidB.userData.arms){
-      const a = kidB.userData.arms;
+    } else if (tkey === 'hands' && MOTION && MOTION.handsWorld){
       waterSrc = (out) => {
-        const l = new THREE.Vector3(), r = new THREE.Vector3();
-        a.L.hand.getWorldPosition(l); a.R.hand.getWorldPosition(r);
-        const mid = l.clone().add(r).multiplyScalar(0.5);
-        out.set(mid.x, (window.__tapSpout ? window.__tapSpout.y + 0.02 : mid.y + 0.28), mid.z);
-        waterFloorY = mid.y;              // العمود فوق الإيد وبينتهي عند سطحها
+        const hw = MOTION.handsWorld();
+        if (!hw || !hw.mid) return;
+        out.set(hw.mid.x, (window.__tapSpout ? window.__tapSpout.y + 0.02 : hw.mid.y + 0.28), hw.mid.z);
+        waterFloorY = hw.mid.y;           // العمود فوق الإيد وبينتهي عند سطحها
       };
     } else {
       waterSrc = (out) => { partMesh.getWorldPosition(out); };
