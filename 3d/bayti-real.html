@@ -1098,7 +1098,7 @@ const loadGLB = (url) => new Promise((res, rej) => {
 });
 // الطفل حافي القدمين: النموذج جاي على ٥ أجزاء (سقف المحرر ٢٦٢ كيلو للصقة الواحدة)
 const loadGLBParts = (base, n) => new Promise((res, rej) => {
-  Promise.all(Array.from({length:n}, (_,i) => fetch(base + '.part' + (i+1) + '.b64').then(r => {
+  Promise.all(Array.from({length:n}, (_,i) => fetch(base + '.part' + (i+1) + '.b64?v=2').then(r => {
     if (!r.ok) throw new Error('part ' + (i+1) + ' ' + r.status); return r.text();
   }))).then(parts => {
     const t = parts.map(s => s.trim()).join('');
