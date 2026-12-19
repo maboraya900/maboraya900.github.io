@@ -64,7 +64,9 @@
   #wafter{display:none;font-size:19px;line-height:1.9;color:#ffe9a8;font-weight:700;margin-top:8px}
   #wafter.on{display:block}
 </style>
+<meta name="bayti-build" content="2026-12-19.w5">
 <script>
+window.__BUILD='2026-12-19.w5';
 window.__fatal=function(msg){try{var d=document.getElementById('fatal');if(!d){d=document.createElement('div');d.id='fatal';d.style.cssText='position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:24px;background:#0e1a2e;color:#fff;font-family:system-ui,sans-serif;text-align:center;z-index:99999;line-height:1.7';document.body.appendChild(d);}d.innerHTML='<div><div style="font-size:20px;font-weight:700;margin-bottom:10px">اللعبة محتاجة تحديث</div><div style="font-size:15px;opacity:.9">الصفحة مش قادرة تشغّل الرسم ثلاثي الأبعاد على الجهاز ده.<br>جرّب تحديث الصفحة، ولو ما اشتغلتش ابعت الرسالة دي:</div><div style="margin-top:12px;font-size:12px;opacity:.75;word-break:break-word">'+String(msg||'').slice(0,220)+'</div></div>';}catch(e){}};
 window.addEventListener('error',function(e){window.__fatal((e.message||'')+' @'+(e.filename||'').split('/').pop()+':'+(e.lineno||''));});
 // منع الزوم بالصوابع على الموبايل — الزوم بيلخبط مكان الدوسة
@@ -678,7 +680,6 @@ function showRoom(k){
   hintEl.style.display = 'none';
   barName.textContent = (DATA[k] && DATA[k].name) || k;
   barEl.classList.add('on'); backEl.classList.add('on');
-  { const tb=document.getElementById('turnBtn'); if (tb) tb.classList.add('on'); }
   walkBtn.classList.remove('on');
   const pr = PLACED.find(q => q.k === k), rr = R[k];
   if (pr) shadowFocus(pr.x, pr.y + 1.2, pr.z, Math.max(rr.w, rr.d) * 0.8);
@@ -1168,9 +1169,19 @@ function wuduStart(){
   if (!WSTEPS.length || !kidB) return;
   W.on = true; W.i = 0; W.taps = 0; W.lock = false;
   if (roomGs.bath) roomGs.bath.traverse(o => { if (o.userData && o.userData.isActionLabel) o.visible = false; });
-  wcardEl.classList.add('on');
-  wuduShow();
-  tweenTo(wuduTarget(), 750, null, () => { wuduFit(); });
+  wcardEl.classList.remove('on');
+  ring.visible = false;
+  applyPose(WTARGET[0] || 'rest');
+  wuduPlaceRing(); ring.visible = false;
+  tweenTo(wuduTarget(), 750, null, () => {
+    wuduAwaitStill(() => {
+      if (!W.on) return;
+      wcardEl.classList.add('on');
+      wuduShow(); ring.visible = true; W.lock = false;
+      setTimeout(wuduFit, 40);
+    });
+  });
+  W.lock = true;
 }
 function wuduStop(){
   W.on = false; W.lock = false; ring.visible = false;
@@ -1181,13 +1192,26 @@ function wuduStop(){
   wcardEl.classList.remove('on'); wdoneEl.classList.remove('on');
 }
 function wuduNudge(){ ringMat.color.setHex(0xFF6B6B); setTimeout(()=>ringMat.color.setHex(0xFFD54F), 260); }
+function ringScreen(){
+  if (!ring.visible) return null;
+  const v = new THREE.Vector3(); ring.getWorldPosition(v);
+  const d = camera.position.distanceTo(v);
+  const p = v.clone().project(camera);
+  const r = canvas.getBoundingClientRect();
+  const sx = (p.x*0.5 + 0.5)*r.width + r.left, sy = (-p.y*0.5 + 0.5)*r.height + r.top;
+  const ppu = r.height / (2*Math.tan(camera.fov*Math.PI/360)) / Math.max(0.4, d);
+  const rad = 0.072 * (ring.userData.bs || 1) * ppu;
+  return [sx, sy, Math.max(rad, 24)];
+}
+function ringHit(cx, cy){
+  const g = ringScreen(); if (!g) return false;
+  return Math.hypot(cx - g[0], cy - g[1]) <= g[2]*1.15;
+}
 function wuduTapAt(cx, cy){
   if (!W.on || W.lock) return false;
   const key = WTARGET[W.i];
   if (!key || !partHit[key]) return false;
-  const r = canvas.getBoundingClientRect();
-  ray.setFromCamera(new THREE.Vector2(((cx-r.left)/r.width)*2-1, -((cy-r.top)/r.height)*2+1), camera);
-  if (!ray.intersectObjects(partHit[key], false).length){ wuduNudge(); return false; }
+  if (!ringHit(cx, cy)){ wuduNudge(); return false; }
   W.taps++;
   const need = wuduNeed();
   if (W.taps >= need){
@@ -1195,8 +1219,9 @@ function wuduTapAt(cx, cy){
     ringMat.color.setHex(0x7BE495);
     setTimeout(()=>{
       ringMat.color.setHex(0xFFD54F);
-      W.i++; W.taps = 0; W.lock = false;
-      if (W.i >= WSTEPS.length) wuduDone(); else { wuduShow(); setTimeout(wuduFit, 40); }
+      W.i++; W.taps = 0;
+      if (W.i >= WSTEPS.length){ W.lock = false; wuduDone(); }
+      else wuduEnterStep();
     }, 520);
   } else {
     wtapsEl.textContent = 'دوس ' + toAr(need) + ' مرات — ' + toAr(W.taps) + ' من ' + toAr(need);
@@ -1204,27 +1229,58 @@ function wuduTapAt(cx, cy){
   }
   return true;
 }
+// الكارت والحلقة ما يظهروش غير لما الوضع يهدى، عشان الحلقة تبقى ثابتة والطفل يصوّب عليها
+function wuduAwaitStill(cb){
+  const t0 = performance.now(); let last = null, still = 0;
+  const step = () => {
+    const g = ringScreen();
+    const v = new THREE.Vector3(); ring.getWorldPosition(v);
+    const p = v.clone().project(camera);
+    const sx = (p.x*0.5+0.5)*innerWidth, sy = (-p.y*0.5+0.5)*innerHeight;
+    if (last && Math.hypot(sx-last[0], sy-last[1]) < 0.5) still++; else still = 0;
+    last = [sx, sy];
+    const el = performance.now() - t0;
+    if ((still >= 3 && el > 170) || el > 1300) cb();
+    else requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+function wuduEnterStep(){
+  W.lock = true;
+  wcardEl.classList.remove('on');
+  ring.visible = false;
+  applyPose(WTARGET[W.i] || 'rest');
+  wuduPlaceRing(); ring.visible = false;
+  wuduAwaitStill(() => {
+    if (!W.on) return;
+    wcardEl.classList.add('on');
+    wuduShow();
+    ring.visible = true;
+    W.lock = false;
+    setTimeout(wuduFit, 40);
+  });
+}
 function wuduDone(){
   W.lock = false;
   wcountEl.textContent = WTITLE;
-  wnameEl.textContent = 'تمام!';
+  wnameEl.textContent = '✓ خلصت الوضوء!';
   wrepEl.textContent = '';
-  whowEl.textContent = 'خلصت خطوات الوضوء الستة.';
+  whowEl.textContent = 'دلوقتي إنت طاهر وجاهز تصلي.';
   wtapsEl.textContent = ''; wkindEl.style.display = 'none';
   wqualEl.classList.remove('on');
   wafterEl.textContent = window.BAYTI_WUDU_AFTER || '';
   wafterEl.classList.toggle('on', !!window.BAYTI_WUDU_AFTER);
   wfootEl.textContent = window.BAYTI_WUDU_FOOT || '';
   wfootEl.classList.add('on');
-  wlinkEl.textContent = window.BAYTI_WUDU_LINK || 'درس الوضوء كامل';
-  wlinkEl.classList.add('on');
+  wlinkEl.classList.remove('on');
   ring.visible = false;
   waterStop(); applyPose('rest');
+  wdoneEl.textContent = 'رجوع للبيت';
   wdoneEl.classList.add('on');
   auPlay('done', () => auPlay('dhikr'));
 }
 wlinkEl.addEventListener('click', () => { location.href = '../wudu.html'; });
-wdoneEl.addEventListener('click', () => { wuduStop(); tweenTo(roomTarget('bath'), 700); });
+wdoneEl.addEventListener('click', () => { wuduStop(); exitRoom(); });
 
 // ====== المشي: الطفل ماشي على أرض الدور الأرضي والكاميرا وراه ======
 const walkG = new THREE.Group(); scene.add(walkG);
@@ -1442,7 +1498,7 @@ window.__house = {cam, apply, camera, WK, walkKid:()=>walkKid, walk:{start:walkS
     legPos:(s)=>{const g=kidB.userData.legs[s].foot; const v=new THREE.Vector3(); g.getWorldPosition(v); kidB.worldToLocal(v); return [+v.x.toFixed(4),+v.y.toFixed(4),+v.z.toFixed(4)];}},
   setPose:(n)=>{applyPose(n);},
   handPos:()=>{ if(!kidB||!kidB.userData.arms) return null; const a=kidB.userData.arms; const l=new THREE.Vector3(),r=new THREE.Vector3(); a.L.hand.getWorldPosition(l); a.R.hand.getWorldPosition(r); kidB.worldToLocal(l); kidB.worldToLocal(r); return {L:[+l.x.toFixed(2),+l.y.toFixed(2),+l.z.toFixed(2)], R:[+r.x.toFixed(2),+r.y.toFixed(2),+r.z.toFixed(2)]}; },
-  wudu:{W, WSTEPS, WTARGET, start:wuduStart, stop:wuduStop, tap:wuduTapAt, need:wuduNeed, show:wuduShow, done:wuduDone,
+  wudu:{W, WSTEPS, WTARGET, start:wuduStart, stop:wuduStop, tap:wuduTapAt, need:wuduNeed, show:wuduShow, done:wuduDone, ring:ringScreen, ringHit:ringHit,
         fit:wuduFit,
         targetPos:(k)=>{const v=new THREE.Vector3(); (partHit[k]&&partHit[k][0]||ring).getWorldPosition(v); return v.toArray();},
         screen:(k)=>{const v=new THREE.Vector3(); (partHit[k]&&partHit[k][0]||ring).getWorldPosition(v); v.project(camera);
