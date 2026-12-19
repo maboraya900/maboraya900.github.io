@@ -758,11 +758,11 @@ streamEdge.visible = false; streamEdge.frustumCulled = false; scene.add(streamEd
 const splash = new THREE.Mesh(new THREE.RingGeometry(0.022, 0.055, 22),
   new THREE.MeshBasicMaterial({color:0xEAF6FF, transparent:true, opacity:0.55, depthWrite:false, side:THREE.DoubleSide}));
 splash.rotation.x = -Math.PI/2; splash.visible = false; scene.add(splash);
-const waterBase = new THREE.Vector3(); let waterOn = false; let waterSrc = null; let waterFloorY = 0.02; let waterDropFloorY = 0.02; let waterCap = 0.16;
+const waterBase = new THREE.Vector3(); let waterOn = false; let waterSrc = null; let waterFloorY = 0.02; let waterDropFloorY = 0.02; let waterCap = 0.16; let waterTop = null;   // مصدر الخيط بالظبط (فوهة الصنبور) — الخيط بيبدأ منه مش من الهوا
 function waterStart(v){ waterBase.copy(v); waterOn = true; drops.visible = true; stream.visible = true; streamEdge.visible = true; splash.visible = true;
   for (let i=0;i<DROPS;i++){ dropPos[i*3] = v.x + dropOff[i][0]; dropPos[i*3+1] = v.y + dropOff[i][1] + Math.random()*0.22; dropPos[i*3+2] = v.z + dropOff[i][2]; }
   dropGeo.attributes.position.needsUpdate = true; }
-function waterStop(){ waterOn = false; drops.visible = false; stream.visible = false; streamEdge.visible = false; splash.visible = false; waterSrc = null; }
+function waterStop(){ waterOn = false; waterTop = null; drops.visible = false; stream.visible = false; streamEdge.visible = false; splash.visible = false; waterSrc = null; }
 function waterStep(dt){
   if (!waterOn) return;
   if (waterSrc){ waterSrc(waterBase); waterBase.y += 0.06; }   // المية تفضل مع الإيد وهي بتتحرك
@@ -782,10 +782,12 @@ function waterStep(dt){
   }
   dropGeo.attributes.position.needsUpdate = true;
   // الخيط بينزل من صنبور الكوز على العضو — عمود مايل من المصدر لسطح العضو، مش عمود واقف
-  const sTopV = new THREE.Vector3(waterBase.x, waterBase.y + 0.04, waterBase.z);
-  { const sp = (kidB && kidB.userData && kidB.userData.jugSpout) ? kidB.userData.jugSpout.getWorldPosition(new THREE.Vector3()) : null;
-    // الخيط يبدأ من فوهة الكوز نفسها لو موجودة وقريبة — من غير شرط ارتفاع، لأن المصدر في خطوة القدم هو نفس ارتفاع الفوهة
-    if (sp && sp.y > waterFloorY + 0.02 && sp.distanceTo(waterBase) < 1.2) sTopV.copy(sp); }
+  // المصدر: فوهة الصنبور لو الخطوة محدداها، وإلا فوهة الكوز (خطوة القدم)، وإلا فوق العضو ٤ سم
+  const sTopV = waterTop ? waterTop.clone() : new THREE.Vector3(waterBase.x, waterBase.y + 0.04, waterBase.z);
+  if (!waterTop){
+    const sp = (kidB && kidB.userData && kidB.userData.jugSpout) ? kidB.userData.jugSpout.getWorldPosition(new THREE.Vector3()) : null;
+    if (sp && sp.y > waterFloorY + 0.02 && sp.distanceTo(waterBase) < 1.2) sTopV.copy(sp);
+  }
   const sBotV = new THREE.Vector3(waterBase.x, waterFloorY, waterBase.z);
   // الخيط بيتحرك — من غير حركة العين مش شايفاه مية
   if (streamMat.map){ streamMat.map.wrapT = THREE.RepeatWrapping; streamMat.map.repeat.y = 3; streamMat.map.offset.y -= dt * 2.2; }
@@ -914,6 +916,8 @@ function wuduShow(){
   if (!isMasah && tkey && partHit[tkey]){
     const wv = new THREE.Vector3();
     const partMesh = partHit[tkey][0];
+    waterTop = null;
+    const tapP = () => { const o = window.__tapSpoutObj; if (!o) return null; const v = new THREE.Vector3(); o.getWorldPosition(v); return v; };
     if (tkey === 'feet' && kidB && kidB.userData.jugSpout){
       const js = kidB.userData.jugSpout;
       waterSrc = (out) => {
@@ -923,21 +927,30 @@ function wuduShow(){
         waterFloorY = fw.y;              // وتقف عند سطح القدم
       };
     } else if (tkey === 'arms' && MOTION && MOTION.ANCHOR){
-      // خطوة الساعد: المية تنزل على نص الساعد الممدود نفسه، مش على الكف ولا على الكم
+      // خطوة الساعد: الخيط من فوهة الصنبور لحد نص الساعد بالظبط
       waterSrc = (out) => {
         const fp = MOTION.ANCHOR.forearm('R', 0.55);
-        out.copy(fp); out.y += 0.10;   // المية تبدأ فوق الساعد ١٠ سم، مش ٣٠ — عشان تبقى عند الإيد فعلاً
+        out.copy(fp);
         waterFloorY = fp.y;
       };
+      waterTop = tapP();
+    } else if (tkey === 'face'){
+      // خطوة الوجه: الخيط من فوهة الصنبور لحد نقطة الوش بالظبط
+      waterSrc = (out) => {
+        const fp = partMesh.getWorldPosition(new THREE.Vector3());
+        out.copy(fp);
+        waterFloorY = fp.y;
+      };
+      waterTop = tapP();
     } else if (tkey === 'hands' && MOTION && MOTION.handsWorld){
+      // خطوة الكفين: الخيط من فوهة الصنبور لحد الكفوف بالظبط
       waterSrc = (out) => {
         const hw = MOTION.handsWorld();
         if (!hw || !hw.mid) return;
-        const sp = window.__tapSpoutObj;
-        if (sp){ const sv = new THREE.Vector3(); sp.getWorldPosition(sv); out.set(sv.x, sv.y - 0.028, sv.z); }
-        else { out.set(hw.mid.x, hw.mid.y + 0.28, hw.mid.z); }
-        waterFloorY = hw.mid.y;           // العمود فوق الإيد وبينتهي عند سطحها
+        out.copy(hw.mid);
+        waterFloorY = hw.mid.y;
       };
+      waterTop = tapP();
     } else {
       waterSrc = (out) => { partMesh.getWorldPosition(out); };
     }
@@ -1534,6 +1547,9 @@ window.__house = {cam, apply, camera, WK,
     step:()=>(MOTION?MOTION.step:null),
     specs:()=>(MOTION&&MOTION.specs?MOTION.specs.map(sp=>({side:sp.side, target:[+sp.target.x.toFixed(3),+sp.target.y.toFixed(3),+sp.target.z.toFixed(3)], tip: sp.tip&&sp.tip.at?[+sp.tip.at.x.toFixed(3),+sp.tip.at.y.toFixed(3),+sp.tip.at.z.toFixed(3)]:null})):null),
     palms:()=>{ if(!MOTION||!MOTION.HANDS) return null; const o={}; for(const sd of ['L','R']){ const h=MOTION.HANDS[sd]; if(h&&h.hand){ const v=h.hand.getWorldPosition(new THREE.Vector3()); o[sd]=[+v.x.toFixed(3),+v.y.toFixed(3),+v.z.toFixed(3)]; } } return o; },
+    spout:()=>{ const o=window.__tapSpoutObj; if(!o) return 'nospout'; const v=new THREE.Vector3(); o.getWorldPosition(v); return [+v.x.toFixed(3),+v.y.toFixed(3),+v.z.toFixed(3)]; },
+    thread:()=>{ if(!stream.visible) return 'absent'; const up=new THREE.Vector3(0,1,0).applyQuaternion(stream.quaternion).multiplyScalar(stream.scale.y*0.5); const a=stream.position.clone().sub(up), b=stream.position.clone().add(up); return {from:[+a.x.toFixed(3),+a.y.toFixed(3),+a.z.toFixed(3)], to:[+b.x.toFixed(3),+b.y.toFixed(3),+b.z.toFixed(3)], len:+stream.scale.y.toFixed(3)}; },
+    part:()=>{ const k=WTARGET[W.i]; const v=partPoint(k); return v?[+v.x.toFixed(3),+v.y.toFixed(3),+v.z.toFixed(3)]:'none'; },
     card:()=>{ const w=wcardEl; if(!w) return null; const r=w.getBoundingClientRect(); return {top:Math.round(r.top), on:w.classList.contains('on'), idx:(w.textContent||'').replace(/\s+/g,' ').trim().slice(0,90)}; }
   }, walkKid:()=>walkKid, walk:{start:walkStart, stop:walkStop, tap:walkTap}, R, GW, GD, Y, ROOF, PLACED, DATA, enterRoom, exitRoom, roomTarget, st,
   resolveTap, roomLabels,
