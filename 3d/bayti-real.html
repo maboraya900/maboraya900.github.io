@@ -1007,17 +1007,18 @@ function wuduTarget(i){
   const distH = (2 * halfW) / ((1 - 2*CAM_PAD) * 2 * tanH * aspect);
   let dist = Math.max(distV, distH, 0.55);
   // الكاميرا تفضل جوه الحمام: لو طلعت ورا الحيطة، نقرّبها لحد ما ترجع جوه
-  if (roomGs && roomGs.bath && roomGs.bath.visible){
-    if (!window.__bathBox) window.__bathBox = new THREE.Box3().setFromObject(roomGs.bath);
-    const bb = window.__bathBox.clone().expandByScalar(-0.25);
-    const cyw = Math.cos(0.10), syw = Math.sin(0.10);
-    const ay2 = (topY + botY)/2;
-    let found = 0;
-    for (let dd = dist; dd >= 0.55; dd -= 0.06){
-      const px = ax + Math.sin(yaw)*dd*cyw, py = ay2 + syw*dd, pz = az + Math.cos(yaw)*dd*cyw;
-      if (px > bb.min.x && px < bb.max.x && py > bb.min.y && py < bb.max.y && pz > bb.min.z && pz < bb.max.z){ found = dd; break; }
+  {
+    const bp = PLACED.find(q => q.k === 'bath');
+    if (bp && R && R.bath){
+      const hw = (R.bath.w/2) - 0.35, hd = (R.bath.d/2) - 0.35;
+      const cyw = Math.cos(0.10);
+      let found = 0;
+      for (let dd = dist; dd >= 0.55; dd -= 0.05){
+        const px = ax + Math.sin(yaw)*dd*cyw, pz = az + Math.cos(yaw)*dd*cyw;
+        if (px > bp.x - hw && px < bp.x + hw && pz > bp.z - hd && pz < bp.z + hd){ found = dd; break; }
+      }
+      if (found) dist = found;
     }
-    if (found) dist = found;
   }
   return { yaw: yaw, pitch: 0.10, dist,
     tx: ax, ty: (topY + botY)/2, tz: az };
