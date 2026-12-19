@@ -1121,7 +1121,7 @@ Promise.all([ loadGLBParts('./child-body-barefoot', 5).catch(e => { window.__boy
       if (!fb) return;
       kidB.updateMatrixWorld(true);
       const f = new THREE.Vector3(); fb.getWorldPosition(f);
-      const drop = f.y - 0.03;
+      const drop = f.y - 0.128;   // 0.128 = الهدف اللي بعد ما كليب التنفس يستقر (اتقاس على الأرض)
       if (Math.abs(drop) > 0.02){
         let node = fb; while (node.parent && node.name !== 'Scene') node = node.parent;
         if (node && node.name === 'Scene' && node.parent){ node.position.y -= drop; kidB.updateMatrixWorld(true); }
