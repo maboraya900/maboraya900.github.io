@@ -64,9 +64,9 @@
   #wafter{display:none;font-size:19px;line-height:1.9;color:#ffe9a8;font-weight:700;margin-top:8px}
   #wafter.on{display:block}
 </style>
-<meta name="bayti-build" content="2026-12-19.w7">
+<meta name="bayti-build" content="2026-12-19.w8">
 <script>
-window.__BUILD='2026-12-19.w7';
+window.__BUILD='2026-12-19.w8';
 window.__fatal=function(msg){try{var d=document.getElementById('fatal');if(!d){d=document.createElement('div');d.id='fatal';d.style.cssText='position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:24px;background:#0e1a2e;color:#fff;font-family:system-ui,sans-serif;text-align:center;z-index:99999;line-height:1.7';document.body.appendChild(d);}d.innerHTML='<div><div style="font-size:20px;font-weight:700;margin-bottom:10px">اللعبة محتاجة تحديث</div><div style="font-size:15px;opacity:.9">الصفحة مش قادرة تشغّل الرسم ثلاثي الأبعاد على الجهاز ده.<br>جرّب تحديث الصفحة، ولو ما اشتغلتش ابعت الرسالة دي:</div><div style="margin-top:12px;font-size:12px;opacity:.75;word-break:break-word">'+String(msg||'').slice(0,220)+'</div></div>';}catch(e){}};
 window.addEventListener('error',function(e){window.__fatal((e.message||'')+' @'+(e.filename||'').split('/').pop()+':'+(e.lineno||''));});
 // منع الزوم بالصوابع على الموبايل — الزوم بيلخبط مكان الدوسة
@@ -680,7 +680,7 @@ function showRoom(k){
   hintEl.style.display = 'none';
   barName.textContent = (DATA[k] && DATA[k].name) || k;
   barEl.classList.add('on'); backEl.classList.add('on');
-  { const tb=document.getElementById('turnBtn'); if (tb) tb.classList.remove('on'); }
+  { const tb=document.getElementById('turnBtn'); if (tb) tb.style.display='none'; }
   walkBtn.classList.remove('on');
   const pr = PLACED.find(q => q.k === k), rr = R[k];
   if (pr) shadowFocus(pr.x, pr.y + 1.2, pr.z, Math.max(rr.w, rr.d) * 0.8);
@@ -695,7 +695,7 @@ function showHouse(){
   hintEl.style.display = '';
   barEl.classList.remove('on'); backEl.classList.remove('on');
   st.roomKey = null;
-  { const tb=document.getElementById('turnBtn'); if (tb) tb.classList.remove('on'); if (typeof TURN!=='undefined'){ TURN.on=false; } }
+  { const tb=document.getElementById('turnBtn'); if (tb) tb.style.display=''; if (typeof TURN!=='undefined'){ TURN.on=false; } }
   if (!WK.on) walkBtn.classList.add('on');
   shadowFocus(0, 5, 1, 16);
 }
@@ -1191,6 +1191,7 @@ function wuduStop(){
   waterStop(); auStop();
   if (roomGs.bath) roomGs.bath.traverse(o => { if (o.userData && o.userData.isActionLabel) o.visible = true; });
   wcardEl.classList.remove('on'); wdoneEl.classList.remove('on');
+  backEl.style.display = '';
 }
 function wuduNudge(){ ringMat.color.setHex(0xFF6B6B); setTimeout(()=>ringMat.color.setHex(0xFFD54F), 260); }
 function ringScreen(){
@@ -1278,6 +1279,7 @@ function wuduDone(){
   waterStop(); applyPose('rest');
   wdoneEl.textContent = 'رجوع للبيت';
   wdoneEl.classList.add('on');
+  backEl.style.display = 'none';
   auPlay('done', () => auPlay('dhikr'));
 }
 wlinkEl.addEventListener('click', () => { location.href = '../wudu.html'; });
