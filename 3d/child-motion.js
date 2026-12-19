@@ -399,7 +399,7 @@ export function createChildMotion(THREE, opt){
     feet: { base:'idle_breathe', gesture:'palmOnFoot', loop:true,
       args:(t)=>({ side:'R' }),
       // واقف على رجله الشمال — اليمين بتتنى من الورك والركبة (زوايا مفاصل، مش IK)
-      legPose:{ side:'R', hip:[0, -0.20, -2.40], knee:[0, 0, 2.70], ankle:[0, 0, 0.20] },
+      legPose:{ side:'R', hip:[0, 0, 1.45], knee:[0, 0, -1.40], ankle:[0, 0, 0.20] },
       overlay:{ spx:0.35, chx:0.25, nkx:-0.06, hdx:-0.16, hdy:0.02 } },
     rest: { base:'idle_breathe', gesture:null, overlay:{} }
   };
