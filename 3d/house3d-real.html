@@ -1,37 +1,4 @@
 <!doctype html>
-<!--
-  ============================================================================
-  ملاحظة مهمة: ليه النسخة دي مش نسخة العرض
-  ============================================================================
-  NOTE ON THE REALISTIC CHILD (3d/boy.glb) - read before changing anything here.
-
-  WHAT THIS ASSET IS
-  - Innerscene "Leo" (3D person, child, standing), CC0-1.0, free from the
-    Innerscene library. 20.9 MB source GLB, ~108k tris.
-  - It ships as a STATIC MESH: no skeleton, no rig, no animation, no
-    blendshapes, no facial expressions. The 24-bone rig and the per-shell skin
-    weights in boy.glb were built by us offline, not by the vendor.
-
-  WHERE THE FREE ROUTE TOPS OUT
-  - The two CC0 children on Innerscene are Zuri and Leo. Neither is rigged and
-    neither has expressions, so any animated version is hand-rigged.
-  - Leo's eyes are a narrow scan with deep sockets: the eyeball mesh sits inside
-    the head, so what you see as "eyes" is socket skin. Pushed out it shows a
-    sliver of white with red rims, and the lids still make him squint. Fixing
-    that means cutting into the head mesh and moving lid vertices, which makes a
-    scanned face worse, not better.
-  - The face carries no expression: mouth slightly down, heavy cheeks. He reads
-    tired, not attentive. Expressions need blendshapes this asset does not have.
-
-  VERDICT (Dec 2026)
-  - Keep the cartoon child for the demo (3d/house3d.html). This file stays as a
-    working comparison build.
-  - Reason: at 412 px wide the boy is small in the frame, so the realism does not
-    show, while the squinting eyes and the tired face are exactly what does.
-  - To beat the cartoon we would need a paid model with a friendly face and real
-    expressions, not a neutral scan.
-  ============================================================================
--->
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
@@ -706,7 +673,7 @@ const partHit = {};
   }
 })();
 
-const ringMat = new THREE.MeshBasicMaterial({color:0xFFD54F, transparent:true, opacity:.95, side:THREE.DoubleSide, depthTest:false});
+const ringMat = new THREE.MeshBasicMaterial({color:0xFFD54F, transparent:true, opacity:.55, side:THREE.DoubleSide, depthTest:false});
 // ====== المية: قطرات بتنزل من العضو اللي بيتغسل (الغسل بس، مش المسح) ======
 const DROPS = 110;
 const dropPos = new Float32Array(DROPS*3);
@@ -835,7 +802,7 @@ function poseStep(dt){
   }
 }
 
-const ring = new THREE.Mesh(new THREE.RingGeometry(.048,.072,26), ringMat);
+const ring = new THREE.Mesh(new THREE.RingGeometry(.020,.033,26), ringMat);
 ring.renderOrder = 999; ring.visible = false; scene.add(ring);
 
 // ====== شاشة ضبط مؤقتة (?dbg=1): كورة حمرا عند مكان الإيد المطلوب، وخضرا عند مكانها الحقيقي ======
@@ -926,8 +893,7 @@ function wuduShow(){
     }
     waterSrc(wv); wv.y += 0.06;            // مكان المية الأول، وبعده أرضية المية
     if (tkey === 'feet' && kidB && KID0){
-      const bp = PLACED.find(q => q.k === 'bath');
-      tweenTo({yaw: Math.PI*0.12, pitch: 0.30, dist: 3.55, tx: bp.x + 1.02, ty: bp.y + 0.34, tz: bp.z + 0.92}, 520);
+      tweenTo(wuduTarget(5), 520);
     }
     if (tkey === 'feet'){
       const fv = new THREE.Vector3(); partHit.feet[0].getWorldPosition(fv);
@@ -943,9 +909,19 @@ function wuduShow(){
   } else { waterSrc = null; waterStop(); }
   auPlay('s' + (W.i + 1));
 }
-function wuduTarget(){
+function wuduTarget(i){
   const p = PLACED.find(q => q.k === 'bath');
-  return {yaw: Math.PI*0.12, pitch: 0.20, dist: 3.30, tx: p.x + 1.02, ty: p.y + 0.78, tz: p.z + 0.92};
+  const k = (i === undefined) ? W.i : i;
+  const key = WTARGET[k];
+  const base = {yaw: Math.PI*0.12, pitch: 0.20, dist: 2.60, tx: p.x + 1.02, ty: p.y + 0.80, tz: p.z + 0.92};
+  if (key === 'face' || key === 'head' || key === 'ears'){
+    base.dist = 2.20; base.ty = p.y + 1.00; base.pitch = 0.14;
+  } else if (key === 'hands' || key === 'arms'){
+    base.dist = 2.45; base.ty = p.y + 0.84; base.pitch = 0.16;
+  } else if (key === 'feet'){
+    base.dist = 3.20; base.ty = p.y + 0.42; base.pitch = 0.26;
+  }
+  return base;
 }
 // لو مكان الخطوة وقع تحت الكارت، نرفع الكادر لحد ما يبان
 function wuduFit(){
@@ -999,7 +975,7 @@ function wuduTapAt(cx, cy){
     setTimeout(()=>{
       ringMat.color.setHex(0xFFD54F);
       W.i++; W.taps = 0; W.lock = false;
-      if (W.i >= WSTEPS.length) wuduDone(); else { wuduShow(); setTimeout(wuduFit, 40); }
+      if (W.i >= WSTEPS.length) wuduDone(); else { wuduShow(); tweenTo(wuduTarget(), 650); setTimeout(wuduFit, 40); }
     }, 520);
   } else {
     wtapsEl.textContent = 'دوس ' + toAr(need) + ' مرات — ' + toAr(W.taps) + ' من ' + toAr(need);
@@ -1074,7 +1050,7 @@ new GLTFLoader().load('./boy.glb', (gl) => {
     else if (m.name === 'boy eyes'){ m.color.setHex(0x000000); m.roughness = 1; m.metalness = 0; m.emissive.setHex(0xFFFFFF); m.emissiveMap = m.map; m.emissiveIntensity = 1.0; }
     m.needsUpdate = true;
     // العين أكبر شوية وطالعة لقدام عشان تبان من بعيد
-    if (/high-poly/.test(o.name)){ o.scale.multiplyScalar(1.02); o.position.z += 0.027; }
+    if (/high-poly/.test(o.name)){ const sc = 1.45, c = {x:-0.0065, y:1.002, z:0.0965}; o.scale.setScalar(sc); o.position.set(c.x*(1-sc), c.y*(1-sc), c.z*(1-sc) + 0.027); }
     // الشعر: نرفعه ونرجّعه لورا عشان الجبهة تبان، ومطفي مش لمّاع
     if (/short01/.test(o.name)){ o.position.y += 0.022; o.position.z -= 0.010; }
   });
