@@ -301,6 +301,8 @@ function fmat(c, r){
 }
 // الحوش في rooms.js فيه بوّابته على حيطه الشمال، والحوش هنا سوره وبوّابته من البيت نفسه
 const SKIP = { garden: f => f.at[0] <= -1.9 && (f.at[1] + ((f.s && f.s[1]) || 0)/2) > 0.85 };
+// لافتات الأفعال اللي محتاجة تتزحزح عن الجسم أو عن الحيطة
+const LABEL_OFF = { 'bath:wash': [-0.62, 0.72, 0.10] };
 function buildRoom(key, cx, cy, cz){
   const d = DATA[key];
   if (!d || !d.fixtures) return null;
@@ -326,7 +328,8 @@ function buildRoom(key, cx, cy, cz){
     }
     if (A.label && A.tagAt){
       const lb = makeLabel(A.label, 0.62);
-      lb.position.set(A.tagAt[0], A.tagAt[1] + 0.34, A.tagAt[2] + 0.06);
+      const lo = LABEL_OFF[key + ':' + name] || [0, 0.34, 0.06];
+      lb.position.set(A.tagAt[0] + lo[0], A.tagAt[1] + lo[1], A.tagAt[2] + lo[2]);
       lb.userData.isActionLabel = true; lb.userData.baseScale = 1;
       g.add(lb);
     }
@@ -409,22 +412,30 @@ function makeLabel(text, w){
   return new THREE.Mesh(new THREE.PlaneGeometry(w, w*128/512),
     new THREE.MeshBasicMaterial({map:tex, transparent:true, depthWrite:false}));
 }
-function label(text, x, y, z, w){
-  const m = makeLabel(text, w); m.position.set(x, y, z); ADD.add(m); return m;
+const roomLabels = [];                 // لافتات الأوض — هي كمان مكان دوس
+function label(text, x, y, z, w, roomKey){
+  const m = makeLabel(text, w); m.position.set(x, y, z);
+  if (roomKey){
+    m.material.depthTest = false; m.renderOrder = 30;
+    m.userData.roomKey = roomKey;
+    roomLabels.push(m);
+  }
+  ADD.add(m); return m;
 }
-label('الحمام',        -2.24, Y[0]+FLOOR_H-0.22, GD/2+0.13, 1.5);
-label('المطبخ',         2.24, Y[0]+FLOOR_H-0.22, GD/2+0.13, 1.7);
-label('أوضة القعدة',   -2.24, Y[1]+FLOOR_H-0.22, GD/2+0.13, 2.0);
-label('أوضة يوسف',      2.24, Y[1]+FLOOR_H-0.22, GD/2+0.13, 2.0);
-label('أوضة الضيوف',   -2.24, Y[2]+FLOOR_H-0.22, GD/2+0.13, 2.0);
-label('المكتب',         2.24, Y[2]+FLOOR_H-0.22, GD/2+0.13, 1.6);
-label('السطح',          0,    ROOF+0.78,         GD/2+0.22, 1.7);
+label('الحمام',        -2.24, Y[0]+FLOOR_H-0.22, GD/2+0.13, 1.5, 'bath');
+label('المطبخ',         2.24, Y[0]+FLOOR_H-0.22, GD/2+0.13, 1.7, 'kitchen');
+label('أوضة القعدة',   -2.24, Y[1]+FLOOR_H-0.22, GD/2+0.13, 2.0, 'living');
+label('أوضة يوسف',      2.24, Y[1]+FLOOR_H-0.22, GD/2+0.13, 2.0, 'kids');
+label('أوضة الضيوف',   -2.24, Y[2]+FLOOR_H-0.22, GD/2+0.13, 2.0, 'guests');
+label('المكتب',         2.24, Y[2]+FLOOR_H-0.22, GD/2+0.13, 1.6, 'study');
+label('السطح',          0,    ROOF+0.78,         GD/2+0.22, 1.7, 'roof');
+label('الحوش',          0,    0.95,              GZ + 3.2,  1.6, 'garden');
 // لافتات الأوض اللي جوّه على حيطانها
 const P = k => PLACED.find(p => p.k === k);
 function innerLabel(k, w){
   const p = P(k); if (!p) return;
   ADD = roomGs[k];
-  label(DATA[k] ? DATA[k].name : k, p.x, p.y + 2.55, p.z - R[k].d/2 + 0.14, w);
+  label(DATA[k] ? DATA[k].name : k, p.x, p.y + 2.55, p.z - R[k].d/2 + 0.14, w, k);
   ADD = shellG;
 }
 innerLabel('entry', 1.7); innerLabel('dining', 1.7); innerLabel('parents', 1.9); innerLabel('prayer', 1.8);
@@ -437,12 +448,25 @@ const ground = new THREE.Mesh(new THREE.PlaneGeometry(70,70), mat(0xBFA98A,.98))
 ground.rotation.x = -Math.PI/2; ground.position.y = -0.32; ground.receiveShadow = true; landG.add(ground);
 
 scene.add(new THREE.HemisphereLight(0xFFF2E0, 0xE8CBA8, 1.0));
-const sun = new THREE.DirectionalLight(0xFFEFD2, 1.5);
+const sun = new THREE.DirectionalLight(0xFFEFD2, 2.1);
 sun.position.set(11, 18, 12); sun.castShadow = true;
-sun.shadow.mapSize.set(1024,1024);
+sun.shadow.mapSize.set(2048,2048);
 sun.shadow.camera.left=-16; sun.shadow.camera.right=16; sun.shadow.camera.top=18; sun.shadow.camera.bottom=-14;
-sun.shadow.camera.far = 60; sun.shadow.bias = -0.0008;
-scene.add(sun);
+sun.shadow.camera.far = 60; sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.02;
+scene.add(sun); scene.add(sun.target);
+// ضوء تعبئة بارد شوية من الناحية التانية عشان الظل ما يبقاش أسود
+const fill = new THREE.DirectionalLight(0xCFE6FF, 0.55);
+fill.position.set(-14, 10, -10); scene.add(fill);
+// تركيز الظل: واسع للبيت، ضيّق وحادّ جوه الأوضة
+const SUN_DIR = new THREE.Vector3(11, 18, 12).normalize();
+function shadowFocus(cx, cy, cz, r){
+  sun.target.position.set(cx, cy, cz); sun.target.updateMatrixWorld();
+  sun.position.copy(sun.target.position).addScaledVector(SUN_DIR, r*3.2);
+  const c = sun.shadow.camera;
+  c.left = -r; c.right = r; c.top = r; c.bottom = -r; c.near = 0.5; c.far = r*8;
+  c.updateProjectionMatrix();
+}
+shadowFocus(0, 5, 1, 16);
 
 // ====== كاميرا: البيت كله، وكاميرا تانية جوّه كل أوضة ======
 const HOUSE = {yaw:Math.PI*0.10, pitch:0.30, dist:29, tx:0, ty:5.6, tz:1.0};
@@ -501,6 +525,8 @@ function showRoom(k){
   barName.textContent = (DATA[k] && DATA[k].name) || k;
   barEl.classList.add('on'); backEl.classList.add('on');
   walkBtn.classList.remove('on');
+  const pr = PLACED.find(q => q.k === k), rr = R[k];
+  if (pr) shadowFocus(pr.x, pr.y + 1.2, pr.z, Math.max(rr.w, rr.d) * 0.8);
 }
 function showHouse(){
   shellG.visible = true;
@@ -512,6 +538,7 @@ function showHouse(){
   hintEl.style.display = '';
   barEl.classList.remove('on'); backEl.classList.remove('on');
   if (!WK.on) walkBtn.classList.add('on');
+  shadowFocus(0, 5, 1, 16);
 }
 function enterRoom(k){
   if (st.mode !== 'house') return;
@@ -798,9 +825,27 @@ function tapAt(x, y){
   if (W.on){ wuduTapAt(x, y); return; }
   if (WK.on){ walkTap(x, y); return; }
   if (st.mode !== 'house' || st.tween) return;
+  const k = resolveTap(x, y);
+  if (k) enterRoom(k);
+}
+function resolveTap(x, y){
+  // ١) لو الإصبع على لافتة أوضة، اللافتة تكسب — مهما كان اللي قدامها
+  camera.updateMatrixWorld();
+  let bestKey = null, bestD = 1e9;
+  const v = new THREE.Vector3();
+  for (const lb of roomLabels){
+    if (!lb.visible) continue;
+    lb.getWorldPosition(v); v.project(camera);
+    if (v.z > 1) continue;
+    const sx = (v.x*0.5 + 0.5)*innerWidth, sy = (-v.y*0.5 + 0.5)*innerHeight;
+    const d = Math.hypot(sx - x, sy - y);
+    if (d < bestD){ bestD = d; bestKey = lb.userData.roomKey; }
+  }
+  if (bestKey && bestD < 95) return bestKey;
+  // ٢) غير كده، اللي الشعاع خبطه
   ray.setFromCamera(screenToNDC(x, y), camera);
   const hits = ray.intersectObjects(hitBoxes, false);
-  if (hits.length) enterRoom(hits[0].object.userData.key);
+  return hits.length ? hits[0].object.userData.key : null;
 }
 // المسار الأساسي: pointer events (بتشتغل باللمس والماوس)
 let downAt = null;
@@ -836,6 +881,14 @@ canvas.addEventListener('touchend', e => {
 backEl.addEventListener('click', exitRoom);
 addEventListener('keydown', e => { if (e.key === 'Escape') exitRoom(); });
 
+// كل حاجة ترمي ظل وتستقبل ظل — ماعدا صناديق الدوس والتوهج
+scene.traverse(o => {
+  if (!o.isMesh) return;
+  const m = o.material;
+  if (m && m.colorWrite === false) return;         // صناديق اللمس
+  if (o === glow || o === ring) return;
+  o.castShadow = true; o.receiveShadow = true;
+});
 window.__booted = true;
 let t = 0;
 let lastFrame = performance.now();
@@ -862,6 +915,8 @@ function tick(){
   if (ring.visible){ const k = 1 + Math.sin(t*4.2)*0.16; ring.scale.set(k,k,k); ring.quaternion.copy(camera.quaternion); } renderer.render(scene, camera); if(!window.__p3d) window.__p3d={ready:true}; requestAnimationFrame(tick); }
 requestAnimationFrame(tick);
 window.__house = {cam, apply, camera, WK, walkKid:()=>walkKid, walk:{start:walkStart, stop:walkStop, tap:walkTap}, R, GW, GD, Y, ROOF, PLACED, DATA, enterRoom, exitRoom, roomTarget, st,
+  resolveTap, roomLabels,
+  labelScreen:()=>roomLabels.map(lb=>{const v=new THREE.Vector3();lb.getWorldPosition(v);v.project(camera);return [lb.userData.roomKey,(v.x*0.5+0.5)*innerWidth,(-v.y*0.5+0.5)*innerHeight];}),
   pick:(cx,cy)=>{ray.setFromCamera(screenToNDC(cx,cy), camera); const h=ray.intersectObjects(hitBoxes,false); return h.length?h[0].object.userData.key:null;},
   screenOf:(x,y,z)=>{const v=new THREE.Vector3(x,y,z).project(camera); return [(v.x*0.5+0.5)*innerWidth, (-v.y*0.5+0.5)*innerHeight];},
   wudu:{W, WSTEPS, WTARGET, start:wuduStart, stop:wuduStop, tap:wuduTapAt, need:wuduNeed, show:wuduShow, done:wuduDone,
