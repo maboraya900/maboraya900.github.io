@@ -117,7 +117,7 @@ import './wudu-steps.js';
 import { GLTFLoader } from './GLTFLoader.js';
 import { clone as skelClone } from './SkeletonUtils.js';
 import { MeshoptDecoder } from './meshopt_decoder.module.js';
-import { createChildMotion } from './child-motion.js?v=10';
+import { createChildMotion } from './child-motion.js?v=11';
 try{ const t=document.createElement('canvas'); if(!(t.getContext('webgl2')||t.getContext('webgl'))) throw new Error('no webgl'); }catch(e){ window.__fatal('webgl unavailable'); throw e; }
 
 const canvas = document.getElementById('c');
@@ -764,6 +764,11 @@ function waterStop(){ waterOn = false; drops.visible = false; stream.visible = f
 function waterStep(dt){
   if (!waterOn) return;
   if (waterSrc){ waterSrc(waterBase); waterBase.y += 0.06; }   // المية تفضل مع الإيد وهي بتتحرك
+  // خطوة الرجلين: المية تنزل على القدم نفسها، والقدم بتتحرك مع الوضع
+  if (MOTION && MOTION.step === 'feet' && MOTION.bones && MOTION.bones['Bip01_R_Foot']){
+    const fv = MOTION.bones['Bip01_R_Foot'].getWorldPosition(new THREE.Vector3());
+    waterFloorY = fv.y + 0.035; waterDropFloorY = 0.02;
+  }
   for (let i=0;i<DROPS;i++){
     dropPos[i*3+1] -= dropSpd[i]*dt;
     const floorY = waterDropFloorY;
