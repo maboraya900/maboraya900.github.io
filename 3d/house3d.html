@@ -90,7 +90,7 @@ setTimeout(function(){
 <button id="walkExit">وقف المشي</button>
 <div id="walkHint">دوس على الأرض وهو هيمشي</div>
 <button id="sndBtn"><span id="sndIco">🔊</span><span>الصوت</span></button>
-<button id="turnBtn"><span>↻</span><span>لفّة كاملة</span></button>
+<button id="turnBtn"><span>↻</span><span id="turnTxt">لف البيت</span></button>
 <div id="wcard">
   <div id="wtop"><span id="wcount"></span><span id="wkind"></span></div>
   <div id="wname"></div>
@@ -705,7 +705,11 @@ sndBtn.addEventListener('click', () => {
 // ====== لفّة ٣٦٠ حوالين الطفل: كاميرا بس ======
 const turnBtn = document.getElementById('turnBtn');
 const TURN = {on:false, acc:0, base:0};
-function turnPaint(){ turnBtn.classList.toggle('off', !TURN.on); }
+function turnPaint(){
+  turnBtn.classList.toggle('off', !TURN.on);
+  const tx = document.getElementById('turnTxt');
+  if (tx) tx.textContent = TURN.on ? 'وقّف اللف' : 'لف البيت';
+}
 function houseOrbitCam(){
   const bb = new THREE.Box3().setFromObject(shellG);
   const c = bb.getCenter(new THREE.Vector3()), sz = bb.getSize(new THREE.Vector3());
