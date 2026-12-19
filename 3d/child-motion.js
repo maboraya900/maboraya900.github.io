@@ -395,11 +395,11 @@ export function createChildMotion(THREE, opt){
     ears: { base:'idle_breathe', gesture:'fingersInEars', loop:true,
       args:(t)=>({ wob:Math.sin(t*3.4)*0.004 }),
       overlay:{ spx:0.01, nkx:-0.02, hdx:-0.10 } },
-    feet: { base:'sit_down_chair', freezeAt:2.30, gesture:'palmOnFoot', loop:true,
+    // ٦ الرجلين: قرفصاء حقيقية — الحوض ينزل والقدمان ثابتين على الأرض والجذع ينثني فوق القدم
+    feet: { base:'idle_breathe', gesture:'palmOnFoot', loop:true,
       args:(t)=>({ side:'R' }),
-      hipsDrop:-0.40,
-      legIK:{ side:'R', at:() => { const pv = bn('Bip01_Pelvis'); if (!pv) return null; const p = pv.getWorldPosition(new THREE.Vector3()); const U = worldAxis(V(0,1,0)), R = worldAxis(V(-1,0,0)), F = worldAxis(V(0,0,1)); return p.add(R.clone().multiplyScalar(0.10)).add(U.clone().multiplyScalar(0.11)).add(F.clone().multiplyScalar(0.13)); } },
-      overlay:{ spx:0.38, chx:0.18, nkx:-0.12, hdx:-0.55, hdy:0.06 } },
+      hipsDrop:-0.42,
+      overlay:{ spx:0.80, chx:0.80, nkx:-0.25, hdx:-0.55, hdy:0.06 } },
     rest: { base:'idle_breathe', gesture:null, overlay:{} }
   };
   let cur = 'rest', lastSpecs = [], lastMeasure = {}, LEGERR = null;
