@@ -117,7 +117,7 @@ import './wudu-steps.js';
 import { GLTFLoader } from './GLTFLoader.js';
 import { clone as skelClone } from './SkeletonUtils.js';
 import { MeshoptDecoder } from './meshopt_decoder.module.js';
-import { createChildMotion } from './child-motion.js?v=13';
+import { createChildMotion } from './child-motion.js?v=14';
 try{ const t=document.createElement('canvas'); if(!(t.getContext('webgl2')||t.getContext('webgl'))) throw new Error('no webgl'); }catch(e){ window.__fatal('webgl unavailable'); throw e; }
 
 const canvas = document.getElementById('c');
@@ -947,7 +947,7 @@ function wuduTarget(i){
     // ٥ الودنين — الصوابع والودن
     ears:  {yaw:0.35, pitch:0.10, dist:1.40, tx:kx, ty:ky + 1.12, tz:kz},
     // ٦ الرجلين — القدم والقاع
-    feet:  {yaw:-2.02, pitch:0.14, dist:1.92, tx:kx - 0.12, ty:ky + 0.55, tz:kz - 0.18}
+    feet:  {yaw:0.55, pitch:0.12, dist:2.55, tx:kx + 0.02, ty:ky + 0.72, tz:kz + 0.02}
   };
   return Object.assign({}, T[key] || T.hands);
 }
