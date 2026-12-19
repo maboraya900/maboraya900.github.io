@@ -35,12 +35,28 @@
   #wdone{display:none;margin-top:9px;background:#FFD54F;color:#20304A;border:0;border-radius:14px;
          padding:12px 22px;font-size:18px;font-weight:800;font-family:inherit;width:100%}
   #wdone.on{display:block}
+  #walkBtn{position:fixed;left:50%;transform:translateX(-50%);bottom:22px;z-index:7;display:none;
+    background:#7BE495;color:#123;border:0;border-radius:16px;padding:14px 30px;font-size:17px;font-weight:800;
+    font-family:inherit;box-shadow:0 6px 18px rgba(0,0,0,.35)}
+  #walkBtn.on{display:block}
+  #walkExit{position:fixed;left:50%;transform:translateX(-50%);bottom:22px;z-index:9;display:none;
+    background:#FFD54F;color:#20304A;border:0;border-radius:16px;padding:13px 26px;font-size:16px;font-weight:800;
+    font-family:inherit;box-shadow:0 6px 18px rgba(0,0,0,.35)}
+  #walkExit.on{display:block}
+  #walkHint{position:fixed;left:50%;transform:translateX(-50%);top:56px;z-index:9;display:none;
+    background:rgba(20,32,52,.86);color:#fff;padding:9px 16px;border-radius:14px;font-size:14px;white-space:nowrap}
+  #walkHint.on{display:block}
   #wfoot{display:none;font-size:15px;line-height:1.6;color:#cfe0f7;margin-top:8px}
   #wfoot.on{display:block}
   #wlink{display:none;margin-top:8px;background:#243b5e;color:#ffe9a8;border:1px solid rgba(255,213,79,.5);
          border-radius:12px;padding:11px 18px;font-size:16px;font-weight:700;font-family:inherit;width:100%}
   #wlink.on{display:block}
   #wrep{font-size:17px;color:#ffd9a0;font-weight:700;margin-top:2px}
+  #wqual{display:none;font-size:16px;line-height:1.6;color:#9fe0a8;font-weight:700;margin-top:6px;
+         border-right:3px solid #7BE495;padding-right:8px}
+  #wqual.on{display:block}
+  #wafter{display:none;font-size:19px;line-height:1.9;color:#ffe9a8;font-weight:700;margin-top:8px}
+  #wafter.on{display:block}
 </style>
 <script>
 window.__fatal=function(msg){try{var d=document.getElementById('fatal');if(!d){d=document.createElement('div');d.id='fatal';d.style.cssText='position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:24px;background:#0e1a2e;color:#fff;font-family:system-ui,sans-serif;text-align:center;z-index:99999;line-height:1.7';document.body.appendChild(d);}d.innerHTML='<div><div style="font-size:20px;font-weight:700;margin-bottom:10px">اللعبة محتاجة تحديث</div><div style="font-size:15px;opacity:.9">الصفحة مش قادرة تشغّل الرسم ثلاثي الأبعاد على الجهاز ده.<br>جرّب تحديث الصفحة، ولو ما اشتغلتش ابعت الرسالة دي:</div><div style="margin-top:12px;font-size:12px;opacity:.75;word-break:break-word">'+String(msg||'').slice(0,220)+'</div></div>';}catch(e){}};
@@ -64,6 +80,9 @@ setTimeout(function(){
 <div id="hint">دوس على أي أوضة عشان تدخلها</div>
 <div id="bar"><span id="barName"></span></div>
 <button id="back">رجوع للبيت</button>
+<button id="walkBtn">امشي في البيت</button>
+<button id="walkExit">وقف المشي</button>
+<div id="walkHint">دوس على الأرض وهو هيمشي</div>
 <div id="wcard">
   <div id="wtop"><span id="wcount"></span><span id="wkind"></span></div>
   <div id="wname"></div>
@@ -71,6 +90,8 @@ setTimeout(function(){
   <div id="wq"></div>
   <div id="wtaps"></div>
   <div id="wrep"></div>
+  <div id="wqual"></div>
+  <div id="wafter"></div>
   <div id="wfoot"></div>
   <button id="wlink"></button>
   <button id="wdone">تمام</button>
@@ -474,6 +495,7 @@ function showRoom(k){
   hintEl.style.display = 'none';
   barName.textContent = (DATA[k] && DATA[k].name) || k;
   barEl.classList.add('on'); backEl.classList.add('on');
+  walkBtn.classList.remove('on');
 }
 function showHouse(){
   shellG.visible = true;
@@ -484,6 +506,7 @@ function showHouse(){
   });
   hintEl.style.display = '';
   barEl.classList.remove('on'); backEl.classList.remove('on');
+  if (!WK.on) walkBtn.classList.add('on');
 }
 function enterRoom(k){
   if (st.mode !== 'house') return;
@@ -508,6 +531,7 @@ const wcardEl = document.getElementById('wcard'), wcountEl = document.getElement
       whowEl = document.getElementById('whow'), wqEl = document.getElementById('wq'),
       wtapsEl = document.getElementById('wtaps'), wdoneEl = document.getElementById('wdone'),
       wrepEl = document.getElementById('wrep'), wfootEl = document.getElementById('wfoot'),
+      wqualEl = document.getElementById('wqual'), wafterEl = document.getElementById('wafter'),
       wlinkEl = document.getElementById('wlink');
 function toAr(n){ return String(n).replace(/[0-9]/g, d => '٠١٢٣٤٥٦٧٨٩'[+d]); }
 
@@ -546,7 +570,7 @@ const partHit = {};
 })();
 
 const ringMat = new THREE.MeshBasicMaterial({color:0xFFD54F, transparent:true, opacity:.95, side:THREE.DoubleSide, depthTest:false});
-const ring = new THREE.Mesh(new THREE.RingGeometry(.085,.125,26), ringMat);
+const ring = new THREE.Mesh(new THREE.RingGeometry(.048,.072,26), ringMat);
 ring.renderOrder = 999; ring.visible = false; scene.add(ring);
 const W = {on:false, i:0, taps:0, lock:false};
 
@@ -567,6 +591,9 @@ function wuduShow(){
   wrepEl.textContent = s.rep || '';
   whowEl.textContent = s.howto || '';
   wqEl.style.display = 'none';
+  if (s.qual){ wqualEl.textContent = s.qual; wqualEl.classList.add('on'); }
+  else { wqualEl.textContent = ''; wqualEl.classList.remove('on'); }
+  wafterEl.classList.remove('on');
   wfootEl.classList.remove('on'); wlinkEl.classList.remove('on');
   const need = wuduNeed();
   wtapsEl.textContent = need > 1 ? ('دوس ' + toAr(need) + ' مرات — ' + toAr(W.taps) + ' من ' + toAr(need)) : '';
@@ -596,12 +623,14 @@ function wuduFit(){
 function wuduStart(){
   if (!WSTEPS.length || !kidB) return;
   W.on = true; W.i = 0; W.taps = 0; W.lock = false;
+  if (roomGs.bath) roomGs.bath.traverse(o => { if (o.userData && o.userData.isActionLabel) o.visible = false; });
   wcardEl.classList.add('on');
   wuduShow();
   tweenTo(wuduTarget(), 750, null, () => { wuduFit(); });
 }
 function wuduStop(){
   W.on = false; W.lock = false; ring.visible = false;
+  if (roomGs.bath) roomGs.bath.traverse(o => { if (o.userData && o.userData.isActionLabel) o.visible = true; });
   wcardEl.classList.remove('on'); wdoneEl.classList.remove('on');
 }
 function wuduNudge(){ ringMat.color.setHex(0xFF6B6B); setTimeout(()=>ringMat.color.setHex(0xFFD54F), 260); }
@@ -635,6 +664,9 @@ function wuduDone(){
   wrepEl.textContent = '';
   whowEl.textContent = 'خلصت خطوات الوضوء الستة.';
   wtapsEl.textContent = ''; wkindEl.style.display = 'none';
+  wqualEl.classList.remove('on');
+  wafterEl.textContent = window.BAYTI_WUDU_AFTER || '';
+  wafterEl.classList.toggle('on', !!window.BAYTI_WUDU_AFTER);
   wfootEl.textContent = window.BAYTI_WUDU_FOOT || '';
   wfootEl.classList.add('on');
   wlinkEl.textContent = window.BAYTI_WUDU_LINK || 'درس الوضوء كامل';
@@ -644,6 +676,68 @@ function wuduDone(){
 }
 wlinkEl.addEventListener('click', () => { location.href = '../wudu.html'; });
 wdoneEl.addEventListener('click', () => { wuduStop(); tweenTo(roomTarget('bath'), 700); });
+
+// ====== المشي: الطفل ماشي على أرض الدور الأرضي والكاميرا وراه ======
+const walkG = new THREE.Group(); scene.add(walkG);
+let walkKid = null;
+(function(){ const A = ADD; ADD = walkG; walkKid = buildKid(0, 0, 3.3, Math.PI); ADD = A; walkKid.visible = false; })();
+const WK = {on:false, moving:false, tx:0, tz:3.3, ry:Math.PI};
+const walkBtn = document.getElementById('walkBtn'), walkExit = document.getElementById('walkExit'),
+      walkHint = document.getElementById('walkHint');
+const glow = new THREE.Mesh(new THREE.RingGeometry(0.20, 0.32, 24),
+  new THREE.MeshBasicMaterial({color:0xFFD54F, transparent:true, opacity:.9, side:THREE.DoubleSide}));
+glow.rotation.x = -Math.PI/2; glow.position.y = 0.02; glow.visible = false; scene.add(glow);
+const groundPlane = new THREE.Plane(new THREE.Vector3(0,1,0), 0);
+const BATH = {x0:-4.5, x1:-0.30, z0:0.40, z1:4.00};
+function clampWalk(x, z){
+  x = Math.max(-GW/2+0.35, Math.min(GW/2-0.35, x));
+  z = Math.max(-GD/2+0.35, Math.min(GD/2-0.35, z));
+  if (z < -0.90 && Math.abs(x + 0.30) < 0.20) x = (walkKid.position.x < -0.30) ? -0.52 : -0.08;
+  return [x, z];
+}
+function walkStart(){
+  if (WK.on) return;
+  WK.on = true; WK.moving = false; WK.ry = Math.PI;
+  walkKid.visible = true; walkKid.position.set(0, 0, 3.3); walkKid.rotation.y = Math.PI;
+  glow.visible = false;
+  hintEl.style.display = 'none'; barEl.classList.remove('on'); backEl.classList.remove('on');
+  walkBtn.classList.remove('on'); walkExit.classList.add('on'); walkHint.classList.add('on');
+  setTimeout(() => walkHint.classList.remove('on'), 3500);
+}
+function walkStop(){
+  WK.on = false; WK.moving = false; glow.visible = false;
+  walkKid.visible = false;
+  walkExit.classList.remove('on'); walkHint.classList.remove('on');
+  hintEl.style.display = ''; walkBtn.classList.add('on');
+  tweenTo(HOUSE, 700);
+}
+function walkCamera(){
+  const kx = walkKid.position.x, kz = walkKid.position.z, ky = walkKid.position.y;
+  const dx = Math.sin(WK.ry), dz = Math.cos(WK.ry);
+  camera.position.set(kx - dx*3.0, ky + 1.85, kz - dz*3.0);
+  camera.lookAt(kx + dx*1.4, ky + 1.05, kz + dz*1.4);
+}
+function walkTap(cx, cy){
+  ray.setFromCamera(screenToNDC(cx, cy), camera);
+  const hit = new THREE.Vector3();
+  if (!ray.ray.intersectPlane(groundPlane, hit)) return;
+  const c = clampWalk(hit.x, hit.z);
+  WK.tx = c[0]; WK.tz = c[1]; WK.moving = true;
+  glow.position.set(WK.tx, 0.02, WK.tz); glow.visible = true;
+}
+function walkArrive(){
+  glow.visible = false;
+  if (walkKid.position.x > BATH.x0 && walkKid.position.x < BATH.x1 &&
+      walkKid.position.z > BATH.z0 && walkKid.position.z < BATH.z1){
+    walkStop();
+    st.mode = 'room';
+    showRoom('bath');
+    tweenTo(roomTarget('bath'), 850, null, () => { wuduStart(); });
+  }
+}
+walkBtn.addEventListener('click', walkStart);
+walkExit.addEventListener('click', walkStop);
+walkBtn.classList.add('on');
 
 // ====== دوس على أوضة ======
 const hitMat = new THREE.MeshBasicMaterial({colorWrite:false, depthWrite:false});
@@ -664,6 +758,7 @@ function screenToNDC(x, y){
 let lastPointerTap = 0;
 function tapAt(x, y){
   if (W.on){ wuduTapAt(x, y); return; }
+  if (WK.on){ walkTap(x, y); return; }
   if (st.mode !== 'house' || st.tween) return;
   ray.setFromCamera(screenToNDC(x, y), camera);
   const hits = ray.intersectObjects(hitBoxes, false);
@@ -705,13 +800,33 @@ addEventListener('keydown', e => { if (e.key === 'Escape') exitRoom(); });
 
 window.__booted = true;
 let t = 0;
-function tick(){ t += 0.016; stepTween();
+let lastFrame = performance.now();
+function tick(){
+  const nowMs = performance.now();
+  const dt = Math.min(0.06, (nowMs - lastFrame)/1000); lastFrame = nowMs;
+  t += dt;
+  stepTween();
+  if (WK.on){
+    if (WK.moving){
+      const dx = WK.tx - walkKid.position.x, dz = WK.tz - walkKid.position.z;
+      const d = Math.hypot(dx, dz);
+      if (d < 0.09){ WK.moving = false; walkArrive(); }
+      else {
+        const step = Math.min(d, 1.7*dt);
+        const c = clampWalk(walkKid.position.x + dx/d*step, walkKid.position.z + dz/d*step);
+        walkKid.position.x = c[0]; walkKid.position.z = c[1];
+        WK.ry = Math.atan2(dx, dz); walkKid.rotation.y = WK.ry;
+        walkKid.position.y = Math.abs(Math.sin(t*8))*0.035;
+      }
+    } else { walkKid.position.y = 0; }
+    walkCamera();
+  }
   if (ring.visible){ const k = 1 + Math.sin(t*4.2)*0.16; ring.scale.set(k,k,k); ring.quaternion.copy(camera.quaternion); } renderer.render(scene, camera); if(!window.__p3d) window.__p3d={ready:true}; requestAnimationFrame(tick); }
 requestAnimationFrame(tick);
-window.__house = {cam, apply, camera, R, GW, GD, Y, ROOF, PLACED, DATA, enterRoom, exitRoom, roomTarget, st,
+window.__house = {cam, apply, camera, WK, walkKid:()=>walkKid, walk:{start:walkStart, stop:walkStop, tap:walkTap}, R, GW, GD, Y, ROOF, PLACED, DATA, enterRoom, exitRoom, roomTarget, st,
   pick:(cx,cy)=>{ray.setFromCamera(screenToNDC(cx,cy), camera); const h=ray.intersectObjects(hitBoxes,false); return h.length?h[0].object.userData.key:null;},
   screenOf:(x,y,z)=>{const v=new THREE.Vector3(x,y,z).project(camera); return [(v.x*0.5+0.5)*innerWidth, (-v.y*0.5+0.5)*innerHeight];},
-  wudu:{W, WSTEPS, WTARGET, start:wuduStart, stop:wuduStop, tap:wuduTapAt, need:wuduNeed,
+  wudu:{W, WSTEPS, WTARGET, start:wuduStart, stop:wuduStop, tap:wuduTapAt, need:wuduNeed, show:wuduShow, done:wuduDone,
         fit:wuduFit,
         targetPos:(k)=>{const v=new THREE.Vector3(); (partHit[k]&&partHit[k][0]||ring).getWorldPosition(v); return v.toArray();},
         screen:(k)=>{const v=new THREE.Vector3(); (partHit[k]&&partHit[k][0]||ring).getWorldPosition(v); v.project(camera);
