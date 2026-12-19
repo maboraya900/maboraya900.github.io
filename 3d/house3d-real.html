@@ -1,4 +1,37 @@
 <!doctype html>
+<!--
+  ============================================================================
+  ملاحظة مهمة: ليه النسخة دي مش نسخة العرض
+  ============================================================================
+  NOTE ON THE REALISTIC CHILD (3d/boy.glb) - read before changing anything here.
+
+  WHAT THIS ASSET IS
+  - Innerscene "Leo" (3D person, child, standing), CC0-1.0, free from the
+    Innerscene library. 20.9 MB source GLB, ~108k tris.
+  - It ships as a STATIC MESH: no skeleton, no rig, no animation, no
+    blendshapes, no facial expressions. The 24-bone rig and the per-shell skin
+    weights in boy.glb were built by us offline, not by the vendor.
+
+  WHERE THE FREE ROUTE TOPS OUT
+  - The two CC0 children on Innerscene are Zuri and Leo. Neither is rigged and
+    neither has expressions, so any animated version is hand-rigged.
+  - Leo's eyes are a narrow scan with deep sockets: the eyeball mesh sits inside
+    the head, so what you see as "eyes" is socket skin. Pushed out it shows a
+    sliver of white with red rims, and the lids still make him squint. Fixing
+    that means cutting into the head mesh and moving lid vertices, which makes a
+    scanned face worse, not better.
+  - The face carries no expression: mouth slightly down, heavy cheeks. He reads
+    tired, not attentive. Expressions need blendshapes this asset does not have.
+
+  VERDICT (Dec 2026)
+  - Keep the cartoon child for the demo (3d/house3d.html). This file stays as a
+    working comparison build.
+  - Reason: at 412 px wide the boy is small in the frame, so the realism does not
+    show, while the squinting eyes and the tired face are exactly what does.
+  - To beat the cartoon we would need a paid model with a friendly face and real
+    expressions, not a neutral scan.
+  ============================================================================
+-->
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
