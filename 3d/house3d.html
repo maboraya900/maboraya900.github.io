@@ -575,14 +575,30 @@ function wuduShow(){
 }
 function wuduTarget(){
   const p = PLACED.find(q => q.k === 'bath');
-  return {yaw: Math.PI*0.16, pitch: 0.30, dist: 3.9, tx: p.x + 0.85, ty: p.y + 1.02, tz: p.z + 0.30};
+  return {yaw: Math.PI*0.16, pitch: 0.30, dist: 4.2, tx: p.x + 0.85, ty: p.y + 0.45, tz: p.z + 0.30};
+}
+// لو مكان الخطوة وقع تحت الكارت، نرفع الكادر لحد ما يبان
+function wuduFit(){
+  const key = WTARGET[W.i];
+  if (!key || !partHit[key]) return;
+  camera.updateMatrixWorld();
+  const v = new THREE.Vector3(); partHit[key][0].getWorldPosition(v); v.project(camera);
+  const sy = (-v.y*0.5 + 0.5) * innerHeight;
+  const cardTop = wcardEl.classList.contains('on') ? wcardEl.getBoundingClientRect().top : innerHeight;
+  const limit = cardTop - 52;
+  if (sy > limit){
+    const k = (sy - limit) / innerHeight;
+    const world = k * 2 * Math.tan(camera.fov*Math.PI/360) * cam.dist;
+    const to = Object.assign({}, cam); to.ty = cam.ty - world*1.2;
+    tweenTo(to, 300);
+  }
 }
 function wuduStart(){
   if (!WSTEPS.length || !kidB) return;
   W.on = true; W.i = 0; W.taps = 0; W.lock = false;
   wcardEl.classList.add('on');
   wuduShow();
-  tweenTo(wuduTarget(), 750);
+  tweenTo(wuduTarget(), 750, null, () => { wuduFit(); });
 }
 function wuduStop(){
   W.on = false; W.lock = false; ring.visible = false;
@@ -604,7 +620,7 @@ function wuduTapAt(cx, cy){
     setTimeout(()=>{
       ringMat.color.setHex(0xFFD54F);
       W.i++; W.taps = 0; W.lock = false;
-      if (W.i >= WSTEPS.length) wuduDone(); else wuduShow();
+      if (W.i >= WSTEPS.length) wuduDone(); else { wuduShow(); setTimeout(wuduFit, 40); }
     }, 520);
   } else {
     wtapsEl.textContent = 'دوس ' + toAr(need) + ' مرات — ' + toAr(W.taps) + ' من ' + toAr(need);
@@ -696,6 +712,7 @@ window.__house = {cam, apply, camera, R, GW, GD, Y, ROOF, PLACED, DATA, enterRoo
   pick:(cx,cy)=>{ray.setFromCamera(screenToNDC(cx,cy), camera); const h=ray.intersectObjects(hitBoxes,false); return h.length?h[0].object.userData.key:null;},
   screenOf:(x,y,z)=>{const v=new THREE.Vector3(x,y,z).project(camera); return [(v.x*0.5+0.5)*innerWidth, (-v.y*0.5+0.5)*innerHeight];},
   wudu:{W, WSTEPS, WTARGET, start:wuduStart, stop:wuduStop, tap:wuduTapAt, need:wuduNeed,
+        fit:wuduFit,
         targetPos:(k)=>{const v=new THREE.Vector3(); (partHit[k]&&partHit[k][0]||ring).getWorldPosition(v); return v.toArray();},
         screen:(k)=>{const v=new THREE.Vector3(); (partHit[k]&&partHit[k][0]||ring).getWorldPosition(v); v.project(camera);
           return [ (v.x*0.5+0.5)*innerWidth, (-v.y*0.5+0.5)*innerHeight ]; }}};
