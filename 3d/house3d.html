@@ -64,9 +64,9 @@
   #wafter{display:none;font-size:19px;line-height:1.9;color:#ffe9a8;font-weight:700;margin-top:8px}
   #wafter.on{display:block}
 </style>
-<meta name="bayti-build" content="2026-12-19.w8">
+<meta name="bayti-build" content="2026-12-19.w9">
 <script>
-window.__BUILD='2026-12-19.w8';
+window.__BUILD='2026-12-19.w9';
 window.__fatal=function(msg){try{var d=document.getElementById('fatal');if(!d){d=document.createElement('div');d.id='fatal';d.style.cssText='position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:24px;background:#0e1a2e;color:#fff;font-family:system-ui,sans-serif;text-align:center;z-index:99999;line-height:1.7';document.body.appendChild(d);}d.innerHTML='<div><div style="font-size:20px;font-weight:700;margin-bottom:10px">اللعبة محتاجة تحديث</div><div style="font-size:15px;opacity:.9">الصفحة مش قادرة تشغّل الرسم ثلاثي الأبعاد على الجهاز ده.<br>جرّب تحديث الصفحة، ولو ما اشتغلتش ابعت الرسالة دي:</div><div style="margin-top:12px;font-size:12px;opacity:.75;word-break:break-word">'+String(msg||'').slice(0,220)+'</div></div>';}catch(e){}};
 window.addEventListener('error',function(e){window.__fatal((e.message||'')+' @'+(e.filename||'').split('/').pop()+':'+(e.lineno||''));});
 // منع الزوم بالصوابع على الموبايل — الزوم بيلخبط مكان الدوسة
@@ -728,7 +728,7 @@ function toAr(n){ return String(n).replace(/[0-9]/g, d => '٠١٢٣٤٥٦٧٨٩'
 
 // ====== الصوت: مقطع لكل خطوة، ومفيش تراكب ======
 const sndBtn = document.getElementById('sndBtn'), sndIco = document.getElementById('sndIco');
-const AU = { on: true, cur: null };
+const AU = { on: true, cur: null, el: null, onEnd: null, unlocked: false, log: [], pre: {} };
 try { AU.on = localStorage.getItem('bayti_sound') !== '0'; } catch(e){}
 function sndPaint(){ sndIco.textContent = AU.on ? '🔊' : '🔇'; sndBtn.classList.toggle('off', !AU.on); }
 sndPaint();
@@ -774,9 +774,65 @@ turnBtn.addEventListener('click', () => {
   }
   turnPaint();
 });
+function auEl(){
+  if (AU.el) return AU.el;
+  const a = document.createElement('audio');
+  a.preload = 'auto';
+  a.setAttribute('playsinline',''); a.setAttribute('webkit-playsinline','');
+  a.addEventListener('ended', function(){
+    auLog(AU.cur || '?', 'ended');
+    const cb = AU.onEnd; AU.onEnd = null;
+    if (cb){ try { cb(); } catch(e){} }
+  });
+  a.addEventListener('error', function(){ auLog(AU.cur || '?', 'error', String((a.error && a.error.code) || '')); });
+  AU.el = a;
+  return a;
+}
+function auLog(key, ev, extra){
+  AU.log.push({k:key, ev:ev, t:Math.round(performance.now()), x:extra||''});
+  if (ev === 'reject' || ev === 'error' || ev === 'decode-failed')
+    console.warn('[bayti audio] ' + ev + ' for "' + key + '"' + (extra ? (': ' + extra) : ''));
+}
+// كل المقاطع تتحمّل وتتفك قبل أول خطوة، مش وقت التشغيل
+function auPreload(){
+  const src = window.BAYTI_AUDIO || {};
+  const Ctx = window.AudioContext || window.webkitAudioContext;
+  AU.pre = {};
+  if (!Ctx) return;
+  try { AU.ctx = new Ctx(); } catch(e){ auLog('ctx','error',e.message); return; }
+  for (const k in src){
+    try {
+      const b64 = String(src[k]).split(',')[1] || '';
+      const bin = atob(b64), u8 = new Uint8Array(bin.length);
+      for (let i=0;i<bin.length;i++) u8[i] = bin.charCodeAt(i);
+      AU.ctx.decodeAudioData(u8.buffer,
+        function(buf){ AU.pre[k] = +buf.duration.toFixed(2); auLog(k,'preloaded',buf.duration.toFixed(2)); },
+        function(){ auLog(k,'decode-failed'); });
+    } catch(e){ auLog(k,'decode-threw',e.message); }
+  }
+}
+// أول لمسة في الصفحة تفتح الصوت على نفس العنصر، وبعدها بنستخدمه هو لكل مقطع
+function auUnlock(){
+  if (AU.unlocked || AU.trying) return;
+  AU.trying = true;
+  const src = window.BAYTI_AUDIO || {};
+  const k = Object.keys(src)[0];
+  if (!k) return;
+  const a = auEl();
+  a.src = src[k]; AU.cur = k;
+  const p = a.play();
+  if (p && p.then) p.then(function(){
+      a.pause(); a.currentTime = 0; AU.unlocked = true; AU.trying = false; auLog(k,'unlock-ok');
+    }).catch(function(e){ AU.trying = false; auLog(k,'reject','unlock '+e.name+': '+e.message); });
+  else { AU.unlocked = true; AU.trying = false; auLog(k,'unlock-ok'); }
+}
+document.addEventListener('touchstart', auUnlock, true);
+document.addEventListener('click', auUnlock, true);
+window.__au = AU;
+auPreload();
 function auStop(){
-  try { if (AU.cur){ AU.cur.pause(); AU.cur.currentTime = 0; } } catch(e){}
-  AU.cur = null;
+  try { if (AU.el){ AU.el.pause(); AU.el.currentTime = 0; } } catch(e){}
+  AU.cur = null; AU.onEnd = null;
 }
 function auPlay(key, onEnd){
   try {
@@ -784,12 +840,13 @@ function auPlay(key, onEnd){
     if (!AU.on) return;
     const src = (window.BAYTI_AUDIO || {})[key];
     if (!src) return;
-    const a = new Audio(src);
-    AU.cur = a;
-    if (onEnd) a.addEventListener('ended', onEnd);
+    const a = auEl();
+    a.src = src; AU.cur = key; AU.onEnd = onEnd || null;
     const p = a.play();
-    if (p && p.catch) p.catch(() => {});     // لو المتصفح رفض، الخطوة تكمل بصمت
-  } catch(e){}
+    if (p && p.then) p.then(function(){ auLog(key,'play'); })
+      .catch(function(e){ auLog(key,'reject', e.name + ': ' + e.message); });
+    else auLog(key,'play');
+  } catch(e){ auLog(key,'throw', e.message); }
 }
 
 let kidB = null, KID0 = null;
