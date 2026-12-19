@@ -1111,18 +1111,20 @@ Promise.all([ loadGLBParts('./child-body-barefoot', 5).catch(e => { window.__boy
   bindKid(kidB);
   applyPose('rest');
   // النموذج الجديد محوره أعلى بـ~١٠٧ سم من القدمين — ننزّله لنفس أرضية النموذج القديم
-  (function alignToFloor(){
+  try {
     const fb = kidB.getObjectByName('Bip01_L_Foot') || kidB.getObjectByName('Bip01_R_Foot');
-    if (!fb) return;
-    kidB.updateMatrixWorld(true);
-    const f = new THREE.Vector3(); fb.getWorldPosition(f);
-    const drop = f.y - 0.03;
-    if (Math.abs(drop) < 0.02) return;
-    let node = fb;
-    while (node.parent && node.parent !== kidB && node.parent !== kid) node = node.parent;
-    if (node && node.parent) { node.position.y -= drop; kidB.updateMatrixWorld(true); }
-    window.__floorDrop = +drop.toFixed(3);
-  })();
+    if (fb){
+      kidB.updateMatrixWorld(true);
+      const f = new THREE.Vector3(); fb.getWorldPosition(f);
+      const drop = f.y - 0.03;
+      if (Math.abs(drop) > 0.02){
+        let node = fb;
+        while (node.parent && node.type !== 'Scene') node = node.parent;
+        if (node && node.parent){ node.position.y -= drop; kidB.updateMatrixWorld(true); }
+        window.__floorDrop = +drop.toFixed(3);
+      }
+    }
+  } catch(e){ window.__floorDropErr = e.message; }
   window.__clips = CLIPSET.map(c => c.name);
   window.__boyReady = true;
 }).catch(e => { window.__boyErr = String((e && e.message) || e); });
