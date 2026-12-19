@@ -457,6 +457,10 @@ scene.add(sun); scene.add(sun.target);
 // ضوء تعبئة بارد شوية من الناحية التانية عشان الظل ما يبقاش أسود
 const fill = new THREE.DirectionalLight(0xCFE6FF, 0.55);
 fill.position.set(-14, 10, -10); scene.add(fill);
+// ضوء ناعم جوّه الكادر على وش الطفل وقت الوضوء (بيتشغّل مع خطوات الوضوء بس)
+const kidFill = new THREE.PointLight(0xFFF6EC, 0, 9, 2);
+kidFill.position.set(0.10, 0.10, 0.55);
+camera.add(kidFill); scene.add(camera);
 // تركيز الظل: واسع للبيت، ضيّق وحادّ جوه الأوضة
 const SUN_DIR = new THREE.Vector3(11, 18, 12).normalize();
 function shadowFocus(cx, cy, cz, r){
@@ -889,8 +893,8 @@ function wuduShow(){
     }
     waterSrc(wv); wv.y += 0.06;            // مكان المية الأول، وبعده أرضية المية
     if (tkey === 'feet' && kidB && KID0){
-      const kx2 = KID0.x - 0.45, kz2 = KID0.z + 0.395;
-      tweenTo({yaw: Math.PI*0.15, pitch: 0.34, dist: 3.5, tx: kx2, ty: KID0.y + 0.55, tz: kz2 + 0.25}, 520);
+      const bp = PLACED.find(q => q.k === 'bath');
+      tweenTo({yaw: Math.PI*0.12, pitch: 0.30, dist: 3.55, tx: bp.x + 1.02, ty: bp.y + 0.34, tz: bp.z + 0.92}, 520);
     }
     if (tkey === 'feet'){
       const fv = new THREE.Vector3(); partHit.feet[0].getWorldPosition(fv);
@@ -908,7 +912,7 @@ function wuduShow(){
 }
 function wuduTarget(){
   const p = PLACED.find(q => q.k === 'bath');
-  return {yaw: Math.PI*0.12, pitch: 0.22, dist: 3.0, tx: p.x + 1.10, ty: p.y + 0.66, tz: p.z + 0.92};
+  return {yaw: Math.PI*0.12, pitch: 0.20, dist: 3.30, tx: p.x + 1.02, ty: p.y + 0.78, tz: p.z + 0.92};
 }
 // لو مكان الخطوة وقع تحت الكارت، نرفع الكادر لحد ما يبان
 function wuduFit(){
@@ -934,11 +938,12 @@ function wuduStart(){
   W.on = true; W.i = 0; W.taps = 0; W.lock = false;
   if (roomGs.bath) roomGs.bath.traverse(o => { if (o.userData && o.userData.isActionLabel) o.visible = false; });
   wcardEl.classList.add('on');
+  kidFill.intensity = 8.5;
   wuduShow();
   tweenTo(wuduTarget(), 750, null, () => { wuduFit(); });
 }
 function wuduStop(){
-  W.on = false; W.lock = false; ring.visible = false;
+  W.on = false; W.lock = false; ring.visible = false; kidFill.intensity = 0;
   if (kidB && kidB.userData.jug) kidB.userData.jug.visible = false;
   applyPose('rest');
   waterStop(); auStop();
@@ -1031,10 +1036,14 @@ new GLTFLoader().load('./boy.glb', (gl) => {
   src.traverse(o => {
     if (!o.isMesh || !o.material) return;
     const m = o.material;
-    if (m.name === 'boy skin'){ m.color.setHex(0xB9855C); m.roughness = 0.62; }
-    else if (m.name === 'boy hair'){ m.color.setHex(0x241811); }
-    else if (m.name === 'boy eyes'){ m.color.setHex(0xFFFFFF); m.roughness = 0.42; m.emissive.setHex(0x1a1a1a); }
+    if (m.name === 'boy skin'){ m.color.setHex(0xFFF3E6); m.roughness = 0.66; m.metalness = 0; }
+    else if (m.name === 'boy hair'){ m.color.setHex(0x39291E); m.roughness = 1.0; m.metalness = 0; }
+    else if (m.name === 'boy eyes'){ m.color.setHex(0x000000); m.roughness = 1; m.metalness = 0; m.emissive.setHex(0xFFFFFF); m.emissiveMap = m.map; m.emissiveIntensity = 1.0; }
     m.needsUpdate = true;
+    // العين أكبر شوية وطالعة لقدام عشان تبان من بعيد
+    if (/high-poly/.test(o.name)){ o.scale.multiplyScalar(1.02); o.position.z += 0.027; }
+    // الشعر: نرفعه ونرجّعه لورا عشان الجبهة تبان، ومطفي مش لمّاع
+    if (/short01/.test(o.name)){ o.position.y += 0.022; o.position.z -= 0.010; }
   });
   BOYSRC = src;
   bindKid(kidB); bindKid(walkKid);
