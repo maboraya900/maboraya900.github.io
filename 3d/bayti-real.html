@@ -612,7 +612,7 @@ const partHit = {};
   const bp = PLACED.find(q => q.k === 'bath') || {x:0,y:0,z:0};
   const BX = bp.x, BY = bp.y, BZ = bp.z;
   ADD = br;
-  kidB = buildKid(BX + 0.19, BY, BZ + 0.55, 1.48);
+  kidB = buildKid(BX + 0.08, BY, BZ + 0.55, 1.5708);
   kidB.rotation.y = Math.PI/2;   // واقف جانب الحوض الجزيرة، وشه للكاميرا
   KID0 = {x: kidB.position.x, y: kidB.position.y, z: kidB.position.z};
   // حوض جزيرة في وسط الحمام — كاونتر مجوّف بصنبور متصل، والمية بتنزل على الإيد جواه
@@ -639,15 +639,15 @@ const partHit = {};
   bowlDrain.position.set(BX + 0.55, BY + 0.760, BZ + 0.55); sinkG.add(bowlDrain);
   // الصنبور: قاعدة على حرف الحوض + جسم طالع + كوع + ماسورة نازلة على نص الحوض
   const tapMat = new THREE.MeshStandardMaterial({color:0xC6D0D6, roughness:0.28, metalness:0.6});
-  const tapBase = new THREE.Mesh(new THREE.CylinderGeometry(0.045,0.050,0.045,14), tapMat);
+  const tapBase = new THREE.Mesh(new THREE.CylinderGeometry(0.030,0.034,0.045,14), tapMat);
   tapBase.position.set(BX + 0.80, BY + 0.825, BZ + 0.55); tapBase.castShadow = true; sinkG.add(tapBase);
-  const tapRiser = new THREE.Mesh(new THREE.CylinderGeometry(0.020,0.020,0.24,12), tapMat);
+  const tapRiser = new THREE.Mesh(new THREE.CylinderGeometry(0.011,0.011,0.24,12), tapMat);
   tapRiser.position.set(BX + 0.80, BY + 0.955, BZ + 0.55); tapRiser.castShadow = true; sinkG.add(tapRiser);
-  const tapElbow = new THREE.Mesh(new THREE.SphereGeometry(0.024, 12, 10), tapMat);
+  const tapElbow = new THREE.Mesh(new THREE.SphereGeometry(0.014, 12, 10), tapMat);
   tapElbow.position.set(BX + 0.80, BY + 1.075, BZ + 0.55); sinkG.add(tapElbow);
-  const tapArm = new THREE.Mesh(new THREE.CylinderGeometry(0.018,0.018,0.24,12), tapMat);
+  const tapArm = new THREE.Mesh(new THREE.CylinderGeometry(0.010,0.010,0.24,12), tapMat);
   tapArm.rotation.z = Math.PI/2; tapArm.position.set(BX + 0.68, BY + 1.075, BZ + 0.55); tapArm.castShadow = true; sinkG.add(tapArm);
-  const tapDown = new THREE.Mesh(new THREE.CylinderGeometry(0.016,0.019,0.055,12), tapMat);
+  const tapDown = new THREE.Mesh(new THREE.CylinderGeometry(0.009,0.011,0.055,12), tapMat);
   tapDown.position.set(BX + 0.56, BY + 1.048, BZ + 0.55); tapDown.castShadow = true; sinkG.add(tapDown);
   const tapSpout = new THREE.Object3D();
   tapSpout.position.set(BX + 0.56, BY + 1.018, BZ + 0.55); sinkG.add(tapSpout);
@@ -868,7 +868,7 @@ function wuduShow(){
         const l = new THREE.Vector3(), r = new THREE.Vector3();
         a.L.hand.getWorldPosition(l); a.R.hand.getWorldPosition(r);
         const mid = out.addVectors(l, r).multiplyScalar(0.5);
-        if (window.__tapSpout){ out.copy(window.__tapSpout); }   // المية من صنبور الحوض
+        if (window.__tapSpout){ out.copy(window.__tapSpout); out.x = mid.x; out.z = mid.z; }   // المية من الصنبور على الإيد بالظبط
         waterFloorY = mid.y;                                      // وتقف عند سطح الإيدين
       };
     } else {
@@ -900,8 +900,8 @@ function wuduTarget(i){
   if (key === 'face' || key === 'head' || key === 'ears'){
     base.dist = 2.20; base.ty = p.y + 1.00; base.pitch = 0.14;
   } else if (key === 'hands'){
-    base.dist = 1.20; base.ty = p.y + 0.86; base.pitch = 0.34;
-    base.yaw = 1.35; base.tx = p.x + 0.40; base.tz = p.z + 0.55;
+    base.dist = 1.80; base.ty = p.y + 0.88; base.pitch = 0.36;
+    base.yaw = 0.72; base.tx = p.x + 0.45; base.tz = p.z + 0.58;
   } else if (key === 'arms'){
     base.dist = 2.45; base.ty = p.y + 0.84; base.pitch = 0.16;
   } else if (key === 'feet'){
