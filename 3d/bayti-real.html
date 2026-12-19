@@ -612,7 +612,7 @@ const partHit = {};
   const bp = PLACED.find(q => q.k === 'bath') || {x:0,y:0,z:0};
   const BX = bp.x, BY = bp.y, BZ = bp.z;
   ADD = br;
-  kidB = buildKid(BX + 0.08, BY, BZ + 0.55, 1.5708);
+  kidB = buildKid(BX + 0.14, BY, BZ + 0.55, 1.5708);
   kidB.rotation.y = Math.PI/2;   // واقف جانب الحوض الجزيرة، وشه للكاميرا
   KID0 = {x: kidB.position.x, y: kidB.position.y, z: kidB.position.z};
   // حوض جزيرة في وسط الحمام — كاونتر مجوّف بصنبور متصل، والمية بتنزل على الإيد جواه
@@ -620,11 +620,11 @@ const partHit = {};
   const bowlMat = new THREE.MeshStandardMaterial({color:0xE8EDF0, roughness:0.35});
   const sinkG = new THREE.Group();
   // الكاونتر: وش قدامي بيدّي إحساس كاونتر مش بلوك
-  const counter = new THREE.Mesh(new THREE.BoxGeometry(0.62,0.80,0.90), sinkMat);
-  counter.position.set(BX + 0.55, BY + 0.40, BZ + 0.55); counter.castShadow = counter.receiveShadow = true; sinkG.add(counter);
+  const counter = new THREE.Mesh(new THREE.BoxGeometry(0.57,0.80,0.90), sinkMat);
+  counter.position.set(BX + 0.575, BY + 0.40, BZ + 0.55); counter.castShadow = counter.receiveShadow = true; sinkG.add(counter);
   const counterFront = new THREE.Mesh(new THREE.BoxGeometry(0.03,0.62,0.86),
     new THREE.MeshStandardMaterial({color:0xE2DED6, roughness:0.8}));
-  counterFront.position.set(BX + 0.24, BY + 0.44, BZ + 0.55); sinkG.add(counterFront);
+  counterFront.position.set(BX + 0.285, BY + 0.44, BZ + 0.55); sinkG.add(counterFront);
   // الحوض مجوّف: تجويف غامق + حافة حواليه
   const bowl = new THREE.Mesh(new THREE.BoxGeometry(0.40,0.14,0.60), bowlMat);
   bowl.position.set(BX + 0.55, BY + 0.72, BZ + 0.55); bowl.receiveShadow = true; sinkG.add(bowl);
@@ -660,7 +660,8 @@ const partHit = {};
   const wet = new THREE.Mesh(new THREE.CircleGeometry(0.40, 26), wetMat);
   wet.rotation.x = -Math.PI/2; wet.position.set(BX + 0.55, BY + 0.006, BZ + 0.55); sinkG.add(wet);
   br.add(sinkG);
-  window.__tapSpout = new THREE.Vector3(BX + 0.56, BY + 1.018, BZ + 0.55);
+  sinkG.position.x = -0.06;   // الحوض اتحرك ٦ سم ناحيته بدل ما نمدّ دراعه
+  window.__tapSpout = new THREE.Vector3(BX + 0.50, BY + 1.018, BZ + 0.55);
   // بلوك صغير جنبه — الرجل بتترفع عليه في خطوة الرجلين
   const stoolMat = new THREE.MeshStandardMaterial({color:0xE4D6BE, roughness:0.85});
   const stool = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.17, 0.26), stoolMat);
