@@ -624,9 +624,9 @@ const partHit = {};
   sinkPed.position.set(BX + 0.55, BY + 0.37, BZ + 0.55); sinkPed.castShadow = true; sinkG.add(sinkPed);
   const tapMat = new THREE.MeshStandardMaterial({color:0xBFCFD8, roughness:0.4, metalness:0.3});
   const tapPipe = new THREE.Mesh(new THREE.CylinderGeometry(0.020,0.020,0.22,10), tapMat);
-  tapPipe.position.set(BX + 0.65, BY + 1.00, BZ + 0.55); tapPipe.castShadow = true; sinkG.add(tapPipe);
+  tapPipe.position.set(BX + 0.65, BY + 1.16, BZ + 0.55); tapPipe.castShadow = true; sinkG.add(tapPipe);
   const tapSpout = new THREE.Object3D();
-  tapSpout.position.set(BX + 0.60, BY + 0.95, BZ + 0.55); sinkG.add(tapSpout);
+  tapSpout.position.set(BX + 0.60, BY + 1.12, BZ + 0.55); sinkG.add(tapSpout);
   // بلاعة وأرضية مبلولة تحت الحوض — عشان يبان حوض حقيقي مش حوض مرمي في أوضة
   const drainMat = new THREE.MeshStandardMaterial({color:0x9AA7AE, roughness:0.35, metalness:0.5});
   const drain = new THREE.Mesh(new THREE.CylinderGeometry(0.055,0.055,0.012,14), drainMat);
@@ -634,20 +634,8 @@ const partHit = {};
   const wetMat = new THREE.MeshStandardMaterial({color:0xC9D8DE, roughness:0.18, metalness:0.05, transparent:true, opacity:0.55});
   const wet = new THREE.Mesh(new THREE.CircleGeometry(0.44, 26), wetMat);
   wet.rotation.x = -Math.PI/2; wet.position.set(BX + 0.55, BY + 0.006, BZ + 0.55); sinkG.add(wet);
-  // رف صغير فوق الحوض على عمود، وعليه زجازتين
-  const shelfMat = new THREE.MeshStandardMaterial({color:0xE4D6BE, roughness:0.8});
-  const shelfPost = new THREE.Mesh(new THREE.BoxGeometry(0.035,0.62,0.035), shelfMat);
-  shelfPost.position.set(BX + 0.55, BY + 1.18, BZ + 0.95); shelfPost.castShadow = true; sinkG.add(shelfPost);
-  const shelfTop = new THREE.Mesh(new THREE.BoxGeometry(0.26,0.030,0.34), shelfMat);
-  shelfTop.position.set(BX + 0.55, BY + 1.50, BZ + 0.95); shelfTop.castShadow = true; sinkG.add(shelfTop);
-  const bottleMat = new THREE.MeshStandardMaterial({color:0x9CC6B4, roughness:0.5});
-  const bottle = new THREE.Mesh(new THREE.CylinderGeometry(0.026,0.026,0.11,12), bottleMat);
-  bottle.position.set(BX + 0.50, BY + 1.57, BZ + 0.89); sinkG.add(bottle);
-  const bottle2 = new THREE.Mesh(new THREE.CylinderGeometry(0.022,0.022,0.09,12),
-    new THREE.MeshStandardMaterial({color:0xE3A9B6, roughness:0.5}));
-  bottle2.position.set(BX + 0.60, BY + 1.56, BZ + 1.00); sinkG.add(bottle2);
   br.add(sinkG);
-  window.__tapSpout = new THREE.Vector3(BX + 0.60, BY + 0.95, BZ + 0.55);
+  window.__tapSpout = new THREE.Vector3(BX + 0.60, BY + 1.12, BZ + 0.55);
   // بلوك صغير جنبه — الرجل بتترفع عليه في خطوة الرجلين
   const stoolMat = new THREE.MeshStandardMaterial({color:0xE4D6BE, roughness:0.85});
   const stool = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.17, 0.26), stoolMat);
@@ -889,8 +877,8 @@ function wuduTarget(i){
   if (key === 'face' || key === 'head' || key === 'ears'){
     base.dist = 2.20; base.ty = p.y + 1.00; base.pitch = 0.14;
   } else if (key === 'hands'){
-    base.dist = 1.30; base.ty = p.y + 1.02; base.pitch = 0.10;
-    base.yaw = Math.PI/2; base.tx = p.x + 0.50; base.tz = p.z + 0.55;
+    base.dist = 1.80; base.ty = p.y + 0.98; base.pitch = 0.22;
+    base.yaw = 0.94; base.tx = p.x + 0.55; base.tz = p.z + 0.55;
   } else if (key === 'arms'){
     base.dist = 2.45; base.ty = p.y + 0.84; base.pitch = 0.16;
   } else if (key === 'feet'){
