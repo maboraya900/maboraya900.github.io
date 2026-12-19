@@ -612,7 +612,7 @@ const partHit = {};
   const bp = PLACED.find(q => q.k === 'bath') || {x:0,y:0,z:0};
   const BX = bp.x, BY = bp.y, BZ = bp.z;
   ADD = br;
-  kidB = buildKid(BX + 0.14, BY, BZ + 0.55, 1.5708);
+  kidB = buildKid(BX + 0.21, BY, BZ + 0.55, 1.5708);
   kidB.rotation.y = Math.PI/2;   // واقف جانب الحوض الجزيرة، وشه للكاميرا
   KID0 = {x: kidB.position.x, y: kidB.position.y, z: kidB.position.z};
   // حوض جزيرة في وسط الحمام — كاونتر مجوّف بصنبور متصل، والمية بتنزل على الإيد جواه
@@ -620,11 +620,11 @@ const partHit = {};
   const bowlMat = new THREE.MeshStandardMaterial({color:0xE8EDF0, roughness:0.35});
   const sinkG = new THREE.Group();
   // الكاونتر: وش قدامي بيدّي إحساس كاونتر مش بلوك
-  const counter = new THREE.Mesh(new THREE.BoxGeometry(0.57,0.80,0.90), sinkMat);
-  counter.position.set(BX + 0.575, BY + 0.40, BZ + 0.55); counter.castShadow = counter.receiveShadow = true; sinkG.add(counter);
+  const counter = new THREE.Mesh(new THREE.BoxGeometry(0.52,0.80,0.90), sinkMat);
+  counter.position.set(BX + 0.60, BY + 0.40, BZ + 0.55); counter.castShadow = counter.receiveShadow = true; sinkG.add(counter);
   const counterFront = new THREE.Mesh(new THREE.BoxGeometry(0.03,0.62,0.86),
     new THREE.MeshStandardMaterial({color:0xE2DED6, roughness:0.8}));
-  counterFront.position.set(BX + 0.285, BY + 0.44, BZ + 0.55); sinkG.add(counterFront);
+  counterFront.position.set(BX + 0.34, BY + 0.44, BZ + 0.55); sinkG.add(counterFront);
   // الحوض مجوّف: تجويف غامق + حافة حواليه
   const bowl = new THREE.Mesh(new THREE.BoxGeometry(0.40,0.14,0.60), bowlMat);
   bowl.position.set(BX + 0.55, BY + 0.72, BZ + 0.55); bowl.receiveShadow = true; sinkG.add(bowl);
@@ -755,12 +755,12 @@ function streamTexture(){
   c2.fillStyle = g; c2.fillRect(0,0,8,128);
   const t = new THREE.CanvasTexture(cv); t.needsUpdate = true; return t;
 }
-const streamMat = new THREE.MeshBasicMaterial({color:0xFFFFFF, map:streamTexture(), transparent:true, opacity:1.0, depthWrite:false, side:THREE.DoubleSide});
-const stream = new THREE.Mesh(new THREE.CylinderGeometry(0.030, 0.034, 1, 12, 1, true), streamMat);
+const streamMat = new THREE.MeshBasicMaterial({color:0xFFFFFF, map:streamTexture(), transparent:true, opacity:0.78, depthWrite:false, side:THREE.DoubleSide});
+const stream = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.026, 1, 12, 1, true), streamMat);
 stream.visible = false; stream.frustumCulled = false; scene.add(stream);
 // حرف غامق حوالين العمود عشان المية تبان على الحيطة الفاتحة
-const streamEdge = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.042, 1, 14, 1, true),
-  new THREE.MeshBasicMaterial({color:0x9FB8C8, transparent:true, opacity:0.45, depthWrite:false, side:THREE.DoubleSide}));
+const streamEdge = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.031, 1, 14, 1, true),
+  new THREE.MeshBasicMaterial({color:0x93AEBF, transparent:true, opacity:0.40, depthWrite:false, side:THREE.DoubleSide}));
 streamEdge.visible = false; streamEdge.frustumCulled = false; scene.add(streamEdge);
 const splash = new THREE.Mesh(new THREE.RingGeometry(0.022, 0.055, 22),
   new THREE.MeshBasicMaterial({color:0xEAF6FF, transparent:true, opacity:0.55, depthWrite:false, side:THREE.DoubleSide}));
@@ -883,7 +883,7 @@ function wuduShow(){
         const l = new THREE.Vector3(), r = new THREE.Vector3();
         a.L.hand.getWorldPosition(l); a.R.hand.getWorldPosition(r);
         const mid = l.clone().add(r).multiplyScalar(0.5);
-        out.set(mid.x, (window.__tapSpout ? window.__tapSpout.y + 0.055 : mid.y + 0.30), mid.z);
+        out.set(mid.x, (window.__tapSpout ? window.__tapSpout.y + 0.02 : mid.y + 0.28), mid.z);
         waterFloorY = mid.y;              // العمود فوق الإيد وبينتهي عند سطحها
       };
     } else {
