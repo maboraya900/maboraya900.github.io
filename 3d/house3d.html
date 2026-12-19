@@ -49,6 +49,9 @@
   #sndBtn{position:fixed;top:10px;left:10px;z-index:11;background:rgba(20,32,52,.82);color:#fff;border:1px solid rgba(255,255,255,.25);
     border-radius:14px;padding:8px 12px;font-size:15px;font-weight:700;font-family:inherit;display:flex;align-items:center;gap:6px}
   #sndBtn.off{opacity:.55}
+  #turnBtn{position:fixed;top:56px;left:10px;z-index:11;background:rgba(20,32,52,.82);color:#fff;border:1px solid rgba(255,255,255,.25);
+    border-radius:14px;padding:8px 12px;font-size:15px;font-weight:700;font-family:inherit;display:flex;align-items:center;gap:6px}
+  #turnBtn.off{opacity:.55}
   #wfoot{display:none;font-size:15px;line-height:1.6;color:#cfe0f7;margin-top:8px}
   #wfoot.on{display:block}
   #wlink{display:none;margin-top:8px;background:#243b5e;color:#ffe9a8;border:1px solid rgba(255,213,79,.5);
@@ -87,6 +90,7 @@ setTimeout(function(){
 <button id="walkExit">وقف المشي</button>
 <div id="walkHint">دوس على الأرض وهو هيمشي</div>
 <button id="sndBtn"><span id="sndIco">🔊</span><span>الصوت</span></button>
+<button id="turnBtn"><span>↻</span><span>لفّة ٣٦٠</span></button>
 <div id="wcard">
   <div id="wtop"><span id="wcount"></span><span id="wkind"></span></div>
   <div id="wname"></div>
@@ -597,6 +601,7 @@ function showRoom(k){
   hintEl.style.display = 'none';
   barName.textContent = (DATA[k] && DATA[k].name) || k;
   barEl.classList.add('on'); backEl.classList.add('on');
+  { const tb=document.getElementById('turnBtn'); if (tb) tb.classList.add('on'); }
   walkBtn.classList.remove('on');
   const pr = PLACED.find(q => q.k === k), rr = R[k];
   if (pr) shadowFocus(pr.x, pr.y + 1.2, pr.z, Math.max(rr.w, rr.d) * 0.8);
@@ -610,6 +615,7 @@ function showHouse(){
   });
   hintEl.style.display = '';
   barEl.classList.remove('on'); backEl.classList.remove('on');
+  { const tb=document.getElementById('turnBtn'); if (tb) tb.classList.remove('on'); if (typeof TURN!=='undefined'){ TURN.on=false; } }
   if (!WK.on) walkBtn.classList.add('on');
   shadowFocus(0, 5, 1, 16);
 }
@@ -651,6 +657,34 @@ sndBtn.addEventListener('click', () => {
   try { localStorage.setItem('bayti_sound', AU.on ? '1' : '0'); } catch(e){}
   if (!AU.on) auStop();
   sndPaint();
+});
+
+// ====== لفّة ٣٦٠ حوالين الطفل: كاميرا بس ======
+const turnBtn = document.getElementById('turnBtn');
+const TURN = {on:false, acc:0, base:0};
+function turnPaint(){ turnBtn.classList.toggle('off', !TURN.on); }
+function houseOrbitCam(){
+  const bb = new THREE.Box3().setFromObject(shellG);
+  const c = bb.getCenter(new THREE.Vector3()), sz = bb.getSize(new THREE.Vector3());
+  const halfDiag = Math.hypot(sz.x, sz.z)/2;
+  const hfov = 2*Math.atan(Math.tan(camera.fov*Math.PI/360) * (innerWidth/innerHeight));
+  const dv = (sz.y*0.5 + 0.4) / Math.tan(camera.fov*Math.PI/360);
+  const dh = halfDiag / Math.tan(hfov/2);
+  return {yaw: cam.yaw, pitch: 0.26, dist: Math.max(dh, dv)*1.04, tx: c.x, ty: c.y*1.02, tz: c.z};
+}
+turnBtn.addEventListener('click', () => {
+  TURN.on = !TURN.on;
+  if (TURN.on){
+    TURN.acc = 0; TURN.base = cam.yaw;
+    if (!barEl.classList.contains('on')){
+      // برّه البيت: لفّة حوالين البيت كله، بكاميرا بتبعد بالقدر اللي يخلي البيت كله في الشاشة
+      const fit = houseOrbitCam();
+      cam.tx = fit.tx; cam.ty = fit.ty; cam.tz = fit.tz;
+      cam.dist = fit.dist; cam.pitch = fit.pitch;
+      apply();
+    }
+  }
+  turnPaint();
 });
 function auStop(){
   try { if (AU.cur){ AU.cur.pause(); AU.cur.currentTime = 0; } } catch(e){}
@@ -1100,6 +1134,7 @@ function walkStart(){
   walkKid.visible = true; walkKid.position.set(0, 0, 3.3); walkKid.rotation.y = Math.PI;
   glow.visible = false;
   hintEl.style.display = 'none'; barEl.classList.remove('on'); backEl.classList.remove('on');
+  { const tb=document.getElementById('turnBtn'); if (tb) tb.classList.remove('on'); if (typeof TURN!=='undefined'){ TURN.on=false; } }
   walkBtn.classList.remove('on'); walkExit.classList.add('on'); walkHint.classList.add('on');
   setTimeout(() => walkHint.classList.remove('on'), 3500);
 }
@@ -1190,8 +1225,20 @@ function resolveTap(x, y){
 }
 // المسار الأساسي: pointer events (بتشتغل باللمس والماوس)
 let downAt = null;
-canvas.addEventListener('pointerdown', e => { downAt = {x:e.clientX, y:e.clientY}; }, {passive:true});
+let lastMove = null;
+canvas.addEventListener('pointerdown', e => { downAt = {x:e.clientX, y:e.clientY}; lastMove = {x:e.clientX, y:e.clientY}; }, {passive:true});
+canvas.addEventListener('pointermove', e => {
+  if (!downAt || !lastMove) return;
+  if (TURN.on){ TURN.on = false; turnPaint(); }
+  const dx = e.clientX - lastMove.x, dy = e.clientY - lastMove.y;
+  lastMove = {x:e.clientX, y:e.clientY};
+  if (Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y) <= 10) return;
+  cam.yaw -= dx*0.009;
+  cam.pitch = Math.max(0.02, Math.min(1.25, cam.pitch - dy*0.005));
+  apply();
+}, {passive:true});
 canvas.addEventListener('pointerup', e => {
+  lastMove = null;
   if (!downAt) return;
   const moved = Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y);
   downAt = null;
@@ -1199,7 +1246,7 @@ canvas.addEventListener('pointerup', e => {
   lastPointerTap = Date.now();
   tapAt(e.clientX, e.clientY);
 }, {passive:true});
-canvas.addEventListener('pointercancel', () => { downAt = null; }, {passive:true});
+canvas.addEventListener('pointercancel', () => { downAt = null; lastMove = null; }, {passive:true});
 // مسار احتياطي لللمس لو المتصفح مابعتش pointer events
 let tDown = null;
 canvas.addEventListener('touchstart', e => {
@@ -1238,6 +1285,13 @@ function tick(){
   const dt = Math.min(0.06, (nowMs - lastFrame)/1000); lastFrame = nowMs;
   t += dt;
   stepTween();
+  if (TURN.on && !st.tween){
+    const w = Math.PI*2/7;
+    const d = Math.min(dt, 0.05)*w;
+    cam.yaw += d; TURN.acc += d;
+    apply();
+    if (TURN.acc >= Math.PI*2 - 1e-6){ TURN.on = false; turnPaint(); }
+  }
   if (WK.on){
     if (WK.moving){
       const dx = WK.tx - walkKid.position.x, dz = WK.tz - walkKid.position.z;
@@ -1264,7 +1318,7 @@ window.__house = {cam, apply, camera, WK, walkKid:()=>walkKid, walk:{start:walkS
   pick:(cx,cy)=>{ray.setFromCamera(screenToNDC(cx,cy), camera); const h=ray.intersectObjects(hitBoxes,false); return h.length?h[0].object.userData.key:null;},
   screenOf:(x,y,z)=>{const v=new THREE.Vector3(x,y,z).project(camera); return [(v.x*0.5+0.5)*innerWidth, (-v.y*0.5+0.5)*innerHeight];},
   arms:()=>kidB&&kidB.userData.arms,
-  kid0:()=>KID0, poseT:()=>poseTarget,
+  kid0:()=>KID0, poseT:()=>poseTarget, turn:()=>TURN,
   dbg:{on:DBG, tgt:HANDTGT, update:dbgUpdate,
     palmPos:(s)=>{const a=kidB.userData.arms[s]; const v=new THREE.Vector3(); a.palm.getWorldPosition(v); kidB.worldToLocal(v); return [+v.x.toFixed(4),+v.y.toFixed(4),+v.z.toFixed(4)];},
     palmN:(s)=>{const a=kidB.userData.arms[s]; const q=a.palm.getWorldQuaternion(new THREE.Quaternion()); const qi=kidB.getWorldQuaternion(new THREE.Quaternion()).invert(); q.premultiply(qi); const v=new THREE.Vector3(0,0,1).applyQuaternion(q); return [+v.x.toFixed(3),+v.y.toFixed(3),+v.z.toFixed(3)];},
