@@ -89,7 +89,7 @@ setTimeout(function(){
 <div id="hint">دوس على أي أوضة عشان تدخلها</div>
 <div id="bar"><span id="barName"></span></div>
 <button id="back">رجوع للبيت</button>
-<button id="orbitBtn">لفّة ٣٦٠</button>
+<button id="orbitBtn">لف البيت</button>
 <button id="walkBtn">امشي في البيت</button>
 <button id="walkExit">وقف المشي</button>
 <div id="walkHint">دوس على الأرض وهو هيمشي</div>
@@ -550,7 +550,7 @@ function enterRoom(k){
   tweenTo(roomTarget(k), 900, () => showRoom(k), () => { if (k === 'bath') wuduStart(); });
 }
 function exitRoom(){
-  const _ob2=document.getElementById('orbitBtn'); if(_ob2){ _ob2.classList.remove('show'); _ob2.textContent='لفّة ٣٦٠'; _ob2.classList.remove('on'); }
+  const _ob2=document.getElementById('orbitBtn'); if(_ob2){ _ob2.classList.remove('show'); _ob2.textContent='لف البيت'; _ob2.classList.remove('on'); }
   if(typeof ORB!=='undefined') ORB.on=false;
   if (st.mode !== 'room') return;
   wuduStop();
@@ -1176,7 +1176,7 @@ const ORB = {on:false, speed:1.0, drag:null};
 function orbitSet(on){
   ORB.on = on;
   orbitBtn.classList.toggle('on', on);
-  orbitBtn.textContent = on ? 'وقّف اللفّة' : 'لفّة ٣٦٠';
+  orbitBtn.textContent = on ? 'وقّف اللف' : 'لف البيت';
 }
 orbitBtn.addEventListener('click', e => { e.stopPropagation(); orbitSet(!ORB.on); });
 canvas.addEventListener('pointerdown', e => {
