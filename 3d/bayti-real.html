@@ -755,14 +755,14 @@ function streamTexture(){
   c2.fillStyle = g; c2.fillRect(0,0,8,128);
   const t = new THREE.CanvasTexture(cv); t.needsUpdate = true; return t;
 }
-const streamMat = new THREE.MeshBasicMaterial({color:0xFFFFFF, map:streamTexture(), transparent:true, opacity:1.0, depthWrite:false, side:THREE.DoubleSide});
-const stream = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.050, 1, 12, 1, true), streamMat);
+const streamMat = new THREE.MeshBasicMaterial({color:0xFFFFFF, map:streamTexture(), transparent:true, opacity:0.92, depthWrite:false, side:THREE.DoubleSide});
+const stream = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.032, 1, 12, 1, true), streamMat);
 stream.visible = false; stream.frustumCulled = false; scene.add(stream);
 // حرف غامق حوالين العمود عشان المية تبان على الحيطة الفاتحة
-const streamEdge = new THREE.Mesh(new THREE.CylinderGeometry(0.046, 0.070, 1, 14, 1, true),
-  new THREE.MeshBasicMaterial({color:0x6E93A8, transparent:true, opacity:0.55, depthWrite:false, side:THREE.DoubleSide}));
+const streamEdge = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.040, 1, 14, 1, true),
+  new THREE.MeshBasicMaterial({color:0xBFD4E2, transparent:true, opacity:0.30, depthWrite:false, side:THREE.DoubleSide}));
 streamEdge.visible = false; streamEdge.frustumCulled = false; scene.add(streamEdge);
-const splash = new THREE.Mesh(new THREE.RingGeometry(0.035, 0.085, 22),
+const splash = new THREE.Mesh(new THREE.RingGeometry(0.022, 0.055, 22),
   new THREE.MeshBasicMaterial({color:0xEAF6FF, transparent:true, opacity:0.55, depthWrite:false, side:THREE.DoubleSide}));
 splash.rotation.x = -Math.PI/2; splash.visible = false; scene.add(splash);
 const waterBase = new THREE.Vector3(); let waterOn = false; let waterSrc = null; let waterFloorY = 0.02; let waterDropFloorY = 0.02; let waterCap = 0.16;
@@ -877,14 +877,18 @@ function wuduShow(){
         out.x = fw.x; out.z = fw.z;      // المية تنزل من الكوز على القدم بالظبط
         waterFloorY = fw.y;              // وتقف عند سطح القدم
       };
-    } else if (tkey === 'hands' && kidB && kidB.userData.arms){
-      const a = kidB.userData.arms;
+    } else if (tkey === 'hands' && kidB){
+      const handBones = [];
+      kidB.traverse(o => { if (/Hand/i.test(o.name || '')) handBones.push(o); });
       waterSrc = (out) => {
-        const l = new THREE.Vector3(), r = new THREE.Vector3();
-        a.L.hand.getWorldPosition(l); a.R.hand.getWorldPosition(r);
-        const mid = out.addVectors(l, r).multiplyScalar(0.5);
-        if (window.__tapSpout){ out.copy(window.__tapSpout); out.x = mid.x; out.z = mid.z; }   // المية من الصنبور على الإيد بالظبط
-        waterFloorY = mid.y;                                      // وتقف عند سطح الإيدين
+        const mid = new THREE.Vector3();
+        if (handBones.length){
+          for (const hb of handBones) mid.add(hb.getWorldPosition(new THREE.Vector3()));
+          mid.multiplyScalar(1 / handBones.length);
+        } else if (window.__tapSpout){ mid.copy(window.__tapSpout); }
+        const topY = window.__tapSpout ? window.__tapSpout.y + 0.055 : mid.y + 0.30;
+        out.set(mid.x, topY, mid.z);      // العمود فوق الإيد بالظبط
+        waterFloorY = mid.y;              // وبينتهي عند سطح الإيد
       };
     } else {
       waterSrc = (out) => { partMesh.getWorldPosition(out); };
