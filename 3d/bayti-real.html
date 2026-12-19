@@ -665,12 +665,12 @@ const partHit = {};
   window.__tapSpout = new THREE.Vector3(BX + 0.40, BY + 1.018, BZ + 0.55);   // مخرج الصنبور بعد ما المجموعة اتزحزحت ٦ سم
   // بلوك صغير جنبه — الرجل بتترفع عليه في خطوة الرجلين
   const stoolMat = new THREE.MeshStandardMaterial({color:0xE4D6BE, roughness:0.85});
-  const stool = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.42, 0.26), stoolMat);
-  stool.position.set(kidB.position.x - 0.20, BY + 0.21, kidB.position.z + 0.215);
+  const stool = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.17, 0.26), stoolMat);
+  stool.position.set(kidB.position.x - 0.20, BY + 0.085, kidB.position.z + 0.215);
   stool.castShadow = true; stool.receiveShadow = true; br.add(stool);
   const stoolTop = new THREE.Mesh(new THREE.BoxGeometry(0.30, 0.026, 0.30),
     new THREE.MeshStandardMaterial({color:0xF3E8D4, roughness:0.8}));
-  stoolTop.position.set(stool.position.x, BY + 0.433, stool.position.z);
+  stoolTop.position.set(stool.position.x, BY + 0.183, stool.position.z);
   stoolTop.castShadow = true; br.add(stoolTop);
   window.__stoolTop = new THREE.Vector3(stoolTop.position.x, stoolTop.position.y + 0.016, stoolTop.position.z);
   // كوز صغير في الإيد اليمين، بيتنزل منه مية على القدم في خطوة الرجلين
@@ -1330,6 +1330,11 @@ function tick(){
       }
     } else { walkKid.position.y = 0; }
     walkCamera();
+  }
+  if (MOTION && MOTION.step === 'feet' && MOTION.bones){
+    const kn = MOTION.bones['Bip01_L_Calf'];
+    if (kn){ const kw = kn.getWorldPosition(new THREE.Vector3());
+      MOTION.vars.footPlace = kw.clone().add(new THREE.Vector3(0.02, 0.075, 0.03)); }
   }
   waterStep(dt); poseStep(dt);
   if (W.on && ring.visible) wuduPlaceRing();   // الحلقة تتبع العضو وهو بيتحرك
