@@ -637,15 +637,15 @@ const partHit = {};
   // رف صغير فوق الحوض على عمود، وعليه زجازتين
   const shelfMat = new THREE.MeshStandardMaterial({color:0xE4D6BE, roughness:0.8});
   const shelfPost = new THREE.Mesh(new THREE.BoxGeometry(0.035,0.62,0.035), shelfMat);
-  shelfPost.position.set(BX + 0.79, BY + 1.18, BZ + 0.55); shelfPost.castShadow = true; sinkG.add(shelfPost);
+  shelfPost.position.set(BX + 0.55, BY + 1.18, BZ + 0.95); shelfPost.castShadow = true; sinkG.add(shelfPost);
   const shelfTop = new THREE.Mesh(new THREE.BoxGeometry(0.26,0.030,0.34), shelfMat);
-  shelfTop.position.set(BX + 0.68, BY + 1.50, BZ + 0.55); shelfTop.castShadow = true; sinkG.add(shelfTop);
+  shelfTop.position.set(BX + 0.55, BY + 1.50, BZ + 0.95); shelfTop.castShadow = true; sinkG.add(shelfTop);
   const bottleMat = new THREE.MeshStandardMaterial({color:0x9CC6B4, roughness:0.5});
   const bottle = new THREE.Mesh(new THREE.CylinderGeometry(0.026,0.026,0.11,12), bottleMat);
-  bottle.position.set(BX + 0.66, BY + 1.57, BZ + 0.49); sinkG.add(bottle);
+  bottle.position.set(BX + 0.50, BY + 1.57, BZ + 0.89); sinkG.add(bottle);
   const bottle2 = new THREE.Mesh(new THREE.CylinderGeometry(0.022,0.022,0.09,12),
     new THREE.MeshStandardMaterial({color:0xE3A9B6, roughness:0.5}));
-  bottle2.position.set(BX + 0.66, BY + 1.56, BZ + 0.62); sinkG.add(bottle2);
+  bottle2.position.set(BX + 0.60, BY + 1.56, BZ + 1.00); sinkG.add(bottle2);
   br.add(sinkG);
   window.__tapSpout = new THREE.Vector3(BX + 0.60, BY + 0.95, BZ + 0.55);
   // بلوك صغير جنبه — الرجل بتترفع عليه في خطوة الرجلين
@@ -1284,10 +1284,12 @@ requestAnimationFrame(tick);
     if (!window.__boyReady || !MOTION){ setTimeout(go, 150); return; }
     st.tween = null; st.mode = 'room'; showRoom('bath'); wuduStart();
     W.i = idx; W.taps = 0; W.lock = false; wuduShow();
-    if (!close) Object.assign(cam, wuduTarget());   // مرة واحدة: بعد كده مالك الكاميرا هو اللي بيظبطها
+    let camSet = false;
     const iv = setInterval(() => {
       st.tween = null; st.mode = 'room';
       if (!roomGs.bath || !roomGs.bath.visible) showRoom('bath');
+      // الكاميرا تتظبط مرة واحدة بعد ما الأوضة تبان، وبعدها مالكها هو اللي بيمشيها
+      if (!close && !camSet && roomGs.bath && roomGs.bath.visible){ Object.assign(cam, wuduTarget()); camSet = true; }
     }, 300);
     setTimeout(() => clearInterval(iv), 60000);
     setInterval(() => { try { document.title = 'M ' + JSON.stringify(MOTION.measure()) + ' step=' + MOTION.step + ' base=' + MOTION.base; } catch(e){ document.title = 'MERR ' + e.message; } }, 350);
