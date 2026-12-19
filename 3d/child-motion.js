@@ -319,6 +319,22 @@ export function createChildMotion(THREE, opt){
       const g = p.gap == null ? 0.055 : p.gap;
       return [ { side:'L', target: c.clone().add(R.clone().multiplyScalar(-g)), fingers: U.clone(), palm: F.clone().multiplyScalar(-1), curl: 0.5, pole: R.clone().add(U.clone().multiplyScalar(-1)) },
                { side:'R', target: c.clone().add(R.clone().multiplyScalar(g)),  fingers: U.clone(), palm: F.clone().multiplyScalar(-1), curl: 0.5, pole: R.clone().multiplyScalar(-1).add(U.clone().multiplyScalar(-1)) } ]; },
+    // إيد تحت الصنبور بباطن لفوق وإيد فوقها بتفرك ضهرها
+    handInHand(p){ p = p || {}; const { F, U, R } = AX();
+      const sp = (window.__tapSpout ? window.__tapSpout.clone() : ANCHOR.chest().clone().add(F.clone().multiplyScalar(0.30)));
+      const drop = p.drop == null ? -0.235 : p.drop;
+      const slide = p.slide == null ? 0 : p.slide;
+      const base = sp.clone().add(U.clone().multiplyScalar(drop)).add(F.clone().multiplyScalar(-0.075));
+      const lo = base.clone();
+      const hi = base.clone().add(U.clone().multiplyScalar(0.042)).add(R.clone().multiplyScalar(slide*0.028));
+      return [
+        { side:'L', target: lo, fingers: F.clone(), palm: U.clone(), curl: p.curl == null ? 0.26 : p.curl,
+          probe:{ p: hi.clone(), n: U.clone() },
+          pole: R.clone().add(U.clone().multiplyScalar(-1)) },
+        { side:'R', target: hi, fingers: F.clone(), palm: U.clone().multiplyScalar(-1), curl: p.curl == null ? 0.30 : p.curl,
+          probe:{ p: lo.clone(), n: U.clone().multiplyScalar(-1) },
+          pole: R.clone().multiplyScalar(-1).add(U.clone().multiplyScalar(-1)) }
+      ]; },
     palmsUp(p){ p = p || {}; const { F, U, R } = AX();
       const c = ANCHOR.chest().add(F.clone().multiplyScalar(p.fwd == null ? 0.16 : p.fwd)).add(U.clone().multiplyScalar(p.up == null ? -0.10 : p.up));
       const g = p.gap == null ? 0.075 : p.gap;
@@ -359,9 +375,9 @@ export function createChildMotion(THREE, opt){
   // ---- بيانات الخطوات: كل خطوة = كليب أساس + وضع + معاملات (بيانات، مش كود) ----
   // أي مجموعة خطوات جديدة (صلاة، سنن، حركات يومية) تتضاف هنا كصفوف.
   const STEPDEF = {
-    hands: { base:'idle_breathe', gesture:'palmsTogether', loop:true,
-      args:(t)=>({ up:-0.215 + Math.sin(t*2.1)*0.008, fwd:0.50 + Math.cos(t*2.1)*0.006, tilt:0.30, curl:0.55 + Math.sin(t*4.2)*0.12 }),
-      overlay:{ spx:0.10, chx:0.06, nkx:0.08, hdx:0.05, hdy:0.0 } },
+    hands: { base:'idle_breathe', gesture:'handInHand', loop:true,
+      args:(t)=>({ drop:-0.235, slide:Math.sin(t*1.7), curl:0.28 + Math.sin(t*4.2)*0.06 }),
+      overlay:{ spx:0.16, chx:0.10, nkx:0.10, hdx:0.14, hdy:0.0 } },
     face: { base:'idle_breathe', gesture:'palmOnFace', loop:true,
       args:(t)=>({ side:'R', slide:0.5 + Math.sin(t*1.35)*0.45 }),
       overlay:{ spx:0.04, chx:0.02, nkx:0.06, hdx:0.10, hdy:-0.06 } },
