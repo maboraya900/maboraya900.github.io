@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>عيلة بيتي 3D</title>
+<style>
+  html,body{margin:0;height:100%;background:#0f1b2d;overflow:hidden;
+    font-family:system-ui,-apple-system,"Segoe UI",sans-serif;touch-action:none;
+    -webkit-text-size-adjust:100%}
+  #c{display:block;width:100vw;height:100vh;touch-action:none;-webkit-tap-highlight-color:transparent}
+  #top{position:fixed;top:0;left:0;right:0;padding:14px 16px 10px;text-align:center;
+    color:#fff;font-size:15px;font-weight:700;letter-spacing:.2px;
+    background:linear-gradient(#0f1b2dcc,#0f1b2d00);z-index:3;pointer-events:none}
+  #hint{position:fixed;top:44px;left:0;right:0;text-align:center;color:#9fb3cf;
+    font-size:12px;z-index:3;pointer-events:none;transition:opacity .6s}
+  #bar{position:fixed;bottom:0;left:0;right:0;display:flex;gap:7px;padding:12px 12px 18px;
+    overflow-x:auto;background:linear-gradient(#0f1b2d00,#0f1b2d);z-index:4;
+    scrollbar-width:none;-webkit-overflow-scrolling:touch}
+  #bar::-webkit-scrollbar{display:none}
+  #bar button{flex:0 0 auto;border:0;border-radius:14px;padding:11px 16px;font-size:14px;
+    font-weight:700;font-family:inherit;color:#0f1b2d;background:#cfe0f5;transition:.15s}
+  #bar button.on{background:#ffc23c;color:#3a2a00;transform:translateY(-2px)}
+  #spin{border:0;border-radius:14px;padding:11px 16px;font-size:14px;font-weight:700;
+    font-family:inherit;color:#cfe0f5;background:#22344f;flex:0 0 auto}
+  #spin.on{background:#ffc23c;color:#3a2a00}
+  #err{position:fixed;inset:0;display:none;place-items:center;padding:24px;color:#ffd7d7;
+    font-size:14px;text-align:center;line-height:1.7;z-index:9}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="top">عيلة بيتي — اسحب عشان تلف، قرّب بصباعين</div>
+<div id="hint">كل واحد ملف 3D حقيقي بمقاسه بالمتر</div>
+<div id="bar"></div>
+<div id="err"></div>
+
+<script type="importmap">
+{"imports":{
+  "three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+}}
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+const PEOPLE = [
+  { file:'grandpa.glb', name:'الجد',   h:1.62 },
+  { file:'grandma.glb', name:'الجدة',  h:1.50 },
+  { file:'father.glb',  name:'الأب',   h:1.78 },
+  { file:'mother.glb',  name:'الأم',   h:1.62 },
+  { file:'sister.glb',  name:'الأخت',  h:1.54 },
+  { file:'boy.glb',     name:'الولد',  h:1.18 }
+];
+
+const canvas = document.getElementById('c');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias:true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x0f1b2d);
+scene.fog = new THREE.Fog(0x0f1b2d, 9, 20);
+
+const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 100);
+
+// lights
+scene.add(new THREE.HemisphereLight(0xdcecff, 0x243449, 1.15));
+const key = new THREE.DirectionalLight(0xffffff, 2.1);
+key.position.set(3.2, 5.2, 3.4);
+key.castShadow = true;
+key.shadow.mapSize.set(2048, 2048);
+key.shadow.camera.near = 0.5;
+key.shadow.camera.far = 20;
+const sc = key.shadow.camera;
+sc.left = -4; sc.right = 4; sc.top = 4; sc.bottom = -4;
+key.shadow.bias = -0.0012;
+key.shadow.radius = 3;
+scene.add(key);
+const rim = new THREE.DirectionalLight(0x9fc6ff, 0.9);
+rim.position.set(-3.5, 2.6, -4);
+scene.add(rim);
+const fill = new THREE.DirectionalLight(0xffe6c2, 0.35);
+fill.position.set(-2.4, 1.4, 3.2);
+scene.add(fill);
+
+// floor
+const floor = new THREE.Mesh(
+  new THREE.CircleGeometry(14, 64),
+  new THREE.MeshStandardMaterial({ color:0x1b2c44, roughness:0.95, metalness:0 })
+);
+floor.rotation.x = -Math.PI/2;
+floor.receiveShadow = true;
+scene.add(floor);
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.dampingFactor = 0.08;
+controls.minDistance = 1.2;
+controls.maxDistance = 12;
+controls.maxPolarAngle = Math.PI * 0.52;
+controls.target.set(0, 0.95, 0);
+
+const group = new THREE.Group();
+scene.add(group);
+
+const loader = new GLTFLoader();
+const nodes = [];
+const SPACING = 0.82;
+const startX = -((PEOPLE.length - 1) * SPACING) / 2;
+
+function fail(msg){
+  const e = document.getElementById('err');
+  e.style.display = 'grid';
+  e.textContent = msg;
+}
+
+let loaded = 0;
+PEOPLE.forEach((p, i) => {
+  loader.load('family/' + p.file, gltf => {
+    const root = gltf.scene;
+    root.traverse(o => {
+      if (o.isMesh){
+        o.castShadow = true;
+        o.receiveShadow = true;
+        if (o.material){
+          o.material.side = THREE.FrontSide;
+          if (o.material.roughness !== undefined) o.material.roughness = 0.85;
+          if (o.material.metalness !== undefined) o.material.metalness = 0.0;
+        }
+      }
+    });
+    // normalise: feet on the floor, exact height
+    const box = new THREE.Box3().setFromObject(root);
+    const size = new THREE.Vector3(); box.getSize(size);
+    const scale = size.y > 0 ? p.h / size.y : 1;
+    root.scale.setScalar(scale);
+    const box2 = new THREE.Box3().setFromObject(root);
+    root.position.x = startX + i * SPACING;
+    root.position.y -= box2.min.y;
+    root.position.z = 0;
+    group.add(root);
+    nodes.push({ root, x: startX + i * SPACING, h: p.h, name: p.name });
+
+    if (++loaded === PEOPLE.length) ready();
+  }, undefined, err => {
+    console.error(err);
+    fail('مش قادر أحمّل ملف ' + p.file + '\nاتأكد إنه مرفوع في نفس الفولدر.');
+  });
+});
+
+function ready(){
+  document.getElementById('hint').style.opacity = '0';
+  frameAll();
+  buildBar();
+}
+
+function frameAll(){
+  const totalW = (PEOPLE.length - 1) * SPACING;
+  const dist = Math.max(4.2, totalW * 1.15);
+  camera.position.set(0, 1.75, dist);
+  controls.target.set(0, 0.92, 0);
+  controls.update();
+}
+
+function focus(i){
+  const n = nodes[i];
+  controls.target.set(n.x, n.h * 0.58, 0);
+  camera.position.set(n.x + 0.05, n.h * 0.72, 1.75);
+  controls.update();
+}
+
+function buildBar(){
+  const bar = document.getElementById('bar');
+  const all = document.createElement('button');
+  all.textContent = 'الكل';
+  all.className = 'on';
+  all.onclick = () => {
+    setOn(all);
+    frameAll();
+  };
+  bar.appendChild(all);
+
+  PEOPLE.forEach((p, i) => {
+    const b = document.createElement('button');
+    b.textContent = p.name;
+    b.onclick = () => { setOn(b); focus(i); };
+    bar.appendChild(b);
+  });
+
+  const spin = document.createElement('button');
+  spin.id = 'spin';
+  spin.textContent = 'لفّة';
+  spin.onclick = () => {
+    spin.classList.toggle('on');
+    group.rotation.y = 0;
+  };
+  bar.appendChild(spin);
+
+  function setOn(el){
+    bar.querySelectorAll('button').forEach(x => { if (x.id !== 'spin') x.classList.remove('on'); });
+    el.classList.add('on');
+  }
+}
+
+let spinOn = false;
+function resize(){
+  const w = innerWidth, h = innerHeight;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+}
+addEventListener('resize', resize);
+resize();
+
+const clock = new THREE.Clock();
+function tick(){
+  const dt = clock.getDelta();
+  const sp = document.getElementById('spin');
+  spinOn = !!(sp && sp.classList.contains('on'));
+  if (spinOn) group.rotation.y += dt * 0.6;
+  controls.update();
+  renderer.render(scene, camera);
+  requestAnimationFrame(tick);
+}
+tick();
+</script>
+</body>
+</html>
