@@ -750,8 +750,8 @@ function streamTexture(){
   c2.fillStyle = g; c2.fillRect(0,0,8,128);
   const t = new THREE.CanvasTexture(cv); t.needsUpdate = true; return t;
 }
-const streamMat = new THREE.MeshBasicMaterial({color:0xDFF2FF, map:streamTexture(), transparent:true, opacity:0.78, depthWrite:false, side:THREE.DoubleSide});
-const stream = new THREE.Mesh(new THREE.CylinderGeometry(0.020, 0.030, 1, 12, 1, true), streamMat);
+const streamMat = new THREE.MeshBasicMaterial({color:0xF2FBFF, map:streamTexture(), transparent:true, opacity:0.95, depthWrite:false, side:THREE.DoubleSide});
+const stream = new THREE.Mesh(new THREE.CylinderGeometry(0.030, 0.044, 1, 12, 1, true), streamMat);
 stream.visible = false; stream.frustumCulled = false; scene.add(stream);
 const waterBase = new THREE.Vector3(); let waterOn = false; let waterSrc = null; let waterFloorY = 0.02; let waterDropFloorY = 0.02; let waterCap = 0.16;
 function waterStart(v){ waterBase.copy(v); waterOn = true; drops.visible = true; stream.visible = true;
@@ -885,7 +885,7 @@ function wuduShow(){
       waterDropFloorY = 0.02;        // وبعد كده القطرات تكمّل لحد الأرض
     } else {
       waterFloorY = (tkey === 'hands') ? 0.42 : (tkey === 'face' ? Math.max(0.02, wv.y - 0.06) : Math.max(0.02, wv.y - 0.10));
-      waterCap = 0.16; waterDropFloorY = waterFloorY;
+      waterCap = (tkey === 'hands') ? 0.45 : 0.16; waterDropFloorY = waterFloorY;
     }
 
     waterStart(wv);
@@ -900,8 +900,8 @@ function wuduTarget(i){
   if (key === 'face' || key === 'head' || key === 'ears'){
     base.dist = 2.20; base.ty = p.y + 1.00; base.pitch = 0.14;
   } else if (key === 'hands'){
-    base.dist = 1.80; base.ty = p.y + 0.88; base.pitch = 0.36;
-    base.yaw = 0.72; base.tx = p.x + 0.45; base.tz = p.z + 0.58;
+    base.dist = 1.55; base.ty = p.y + 0.95; base.pitch = 0.22;
+    base.yaw = 1.30; base.tx = p.x + 0.35; base.tz = p.z + 0.55;
   } else if (key === 'arms'){
     base.dist = 2.45; base.ty = p.y + 0.84; base.pitch = 0.16;
   } else if (key === 'feet'){
