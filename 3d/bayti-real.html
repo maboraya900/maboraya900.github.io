@@ -888,8 +888,10 @@ function wuduShow(){
     if (kidB) kidB.updateMatrixWorld(true);
     const hp = hb.getWorldPosition(new THREE.Vector3());
     const hq = hb.getWorldQuaternion(new THREE.Quaternion());
-    const rx = new THREE.Vector3(1,0,0).applyQuaternion(hq);
-    const uy = new THREE.Vector3(0,1,0).applyQuaternion(hq);
+    // محاور عظمة الراس مش متحاذية مع العالم (قستها: +Y المحلي طلع في -Y العالم)، فبنستخدم محاور العالم
+    const ry2 = (kidB && typeof kidB.rotation.y === 'number') ? kidB.rotation.y : Math.PI/2;
+    const rx = new THREE.Vector3(Math.cos(ry2), 0, -Math.sin(ry2));   // يمين الطفل في العالم
+    const uy = new THREE.Vector3(0, 1, 0);
     const halfW = 0.068;
     // الودن مش عند أصل عظمة الراس: أعلى منه بـ٠٫٢٩ (مقاس من الكادر: الودن y 1.256، أصل العظمة 0.97)
     const earUp = 0.29;
