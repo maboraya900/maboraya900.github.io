@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>بيت بيتي 3D — قصر مرسوم بالكود</title>
+<style>
+  html,body{margin:0;padding:0;height:100%;overflow:hidden;background:#9fd4f2}
+  #house3d{position:fixed;inset:0}
+</style>
+</head>
+<body>
+<!-- صفحة مستقلة لمعاينة البيت ثلاثي الأبعاد لوحده.
+     الكود كله في house3d.js — افتحه وعدّل الألوان والأوض من هناك.
+     تقدر تفتح أوضة معينة على طول: house3d.html?room=kitchen
+     أو وضع الليل: house3d.html?room=pool&night=1 -->
+<div id="house3d"></div>
+<script type="module">
+  try {
+    const { initHouse3D } = await import('./house3d.js');
+    initHouse3D(document.getElementById('house3d'), {
+      onBack: () => { location.href = 'index.html'; },
+    });
+  } catch (e) { console.error(e);
+    document.getElementById('house3d').innerHTML =
+      '<div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:24px;font-weight:800;color:#2e3a59;font-family:system-ui">الملف ده محتاج يبقى جنب ملفات اللعبة (house3d.js ومجلد 3d)، أو افتح النسخة المستقلة bayty-house3d-run.html اللي بتشتغل لوحدها.</div>';
+  }
+</script>
+</body>
+</html>

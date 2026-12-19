@@ -1,0 +1,3463 @@
+/* =====================================================================
+   بيت «بيتي» ثلاثي الأبعاد — قصر فخم مرسوم بالكود بالكامل
+   ---------------------------------------------------------------------
+   الجولة 13 — أداء سريع على الموبايل + عين طفل مظبوطة + تظبيط أماكن:
+   خامات Lambert خفيفة بدل PBR، إخفاء صارم لما برّه الأوضة، سقف 60fps،
+   جولة 14: فتحة بئر سلّم وإضاءته، عين طفل ناعمة على الدرجات، دقة 1.15 متوازنة،
+   دقة 1.0 على الموبايل وجودة تكيفية سريعة، وكاميرات أوض أوسع.
+   الجولة 12 — إصلاح جذري بأسلوب فني واحد متسق:
+   - الأثاث من أصول Kenney الرسمية المجانية برخصة CC0 (Furniture Kit +
+     Nature Kit) في مجلد models3d — المصدر والترخيص في models3d/SOURCES.md.
+   - البيت والجنينة وحمام السباحة والخامات (حجر، خشب، رخام، قرميد، عشب،
+     سجاد) بتتبني وتترسم بالكود على Canvas وقت التشغيل.
+   - لو موديل فشل تحميله، القطعة الإجرائية المرسومة بالكود بتظهر بداله.
+
+   إزاي تعدّل بسرعة؟
+   - الألوان كلها في قسم «الإعدادات والألوان» تحت على طول.
+   - أماكن الكاميرا لكل أوضة في قسم «أماكن الكاميرا».
+   - كل أوضة ليها دالة لوحدها: buildLiving / buildKitchen / ... إلخ.
+   ===================================================================== */
+import * as THREE from './3d/three.module.min.js';
+import { GLTFLoader } from './3d/GLTFLoader.js';
+import { createPrayerRoomUI } from './prayerRoom.js';
+
+/* ============================ 1) الإعدادات والألوان ============================ */
+// غيّر أي لون من هنا وهيتطبق على البيت كله.
+export const CONFIG = {
+  stone:      0xd9c6a5,  // حجر الواجهة البيج الفخم
+  stoneDark:  0xb49b72,  // حجر أغمق للزوايا والقاعدة
+  plaster:    0xf3ead9,  // حيطة داخلية دافية
+  plaster2:   0xe7dbc4,  // حيطة داخلية أغمق شوية
+  roof:       0x8a4a38,  // قرميد السقف
+  wood:       0x8a5a34,  // خشب متوسط
+  woodDark:   0x5d3b22,  // خشب غامق (كمرات وأبواب)
+  woodLight:  0xc79a67,  // خشب فاتح (أرضيات)
+  marble:     0xf5f1e8,  // رخام أبيض
+  gold:       0xc9a24b,  // دهبي للنجف والإكسسوارات
+  brass:      0xa87f3d,
+  sofa:       0xead9bd,  // قماش الكنب الكريمي
+  sofaAccent: 0x7d9b76,  // وسائد خضرا هادية
+  curtain:    0xf0e2c8,
+  glass:      0xbfe3f2,
+  poolWater:  0x1fb6d9,
+  grass:      0x4e8f42,
+  leaf:       0x356b34,
+  leafLight:  0x558f47,
+  skyDay:     0x9fd4f2,
+  skyNight:   0x0d1b33,
+  sunDay:     0xfff2d8,
+  lampWarm:   0xffc978,
+};
+
+/* ============================ 2) الخامات المرسومة بالكود ============================ */
+// كل خامة بتترسم على Canvas صغير وبتتكرر (Repeat) على الأسطح.
+function canvasTex(size, draw, rx = 1, ry = 1) {
+  const c = document.createElement('canvas'); c.width = c.height = size;
+  draw(c.getContext('2d'), size);
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rx, ry);
+  t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 1; // أنيسوتروبي قليل = أخف على الموبايل
+  return t;
+}
+const rnd = (a, b) => a + Math.random() * (b - a);
+const _matCache = new Map();
+/* خامة خفيفة للموبايل: Lambert بدل Standard/Physical (PBR غالي جدًا على
+   معالج رسوميات الموبايل وبيسبب تهنيج). الشكل الكرتوني ما بيحتاجش PBR.
+   بنشيل خصائص PBR اللي Lambert ما يعرفهاش عشان ما يطلعش تحذيرات. */
+function cheapMat(o = {}) {
+  const { roughness, metalness, clearcoat, clearcoatRoughness, ...rest } = o;
+  return new THREE.MeshLambertMaterial(rest);
+}
+function colorMat(color, roughness = .85) {
+  const key = color + '|' + roughness;
+  if (!_matCache.has(key))
+    _matCache.set(key, cheapMat({ color }));
+  return _matCache.get(key);
+}
+const _texCache = new Map();
+function cachedTex(key, make) {
+  if (!_texCache.has(key)) _texCache.set(key, make());
+  return _texCache.get(key);
+}
+
+function stoneTexture() {
+  return canvasTex(256, (g, s) => {
+    g.fillStyle = '#d9c6a5'; g.fillRect(0, 0, s, s);
+    const rows = 9, rh = s / rows;
+    for (let r = 0; r < rows; r++) {
+      const off = (r % 2) * 64;
+      for (let x = -1; x < 5; x++) {
+        const bx = x * 128 + off, by = r * rh;
+        const tone = rnd(-14, 14);
+        g.fillStyle = `rgb(${217 + tone},${198 + tone},${165 + tone})`;
+        g.fillRect(bx + 3, by + 3, 122, rh - 6);
+        g.fillStyle = 'rgba(255,255,255,.18)'; g.fillRect(bx + 3, by + 3, 122, 5);
+        g.fillStyle = 'rgba(90,70,40,.25)'; g.fillRect(bx + 3, by + rh - 8, 122, 5);
+        for (let i = 0; i < 260; i++) {
+          g.fillStyle = `rgba(${Math.random() > .5 ? '255,250,235' : '120,95,60'},${rnd(.04, .14)})`;
+          g.fillRect(bx + rnd(4, 120), by + rnd(4, rh - 6), 2, 2);
+        }
+      }
+    }
+    g.strokeStyle = 'rgba(120,98,66,.28)'; g.lineWidth = 2;
+    for (let r = 0; r <= rows; r++) { g.beginPath(); g.moveTo(0, r * rh); g.lineTo(s, r * rh); g.stroke(); }
+  }, 2, 1);
+}
+function woodTexture(base = '#9a683c', dark = '#6e4725', planks = 6) {
+  return canvasTex(256, (g, s) => {
+    g.fillStyle = base; g.fillRect(0, 0, s, s);
+    const ph = s / planks;
+    for (let p = 0; p < planks; p++) {
+      g.fillStyle = `rgba(0,0,0,${rnd(0, .12)})`; g.fillRect(0, p * ph, s, ph);
+      for (let i = 0; i < 46; i++) { // عروق الخشب
+        g.strokeStyle = `rgba(60,35,15,${rnd(.08, .3)})`; g.lineWidth = rnd(1, 2.4);
+        g.beginPath(); const y = p * ph + rnd(3, ph - 3);
+        g.moveTo(0, y);
+        g.bezierCurveTo(s * .3, y + rnd(-5, 5), s * .7, y + rnd(-5, 5), s, y + rnd(-4, 4));
+        g.stroke();
+      }
+      g.fillStyle = dark; g.fillRect(0, p * ph, s, 3);
+      g.fillRect(rnd(0, s), p * ph, 3, ph);
+    }
+  }, 2, 2);
+}
+function marbleTexture() {
+  return canvasTex(256, (g, s) => {
+    g.fillStyle = '#f5f1e8'; g.fillRect(0, 0, s, s);
+    for (let i = 0; i < 26; i++) { // عروق الرخام
+      g.strokeStyle = `rgba(150,145,135,${rnd(.15, .45)})`; g.lineWidth = rnd(.6, 2.6);
+      g.beginPath(); let x = rnd(0, s), y = 0; g.moveTo(x, y);
+      while (y < s) { x += rnd(-36, 36); y += rnd(24, 70); g.lineTo(x, y); }
+      g.stroke();
+    }
+    g.strokeStyle = 'rgba(180,170,150,.35)'; g.lineWidth = 2;
+    g.strokeRect(0, 0, s, s); g.beginPath(); g.moveTo(s / 2, 0); g.lineTo(s / 2, s);
+    g.moveTo(0, s / 2); g.lineTo(s, s / 2); g.stroke();
+  }, 2, 2);
+}
+function roofTexture() {
+  return canvasTex(256, (g, s) => {
+    g.fillStyle = '#7c4030'; g.fillRect(0, 0, s, s);
+    const rows = 8, rh = s / rows, tw = 64;
+    for (let r = 0; r < rows; r++) for (let x = 0; x < s / tw; x++) {
+      const tone = rnd(-16, 20);
+      g.fillStyle = `rgb(${150 + tone},${78 + tone * .6},${58 + tone * .5})`;
+      g.beginPath();
+      g.arc(x * tw + tw / 2, r * rh + rh, tw / 2 - 2, Math.PI, 0);
+      g.lineTo(x * tw + tw - 2, r * rh + rh); g.lineTo(x * tw + 2, r * rh + rh);
+      g.closePath(); g.fill();
+      g.fillStyle = 'rgba(255,220,190,.20)';
+      g.fillRect(x * tw + tw / 2 - 3, r * rh + 4, 6, rh - 6);
+    }
+  }, 6, 3);
+}
+function grassTexture() {
+  return canvasTex(256, (g, s) => {
+    g.fillStyle = '#4e8f42'; g.fillRect(0, 0, s, s);
+    for (let i = 0; i < 9000; i++) {
+      g.strokeStyle = `rgba(${40 + rnd(0, 60)},${120 + rnd(0, 70)},${40 + rnd(0, 40)},.8)`;
+      const x = rnd(0, s), y = rnd(0, s);
+      g.beginPath(); g.moveTo(x, y); g.lineTo(x + rnd(-3, 3), y - rnd(4, 10)); g.stroke();
+    }
+    for (let i = 0; i < 40; i++) {
+      g.fillStyle = 'rgba(255,255,220,.5)';
+      g.beginPath(); g.arc(rnd(0, s), rnd(0, s), rnd(1.5, 3), 0, 7); g.fill();
+    }
+  }, 24, 24);
+}
+function rugTexture(c1 = '#8c3b34', c2 = '#d9b878', c3 = '#33526b') {
+  return cachedTex('rug' + c1 + c2 + c3, () => canvasTex(256, (g, s) => {
+    g.fillStyle = c1; g.fillRect(0, 0, s, s);
+    g.strokeStyle = c2; g.lineWidth = 7; g.strokeRect(24, 24, s - 48, s - 48);
+    g.strokeStyle = c3; g.lineWidth = 6; g.strokeRect(58, 58, s - 116, s - 116);
+    g.save(); g.translate(s / 2, s / 2);
+    for (let k = 0; k < 3; k++) {
+      g.rotate(Math.PI / 4); g.strokeStyle = k % 2 ? c2 : c3; g.lineWidth = 4; g.globalAlpha = .75;
+      const r = 128 - k * 36; g.strokeRect(-r / 1.4, -r / 1.4, r * 1.42, r * 1.42);
+    }
+    g.restore();
+    for (let i = 0; i < 5000; i++) {
+      g.fillStyle = `rgba(0,0,0,${rnd(0, .12)})`; g.fillRect(rnd(0, s), rnd(0, s), 2, 2);
+    }
+  }));
+}
+function fabricTexture(color) {
+  return cachedTex('fab' + color, () => canvasTex(256, (g, s) => {
+    g.fillStyle = color; g.fillRect(0, 0, s, s);
+    for (let i = 0; i < s; i += 3) {
+      g.fillStyle = `rgba(0,0,0,${i % 6 ? .05 : .1})`; g.fillRect(0, i, s, 1); g.fillRect(i, 0, 1, s);
+    }
+  }, 3, 3));
+}
+function waterTexture() {
+  // كوستكس ناعمة صغيرة على قاعدة فيروزية موحّدة — من غير مربعات بلاط باينة
+  return canvasTex(256, (g, s) => {
+    g.fillStyle = '#17a8c8'; g.fillRect(0, 0, s, s);
+    for (let i = 0; i < 260; i++) { // بقع عمق ناعمة
+      const x = rnd(0, s), y = rnd(0, s), r = rnd(24, 90);
+      const gr = g.createRadialGradient(x, y, 0, x, y, r);
+      const c = i % 2 ? 'rgba(10,110,160,' : 'rgba(90,220,235,';
+      gr.addColorStop(0, c + rnd(.05, .16) + ')'); gr.addColorStop(1, c + '0)');
+      g.fillStyle = gr; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
+    }
+    for (let i = 0; i < 900; i++) { // لمعات كوستكس رفيعة
+      g.strokeStyle = `rgba(255,255,255,${rnd(.08, .4)})`; g.lineWidth = rnd(.6, 1.8);
+      g.beginPath();
+      const x = rnd(0, s), y = rnd(0, s), r = rnd(4, 20);
+      g.arc(x, y, r, rnd(0, 3), rnd(3.4, 6)); g.stroke();
+    }
+    for (let i = 0; i < 500; i++) {
+      g.fillStyle = `rgba(255,255,255,${rnd(.1, .45)})`;
+      g.fillRect(rnd(0, s), rnd(0, s), rnd(1, 3), 1);
+    }
+  }, 2, 2);
+}
+function paintingTexture(hue) {
+  return cachedTex('paint' + hue, () => canvasTex(256, (g, s) => {
+    const grad = g.createLinearGradient(0, 0, 0, s);
+    grad.addColorStop(0, `hsl(${hue},55%,72%)`); grad.addColorStop(1, `hsl(${hue + 40},45%,42%)`);
+    g.fillStyle = grad; g.fillRect(0, 0, s, s);
+    g.fillStyle = 'rgba(255,244,200,.95)';
+    g.beginPath(); g.arc(s * .72, s * .26, 26, 0, 7); g.fill();
+    g.fillStyle = `hsla(${hue + 90},32%,38%,.75)`;
+    g.beginPath(); g.moveTo(0, s); g.lineTo(s * .38, s * .45); g.lineTo(s * .66, s); g.closePath(); g.fill();
+    g.fillStyle = `hsla(${hue + 120},34%,30%,.8)`;
+    g.beginPath(); g.moveTo(s * .3, s); g.lineTo(s * .68, s * .52); g.lineTo(s, s); g.closePath(); g.fill();
+  }));
+}
+
+/* ============================ 3) أدوات بناء سريعة ============================ */
+let M = null; // الخامات الجاهزة (Materials) — بتتبني مرة واحدة
+function makeMaterials() {
+  const std = (o) => cheapMat(o); // خامات خفيفة (أداء موبايل)
+  M = {
+    stone:     std({ map: stoneTexture(), roughness: .92 }),
+    stoneDark: std({ color: CONFIG.stoneDark, roughness: .95 }),
+    plaster:   std({ color: CONFIG.plaster, emissive: 0x241c12, emissiveIntensity: .55, roughness: .96 }),
+    plaster2:  std({ color: CONFIG.plaster2, roughness: .96 }),
+    ceiling:   std({ color: 0xfaf2e0, emissive: 0x9a8663, emissiveIntensity: .62 }), // سقف فاتح دافي من تحت (جولة 14)
+    roof:      std({ map: roofTexture(), roughness: .9 }),
+    wood:      std({ map: woodTexture(), roughness: .72 }),
+    woodDark:  std({ map: woodTexture('#6b4426', '#4a2c15', 4), roughness: .7 }),
+    floorWood: std({ map: woodTexture('#b98a5a', '#8a6238', 8), roughness: .55 }),
+    marble:    std({ map: marbleTexture(), roughness: .22, metalness: .05 }),
+    gold:      std({ color: CONFIG.gold, roughness: .28, metalness: .9 }),
+    brass:     std({ color: CONFIG.brass, roughness: .35, metalness: .85 }),
+    chrome:    std({ color: 0xdfe6ea, roughness: .15, metalness: .95 }),
+    white:     std({ color: 0xffffff, roughness: .5 }),
+    cream:     std({ map: fabricTexture('#f2e4c9'), roughness: .95 }),
+    greenFab:  std({ map: fabricTexture('#7d9b76'), roughness: .95 }),
+    blueFab:   std({ map: fabricTexture('#5b7fa6'), roughness: .95 }),
+    curtain:   std({ map: fabricTexture('#f0e2c8'), roughness: .95, side: THREE.DoubleSide }),
+    glass:     cheapMat({ color: CONFIG.glass, roughness: .06, metalness: 0,
+                 transparent: true, opacity: .2, emissive: 0x8a6a3a, emissiveIntensity: .05, side: THREE.DoubleSide }),
+    mirror:    std({ color: 0xdceef6, roughness: .08, metalness: .6, emissive: 0x5a7688, emissiveIntensity: .35 }),
+    grass:     std({ map: grassTexture(), roughness: 1 }),
+    leaf:      std({ color: CONFIG.leaf, roughness: 1, flatShading: true }),
+    leafLight: std({ color: CONFIG.leafLight, roughness: 1, flatShading: true }),
+    trunk:     std({ map: woodTexture('#6e4a2c', '#4a2f18', 3), roughness: 1 }),
+    water:     cheapMat({ map: waterTexture(), color: 0xbfeaf6,
+                 roughness: .08, metalness: 0, transparent: true, opacity: .92,
+                 clearcoat: 1, clearcoatRoughness: .12,
+                 emissive: 0x0a4a68, emissiveIntensity: .16 }),
+    poolWater: cheapMat({ map: waterTexture(), color: 0x9fe2f2,
+                 roughness: .04, metalness: 0, transparent: true, opacity: .88,
+                 clearcoat: 1, clearcoatRoughness: .06,
+                 emissive: 0x0a5a7c, emissiveIntensity: .2, side: THREE.DoubleSide }),
+    lampGlow:  std({ color: 0xffe2b0, emissive: CONFIG.lampWarm, emissiveIntensity: .55, roughness: .4 }),
+    fire:      std({ color: 0xff8c3a, emissive: 0xff6a1a, emissiveIntensity: 2.2, roughness: 1 }),
+    black:     std({ color: 0x22242a, roughness: .45, metalness: .3 }),
+    tvScreen:  std({ color: 0x10151f, emissive: 0x2a4a7a, emissiveIntensity: .7, roughness: .2 }),
+  };
+  return M;
+}
+// صندوق (أكتر شكل مستخدم) — w العرض، h الارتفاع، d العمق، والمكان x,y,z
+function B(parent, mat, w, h, d, x, y, z, o = {}) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+  m.position.set(x, y, z);
+  if (o.rx) m.rotation.x = o.rx; if (o.ry) m.rotation.y = o.ry; if (o.rz) m.rotation.z = o.rz;
+  m.castShadow = o.cast !== false && Math.max(w, h, d) > .34; m.receiveShadow = o.recv !== false;
+  parent.add(m); return m;
+}
+function CYL(parent, mat, r1, r2, h, x, y, z, o = {}) {
+  const m = new THREE.Mesh(new THREE.CylinderGeometry(r1, r2, h, o.seg || 11), mat);
+  m.position.set(x, y, z);
+  if (o.rx) m.rotation.x = o.rx; if (o.ry) m.rotation.y = o.ry; if (o.rz) m.rotation.z = o.rz;
+  m.castShadow = o.cast !== false && Math.max(r1, r2) * 2 > .3 && h > .3; m.receiveShadow = true;
+  parent.add(m); return m;
+}
+function SPH(parent, mat, r, x, y, z, o = {}) {
+  const m = new THREE.Mesh(new THREE.SphereGeometry(r, o.seg || 11, o.seg || 8), mat);
+  m.position.set(x, y, z);
+  if (o.sx || o.sy || o.sz) m.scale.set(o.sx || 1, o.sy || 1, o.sz || 1);
+  m.castShadow = o.cast !== false && r > .22; m.receiveShadow = true;
+  parent.add(m); return m;
+}
+function CONE(parent, mat, r, h, x, y, z, o = {}) {
+  const m = new THREE.Mesh(new THREE.ConeGeometry(r, h, o.seg || 12), mat);
+  m.position.set(x, y, z);
+  if (o.rx) m.rotation.x = o.rx; if (o.rz) m.rotation.z = o.rz;
+  m.castShadow = true; parent.add(m); return m;
+}
+const G = (parent, x = 0, y = 0, z = 0, ry = 0) => {
+  const g = new THREE.Group(); g.position.set(x, y, z); g.rotation.y = ry;
+  parent.add(g); return g;
+};
+
+/* ============================ موديلات Kenney CC0 ============================
+   أثاث احترافي بأسلوب واحد متسق بدل مكعبات إجرائية فوضوية.
+   الموديلات في models3d/ (أو مضمّنة base64 في النسخة المستقلة)،
+   ولو أي موديل فشل تحميله بنرجع للقطعة الإجرائية تلقائيًا. */
+const MODEL_NAMES = ['loungeSofa','loungeDesignSofa','loungeChair','chair','chairDesk',
+  'tableCoffee','table','desk','bookcaseOpen','bookcaseOpenLow','bedSingle','bedDouble',
+  'kitchenFridgeLarge','kitchenStove','kitchenSink','kitchenCabinet','kitchenCabinetUpper',
+  'hoodModern','bathtub','toilet','bathroomSinkSquare','shower','washer','dryer',
+  'lampRoundFloor','lampRoundTable','rugRectangle','rugRound','pottedPlant',
+  'televisionModern','sideTableDrawers','cabinetTelevision','stoolBar','computerScreen',
+  'books','tree_oak','tree_palm','plant_bush'];
+const loadedModels = new Map();
+let CUR_ANIM = null; // أنيميشن/تفاعلات المشهد الحالي (بيتظبط قبل البناء)
+async function preloadModels() {
+  const loader = new GLTFLoader();
+  await Promise.all(MODEL_NAMES.map(async (name) => {
+    try {
+      const url = (window.__modelData && window.__modelData[name]) ||
+        new URL('./models3d/' + name + '.glb', import.meta.url).href;
+      const gltf = await loader.loadAsync(url);
+      // تحويل خامات الموديلات لـ Lambert الخفيفة (نفس الألوان والخرائط)
+      gltf.scene.traverse(o => {
+        if (!o.isMesh) return;
+        const conv = (m) => {
+          if (!m || m.isMeshLambertMaterial) return m;
+          return cheapMat({ color: m.color ? m.color.clone() : 0xffffff,
+            map: m.map || null, emissive: m.emissive ? m.emissive.clone() : 0x000000,
+            emissiveMap: m.emissiveMap || null, emissiveIntensity: m.emissiveIntensity ?? 1,
+            transparent: !!m.transparent, opacity: m.opacity ?? 1,
+            side: m.side, alphaTest: m.alphaTest || 0, vertexColors: !!m.vertexColors });
+        };
+        o.material = Array.isArray(o.material) ? o.material.map(conv) : conv(o.material);
+      });
+      loadedModels.set(name, gltf.scene);
+    } catch (e) { console.warn('[bayty] فشل تحميل موديل 3D: ' + name + ' — هيظهر بديل مرسوم بالكود', e); }
+  }));
+}
+// حط موديل مركّز على x,z وقاعدته على y بالظبط، بمقياس موحّد
+function model(parent, name, x, y, z, ry = 0, scale = 2.55, opts = {}) {
+  const src = loadedModels.get(name);
+  if (!src) return null;
+  const g = G(parent, x, y, z, ry);
+  const o = src.clone(true);
+  const box = new THREE.Box3().setFromObject(o);
+  const c = box.getCenter(new THREE.Vector3());
+  const size = box.getSize(new THREE.Vector3());
+  o.position.set(-c.x, -box.min.y, -c.z);
+  const wrap = new THREE.Group(); wrap.add(o); wrap.scale.setScalar(scale * .88); // براح حوالين كل قطعة
+  g.add(wrap);
+  o.traverse(m => { if (m.isMesh) { m.castShadow = opts.cast !== false; m.receiveShadow = true; } });
+  g.userData.modelSize = size.multiplyScalar(scale * .88);
+  if (opts.act) registerInteractive(g, opts);
+  return g;
+}
+// موديل لو اتحمّل، وإلا القطعة الإجرائية الاحتياطية
+function furn(parent, name, x, y, z, ry, scale, fallback, opts = {}) {
+  if (loadedModels.has(name)) return model(parent, name, x, y, z, ry, scale, opts);
+  const g = fallback ? fallback() : null;
+  if (g && opts.act) registerInteractive(g, opts);
+  return g;
+}
+/* تفاعلات صغيرة مبهجة بالدوس (درس المنافسين: كل عنصر يعمل حاجة) */
+function registerInteractive(g, opts) {
+  if (!CUR_ANIM) return;
+  CUR_ANIM.interactives = CUR_ANIM.interactives || [];
+  const item = { group: g, act: opts.act, label: opts.label || '', on: false };
+  const size = g.userData.modelSize || new THREE.Vector3(1, 1, 1);
+  if (opts.act === 'fridge') {
+    item.doors = [];
+    g.traverse(o => { if (/^door(Left|Right)/.test(o.name)) item.doors.push({ o, base: o.rotation.y, dir: o.name.includes('Left') ? -1 : 1 }); });
+  } else if (opts.act === 'tv') {
+    const scr = new THREE.Mesh(new THREE.PlaneGeometry(size.x * .84, size.y * .74),
+      cheapMat({ color: 0x223a66, emissive: 0x3a7bd5, emissiveIntensity: 1.4, roughness: .3 }));
+    scr.position.set(0, size.y * .56, size.z / 2 + .03); scr.visible = false;
+    g.add(scr); item.screen = scr;
+    (CUR_ANIM.tvScreens = CUR_ANIM.tvScreens || []).push(item);
+  } else if (opts.act === 'stove') {
+    item.glows = [];
+    for (const [dx, dz] of [[-.26, -.2], [.26, .2]]) {
+      const disc = CYL(g, cheapMat({ color: 0xff6a1a, emissive: 0xff5a00, emissiveIntensity: 2.4, roughness: .6 }),
+        .17, .17, .03, dx, size.y + .02, dz, { seg: 16, cast: false });
+      disc.visible = false; item.glows.push(disc);
+    }
+  } else if (opts.act === 'lamp') {
+    item.mats = [];
+    g.traverse(o => { if (o.isMesh) { o.material = o.material.clone(); item.mats.push(o.material); } });
+    const glow = SPH(g, M.lampGlow, .3, 0, size.y * .92, 0, { cast: false, seg: 12 });
+    glow.material = M.lampGlow; glow.visible = false; item.glow = glow;
+  } else if (opts.act === 'shower') {
+    const N = 140, pos = new Float32Array(N * 3);
+    for (let i = 0; i < N; i++) pos.set([rnd(-.4, .4), rnd(0, size.y * .82), rnd(-.4, .4)], i * 3);
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    const pts = new THREE.Points(geo, new THREE.PointsMaterial({ color: 0xbfefff, size: .07, transparent: true, opacity: .85 }));
+    pts.position.y = .15; pts.visible = false; g.add(pts); item.rain = pts;
+    (CUR_ANIM.showerRain = CUR_ANIM.showerRain || []).push(item);
+  } else if (opts.act === 'toilet') {
+    const disc = CYL(g, M.water, .26, .26, .03, 0, size.y * .52, size.z * .18, { seg: 18, cast: false });
+    disc.visible = false; item.swirl = disc;
+  } else if (opts.act === 'washer') {
+    item.baseX = g.position.x;
+  }
+  CUR_ANIM.interactives.push(item);
+  return item;
+}
+function tween(anim, dur, fn, done) {
+  (anim.tweens = anim.tweens || []).push({ t: 0, dur, fn, done });
+}
+
+/* ============================ 4) الأثاث (قطع جاهزة للتركيب) ============================ */
+function procSofa(parent, x, y, z, ry, w = 3.4, mat = M.cream) {
+  const g = G(parent, x, y, z, ry);
+  B(g, mat, w, .55, 1.15, 0, .48, 0);                       // القاعدة
+  B(g, mat, w, .95, .3, 0, .95, -.46);                     // الضهر
+  B(g, mat, .34, .42, 1.15, -w / 2 + .17, .92, 0);         // مسند شمال
+  B(g, mat, .34, .42, 1.15, w / 2 - .17, .92, 0);          // مسند يمين
+  const n = Math.max(2, Math.round(w / 1.1));
+  for (let i = 0; i < n; i++) {
+    const cx = -w / 2 + (i + .5) * (w / n);
+    B(g, mat, w / n - .12, .24, .92, cx, .82, .06);        // شلتة قعدة
+    B(g, mat, w / n - .14, .62, .2, cx, 1.12, -.3, { rx: -.16 }); // شلتة ضهر
+  }
+  // وسائد ملونة
+  const cols = [M.greenFab, M.blueFab, colorMat(0xc98a4b, .95)];
+  for (let i = 0; i < Math.min(4, n + 1); i++)
+    B(g, cols[i % 3], .46, .46, .16, -w / 2 + .55 + i * (w - 1.1) / Math.max(1, Math.min(3, n)),
+      1.02, -.14, { rx: -.2, rz: rnd(-.14, .14) });
+  [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([a, b]) =>
+    CYL(g, M.woodDark, .045, .035, .24, a * (w / 2 - .22), .12, b * .44));
+  return g;
+}
+function procArmchair(parent, x, y, z, ry, mat = M.greenFab) { return procSofa(parent, x, y, z, ry, 1.25, mat); }
+function procCoffeeTable(parent, x, y, z, ry = 0) {
+  const g = G(parent, x, y, z, ry);
+  B(g, M.marble, 1.9, .09, 1.0, 0, .46, 0);
+  B(g, M.woodDark, 1.7, .07, .84, 0, .16, 0);
+  [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([a, b]) =>
+    B(g, M.brass, .07, .46, .07, a * .84, .23, b * .4));
+  // كتب وفازة على الترابيزة
+  B(g, colorMat(0x7a3b34, .8), .5, .07, .36, -.45, .55, .1, { ry: .2 });
+  B(g, colorMat(0x33526b, .8), .44, .06, .32, -.43, .61, .1, { ry: -.1 });
+  CYL(g, M.brass, .09, .13, .3, .5, .66, -.12);
+  SPH(g, M.leafLight, .17, .5, .92, -.12, { sy: .85 });
+  return g;
+}
+function procDiningSet(parent, x, y, z, ry = 0) {
+  const g = G(parent, x, y, z, ry);
+  B(g, M.woodDark, 3.1, .12, 1.5, 0, .78, 0);
+  B(g, M.wood, 2.9, .06, 1.3, 0, .7, 0);
+  [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([a, b]) =>
+    B(g, M.woodDark, .14, .74, .14, a * 1.4, .37, b * .6));
+  for (let i = -1; i <= 1; i++) { chair(g, i * 1.05, 0, 1.12, Math.PI); chair(g, i * 1.05, 0, -1.12, 0); }
+  chair(g, -1.95, 0, 0, Math.PI / 2); chair(g, 1.95, 0, 0, -Math.PI / 2);
+  // أطباق وشمعدان وورد
+  for (let i = -1; i <= 1; i++) for (const zz of [-.42, .42]) {
+    CYL(g, M.white, .19, .15, .035, i * 1.05, .86, zz);
+    CYL(g, M.gold, .05, .05, .12, i * 1.05 + .28, .9, zz);
+  }
+  CYL(g, M.glass, .16, .2, .42, 0, 1.05, 0);
+  for (let i = 0; i < 7; i++)
+    SPH(g, colorMat([0xe26a8a, 0xf2c14e, 0xe4572e][i % 3], .8),
+      .09, rnd(-.16, .16), 1.34 + rnd(0, .14), rnd(-.16, .16));
+  SPH(g, M.leafLight, .2, 0, 1.26, 0, { sy: .7 });
+  return g;
+}
+function procChair(parent, x, y, z, ry, mat = M.cream) {
+  const g = G(parent, x, y, z, ry);
+  B(g, mat, .56, .1, .54, 0, .5, 0);
+  B(g, M.woodDark, .56, .62, .09, 0, .84, -.26);
+  B(g, mat, .46, .46, .06, 0, .84, -.2);
+  [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([a, b]) =>
+    CYL(g, M.woodDark, .035, .028, .5, a * .23, .25, b * .22));
+  return g;
+}
+function procBed(parent, x, y, z, ry, blanketColor = 0x5b7fa6, w = 1.9) {
+  const g = G(parent, x, y, z, ry);
+  B(g, M.woodDark, w, .34, 2.7, 0, .3, 0);
+  B(g, M.woodDark, w + .16, 1.5, .16, 0, .95, -1.42);      // ضهر السرير
+  B(g, M.wood, w - .3, 1.05, .08, 0, .95, -1.32);
+  B(g, M.white, w - .14, .3, 2.56, 0, .6, .02);            // مرتبة
+  const bl = cachedTex('blanket' + blanketColor, () => cheapMat({ map: fabricTexture('#' + blanketColor.toString(16).padStart(6, '0')), roughness: .95 }));
+  B(g, bl, w - .06, .18, 1.85, 0, .72, .42);               // بطانية
+  B(g, M.white, w - .06, .1, .5, 0, .78, -.42);            // ملاية مطوية
+  B(g, M.white, .68, .2, .46, -w / 4 - .06, .82, -1.02, { rx: -.18 });
+  B(g, M.white, .68, .2, .46, w / 4 + .06, .82, -1.02, { rx: -.18 });
+  B(g, colorMat(0xf2c14e, .9), .5, .16, .34, 0, .86, -.62, { ry: .15 });
+  return g;
+}
+function procNightstand(parent, x, y, z, ry = 0) {
+  const g = G(parent, x, y, z, ry);
+  B(g, M.wood, .62, .62, .5, 0, .36, 0);
+  B(g, M.woodDark, .5, .2, .04, 0, .48, .26);
+  SPH(g, M.gold, .04, 0, .48, .3);
+  tableLamp(g, 0, .67, 0);
+  return g;
+}
+function procTableLamp(parent, x, y, z, shade = 0xf6e3c0) {
+  const g = G(parent, x, y, z);
+  CYL(g, M.brass, .13, .16, .05, 0, .03, 0);
+  CYL(g, M.brass, .025, .025, .42, 0, .26, 0);
+  const sh = CYL(g, cachedTex('shade' + shade, () => cheapMat({ color: shade, emissive: CONFIG.lampWarm,
+    emissiveIntensity: .35, roughness: .9, side: THREE.DoubleSide })), .17, .23, .3, 0, .56, 0);
+  sh.castShadow = false;
+  SPH(g, M.lampGlow, .07, 0, .5, 0, { cast: false });
+  return g;
+}
+function procFloorLamp(parent, x, y, z) {
+  const g = G(parent, x, y, z);
+  CYL(g, M.brass, .2, .24, .06, 0, .03, 0);
+  CYL(g, M.brass, .03, .03, 1.55, 0, .82, 0);
+  CYL(g, cachedTex('shadefloor', () => cheapMat({ color: 0xf6e3c0, emissive: CONFIG.lampWarm,
+    emissiveIntensity: .4, roughness: .9, side: THREE.DoubleSide })), .19, .25, .32, 0, 1.7, 0);
+  SPH(g, M.lampGlow, .1, 0, 1.7, 0, { cast: false });
+  return g;
+}
+function chandelier(parent, x, y, z, scale = 1) {
+  const g = G(parent, x, y, z); g.scale.setScalar(scale);
+  CYL(g, M.gold, .03, .03, .8, 0, .4, 0);
+  SPH(g, M.gold, .14, 0, 0, 0);
+  for (const [r, yy, n] of [[.62, -.12, 6], [.42, .22, 5]]) {
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(r, .035, 8, 22), M.gold);
+    ring.rotation.x = Math.PI / 2; ring.position.y = yy; ring.castShadow = true; g.add(ring);
+    for (let i = 0; i < n; i++) {
+      const a = i / n * Math.PI * 2, cx = Math.cos(a) * r, cz = Math.sin(a) * r;
+      CYL(g, M.white, .028, .028, .2, cx, yy + .12, cz);
+      SPH(g, M.lampGlow, .05, cx, yy + .28, cz, { cast: false, sy: 1.5 });
+      SPH(g, M.glass, .035, cx, yy - .14, cz, { cast: false, sy: 1.6 }); // كريستال صغير
+    }
+  }
+  SPH(g, M.glass, .07, 0, -.34, 0, { cast: false, sy: 1.7 });
+  return g;
+}
+function procBookshelf(parent, x, y, z, ry, w = 2.6, h = 3.1) {
+  const g = G(parent, x, y, z, ry);
+  B(g, M.woodDark, w, h, .14, 0, h / 2, -.2);
+  B(g, M.woodDark, .12, h, .48, -w / 2 + .06, h / 2, 0);
+  B(g, M.woodDark, .12, h, .48, w / 2 - .06, h / 2, 0);
+  B(g, M.woodDark, w, .14, .52, 0, h - .07, 0);
+  B(g, M.woodDark, w, .3, .52, 0, .15, 0);
+  const rows = Math.floor((h - .5) / .62);
+  for (let r = 0; r < rows; r++) {
+    const sy = .34 + r * .62;
+    B(g, M.wood, w - .2, .07, .44, 0, sy, 0);
+    // صف كتب كامل مرسوم كخامة واحدة (أسرع بكتير على الموبايل من صندوق لكل كتاب)
+    const bookTex = cachedTex('books', () => canvasTex(256, (gg, ss) => {
+      gg.fillStyle = '#3a2a1c'; gg.fillRect(0, 0, ss, ss);
+      const cols = ['#7a3b34','#33526b','#4e7a4a','#c98a4b','#6b4a7a','#a85751','#2e6f73','#d9b878','#8c3b34'];
+      let bx = 6;
+      while (bx < ss - 14) {
+        if (Math.random() < .08) { bx += 26; continue; }
+        const bw = rnd(13, 30), bh = ss * rnd(.68, .94);
+        gg.fillStyle = cols[(Math.random() * cols.length) | 0];
+        gg.fillRect(bx, ss - bh, bw, bh);
+        gg.fillStyle = 'rgba(255,225,160,.75)';
+        gg.fillRect(bx + 2, ss - bh + 12, bw - 4, 4);
+        gg.fillRect(bx + 2, ss - 26, bw - 4, 4);
+        gg.fillStyle = 'rgba(0,0,0,.25)'; gg.fillRect(bx + bw - 3, ss - bh, 3, bh);
+        bx += bw + 2;
+      }
+    }));
+    const rowMesh = new THREE.Mesh(new THREE.BoxGeometry(w - .34, .52, .3),
+      cachedTex('bookmat', () => cheapMat({ map: bookTex, roughness: .85 })));
+    rowMesh.position.set(0, sy + .3, .02); rowMesh.castShadow = false; rowMesh.receiveShadow = true;
+    g.add(rowMesh);
+  }
+  return g;
+}
+function procPlant(parent, x, y, z, s = 1, potColor = 0xb4663f) {
+  const g = G(parent, x, y, z); g.scale.setScalar(s);
+  CYL(g, colorMat(potColor, .9), .3, .22, .5, 0, .25, 0);
+  CYL(g, M.trunk, .03, .045, .5, 0, .7, 0);
+  for (let i = 0; i < 13; i++) {
+    const a = i / 13 * Math.PI * 2;
+    SPH(g, i % 2 ? M.leaf : M.leafLight, rnd(.17, .28),
+      Math.cos(a) * rnd(.1, .36), 1.05 + rnd(-.1, .34), Math.sin(a) * rnd(.1, .38), { sy: .82, seg: 10 });
+  }
+  SPH(g, M.leafLight, .28, 0, 1.36, 0, { sy: .85, seg: 10 });
+  return g;
+}
+function procTree(parent, x, z, s = 1, pine = false) {
+  const g = G(parent, x, 0, z); g.scale.setScalar(s);
+  CYL(g, M.trunk, .22, .34, 2.6, 0, 1.3, 0);
+  if (pine) {
+    for (let i = 0; i < 4; i++)
+      CONE(g, i % 2 ? M.leaf : M.leafLight, 1.7 - i * .34, 2.1, 0, 3 + i * 1.15, 0, { seg: 14 });
+  } else {
+    CYL(g, M.trunk, .1, .16, 1.6, .55, 3.1, 0, { rz: -.6 });
+    CYL(g, M.trunk, .09, .14, 1.4, -.5, 3.2, .2, { rz: .65 });
+    const blobs = [[0, 4.7, 0, 1.35], [1.05, 4.05, .35, .95], [-1.05, 4.2, -.3, 1.0],
+                   [.45, 5.45, -.45, .9], [-.55, 5.35, .55, .85], [0, 4.1, 1.0, .85],
+                   [1.25, 4.8, -.55, .8], [-1.3, 4.9, .5, .78], [.2, 5.9, .1, .75], [-.2, 3.8, -.95, .8]];
+    blobs.forEach(([bx, by, bz, r], i) =>
+      SPH(g, i % 2 ? M.leafLight : M.leaf, r, bx, by, bz, { sy: .88, seg: 14 }));
+  }
+  return g;
+}
+function painting(parent, x, y, z, ry, w = 1.5, h = 1.1, hue = 200) {
+  const g = G(parent, x, y, z, ry);
+  B(g, M.gold, w + .14, h + .14, .07, 0, 0, 0);
+  const p = new THREE.Mesh(new THREE.PlaneGeometry(w, h),
+    cachedTex('paintmat' + hue, () => cheapMat({ map: paintingTexture(hue), roughness: .85 })));
+  p.position.z = .045; g.add(p);
+  return g;
+}
+function rug(parent, x, y, z, w, d, c1, c2, c3, ry = 0) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, .035, d),
+    cachedTex('rugmat' + c1 + c2 + c3, () => cheapMat({ map: rugTexture(c1, c2, c3), roughness: 1 })));
+  m.position.set(x, y + .02, z); m.rotation.y = ry; m.receiveShadow = true;
+  parent.add(m); return m;
+}
+function railing(parent, x1, z1, x2, z2, y, mat = M.woodDark) {
+  const dx = x2 - x1, dz = z2 - z1, len = Math.hypot(dx, dz);
+  const g = G(parent, (x1 + x2) / 2, y, (z1 + z2) / 2, Math.atan2(dx, dz) + Math.PI / 2);
+  B(g, mat, len, .09, .14, 0, .98, 0);
+  B(g, mat, len, .06, .08, 0, .12, 0);
+  const n = Math.max(2, Math.floor(len / .46));
+  for (let i = 0; i <= n; i++)
+    CYL(g, mat, .032, .042, .86, -len / 2 + i * len / n, .55, 0, { seg: 8 });
+  B(g, mat, .14, 1.06, .14, -len / 2, .53, 0);
+  B(g, mat, .14, 1.06, .14, len / 2, .53, 0);
+  SPH(g, M.gold, .09, -len / 2, 1.12, 0); SPH(g, M.gold, .09, len / 2, 1.12, 0);
+  return g;
+}
+function stairs(parent, x, y, z, ry, steps = 15, rise = .293, run = .34, w = 1.9) {
+  const g = G(parent, x, y, z, ry);
+  for (let i = 0; i < steps; i++) {
+    B(g, M.marble, w, .09, run + .06, 0, (i + 1) * rise - .045, -i * run);
+    B(g, M.woodDark, w, rise, .05, 0, (i + .5) * rise, -i * run + run / 2);
+  }
+  // سجادة حمرا على السلم
+  for (let i = 0; i < steps; i++)
+    B(g, colorMat(0x8c3b34, 1),
+      w * .55, .025, run + .02, 0, (i + 1) * rise + .012, -i * run, { cast: false });
+  // درابزين مائل
+  const totalRise = steps * rise, totalRun = steps * run;
+  const ang = Math.atan2(totalRise, totalRun), len = Math.hypot(totalRise, totalRun);
+  for (const side of [-1, 1]) {
+    const rail = B(g, M.woodDark, .1, .12, len, side * (w / 2 - .06),
+      totalRise / 2 + .95, -totalRun / 2 + run / 2, { rx: ang });
+    rail.castShadow = true;
+    for (let i = 0; i < steps; i += 3)
+      CYL(g, M.woodDark, .03, .04, .92, side * (w / 2 - .06),
+        (i + 1) * rise + .46, -i * run, { seg: 8 });
+    B(g, M.woodDark, .16, 1.1, .16, side * (w / 2 - .06), .55, run / 2);
+    SPH(g, M.gold, .1, side * (w / 2 - .06), 1.16, run / 2);
+  }
+  return g;
+}
+function fireplace(parent, x, y, z, ry, anim) {
+  const g = G(parent, x, y, z, ry);
+  B(g, M.stone, 2.5, 2.9, .55, 0, 1.45, -.1);
+  B(g, M.stoneDark, 2.8, .22, .8, 0, 1.78, 0);            // رف المدفأة
+  B(g, M.black, 1.35, 1.15, .5, 0, .68, .05);             // فتحة النار
+  B(g, M.marble, 2.9, .08, 1.1, 0, .04, .35);
+  CYL(g, M.trunk, .09, .09, .95, -.15, .28, .18, { rz: Math.PI / 2, ry: .3 });
+  CYL(g, M.trunk, .08, .08, .85, .18, .42, .14, { rz: Math.PI / 2, ry: -.35 });
+  const flames = [];
+  for (let i = 0; i < 5; i++) {
+    const f = CONE(g, M.fire, .16 - Math.abs(i - 2) * .025, .75,
+      (i - 2) * .2, .68, .16, { seg: 10 });
+    f.castShadow = false; flames.push(f);
+  }
+  anim.flames.push(...flames);
+  const light = new THREE.PointLight(0xff8c4a, 14, 9, 1.8);
+  light.position.set(0, .9, .8); g.add(light); anim.fireLights.push(light);
+  // ديكور على الرف: ساعة وشمعدانات ولوحة فوق
+  CYL(g, M.gold, .3, .3, .09, 0, 2.28, .05, { rx: Math.PI / 2 });
+  CYL(g, M.white, .25, .25, .1, 0, 2.28, .06, { rx: Math.PI / 2 });
+  for (const sx of [-.95, .95]) {
+    CYL(g, M.gold, .05, .08, .34, sx, 2.06, 0);
+    SPH(g, M.lampGlow, .05, sx, 2.3, 0, { cast: false, sy: 1.6 });
+  }
+  painting(g, 0, 3.35, .16, 0, 1.7, 1.0, 28);
+  return g;
+}
+function procTvUnit(parent, x, y, z, ry) {
+  const g = G(parent, x, y, z, ry);
+  B(g, M.woodDark, 2.7, .62, .55, 0, .42, 0);
+  B(g, M.wood, 1.24, .44, .04, -.66, .42, .29);
+  B(g, M.wood, 1.24, .44, .04, .66, .42, .29);
+  B(g, M.black, 2.15, 1.28, .09, 0, 1.62, -.05);
+  B(g, M.tvScreen, 2.02, 1.15, .03, 0, 1.62, .005, { cast: false });
+  B(g, M.black, .5, .07, .3, 0, .93, -.02);
+  plant(g, -1.75, 0, .15, .95); plant(g, 1.75, 0, .15, .8, 0x33526b);
+  return g;
+}
+function wardrobe(parent, x, y, z, ry, w = 2.4, h = 2.9) {
+  const g = G(parent, x, y, z, ry);
+  B(g, M.wood, w, h, .72, 0, h / 2, 0);
+  B(g, M.woodDark, w + .16, .16, .84, 0, h + .06, 0);
+  const doors = Math.max(2, Math.round(w / .8));
+  for (let i = 0; i < doors; i++) {
+    const dx = -w / 2 + (i + .5) * w / doors;
+    B(g, M.woodLight ? M.wood : M.wood, w / doors - .1, h - .34, .05, dx, h / 2, .38);
+    B(g, M.woodDark, w / doors - .3, h - .8, .03, dx, h / 2, .405);
+    SPH(g, M.gold, .045, dx + (i % 2 ? -1 : 1) * (w / doors / 2 - .14), h / 2, .45);
+  }
+  return g;
+}
+function procDeskSet(parent, x, y, z, ry) {
+  const g = G(parent, x, y, z, ry);
+  B(g, M.woodDark, 2.0, .1, .95, 0, .78, 0);
+  B(g, M.wood, .62, .72, .85, -.64, .38, 0);
+  B(g, M.wood, .62, .72, .85, .64, .38, 0);
+  for (const sx of [-.64, .64]) for (let i = 0; i < 3; i++) {
+    B(g, M.woodDark, .5, .17, .04, sx, .2 + i * .23, .44);
+    SPH(g, M.gold, .035, sx, .2 + i * .23, .48);
+  }
+  // لابتوب وكتب وكرة أرضية
+  B(g, M.black, .62, .04, .44, -.1, .86, .08);
+  B(g, M.black, .62, .44, .035, -.1, 1.08, -.15, { rx: -.22 });
+  B(g, M.tvScreen, .56, .38, .02, -.1, 1.08, -.13, { rx: -.22, cast: false });
+  tableLamp(g, -.82, .83, -.22);
+  SPH(g, colorMat(0x7fb2d9, .6), .24, .72, 1.14, -.18);
+  CYL(g, M.brass, .03, .03, .3, .72, .95, -.18, { rz: .4 });
+  B(g, colorMat(0x4e7a4a, .85), .42, .07, .32, .45, .87, .22, { ry: -.2 });
+  chair(g, 0, 0, 1.05, Math.PI, M.blueFab);
+  return g;
+}
+
+/* أثاث Kenney بأسلوب واحد في كل الأوض — نفس أسماء الدوال القديمة،
+   فكل أوضة بتتفرش بالموديلات تلقائيًا والإجرائي احتياطي بس. */
+function sofa(parent, x, y, z, ry, w = 3.4, mat = M.cream) {
+  return furn(parent, 'loungeSofa', x, y, z, ry, Math.min(3.35, w * .94 / .98),
+    () => procSofa(parent, x, y, z, ry, w, mat));
+}
+function armchair(parent, x, y, z, ry, mat = M.greenFab) {
+  return furn(parent, 'loungeChair', x, y, z, ry, 2.7,
+    () => procArmchair(parent, x, y, z, ry, mat));
+}
+function coffeeTable(parent, x, y, z, ry = 0) {
+  return furn(parent, 'tableCoffee', x, y, z, ry, 2.9,
+    () => procCoffeeTable(parent, x, y, z, ry));
+}
+function chair(parent, x, y, z, ry, mat = M.cream) {
+  return furn(parent, 'chair', x, y, z, ry, 2.55,
+    () => procChair(parent, x, y, z, ry, mat));
+}
+function diningSet(parent, x, y, z, ry = 0) {
+  if (!loadedModels.has('table')) return procDiningSet(parent, x, y, z, ry);
+  const g = G(parent, x, y, z, ry);
+  model(g, 'table', 0, 0, 0, 0, 3.2);
+  for (let i = -1; i <= 1; i++) { chair(g, i * 1.05, 0, 1.18, Math.PI); chair(g, i * 1.05, 0, -1.18, 0); }
+  chair(g, -1.85, 0, 0, Math.PI / 2); chair(g, 1.85, 0, 0, -Math.PI / 2);
+  model(g, 'books', -.55, 1.06, .15, .4, 2.2);
+  model(g, 'pottedPlant', .45, 1.06, -.1, 0, .85);
+  return g;
+}
+function bed(parent, x, y, z, ry, blanketColor = 0x5b7fa6, w = 1.9) {
+  const name = w >= 1.85 ? 'bedDouble' : 'bedSingle';
+  return furn(parent, name, x, y, z, ry, 2.55,
+    () => procBed(parent, x, y, z, ry, blanketColor, w));
+}
+function nightstand(parent, x, y, z, ry = 0) {
+  if (!loadedModels.has('sideTableDrawers')) return procNightstand(parent, x, y, z, ry);
+  const g = G(parent, x, y, z, ry);
+  model(g, 'sideTableDrawers', 0, 0, 0, 0, 2.3);
+  model(g, 'lampRoundTable', 0, .9, 0, 0, 1.55);
+  return g;
+}
+function tableLamp(parent, x, y, z, shade = 0xf6e3c0) {
+  return furn(parent, 'lampRoundTable', x, y, z, 0, 1.8,
+    () => procTableLamp(parent, x, y, z, shade));
+}
+function floorLamp(parent, x, y, z) {
+  return furn(parent, 'lampRoundFloor', x, y, z, 0, 2.2,
+    () => procFloorLamp(parent, x, y, z),
+    { act: 'lamp', label: 'اللمبة 💡' });
+}
+function bookshelf(parent, x, y, z, ry, w = 2.6, h = 3.1) {
+  if (!loadedModels.has('bookcaseOpen')) return procBookshelf(parent, x, y, z, ry, w, h);
+  const g = G(parent, x, y, z, ry);
+  const n = Math.max(1, Math.round(w / 1.06));
+  const name = h > 2 ? 'bookcaseOpen' : 'bookcaseOpenLow';
+  for (let i = 0; i < n; i++) {
+    const ux = (i - (n - 1) / 2) * 1.06;
+    model(g, name, ux, 0, 0, 0, 2.6);
+    // كتب ملونة على الأرفف بدل ما تبان فاضية
+    const rows = h > 2 ? [.42, .98, 1.54] : [.42];
+    for (const ry2 of rows) for (const dx of [-.24, .14])
+      model(g, 'books', ux + dx, ry2, .02, 0, 2.3);
+  }
+  return g;
+}
+function plant(parent, x, y, z, s = 1, potColor = 0xb4663f) {
+  return furn(parent, 'pottedPlant', x, y, z, 0, s * 2.0,
+    () => procPlant(parent, x, y, z, s, potColor));
+}
+function tree(parent, x, z, s = 1, pine = false) {
+  const palm = !pine && Math.abs(Math.round(x * 10 + z)) % 3 === 0;
+  const name = palm ? 'tree_palm' : 'tree_oak';
+  if (!loadedModels.has(name)) return procTree(parent, x, z, s, pine);
+  return model(parent, name, x, -.72, z, rnd(0, 6.28), s * (palm ? 3.9 : 4.7));
+}
+function tvUnit(parent, x, y, z, ry) {
+  if (!loadedModels.has('cabinetTelevision')) return procTvUnit(parent, x, y, z, ry);
+  const g = G(parent, x, y, z, ry);
+  model(g, 'cabinetTelevision', 0, 0, 0, Math.PI, 3.1);
+  model(g, 'televisionModern', 0, .98, -.05, Math.PI, 2.9,
+    { act: 'tv', label: 'التلفزيون 📺' });
+  plant(g, -1.85, 0, .15, .8); plant(g, 1.85, 0, .15, .7, 0x33526b);
+  return g;
+}
+function deskSet(parent, x, y, z, ry) {
+  if (!loadedModels.has('desk')) return procDeskSet(parent, x, y, z, ry);
+  const g = G(parent, x, y, z, ry);
+  model(g, 'desk', 0, 0, 0, 0, 2.55);
+  model(g, 'computerScreen', -.15, .99, -.18, 0, 2.1);
+  model(g, 'lampRoundTable', -.78, .99, -.15, 0, 1.35);
+  model(g, 'books', .55, .99, .12, -.3, 2.0);
+  furn(g, 'chairDesk', 0, 0, 1.02, Math.PI, 2.4,
+    () => procChair(g, 0, 0, 1.02, Math.PI, M.blueFab));
+  return g;
+}
+
+/* ============================ 5) عمارة البيت ============================ */
+// شباك مقوس فخم: إطار حجر + زجاج بيعكس + تقسيمات + ستاير من جوّه
+function archedWindow(parent, x, y, z, ry, w = 1.5, h = 2.6, curtains = true) {
+  const g = G(parent, x, y, z, ry);
+  B(g, M.stoneDark, w + .34, .3, .18, 0, h / 2 + .02, -.02);
+  B(g, M.stoneDark, w + .34, .3, .18, 0, -h / 2 - .02, -.02);
+  B(g, M.stoneDark, .3, h + .3, .18, -w / 2 - .05, 0, -.02);
+  B(g, M.stoneDark, .3, h + .3, .18, w / 2 + .05, 0, -.02);
+  B(g, M.woodDark, w + .12, .14, .16, 0, h / 2, .03);
+  B(g, M.woodDark, w + .12, .14, .16, 0, -h / 2, .03);
+  B(g, M.woodDark, .14, h, .16, -w / 2, 0, .03);
+  B(g, M.woodDark, .14, h, .16, w / 2, 0, .03);
+  const glass = B(g, M.glass, w, h, .05, 0, 0, .08, { cast: false });
+  glass.receiveShadow = false;
+  // قوس علوي
+  const arch = new THREE.Mesh(new THREE.CylinderGeometry(w / 2 + .17, w / 2 + .17, .18, 24, 1, false, 0, Math.PI), M.stoneDark);
+  arch.rotation.z = Math.PI / 2; arch.rotation.y = Math.PI / 2;
+  arch.position.set(0, h / 2 + .15, -.02); arch.castShadow = true; g.add(arch);
+  const archGlass = new THREE.Mesh(new THREE.CircleGeometry(w / 2, 24, 0, Math.PI), M.glass);
+  archGlass.position.set(0, h / 2, .09); g.add(archGlass);
+  // تقسيمات الشباك
+  B(g, M.woodDark, .05, h, .05, 0, 0, .11);
+  B(g, M.woodDark, w, .05, .05, 0, h * .18, .11);
+  B(g, M.woodDark, w, .05, .05, 0, -h * .22, .11);
+  B(g, M.stoneDark, w + .5, .16, .34, 0, -h / 2 - .2, .05); // عتبة
+  // صندوق ورد تحت الشباك
+  B(g, M.woodDark, w * .9, .24, .3, 0, -h / 2 - .42, .18);
+  for (let i = 0; i < 5; i++) {
+    SPH(g, M.leafLight, .15, -w * .4 + i * w * .2, -h / 2 - .24, .2, { sy: .75, seg: 10 });
+    if (i % 2) SPH(g, colorMat([0xe26a8a, 0xf2c14e, 0xffffff][i % 3], .8),
+      .07, -w * .4 + i * w * .2, -h / 2 - .14, .24, { seg: 8 });
+  }
+  if (curtains) for (const s of [-1, 1]) {
+    const cur = B(g, M.curtain, .34, h + .5, .1, s * (w / 2 + .12), .1, -.22);
+    cur.geometry = new THREE.BoxGeometry(.34, h + .5, .1, 1, 8, 1);
+    const pos = cur.geometry.attributes.position;
+    for (let i = 0; i < pos.count; i++)
+      pos.setZ(i, pos.getZ(i) + Math.sin(pos.getY(i) * 3.2) * .05);
+    cur.geometry.computeVertexNormals();
+    CYL(g, M.gold, .035, .035, .1, s * (w / 2 + .12), -.2, -.14, { rx: Math.PI / 2 });
+  }
+  if (curtains) CYL(g, M.brass, .035, .035, w + .8, 0, h / 2 + .42, -.22, { rz: Math.PI / 2 });
+  return g;
+}
+function wallLantern(parent, x, y, z, ry, anim) {
+  const g = G(parent, x, y, z, ry);
+  B(g, M.black, .2, .52, .07, 0, .08, .02); B(g, M.black, .07, .07, .42, 0, .3, .2);
+  B(g, M.black, .3, .06, .3, 0, .3, .38);
+  const bulb = B(g, M.lampGlow, .2, .34, .2, 0, .08, .38, { cast: false });
+  B(g, M.black, .34, .06, .34, 0, -.12, .38);
+  CONE(g, M.black, .28, .2, 0, .43, .38, { seg: 4 });
+  anim.lanterns.push(bulb);
+  return g;
+}
+function column(parent, x, y, z, h, r = .3) {
+  const g = G(parent, x, y, z);
+  B(g, M.stoneDark, r * 2.7, .34, r * 2.7, 0, .17, 0);
+  CYL(g, M.stone, r, r * 1.12, h - .8, 0, h / 2, 0, { seg: 18 });
+  CYL(g, M.stoneDark, r * 1.45, r * 1.1, .3, 0, h - .32, 0, { seg: 18 });
+  B(g, M.stoneDark, r * 2.7, .2, r * 2.7, 0, h - .08, 0);
+  return g;
+}
+// حيطة بفتحات: segments = [[من, لحد, ارتفاع من تحت, ارتفاع لحد], ...] على محور الحيطة
+function wallWithOpenings(parent, mat, x1, z1, x2, z2, yBase, height, thick, openings = []) {
+  const dx = x2 - x1, dz = z2 - z1, len = Math.hypot(dx, dz);
+  // المحور المحلي +x على اتجاه الحيطة نفسه، فالفتحات تقع في أماكنها المقصودة
+  // (قبل الجولة 12 كانت معكوسة: فتحات الأبواب مرآة لمكان الباب الحقيقي)
+  const ry = Math.atan2(-dz, dx);
+  const g = G(parent, (x1 + x2) / 2, yBase, (z1 + z2) / 2, ry);
+  const solid = (a, b, y0, y1) => {
+    if (b - a < .02 || y1 - y0 < .02) return;
+    B(g, mat, b - a, y1 - y0, thick, (a + b) / 2, (y0 + y1) / 2, 0);
+  };
+  // قطع صلبة مع فتحات متداخلة في نفس المكان (شباك فوق باب مثلًا) من غير ما فتحة تقفل التانية
+  const xs = [...new Set([-len / 2, len / 2, ...openings.flatMap(o => [o[0], o[1]])])]
+    .filter(x => x >= -len / 2 && x <= len / 2).sort((a, b) => a - b);
+  for (let i = 0; i < xs.length - 1; i++) {
+    const a = xs[i], b = xs[i + 1], mid = (a + b) / 2;
+    const holes = openings.filter(o => mid > o[0] && mid < o[1])
+      .map(o => [Math.max(0, o[2]), Math.min(height, o[3])]).sort((p, q) => p[0] - q[0]);
+    let y = 0;
+    for (const [h0, h1] of holes) { solid(a, b, y, h0); y = Math.max(y, h1); }
+    solid(a, b, y, height);
+  }
+  return g;
+}
+
+function buildShell(root, anim) {
+  anim.doors = anim.doors || [];
+  const house = G(root, 0, 0, 0);
+  const W = 22, D = 14, F1 = 4.4, F2 = 8.2; // العرض والعمق وارتفاع الدورين
+  // قاعدة حجرية ودرج المدخل
+  B(house, M.stoneDark, W + 1.2, .7, D + 1.2, 0, -.35, 0);
+  B(house, M.marble, W + .4, .18, D + .4, 0, .09, 0);
+  B(house, M.stone, 6.4, .9, 2.6, 0, -.25, 8.15);              // رواق مدخل بسطح على مستوى الباب
+  B(house, M.marble, 4.4, .62, .58, 0, -.41, 9.72);           // درجة أولى
+  B(house, M.marble, 4.8, .32, .58, 0, -.56, 10.28);          // درجة تانية على مقاس طبيعي
+
+  // ---- الحيطان الخارجية ----
+  // الضهر (شمال) فيه شبابيك صغيرة
+  wallWithOpenings(house, M.stone, -W / 2, -D / 2, W / 2, -D / 2, 0, F2, .45,
+    [[-8.6, -6.9, 1.1, 3.7], [-3.4, -1.7, 1.1, 3.7], [2.2, 3.9, 1.1, 3.7], [6.8, 8.5, 1.1, 3.7],
+     [-8.6, -6.9, 5.5, 7.8], [-3.4, -1.7, 5.5, 7.8], [2.2, 3.9, 5.5, 7.8], [6.8, 8.5, 5.5, 7.8]]);
+  // الجوانب
+  for (const s of [-1, 1])
+    wallWithOpenings(house, M.stone, s * W / 2, -D / 2, s * W / 2, D / 2, 0, F2, .45,
+      [[-3.6, -1.9, 1.1, 3.7], [1.6, 3.3, 1.1, 3.7], [-3.6, -1.9, 5.5, 7.8], [1.6, 3.3, 5.5, 7.8]]);
+  // الواجهة (جنوب): شبابيك كبيرة وباب في النص
+  const frontOpen = [
+    [-9.3, -7.5, .95, 3.85], [-5.6, -3.8, .95, 3.85], [3.8, 5.6, .95, 3.85], [7.5, 9.3, .95, 3.85],
+    [-1.25, 1.25, 0, 3.5],
+    [-9.15, -7.65, 4.42, 7.75], [-5.35, -4.15, 4.42, 7.75], [-.9, .9, 5.35, 7.95],
+    [2.2, 3.5, 4.42, 7.75], // باب زجاج من أوضة الصلاة للتراس (من جوه البيت بس)
+    [3.8, 5.6, 5.35, 7.95], [7.65, 9.15, 4.42, 7.75]];
+  wallWithOpenings(house, M.stone, -W / 2, D / 2, W / 2, D / 2, 0, F2, .45, frontOpen);
+  // كرانيش حجرية بين الأدوار وتحت السقف
+  for (const y of [F1 - .12, F2 - .1]) {
+    B(house, M.stoneDark, W + .7, .3, .75, 0, y, D / 2);
+    B(house, M.stoneDark, W + .7, .3, .75, 0, y, -D / 2);
+    B(house, M.stoneDark, .75, .3, D + .7, -W / 2, y, 0);
+    B(house, M.stoneDark, .75, .3, D + .7, W / 2, y, 0);
+  }
+  // زوايا حجرية (Quoins)
+  for (const sx of [-1, 1]) for (const sz of [-1, 1])
+    for (let i = 0; i < 10; i++)
+      B(house, i % 2 ? M.stoneDark : M.stone, .85, .78, .85,
+        sx * (W / 2 - .05), .45 + i * .82, sz * (D / 2 - .05));
+
+  // شبابيك الواجهة والضهر والجوانب
+  for (const x of [-8.4, -4.7, 4.7, 8.4]) archedWindow(house, x, 2.4, D / 2 + .1, 0, 1.7, 2.9);
+  archedWindow(house, 4.7, 6.65, D / 2 + .1, 0, 1.7, 2.6); // باقي العلوي أبواب بلكونات زجاج
+  archedWindow(house, 0, 6.65, D / 2 + .1, 0, 1.7, 2.6);
+  for (const x of [-7.75, -2.55, 3.05, 7.65]) {
+    archedWindow(house, x, 2.4, -D / 2 - .1, Math.PI, 1.6, 2.6, false);
+    archedWindow(house, x, 6.65, -D / 2 - .1, Math.PI, 1.6, 2.3, false);
+  }
+  for (const s of [-1, 1]) for (const z of [-2.75, 2.45]) {
+    archedWindow(house, s * (W / 2 + .1), 2.4, z, s * Math.PI / 2, 1.6, 2.6, false);
+    archedWindow(house, s * (W / 2 + .1), 6.65, z, s * Math.PI / 2, 1.6, 2.3, false);
+  }
+
+  // ---- باب رئيسي مزدوج + رواق أعمدة (Portico) ----
+  const door = G(house, 0, 0, D / 2);
+  B(door, M.woodDark, 2.95, .22, .34, 0, 3.62, .02);
+  B(door, M.woodDark, .22, 3.65, .34, -1.38, 1.82, .02);
+  B(door, M.woodDark, .22, 3.65, .34, 1.38, 1.82, .02);
+  B(door, M.marble, 3.1, .12, .7, 0, .06, .18);
+  anim.mainDoors = [];
+  for (const s of [-1, 1]) {
+    // كل ضلفة على مفصلة عند الطرف عشان تفتح لما يوسف يقرب (مش لوح ثابت)
+    const pivot = G(door, s * 1.21, 0, .1);
+    const leaf = B(pivot, M.woodDark, 1.18, 3.5, .16, -s * .59, 1.75, 0);
+    B(pivot, M.wood, .92, 1.25, .06, -s * .59, 2.62, .09);
+    B(pivot, M.wood, .92, 1.05, .06, -s * .59, .95, .09);
+    B(pivot, M.glass, .7, .85, .04, -s * .59, 2.72, .1, { cast: false });
+    B(pivot, M.brass, .09, .34, .05, -s * 1.04, 1.62, .13); // لوحة أكرة على الضلفة
+    CYL(pivot, M.brass, .032, .032, .42, -s * 1.04, 1.58, .2); // مقبض عمودي بمقاس حقيقي
+    if (s === 1) B(pivot, M.woodDark, .09, 3.5, .2, -1.2, 1.75, .02); // شريط النص يقفل الفراغ بين الضلفتين
+    pivot.userData.side = s;
+    anim.mainDoors.push(pivot);
+  }
+  anim.doors.push({ id: 'main', label: 'باب المدخل', pos: [0, 0, 7], open: false,
+    pivots: anim.mainDoors.map(pv => ({ pv, open: pv.userData.side * 1.85, closed: 0 })),
+    box: [-1.08, 6.72, 1.08, 7.28, 0, 3.5] });
+  const fan = new THREE.Mesh(new THREE.CircleGeometry(1.15, 26, 0, Math.PI), M.glass);
+  fan.position.set(0, 3.52, .12); door.add(fan);
+  wallLantern(house, -2.05, 2.72, D / 2 + .18, 0, anim);
+  wallLantern(house, 2.05, 2.72, D / 2 + .18, 0, anim);
+  // أعمدة الرواق والسقف المثلث فوقه
+  for (const sx of [-2.7, 2.7]) column(house, sx, .45, 9.6, 4.35, .34);
+  B(house, M.stone, 7.2, .42, 3.4, 0, 5.0, 8.55);
+  B(house, M.roof, 7.6, .18, 3.7, 0, 5.28, 8.55, { rx: .1 });
+  SPH(house, M.gold, .22, 0, 5.55, 10.05);
+  chandelier(house, 0, 4.55, 8.6, .8);
+
+  // بلكونات حقيقية قابلة للمشي: أبواب زجاج + أرضية على مستوى الأوضة + دعامات وكراسي وورد
+  const frenchDoor = (x, w = 1.5, label = 'باب البلكونة') => {
+    const leaves = [];
+    const g = G(house, x, F1, D / 2 + .08);
+    B(g, M.woodDark, w + .24, .16, .2, 0, 3.36, 0);
+    B(g, M.woodDark, .16, 3.36, .2, -w / 2 - .04, 1.68, 0);
+    B(g, M.woodDark, .16, 3.36, .2, w / 2 + .04, 1.68, 0);
+    for (const sd of [-1, 1]) {
+      const leaf = G(g, sd * w / 2, 0, .04); leaf.rotation.y = sd * -.72; leaves.push({ pv: leaf, open: sd * -.72, closed: 0 });
+      B(leaf, M.woodDark, w / 2, .14, .09, -sd * w / 4, 3.2, 0);
+      B(leaf, M.woodDark, w / 2, .34, .09, -sd * w / 4, .2, 0);
+      B(leaf, M.woodDark, .1, 3.25, .09, -sd * .06, 1.62, 0);
+      B(leaf, M.woodDark, .1, 3.25, .09, -sd * (w / 2 - .06), 1.62, 0);
+      B(leaf, M.glass, w / 2 - .16, 2.55, .04, -sd * w / 4, 1.82, 0, { cast: false });
+      SPH(leaf, M.brass, .055, -sd * .16, 1.55, .1);
+    }
+    // ستارة خفيفة جوه الأوضة
+    B(g, M.curtain, .3, 3.1, .08, -w / 2 - .28, 1.72, -.28);
+    B(g, M.curtain, .3, 3.1, .08, w / 2 + .28, 1.72, -.28);
+    anim.doors.push({ id: 'balcony' + x, label, pos: [x, F1, 7], open: true,
+      pivots: leaves, box: [x - w / 2, 6.78, x + w / 2, 7.28, F1, F1 + 3.3] });
+  };
+  const realBalcony = (x, w, label) => {
+    frenchDoor(x, Math.min(1.5, w - .8));
+    B(house, M.stone, w, .22, 1.95, x, F1 - .11, D / 2 + .98);          // أرضية البلكونة
+    B(house, M.floorWood, w - .18, .06, 1.78, x, F1 + .03, D / 2 + .98);
+    B(house, M.stoneDark, w + .18, .24, .22, x, F1 - .18, D / 2 + 1.92); // حافة حجرية
+    for (const sd of [-1, 1]) {
+      column(house, x + sd * (w / 2 - .32), -.7, D / 2 + 1.62, F1 + .45, .2); // دعامات لحد الأرض
+      B(house, M.stoneDark, .24, 1.15, .24, x + sd * (w / 2 - .45), F1 - .72, D / 2 + .55, { rx: .65 });
+    }
+    railing(house, x - w / 2 + .08, D / 2 + 1.82, x + w / 2 - .08, D / 2 + 1.82, F1 + .05, M.woodDark);
+    railing(house, x - w / 2 + .08, D / 2 + .12, x - w / 2 + .08, D / 2 + 1.82, F1 + .05, M.woodDark);
+    railing(house, x + w / 2 - .08, D / 2 + .12, x + w / 2 - .08, D / 2 + 1.82, F1 + .05, M.woodDark);
+    armchair(house, x - w / 2 + .72, F1 + .06, D / 2 + 1.18, Math.PI + .35, M.cream);
+    CYL(house, M.woodDark, .34, .28, .55, x + .15, F1 + .34, D / 2 + 1.25, { seg: 14 });
+    plant(house, x + w / 2 - .48, F1 + .06, D / 2 + 1.38, .58);
+    rug(house, x, F1 + .07, D / 2 + .95, w - .8, 1.25, '#7a8b6f', '#e8dcc2', '#9a5f4d');
+  };
+  frenchDoor(2.85, 1.3, 'باب التراس'); // من أوضة الصلاة للتراس على طول
+  realBalcony(-8.4, 3.2);   // بلكونة أوضة يوسف
+  realBalcony(-4.75, 2.55); // بلكونة أوضة ماما وبابا
+  realBalcony(8.4, 3.2);    // بلكونة أوضة اللعب/الضيوف تطل على حمام السباحة
+  // تراس علوي واسع فوق الرواق (مكان الصلاة والقعدة) مدعوم بأعمدة الرواق وكمرات
+  B(house, M.floorWood, 7.0, .16, 3.2, 0, 5.3, 8.55);
+  B(house, M.woodDark, 7.2, .28, .3, 0, 5.08, 10.02);
+  B(house, M.woodDark, .3, .28, 3.3, -3.42, 5.08, 8.55);
+  B(house, M.woodDark, .3, .28, 3.3, 3.42, 5.08, 8.55);
+  railing(house, -3.45, 10.1, 3.45, 10.1, 5.38, M.woodDark);
+  railing(house, -3.45, 7.1, -3.45, 10.1, 5.38, M.woodDark);
+  railing(house, 3.45, 7.1, 3.45, 10.1, 5.38, M.woodDark);
+
+  // ---- الأرضيات والأسقف والكمرات ----
+  B(house, M.floorWood, W - .6, .14, D - .6, -3.4, .16, 0);            // أرضي: خشب للقعدة
+  B(house, M.marble, 8.6, .15, D - .6, 6.6, .17, 0);                    // أرضي: رخام للمطبخ
+  // بلاطة الدور العلوي مع فتحة للسلم على اليمين
+  B(house, M.floorWood, 19.6, .3, D - .5, -1.05, F1 - .15, 0);
+  B(house, M.floorWood, 2.0, .3, 1.6, 9.95, F1 - .15, -6.0);
+  B(house, M.ceiling, W - .5, .18, D - .5, 0, F2 + .05, 0);             // سقف العلوي
+  // سقف جبسي للأرضي مع فتحة بئر سلّم مفتوحة (جولة 14): البلاطة الكاملة كانت
+  // داخلة في كاميرا عين الطفل وهو طالع السلّم وقاطعة نص الشاشة بلون بيج
+  B(house, M.ceiling, 19.4, .1, D - .6, -1.0, F1 - .36, 0);
+  B(house, M.wood, .22, .3, D - .6, 8.72, F1 - .42, 0);                // كمرة تشطيب حافة الفتحة
+  B(house, M.wood, .18, .34, D - .6, 8.78, F1 - .17, 0);               // واجهة بلاطة العلوي عند السلّم
+  // كمرات خشب في سقف القعدة والمطبخ
+  for (let i = 0; i < 5; i++)
+    B(house, M.wood, .24, .3, D - .8, -9.6 + i * 3.1, F1 - .46, 0);
+  for (let i = 0; i < 4; i++)
+    B(house, M.wood, .22, .26, D - .8, -8.5 + i * 5.4, F2 - .24, 0);
+  // كرانيش داخلية
+  B(house, M.plaster2, W - .8, .24, .3, 0, F1 - .85, -D / 2 + .4);
+  B(house, M.plaster2, W - .8, .24, .3, 0, F2 - .55, -D / 2 + .4);
+
+  // بطانة جبسية داخلية: الأوض ما تبقاش حيطانها حجر بلاط من جوّه
+  const lining = (x1,z1,x2,z2,y0,y1,openings=[]) =>
+    wallWithOpenings(house, M.plaster, x1, z1, x2, z2, y0, y1-y0, .07, openings);
+  const backWin=[[-8.55,-6.95],[ -3.35,-1.75],[2.25,3.85],[6.85,8.45]];
+  lining(-10.7,-6.72,10.7,-6.72,0,F1,backWin.map(([a,b])=>[a,b,1.05,3.75]));
+  lining(-10.7,-6.72,10.7,-6.72,F1,F2,backWin.map(([a,b])=>[a,b,1.05,3.45]));
+  const frontWin=[[-9.25,-7.55],[-5.55,-3.85],[3.85,5.55],[7.55,9.25]];
+  lining(-10.7,6.72,10.7,6.72,0,F1,[...frontWin.map(([a,b])=>[a,b,.9,3.9]),[-1.25,1.25,0,3.55]]);
+  lining(-10.7,6.72,10.7,6.72,F1,F2,[[3.85,5.55,.9,3.6],[-9.15,-7.65,0,3.35],[-5.35,-4.15,0,3.35],[7.65,9.15,0,3.35],[-.9,.9,.9,3.6],[2.2,3.5,0,3.35]]);
+  for (const sx of [-10.72,10.72]) {
+    lining(sx,-6.7,sx,6.7,0,F1,[[-3.55,-1.95,1.05,3.75],[1.65,3.25,1.05,3.75]]);
+    lining(sx,-6.7,sx,6.7,F1,F2,[[-3.55,-1.95,1.05,3.45],[1.65,3.25,1.05,3.45]]);
+  }
+  // ---- حيطان داخلية ----
+  // علوي: أوضة يوسف | حمام | مكتب | ضيوف
+  wallWithOpenings(house, M.plaster, -4, -D / 2 + .3, -4, D / 2 - .3, F1, F2 - F1, .26,
+    [[3.4, 4.6, 0, 2.5]]);
+  wallWithOpenings(house, M.plaster, .5, -D / 2 + .3, .5, D / 2 - .3, F1, F2 - F1, .26,
+    [[-4.6, -3.4, 0, 2.5], [3.4, 4.6, 0, 2.5]]);
+  wallWithOpenings(house, M.plaster, 5.2, -D / 2 + .3, 5.2, D / 2 - .3, F1, F2 - F1, .26,
+    [[3.4, 4.6, 0, 2.5]]);
+  // تقسيمات الجولة 11: يوسف | ماما وبابا، ضيوف | لعب، حمام رئيسي | حمام تاني
+  wallWithOpenings(house, M.plaster, -7.5, -D / 2 + .3, -7.5, D / 2 - .3, F1, F2 - F1, .24,
+    [[3.4, 4.6, 0, 2.5]]);
+  wallWithOpenings(house, M.plaster, 5.2, 1.0, 10.7, 1.0, F1, F2 - F1, .24,
+    [[-1.85, -.65, 0, 2.5]]);
+  wallWithOpenings(house, M.plaster, -4, 2.8, .5, 2.8, F1, F2 - F1, .24,
+    [[.15, 1.35, 0, 2.5]]);
+  // أوضة ضيوف أرضية جنوب القعدة + أوضة لعب جنوب السفرة (ببراح بعد التوسيع)
+  wallWithOpenings(house, M.plaster, -11, 2.9, -1.2, 2.9, 0, F1, .24, [[2.45, 3.65, 0, 2.5]]);
+  wallWithOpenings(house, M.plaster, -1.2, 3.1, 5.2, 3.1, 0, F1, .24, [[-.4, .8, 0, 2.5]]);
+  // حيطة غرفة الغسيل/المخزن تحت السلّم الداخلي بباب من المطبخ
+  wallWithOpenings(house, M.plaster, 9.0, -4.2, 9.0, 3.2, 0, 3.4, .22,
+    [[-0.7, 1.7, 0, 2.5]]); // مدخل عريض يبين الغسالة والمجفف من المطبخ
+  // أوضة صلاة مخصوصة جنوب المكتب
+  wallWithOpenings(house, M.plaster, .5, 2.2, 5.2, 2.2, F1, F2 - F1, .24,
+    [[-.6, .6, 0, 2.5]]);
+  // أرضي: فاصل خفيف بين القعدة والسفرة بأعمدة وقوس
+  column(house, -1.2, .2, -3.4, 4.0, .26);
+  column(house, -1.2, .2, 3.4, 4.0, .26);
+  B(house, M.plaster2, .4, .7, 7.6, -1.2, 3.95, 0);
+  // أبواب داخلية مفتوحة
+  const innerDoor = (x, y, z, ry, label = 'باب الأوضة', openAngle = -1.82, pivotSide = -1) => {
+    const g = G(house, x, y, z, ry);
+    B(g, M.woodDark, .14, 2.62, .16, -.62, 1.31, 0);
+    B(g, M.woodDark, .14, 2.62, .16, .62, 1.31, 0);
+    B(g, M.woodDark, 1.38, .16, .16, 0, 2.58, 0);
+    const pivot = G(g, pivotSide * .56, 0, 0); pivot.rotation.y = openAngle; // مفتوح افتراضيًا
+    const lc = -pivotSide * .56, kx = -pivotSide * 1.0;
+    const leaf = B(pivot, M.wood, 1.12, 2.44, .08, lc, 1.22, 0);
+    B(pivot, M.woodDark, .86, .95, .04, lc, 1.78, .055);
+    B(pivot, M.woodDark, .86, .8, .04, lc, .62, .055);
+    SPH(pivot, M.brass, .06, kx, 1.25, .1);
+    CYL(pivot, M.brass, .025, .025, .3, kx, 1.08, .1);
+    const alongZ = Math.abs(Math.sin(ry)) > .5;
+    anim.doors.push({ id: 'door' + x + '_' + z, label, pos: [x, y, z], open: true,
+      pivots: [{ pv: pivot, open: openAngle, closed: 0 }],
+      box: alongZ ? [x - .2, z - .62, x + .2, z + .62, y, y + 2.5]
+                  : [x - .62, z - .2, x + .62, z + .2, y, y + 2.5] });
+  };
+  innerDoor(-4, F1, 4.0, Math.PI / 2);
+  innerDoor(.5, F1, -4.0, Math.PI / 2);
+  innerDoor(.5, F1, 4.0, Math.PI / 2);
+  innerDoor(5.2, F1, 4.0, Math.PI / 2);
+  innerDoor(-7.5, F1, 4.0, Math.PI / 2);
+  innerDoor(6.7, F1, 1.0, 0);
+  innerDoor(-1.0, F1, 2.8, 0);
+  innerDoor(9.0, 0, .6, Math.PI / 2, 'باب الغسيل والمخزن', -1.82, 1); // يفتح على حيطة الغسيل، مش على السلّم
+  innerDoor(2.85, F1, 2.2, 0, 'باب أوضة الصلاة');
+  innerDoor(-3.0, 0, 2.9, 0, 'باب أوضة الضيوف');
+  innerDoor(2.2, 0, 3.1, 0, 'باب أوضة اللعب');
+
+  // السلم الرئيسي على اليمين
+  stairs(house, 9.85, .2, 5.6, 0, 15, .28, .72, 1.85);
+  // جسم السلم الصلب من تحت والجنب عشان ما يبانش درجات طافية
+  // (شيلنا الحيطة الجانبية الصلبة عشان السلّم يبان من الصالة)
+  // (بلاطة تحت السلّم اتشالت في الجولة 12 — كانت سادّة الغسيل وقاطعة الشاشة)
+  railing(house, 8.85, 5.9, 8.85, 1.35, F1, M.wood); railing(house, 8.85, -.15, 8.85, -4.6, F1, M.wood); // فتحة عند باب الغسيل
+  // إضاءة بئر السلّم الدافية (جولة 14): نجفة معلقة من سقف العلوي وأباليك
+  // على الحيطة الشرقية بارتفاع يتبع الدرجات — مفيش فراغ غامق فوق السلّم
+  chandelier(house, 9.85, 7.35, -.6, .8);
+  for (const [sy, sz] of [[2.5, 3.4], [3.7, .4], [4.9, -2.6], [6.1, -5.2]]) {
+    B(house, M.brass, .08, .26, .12, 10.64, sy, sz);
+    SPH(house, M.lampGlow, .095, 10.52, sy + .18, sz, { cast: false, sy: 1.35 });
+    CYL(house, M.gold, .12, .08, .1, 10.52, sy + .34, sz, { seg: 10 });
+  }
+  painting(house, 9.85, 6.35, -6.6, 0, 1.25, .95, 32);                  // لوحة عند بسطة السلّم
+  painting(house, 10.66, 3.1, 5.6, -Math.PI / 2, 1.0, 1.3, 150);
+
+  // ---- السقف المائل + نوافذ سقف (Dormers) + مدخنة ----
+  const roofH = 3.4, over = 1.0;
+  const slopeLen = Math.hypot(D / 2 + over, roofH);
+  const slopeAng = Math.atan2(roofH, D / 2 + over);
+  for (const s of [-1, 1]) {
+    const slab = B(house, M.roof, W + over * 2, .22, slopeLen,
+      0, F2 + roofH / 2 + .1, s * (D / 4 + over / 2 - .1), { rx: s * slopeAng });
+    slab.castShadow = true;
+    B(house, M.woodDark, W + over * 2, .3, .24, 0, F2 + .12, s * (D / 2 + over - .05));
+  }
+  CYL(house, M.roof, .32, .32, W + over * 2, 0, F2 + roofH + .18, 0, { rz: Math.PI / 2, seg: 12 });
+  // جوانب مثلثة تحت السقف
+  for (const s of [-1, 1]) {
+    const shape = new THREE.Shape();
+    shape.moveTo(-D / 2, 0); shape.lineTo(D / 2, 0); shape.lineTo(0, roofH); shape.closePath();
+    const tri = new THREE.Mesh(new THREE.ExtrudeGeometry(shape, { depth: .4, bevelEnabled: false }), M.stone);
+    tri.rotation.y = Math.PI / 2;
+    tri.position.set(s * (W / 2 - .2), F2, 0);
+    tri.castShadow = true; tri.receiveShadow = true; house.add(tri);
+    archedWindow(house, s * (W / 2 + .05), F2 + 1.15, 0, s * Math.PI / 2, 1.1, 1.5, false);
+  }
+  for (const x of [-7.5, 0, 7.5]) { // Dormers على الواجهة
+    const d = G(house, x, F2 + 1.05, D / 2 - .55);
+    B(d, M.stone, 1.9, 1.9, 1.7, 0, 0, 0);
+    archedWindow(d, 0, .05, .92, 0, 1.15, 1.5, false);
+    B(d, M.roof, 2.3, .16, 2.1, 0, 1.18, 0, { rx: .42 });
+    B(d, M.roof, 2.3, .16, 1.1, 0, 1.32, -.75, { rx: -.42 });
+  }
+  // مدخنة حجرية بدخان خفيف
+  B(house, M.stone, 1.3, 3.2, 1.3, -8.6, F2 + roofH - .4, -1.6);
+  B(house, M.stoneDark, 1.6, .3, 1.6, -8.6, F2 + roofH + 1.25, -1.6);
+  for (let i = 0; i < 6; i++) {
+    const puff = SPH(house, cheapMat({ color: 0xffffff, transparent: true,
+      opacity: .26 - i * .035, roughness: 1 }), .34 + i * .16,
+      -8.6 + i * .22, F2 + roofH + 1.75 + i * .55, -1.6 - i * .1, { cast: false, seg: 12 });
+    anim.smoke.push(puff);
+  }
+  return house;
+}
+
+/* ============================ 6) الأوض من جوّه ============================ */
+function buildLiving(root, anim) {
+  const g = G(root, 0, 0, 0);
+  rug(g, -6.2, .24, .4, 6.4, 4.6, '#9a5f4d', '#d9c39a', '#5a6b7a');
+  fireplace(g, -10.55, .2, .4, Math.PI / 2, anim);
+  sofa(g, -5.6, .24, .4, -Math.PI / 2, 3.8);
+  armchair(g, -8.75, .24, -2.0, -Math.PI / 2 + .4);
+  armchair(g, -7.6, .24, -2.3, -Math.PI / 2 + .5, M.blueFab);
+  coffeeTable(g, -7.5, .24, .4, Math.PI / 2);
+  floorLamp(g, -4.35, .24, 2.1); floorLamp(g, -4.35, .24, -1.5);
+  chandelier(g, -6.4, 3.7, .4, .82);
+  bookshelf(g, -8.6, .2, -6.35, 0, 3.4, 3.5);
+  bookshelf(g, -4.6, .2, -6.35, 0, 2.2, 3.5);
+  painting(g, -6.6, 2.7, -6.58, 0, 2.2, 1.4, 210);
+  painting(g, -2.4, 2.6, -6.58, 0, 1.3, 1.7, 140);
+  // بيانو صغير في ركن القعدة
+  const piano = G(g, -9.55, .24, 1.85, .55);
+  B(piano, M.black, 2.3, .32, 1.5, 0, .78, 0);
+  B(piano, M.black, 2.3, .1, 1.5, 0, 1.28, -.28, { rx: -.5 });
+  B(piano, M.white, 1.9, .06, .34, 0, .82, .82);
+  for (let i = 0; i < 14; i++) B(piano, M.black, .07, .05, .2, -.85 + i * .13, .86, .86);
+  [[-1, -1], [1, -1], [0, 1]].forEach(([a, b]) => CYL(piano, M.black, .06, .045, .72, a * .95, .36, b * .55));
+  B(piano, M.black, 1.1, .12, .4, 0, .55, 1.35);
+  registerInteractive(piano, { act: 'piano', label: 'البيانو 🎹' });
+  plant(g, -10.35, .24, -5.9, .68); plant(g, -2.4, .24, 5.7, .8, 0x33526b);
+  plant(g, -10.35, .24, 2.5, .7);
+  // ساعة جدارية ومراية مزخرفة
+  CYL(g, M.gold, .55, .55, .09, -6.4, 3.1, 2.74, { rx: Math.PI / 2 });
+  CYL(g, M.white, .47, .47, .1, -6.4, 3.1, 2.73, { rx: Math.PI / 2 });
+  B(g, M.black, .05, .34, .03, -6.4, 3.22, 2.66);
+  B(g, M.black, .05, .26, .03, -6.28, 3.1, 2.66, { rz: Math.PI / 2 });
+  return g;
+}
+function buildKitchenDining(root, anim) {
+  const g = G(root, 0, 0, 0);
+  // سفرة في النص
+  rug(g, 2.2, .26, .6, 5.6, 4.2, '#4a6076', '#d9c39a', '#9a5f4d');
+  diningSet(g, 2.2, .26, .6, 0);
+  chandelier(g, 2.2, 3.75, .6, .75);
+  tvUnit(g, 2.2, .24, -6.2, 0);
+  painting(g, 2.2, 3.0, -6.58, 0, 2.4, 1.2, 35);
+  // مطبخ مفتوح على اليمين: دواليب علوية وسفلية على الحيطة الخلفية
+  const cab = colorMat(0x46685a, .6);
+  const cabTop = M.marble;
+  // صف دواليب Kenney: سفلية وعلوية، وبينهم البوتاجاز والحوض
+  const cabX = [4.55, 5.68, 7.95, 9.08];
+  for (const x of cabX) {
+    furn(g, 'kitchenCabinet', x, .24, -6.18, 0, 2.55,
+      () => { B(g, cab, 1.1, 1.15, .8, x, .82, -6.18); });
+    furn(g, 'kitchenCabinetUpper', x, 2.62, -6.38, 0, 2.55,
+      () => { B(g, cab, 1.1, 1.0, .55, x, 3.1, -6.38); });
+  }
+  furn(g, 'kitchenStove', 6.82, .24, -6.18, 0, 2.55,
+    () => { B(g, M.black, 1.1, 1.15, .8, 6.82, .82, -6.18); },
+    { act: 'stove', label: 'البوتاجاز 🔥' });
+  furn(g, 'hoodModern', 6.82, 2.35, -6.35, 0, 2.55,
+    () => { B(g, M.chrome, 1.1, .9, .7, 6.82, 2.9, -6.35); });
+  furn(g, 'kitchenSink', 10.15, .24, -6.18, 0, 2.55,
+    () => { B(g, cab, 1.1, 1.15, .8, 10.15, .82, -6.18); });
+  B(g, cabTop, 6.9, .07, .9, 7.35, 1.42, -6.18);
+  // تلاجة كبيرة بتتفتح بالدوس
+  furn(g, 'kitchenFridgeLarge', 10.15, .24, -4.55, 0, 2.6,
+    () => { B(g, M.chrome, 1.3, 2.4, 1.0, 10.15, 1.44, -4.55); },
+    { act: 'fridge', label: 'التلاجة 🧊' });
+  // جزيرة مطبخ بكراسي ولمبات معلقة
+  B(g, cab, 3.4, .95, 1.25, 7.0, .68, -3.4);
+  B(g, cabTop, 3.7, .1, 1.55, 7.0, 1.2, -3.4);
+  for (let i = 0; i < 3; i++) {
+    const x = 5.9 + i * 1.1;
+    furn(g, 'stoolBar', x, .24, -2.25, Math.PI, 2.55,
+      () => { CYL(g, M.woodDark, .3, .3, .09, x, .82, -2.25);
+              CYL(g, M.chrome, .045, .045, .78, x, .42, -2.25); });
+    // لمبة معلقة فوق الجزيرة
+    CYL(g, M.black, .02, .02, 1.5, x, 3.65, -3.4);
+    CONE(g, M.brass, .3, .36, x, 2.82, -3.4, { seg: 18 });
+    SPH(g, M.lampGlow, .09, x, 2.66, -3.4, { cast: false });
+  }
+  // فاكهة وأدوات على الجزيرة
+  CYL(g, M.white, .42, .3, .16, 6.3, 1.33, -3.5);
+  for (let i = 0; i < 8; i++)
+    SPH(g, colorMat([0xe4572e, 0xf2c14e, 0x9bc53d][i % 3], .55),
+      .11, 6.3 + rnd(-.22, .22), 1.48 + (i > 5 ? .14 : 0), -3.5 + rnd(-.2, .2));
+  B(g, M.wood, .7, .05, .45, 7.9, 1.28, -3.3, { ry: .3 });
+  CYL(g, M.chrome, .14, .17, .3, 8.55, 1.4, -3.7);
+  plant(g, 4.3, .24, 6.0, 1.1);
+  // (ركن القهوة اتشال من تحت السلّم عشان ما يسدش باب الغسيل)
+  return g;
+}
+function buildBedroom(root, anim) { // أوضة يوسف
+  const g = G(root, 0, 4.4, 0);
+  rug(g, -9.2, .02, .6, 4.2, 4.4, '#4a6076', '#d9c39a', '#9a5f4d');
+  bed(g, -9.15, .02, -.6, Math.PI / 2, 0x5b7fa6, 2.0);
+  nightstand(g, -10.35, .02, 1.55); nightstand(g, -10.35, .02, -2.75);
+  wardrobe(g, -9.3, .02, -6.25, 0, 3.0, 3.1);
+  deskSet(g, -9.55, .02, 5.65, Math.PI);
+  bookshelf(g, -10.45, .02, 4.9, Math.PI / 2, 2.4, 2.7);
+  armchair(g, -8.15, .02, 1.75, 2.25, M.blueFab);
+  floorLamp(g, -7.9, .02, -6.05);
+  chandelier(g, -9.2, 3.45, .4, .72);
+  painting(g, -9.2, 2.65, -6.58, 0, 2.0, 1.25, 255);
+  painting(g, -10.68, 2.5, -.6, Math.PI / 2, 1.7, 1.15, 200);
+  // لعب يوسف: عربية وصاروخ ومكعبات وكورة
+  const car = G(g, -6.3, .06, 3.9, .6); car.scale.setScalar(.72);
+  B(car, colorMat(0xe4572e, .4), .95, .3, .5, 0, .28, 0);
+  B(car, colorMat(0xc73e1d, .4), .52, .28, .46, -.05, .55, 0);
+  B(car, M.glass, .46, .2, .48, -.05, .57, 0, { cast: false });
+  for (const [dx, dz] of [[-.32, -.27], [.32, -.27], [-.32, .27], [.32, .27]])
+    CYL(car, M.black, .14, .14, .09, dx, .14, dz, { rx: Math.PI / 2 });
+  const rocket = G(g, -8.9, .06, 3.4, 0);
+  CYL(rocket, M.white, .22, .26, .95, 0, .62, 0);
+  CONE(rocket, colorMat(0xe4572e, .5), .23, .45, 0, 1.32, 0);
+  CYL(rocket, M.glass, .11, .11, .06, 0, .85, .24, { rx: Math.PI / 2, cast: false });
+  for (let i = 0; i < 3; i++) {
+    const a = i / 3 * Math.PI * 2;
+    B(rocket, colorMat(0xe4572e, .5),
+      .06, .42, .3, Math.cos(a) * .3, .22, Math.sin(a) * .3, { ry: -a });
+  }
+  const blockCols = [0xe4572e, 0xf2c14e, 0x4e9b47, 0x3a7bd5, 0xe26a8a];
+  for (let i = 0; i < 12; i++)
+    B(g, colorMat(blockCols[i % 5], .7),
+      .3, .3, .3, -6.9 + rnd(-.7, .7), .2 + (i > 8 ? .3 : 0), 4.3 + rnd(-.5, .5), { ry: rnd(0, 1) });
+  SPH(g, colorMat(0xf2c14e, .5), .3, -8.05, .34, 2.6); // كورة يوسف في أوضته (مش في أوضة ماما وبابا)
+  // خيمة لعب صغيرة
+  const tent = G(g, -9.85, .02, 3.15, .4);
+  CONE(tent, cachedTex('fabmat' + '#f2d8b8', () => cachedTex('fabmat'+'#f2d8b8', () => cheapMat({ map: fabricTexture('#f2d8b8'), roughness: .95 }))),
+    1.05, 1.7, 0, .85, 0, { seg: 4 });
+  B(tent, M.woodDark, .62, .95, .06, 0, .48, .72, { rx: -.32 });
+  plant(g, -7.9, .02, -.6, .85);
+  return g;
+}
+function buildBathroom(root, anim) {
+  const g = G(root, 0, 4.4, 0);
+  B(g, M.marble, 4.2, .06, 13.2, -1.75, .05, 0);
+  // بانيو Kenney + مياه وفقاقيع وبطة
+  const tub = G(g, -2.6, .06, -4.4, .12);
+  furn(tub, 'bathtub', 0, 0, 0, 0, 2.35,
+    () => { const b = CYL(tub, M.white, 1.0, .82, .78, 0, .52, 0, { seg: 28 }); b.scale.set(1.45, 1, .82); });
+  const tubWater = CYL(tub, M.water, .92, .92, .06, 0, .8, 0, { seg: 28, cast: false });
+  tubWater.scale.set(1.42, 1, .8); anim.waters.push(tubWater);
+  CYL(tub, M.gold, .04, .04, .85, -1.5, .95, 0);
+  CYL(tub, M.gold, .035, .035, .5, -1.28, 1.36, 0, { rz: Math.PI / 2 });
+  for (let i = 0; i < 14; i++) // فقاقيع
+    SPH(tub, cheapMat({ color: 0xffffff, roughness: .25, transparent: true, opacity: .85 }),
+      rnd(.07, .16), rnd(-1.1, 1.1), .88, rnd(-.45, .45), { cast: false, seg: 10 });
+  // بطة صفرا
+  const duck = G(tub, .75, .86, .2, -.6);
+  SPH(duck, colorMat(0xffd23f, .5), .17, 0, .08, 0, { sx: 1.25 });
+  SPH(duck, colorMat(0xffd23f, .5), .12, .16, .26, 0);
+  CONE(duck, colorMat(0xf28c28, .5), .07, .14, .3, .24, 0, { rz: -Math.PI / 2 });
+  // أحواض Kenney مزدوجة ومراية بإضاءة
+  for (const dx of [-.8, .8]) {
+    furn(g, 'bathroomSinkSquare', -1.75 + dx, .06, -6.2, 0, 2.1,
+      () => { B(g, M.woodDark, 1.1, .9, .75, -1.75 + dx, .5, -6.2); });
+    const mir = CYL(g, M.mirror, .52, .52, .06, -1.75 + dx, 2.15, -6.62, { rx: Math.PI / 2, seg: 28 });
+    mir.castShadow = false;
+    const frame = new THREE.Mesh(new THREE.TorusGeometry(.54, .045, 10, 36), M.gold);
+    frame.position.set(-1.75 + dx, 2.15, -6.5); g.add(frame);
+    wallLantern(g, -1.75 + dx - .72, 2.35, -6.55, 0, anim);
+  }
+  // دش Kenney بيشتغل بالدوس
+  furn(g, 'shower', -3.05, .06, 5.5, Math.PI / 4, 2.55,
+    () => { B(g, M.glass, 1.7, 2.5, .05, -3.05, 1.35, 4.65, { cast: false }); },
+    { act: 'shower', label: 'الدش 🚿' });
+  // تواليت وسجادة وفوط
+  furn(g, 'toilet', -3.45, .06, .7, Math.PI / 2, 2.55,
+    () => { B(g, M.white, .62, .85, .3, -3.45, .75, .28); },
+    { act: 'toilet', label: 'التواليت 🚽' });
+  rug(g, -1.9, .1, -1.2, 2.6, 1.5, '#7fb2d9', '#ffffff', '#33526b');
+  for (let i = 0; i < 3; i++)
+    B(g, cachedTex('fabmat'+['#ffffff', '#bcd9ea', '#f6d8a8'][i], () => cheapMat({ map: fabricTexture(['#ffffff', '#bcd9ea', '#f6d8a8'][i]), roughness: 1 })),
+      .55, .85, .09, .28, 1.75, -2.6 + i * .68);
+  CYL(g, M.gold, .03, .03, 2.1, .28, 2.22, -1.92, { rx: Math.PI / 2 });
+  plant(g, -.25, .06, 5.95, .75); plant(g, -.2, .06, -5.9, .8, 0xffffff);
+  chandelier(g, -1.75, 3.3, -.6, .8);
+  painting(g, -1.75, 2.6, 6.58, Math.PI, 1.6, 1.1, 185);
+  return g;
+}
+function buildOffice(root, anim) {
+  const g = G(root, 0, 4.4, 0);
+  rug(g, 2.85, .02, .2, 4.2, 5.4, '#4e5d3a', '#d9b878', '#7a3b34');
+  bookshelf(g, 1.55, .02, -6.35, 0, 1.9, 3.4);
+  bookshelf(g, 3.55, .02, -6.35, 0, 1.9, 3.4);
+  bookshelf(g, 4.95, .02, -3.4, -Math.PI / 2, 3.6, 3.4);
+  // سلم مكتبة متحرك
+  const ladder = G(g, 2.6, .02, -5.55, 0);
+  for (const s of [-1, 1]) B(ladder, M.woodDark, .09, 3.3, .09, s * .34, 1.6, 0, { rx: .18 });
+  for (let i = 0; i < 8; i++)
+    CYL(ladder, M.wood, .035, .035, .68, 0, .35 + i * .4, -.06 - i * .072, { rz: Math.PI / 2 });
+  deskSet(g, 2.85, .02, .55, Math.PI);
+  // ركن قراءة جوه المكتب نفسه (كان متداخل مع أوضة الصلاة وده سبب الفوضى)
+  armchair(g, 1.25, .02, -1.15, 2.35, cachedTex('fabmat'+'#8a5a3b', () => cheapMat({ map: fabricTexture('#8a5a3b'), roughness: .8 })));
+  floorLamp(g, .82, .02, -2.05);
+  coffeeTable(g, 2.15, .02, -1.55, .4);
+  chandelier(g, 2.85, 3.3, .2, .95);
+  painting(g, .72, 2.6, 1.5, Math.PI / 2, 1.8, 1.25, 95);
+  plant(g, 4.65, .02, 1.55, .95);
+  // ركن صلاة صغير في المكتب: سجادة وفانوس ورف مصحف
+  rug(g, 1.6, .04, -3.4, 1.15, 1.9, '#2e6f5e', '#d9b878', '#f3ead9');
+  const lantern = G(g, 1.05, .02, -4.6);
+  CYL(lantern, M.gold, .2, .26, .08, 0, .04, 0, { seg: 8 });
+  B(lantern, M.lampGlow, .3, .5, .3, 0, .36, 0, { cast: false });
+  CONE(lantern, M.gold, .34, .3, 0, .76, 0, { seg: 8 });
+  anim.lanterns.push(lantern.children[1]);
+  B(g, M.woodDark, .7, .75, .4, 2.25, .4, -4.7);
+  B(g, colorMat(0x2e6f5e, .7), .5, .09, .38, 2.25, .84, -4.7, { ry: .15 });
+  B(g, M.gold, .52, .03, .4, 2.25, .9, -4.7, { ry: .15 });
+  return g;
+}
+function buildGuest(root, anim) {
+  const g = G(root, 0, 4.4, 0);
+  rug(g, 7.05, .02, .4, 3.4, 5.2, '#7a4a5e', '#d9b878', '#33526b');
+  bed(g, 6.7, .02, -4.3, 0, 0x9b7bb8, 1.8);
+  nightstand(g, 5.55, .02, -5.5); nightstand(g, 7.55, .02, -5.5);
+  wardrobe(g, 5.78, .02, -3.3, Math.PI / 2, 2.6, 2.9);
+  sofa(g, 5.95, .02, -.4, Math.PI / 2, 2.5, M.greenFab);
+  coffeeTable(g, 7.05, .02, -.4, Math.PI / 2);
+  armchair(g, 5.95, .02, 5.85, Math.PI + .6, M.cream); // ركن قراءة ليان
+  tvUnit(g, 9.55, .02, 6.05, -Math.PI / 2);
+  chandelier(g, 7.05, 3.3, .4, .9);
+  painting(g, 7.05, 2.7, -6.58, 0, 1.9, 1.2, 320);
+  plant(g, 10.35, .02, .45, .95); // نبات عند باب أنس (مش على السلّم ولا في أوضة ليان)
+  // صندوق لعب وألعاب للأطفال الضيوف
+  B(g, M.wood, 1.15, .62, .7, 5.85, .33, -2.6);
+  B(g, M.woodDark, 1.25, .1, .8, 5.85, .69, -2.6);
+  SPH(g, colorMat(0xe4572e, .5), .26, 6.6, .3, -2.2);
+  SPH(g, colorMat(0x3a7bd5, .5), .2, 5.5, .24, -1.6);
+  return g;
+}
+function buildTerrace(root, anim) {
+  const g = G(root, 0, 5.38, 8.55);
+  // 3 درجات رخام نضيفة من باب أوضة الصلاة (أرضية 4.42) لسطح التراس (5.38)
+  for (let i = 0; i < 3; i++)
+    B(g, M.marble, 1.3, .32, .52, 2.85, -.8 + i * .32, -1.32 + i * .5);
+  // برجولة خشب
+  for (const [dx, dz] of [[-3.1, -1.25], [3.1, -1.25], [-3.1, 1.25], [3.1, 1.25]])
+    B(g, M.woodDark, .18, 2.7, .18, dx, 1.35, dz);
+  for (let i = 0; i < 7; i++)
+    B(g, M.wood, .16, .14, 3.1, -3.1 + i * 1.03, 2.78, 0);
+  B(g, M.woodDark, 6.7, .18, .2, 0, 2.62, -1.25);
+  B(g, M.woodDark, 6.7, .18, .2, 0, 2.62, 1.25);
+  // كراسي وترابيزة وزرع
+  sofa(g, -1.9, 0, .55, Math.PI, 2.6, M.cream);
+  coffeeTable(g, -1.9, 0, -.55, 0);
+  armchair(g, .6, 0, .6, Math.PI - .5, M.greenFab);
+  plant(g, -3.0, 0, -1.1, .7); plant(g, 3.0, 0, -1.1, .7, 0x33526b);
+  plant(g, 2.9, 0, 1.05, .6);
+  // سجادة صلاة وفانوس على التراس
+  rug(g, 2.15, .02, -.35, 1.15, 1.9, '#2e6f5e', '#d9b878', '#f3ead9');
+  const lantern = G(g, 1.35, 0, -1.15);
+  CYL(lantern, M.gold, .18, .24, .07, 0, .04, 0, { seg: 8 });
+  B(lantern, M.lampGlow, .27, .46, .27, 0, .33, 0, { cast: false });
+  CONE(lantern, M.gold, .3, .28, 0, .7, 0, { seg: 8 });
+  anim.lanterns.push(lantern.children[1]);
+  // لمبات سلسلة تحت البرجولة
+  for (let i = 0; i <= 12; i++) {
+    const x = -3.1 + i * (6.2 / 12);
+    const sag = Math.sin(i / 12 * Math.PI) * -.35;
+    SPH(g, M.lampGlow, .07, x, 2.5 + sag, 1.25, { cast: false, seg: 10 });
+    SPH(g, M.lampGlow, .07, x, 2.5 + sag, -1.25, { cast: false, seg: 10 });
+  }
+  return g;
+}
+
+
+/* أوض إضافية الجولة 11: ماما وبابا، لعب، حمام تاني، غسيل/مخزن، وممر حقيقي */
+function buildExtraRooms(root, anim) {
+  // كل أوضة مجموعة لوحدها عشان اللي بعيد عن الكاميرا ما يترسمش (أداء)
+  const parents = G(root, 0, 4.4, 0), playUp = G(root, 0, 4.4, 0),
+        bath2 = G(root, 0, 4.4, 0), prayer = G(root, 0, 4.4, 0),
+        anasLayan = G(root, 0, 4.4, 0);
+  let g = parents;
+  // أوضة ماما وبابا (بين يوسف والحمام، ببلكونة على الواجهة)
+  rug(g, -5.75, .02, -.4, 3.0, 5.6, '#6e4a5e', '#e8dcc2', '#33526b');
+  bed(g, -5.75, .02, -3.55, 0, 0x8c4a5e, 2.05);
+  nightstand(g, -6.95, .02, -5.15); nightstand(g, -4.55, .02, -5.15);
+  B(g, M.wood, 1.7, .85, .55, -4.55, .45, -1.1); // تسريحة
+  CYL(g, M.mirror, .42, .42, .05, -4.55, 1.55, -1.32, { rx: Math.PI / 2, seg: 24 });
+  chair(g, -4.55, .02, -.35, Math.PI, M.cream);
+  painting(g, -5.75, 2.65, -6.58, 0, 1.9, 1.2, 330);
+  chandelier(g, -5.75, 3.35, -.4, .8);
+  plant(g, -7.05, .02, 5.95, .72);
+  g = playUp;
+  // أوضة اللعب (جنوب أوضة الضيوف، ببلكونة على حمام السباحة)
+  rug(g, 7.9, .04, 3.9, 4.6, 4.6, '#3a7bd5', '#f2c14e', '#e4572e');
+  const cols = [0xe4572e, 0xf2c14e, 0x4e9b47, 0x3a7bd5, 0xe26a8a];
+  for (let i = 0; i < 16; i++)
+    B(g, colorMat(cols[i % 5], .7), .34, .34, .34,
+      8.9 + rnd(-.8, .8), .22 + (i > 11 ? .34 : 0), 5.35 + rnd(-.45, .45), { ry: rnd(0, 1) });
+  CYL(g, M.wood, .75, .75, .08, 6.35, .58, 3.35, { seg: 22 });
+  CYL(g, M.woodDark, .09, .13, .55, 6.35, .3, 3.35);
+  chair(g, 5.65, .02, 3.35, Math.PI / 2, M.blueFab);
+  chair(g, 7.05, .02, 3.35, -Math.PI / 2, colorMat(0xf2c14e, .85));
+  SPH(g, colorMat(0xe4572e, .5), .34, 9.85, .38, 2.15);
+  SPH(g, colorMat(0x3a7bd5, .5), .26, 9.25, .3, 1.65);
+  painting(g, 7.9, 2.6, 6.58, Math.PI, 2.0, 1.25, 45);
+  chandelier(g, 7.9, 3.35, 3.9, .72);
+  g = bath2;
+  // حمام تاني (جنوب الحمام الرئيسي): دش موجود + حوض وتواليت ومراية
+  furn(g, 'bathroomSinkSquare', -.15, .06, 6.2, Math.PI, 2.1,
+    () => { B(g, M.woodDark, 1.1, .9, .7, -.15, .5, 6.2); });
+  CYL(g, M.mirror, .48, .48, .06, -.15, 2.05, 6.62, { rx: Math.PI / 2, seg: 26 });
+  furn(g, 'toilet', -3.45, .06, 3.65, Math.PI / 2, 2.55,
+    () => { B(g, M.white, .62, .85, .3, -3.45, .75, 3.23); },
+    { act: 'toilet', label: 'التواليت 🚽' });
+  rug(g, -1.75, .1, 4.55, 2.3, 1.35, '#7fb2d9', '#ffffff', '#33526b');
+  g = prayer;
+  // ممر علوي حقيقي: سجادة طويلة ولوحات وفوانيس حيطة وأبواب باينة (مش ممر فاضي)
+  rug(g, 1.2, .03, 4.0, 15.5, 1.55, '#8c5a4a', '#e8dcc2', '#33526b');
+  painting(g, -5.75, 2.55, 6.58, Math.PI, 1.5, 1.05, 150);
+  painting(g, 2.85, 2.55, 6.58, Math.PI, 1.5, 1.05, 210);
+  painting(g, 7.9, 2.55, 1.16, 0, 1.5, 1.05, 280);
+  wallLantern(g, -2.2, 2.75, 6.55, Math.PI, anim);
+  wallLantern(g, 4.4, 2.75, 6.55, Math.PI, anim);
+  plant(g, 10.25, .02, 5.95, .62);
+  // أوضة الصلاة: سجادة كبيرة ومحراب ورف مصاحف وفوانيس ومكان وضوء
+  rug(g, 2.85, .05, 4.65, 3.5, 3.6, '#2e6f5e', '#d9b878', '#f3ead9');
+  rug(g, 2.85, .07, 4.9, 1.25, 2.1, '#1f5c4d', '#e8dcc2', '#d9b878');
+  const mihrab = G(g, 2.85, .02, 6.52);
+  B(mihrab, M.plaster2, 2.1, 3.2, .16, 0, 1.6, .1);
+  B(mihrab, M.gold, 1.86, 3.0, .08, 0, 1.52, .04);              // إطار دهبي
+  // لوحة زخرفة إسلامية مرسومة بالكود (نجمة ثمانية) بدل الأخضر السادة
+  const mihTex = cachedTex('mihrab', () => canvasTex(256, (gg2, ss) => {
+    gg2.fillStyle = '#1f5c4d'; gg2.fillRect(0, 0, ss, ss);
+    gg2.strokeStyle = '#d9b878'; gg2.lineWidth = 5;
+    gg2.strokeRect(14, 14, ss - 28, ss - 28);
+    gg2.save(); gg2.translate(ss / 2, ss / 2);
+    for (let k = 0; k < 2; k++) {
+      gg2.rotate(Math.PI / 4); gg2.strokeRect(-62, -62, 124, 124);
+    }
+    gg2.beginPath(); gg2.arc(0, 0, 34, 0, 7); gg2.stroke();
+    gg2.fillStyle = '#d9b878';
+    gg2.beginPath(); gg2.arc(0, 0, 12, 0, 7); gg2.fill();
+    gg2.restore();
+    for (const [cx, cy] of [[34, 34], [ss - 34, 34], [34, ss - 34], [ss - 34, ss - 34]]) {
+      gg2.beginPath(); gg2.arc(cx, cy, 9, 0, 7); gg2.fill();
+    }
+  }));
+  const mihPanel = new THREE.Mesh(new THREE.PlaneGeometry(1.55, 2.5),
+    cachedTex('mihrabmat', () => cheapMat({ map: mihTex, roughness: .8 })));
+  mihPanel.position.set(0, 1.35, -.01); mihPanel.rotation.y = Math.PI; mihrab.add(mihPanel);
+  const mihArch = new THREE.Mesh(new THREE.TorusGeometry(.82, .09, 10, 28, Math.PI), M.gold);
+  mihArch.position.set(0, 2.62, -.02); mihArch.rotation.z = 0; mihrab.add(mihArch);
+  for (const sx of [-.82, .82]) { // عمودين دهبي بقاعدة وتاج
+    CYL(mihrab, M.gold, .09, .11, 2.62, sx, 1.31, -.02, { seg: 12 });
+    B(mihrab, M.gold, .3, .18, .24, sx, .09, -.02);
+    B(mihrab, M.gold, .3, .18, .24, sx, 2.56, -.02);
+  }
+  SPH(mihrab, M.gold, .16, 0, 3.62, 0);                          // قبة صغيرة وهلال
+  const crescent = new THREE.Mesh(new THREE.TorusGeometry(.17, .045, 8, 20, Math.PI * 1.45), M.gold);
+  crescent.position.set(0, 3.95, 0); crescent.rotation.z = Math.PI * .78; mihrab.add(crescent);
+  const mihLamp = SPH(mihrab, M.lampGlow, .13, 0, 2.3, -.3, { cast: false });
+  anim.lanterns.push(mihLamp);
+  CYL(mihrab, M.gold, .02, .02, .5, 0, 2.62, -.3);
+  // رف مصاحف نضيف: مكتبة واطية + مصاحف مرتبة فوقها (قابلة للدوس)
+  const quranShelf = bookshelf(g, 4.95, .02, 4.4, -Math.PI / 2, 2.2, 1.4);
+  if (quranShelf) registerInteractive(quranShelf, { act: 'quran', label: 'رف المصاحف 📖' });
+  model(g, 'books', 4.95, 1.1, 4.05, .3, 2.4);
+  model(g, 'books', 4.95, 1.1, 4.75, -.2, 2.4);
+  for (const [lx, lz] of [[1.05, 6.05], [4.65, 6.05]]) {
+    const lan = G(g, lx, .02, lz);
+    CYL(lan, M.gold, .2, .26, .08, 0, .04, 0, { seg: 8 });
+    B(lan, M.lampGlow, .3, .52, .3, 0, .37, 0, { cast: false });
+    CONE(lan, M.gold, .34, .3, 0, .78, 0, { seg: 8 });
+    anim.lanterns.push(lan.children[1]);
+  }
+  // مكان وضوء قريب: حوض صغير ومراية وفوطة
+  B(g, M.marble, .72, .82, 1.15, .92, .43, 5.95);
+  CYL(g, M.white, .3, .23, .18, .92, .92, 5.95, { seg: 20 });
+  CYL(g, M.gold, .035, .035, .42, .68, 1.12, 5.95);
+  CYL(g, M.gold, .03, .03, .34, .82, 1.3, 5.95, { rz: Math.PI / 2 });
+  CYL(g, M.mirror, .4, .4, .05, .62, 1.95, 5.95, { rz: Math.PI / 2, seg: 24 });
+  B(g, cachedTex('fabmat'+'#ffffff', () => cheapMat({ map: fabricTexture('#ffffff'), roughness: 1 })), .08, .72, .5, .62, 1.45, 5.15);
+  // سبحة وكرسي مصحف
+  for (let i = 0; i < 18; i++) {
+    const a = i / 18 * Math.PI * 2;
+    SPH(g, colorMat(0x6b4426, .6), .035, 3.65 + Math.cos(a) * .22, .14, 4.15 + Math.sin(a) * .22, { seg: 8 });
+  }
+  B(g, M.woodDark, .62, .08, .45, 2.85, .48, 5.72, { rx: -.5 });
+  B(g, colorMat(0x2e6f5e, .7), .5, .07, .38, 2.85, .56, 5.7, { rx: -.5 });
+  chandelier(g, 2.85, 3.35, 4.65, .78);
+  g = anasLayan;
+  // أنس (شمال) وليان (جنوب): شخصية وألوان لكل واحد
+  bookshelf(g, 10.35, .02, -3.2, -Math.PI / 2, 2.2, 1.4); chair(g, 9.45, .02, -1.7, -Math.PI / 2, M.blueFab);
+  SPH(g, colorMat(0x3a7bd5, .5), .34, 6.15, .38, -1.55);
+  painting(g, 8.1, 2.6, -6.58, 0, 1.7, 1.15, 215);
+  B(g, M.wood, 1.5, .82, .55, 9.9, .43, 5.55); // تسريحة ليان
+  CYL(g, M.mirror, .42, .42, .05, 10.18, 1.5, 5.55, { rz: Math.PI / 2, seg: 24 });
+  chair(g, 9.15, .02, 5.55, -Math.PI / 2, colorMat(0xe26a8a, .85));
+  for (let i = 0; i < 5; i++)
+    SPH(g, colorMat([0xe26a8a, 0xf2c14e, 0x9b7bb8][i % 3], .7), .17, 6.0 + i * .38, .2, 6.15, { sy: 1.25 });
+  painting(g, 10.68, 2.55, 3.9, -Math.PI / 2, 1.6, 1.15, 320);
+  // أوضة ضيوف أرضية + أوضة لعب أرضية
+  const gg = G(root, 0, 0, 0);
+  rug(gg, -6.1, .26, 4.9, 6.2, 3.1, '#7a6a8a', '#e8dcc2', '#33526b');
+  bed(gg, -6.1, .24, 5.0, Math.PI / 2, 0x7a9b76, 1.9);
+  nightstand(gg, -7.15, .24, 6.15);
+  sofa(gg, -3.2, .24, 5.55, Math.PI, 2.4, M.cream);
+  coffeeTable(gg, -3.2, .24, 4.25, 0);
+  wardrobe(gg, -2.05, .24, 5.9, Math.PI, 2.0, 2.7);
+  painting(gg, -6.1, 2.65, 6.58, Math.PI, 1.9, 1.2, 160);
+  chandelier(gg, -6.1, 3.65, 4.9, .75);
+  rug(gg, 2.0, .28, 4.95, 5.4, 3.0, '#e4572e', '#f2c14e', '#3a7bd5');
+  furn(gg, 'rugRectangle', -6.1, .3, 4.9, Math.PI / 2, 2.4, () => null);
+  CYL(gg, M.wood, .85, .85, .09, 1.0, .62, 4.9, { seg: 24 });
+  CYL(gg, M.woodDark, .1, .15, .58, 1.0, .32, 4.9);
+  chair(gg, .05, .24, 4.9, Math.PI / 2, colorMat(0xf2c14e, .85));
+  chair(gg, 1.95, .24, 4.9, -Math.PI / 2, M.blueFab);
+  for (let i = 0; i < 14; i++)
+    B(gg, colorMat(cols[i % 5], .7), .36, .36, .36, 3.9 + rnd(-.7, .7), .46 + (i > 9 ? .36 : 0), 5.5 + rnd(-.45, .45), { ry: rnd(0, 1) });
+  SPH(gg, colorMat(0xe26a8a, .5), .36, 4.55, .62, 3.95);
+  const tent2 = G(gg, -.35, .24, 5.75, .3);
+  CONE(tent2, cachedTex('fabmat'+'#bcd9ea', () => cheapMat({ map: fabricTexture('#bcd9ea'), roughness: .95 })), 1.0, 1.65, 0, .83, 0, { seg: 4 });
+  bookshelf(gg, 4.75, .24, 6.25, Math.PI, 1.8, 2.3);
+  painting(gg, 2.0, 2.65, 6.58, Math.PI, 2.0, 1.25, 20);
+  chandelier(gg, 2.0, 3.65, 4.95, .72);
+  // غرفة غسيل نضيفة تحت السلّم: غسالة ومجفف Kenney وسلة وفوط مرتبة
+  const l = G(root, 0, 0, 0);
+  B(l, M.marble, 1.65, .07, 7.2, 9.85, .2, -.5);
+  furn(l, 'washer', 10.05, .24, -1.5, -Math.PI / 2, 2.6,
+    () => { B(l, M.white, 1.0, 1.25, 1.0, 10.05, .86, -1.5); },
+    { act: 'washer', label: 'الغسالة 🫧' });
+  furn(l, 'dryer', 10.05, .24, -0.3, -Math.PI / 2, 2.6,
+    () => { B(l, M.white, 1.0, 1.25, 1.0, 10.05, .86, -0.3); },
+    { act: 'washer', label: 'المجفف 🌬️' });
+  // كاونتر خشب فوقهم عليه فوط مطوية مرتبة وسلة صغيرة
+  B(l, M.wood, 1.15, .07, 2.9, 10.05, 1.52, -0.9);
+  for (let i = 0; i < 3; i++)
+    B(l, cachedTex('fabmat' + ['#ffffff', '#bcd9ea', '#f6d8a8'][i],
+      () => cheapMat({ map: fabricTexture(['#ffffff', '#bcd9ea', '#f6d8a8'][i]), roughness: 1 })),
+      .62, .13, .48, 10.05, 1.62 + i * .14, -1.7);
+  model(l, 'pottedPlant', 10.3, 1.56, -2.15, 0, .5);
+  furn(l, 'rugRound', 9.85, .26, .35, 0, 2.6,
+    () => { rug(l, 9.85, .26, .35, 1.5, 1.5, '#7fb2d9', '#ffffff', '#33526b'); });
+  // سلة غسيل واحدة نضيفة جنب الباب وترابيزة جانبية
+  CYL(l, colorMat(0xc9a876, .9), .36, .28, .58, 10.2, .53, 2.55, { seg: 14 });
+  SPH(l, M.white, .3, 10.2, .86, 2.55, { sy: .55 });
+  SPH(l, M.blueFab, .23, 10.32, .9, 2.65, { sy: .5 });
+  furn(l, 'sideTableDrawers', 10.15, .24, 1.55, -Math.PI / 2, 2.2,
+    () => { B(l, M.wood, .6, .8, 1.0, 10.15, .64, 1.55); });
+  const lLan = wallLantern(l, 10.6, 3.05, -2.7, -Math.PI / 2, anim); lLan.scale.setScalar(.78);
+  // سجادة ممر ملونة على أرضية الغسيل (مش أرضية بيج فاضية بعين الطفل)
+  rug(l, 9.7, .25, -.7, 1.35, 4.6, '#2e7d86', '#f2d492', '#ffffff');
+  // بطانة مائلة نضيفة تحت السلّم فوق الغسيل بدل بلاطات الدرجات الخام
+  const soffit = B(l, M.ceiling, 1.95, .07, 3.7, 9.85, 2.52, -.5, { rx: -.365 });
+  soffit.castShadow = false;
+  B(l, M.wood, .09, .12, 3.7, 8.9, 2.48, -.5, { rx: -.365 }); // كمرة تشطيب خشب على الحافة
+  return { parents, playUp, bath2, prayer, anasLayan, groundRooms: gg, laundry: l };
+}
+
+/* ============================ 7) الجنينة وحمام السباحة والنافورة ============================ */
+function buildGarden(root, anim) {
+  const g = G(root, 0, 0, 0);
+  const ground = new THREE.Mesh(new THREE.CircleGeometry(46, 36), M.grass);
+  ground.rotation.x = -Math.PI / 2; ground.position.y = -.72;
+  ground.receiveShadow = true; g.add(ground);
+  // ممر حجر من البوابة للباب
+  for (let i = 0; i < 13; i++) {
+    const slab = CYL(g, M.stone, .56, .62, .11, Math.sin(i * 1.7) * .22, -.64, 11.15 + i * 1.18, { seg: 9 });
+    slab.scale.z = .8;
+  }
+  // ممر للحمام السباحة
+  for (let i = 0; i < 7; i++)
+    B(g, M.stone, 1.5, .13, 1.05, 4.6 + i * 1.75, -.63, 12.6 + Math.sin(i) * .3, { ry: rnd(-.08, .08) });
+  // سور وبوابة
+  const fence = (x1, z1, x2, z2) => {
+    const len = Math.hypot(x2 - x1, z2 - z1);
+    const fg = G(g, (x1 + x2) / 2, -.7, (z1 + z2) / 2, Math.atan2(x2 - x1, z2 - z1) + Math.PI / 2);
+    B(fg, M.stone, len, .55, .4, 0, .28, 0);
+    const n = Math.floor(len / 1.7);
+    for (let i = 0; i <= n; i++)
+      B(fg, M.black, .045, 1.15, .045, -len / 2 + i * len / n, 1.08, 0);
+    B(fg, M.black, len, .08, .08, 0, 1.72, 0);
+    B(fg, M.black, len, .06, .06, 0, .95, 0);
+  };
+  fence(-19, 26, -2.6, 26); fence(2.6, 26, 19, 26);
+  fence(-19, 26, -19, -12); fence(19, 4, 19, -12); // جهة حمام السباحة مفتوحة (سياج أخضر بدل سور أسود)
+  B(g, M.stone, .5, .45, 19, 19.2, -.48, 15); // حد حجري قصير على حدود حمام السباحة
+  for (let i = 0; i < 10; i++)
+    SPH(g, colorMat([0xe26a8a, 0xf2c14e, 0xffffff][i % 3], .8), .13, 19.2, -.18, 7 + i * 1.8, { seg: 8 });
+  fence(-19, -12, 19, -12);
+  for (const s of [-1, 1]) { // أعمدة البوابة وفوانيسها
+    B(g, M.stone, .95, 3.1, .95, s * 2.6, .85, 26);
+    B(g, M.stoneDark, 1.25, .3, 1.25, s * 2.6, 2.55, 26);
+    SPH(g, M.lampGlow, .3, s * 2.6, 3.05, 26, { cast: false });
+    const gate = G(g, s * 2.15, -.7, 26, s * -.55);
+    for (let i = 0; i < 5; i++) B(gate, M.black, .07, 2.0, .07, s * i * .42, 1.05, 0);
+    B(gate, M.black, 1.85, .09, .09, s * .84, 1.95, 0);
+    B(gate, M.black, 1.85, .09, .09, s * .84, .35, 0);
+    CYL(gate, M.gold, .3, .3, .07, s * .84, 1.35, 0, { rx: Math.PI / 2, seg: 20 });
+  }
+  // شجر وسياج أخضر وورد
+  const treeSpots = [[-15, 18, 1.25], [-16.5, 6, 1.05], [-14.5, -6, 1.3], [-8, -11, 1.1],
+    [7, -11, 1.2], [15, -7, 1.05], [18.4, 7.5, .7], [-16, 24, .95], [13.5, -11, .9], [-13, 11, .85]];
+  treeSpots.forEach(([x, z, s], i) => tree(g, x, z, s, i % 3 === 2));
+  tree(g, -12.6, 14.5, .7); tree(g, 11.2, 1.2, .45);
+  for (let i = 0; i < 26; i++) { // شجيرات مقصوصة حوالين البيت
+    const side = i % 2 ? 1 : -1;
+    const x = side * rnd(12.2, 17.5), z = rnd(-10, 24);
+    if (x > 11 && z > 6 && z < 22) continue; // سيب مكان حمام السباحة
+    SPH(g, i % 2 ? M.leaf : M.leafLight, rnd(.55, .95), x, -.25, z, { sy: .78, seg: 12 });
+  }
+  for (const x of [-9.5, -6.5, -3.6, 3.6, 6.5, 9.5]) { // أحواض ورد تحت الواجهة
+    B(g, M.stoneDark, 2.5, .5, .85, x, -.45, 8.35);
+    SPH(g, M.leafLight, .62, x - .7, -.05, 8.35, { sy: .7, seg: 12 });
+    SPH(g, M.leaf, .68, x + .15, 0, 8.35, { sy: .72, seg: 12 });
+    SPH(g, M.leafLight, .58, x + .85, -.08, 8.35, { sy: .7, seg: 12 });
+    for (let i = 0; i < 6; i++)
+      SPH(g, colorMat([0xe26a8a, 0xf2c14e, 0xe4572e, 0xffffff][i % 4], .8),
+        .1, x + rnd(-1.05, 1.05), rnd(.18, .42), 8.35 + rnd(-.3, .3), { seg: 8 });
+  }
+  // لمبات ممر
+  for (let i = 0; i < 5; i++) for (const s of [-1, 1]) {
+    const lx = s * 2.1, lz = 12.5 + i * 3.4;
+    CYL(g, M.black, .05, .07, 1.05, lx, -.18, lz);
+    SPH(g, M.lampGlow, .16, lx, .48, lz, { cast: false, seg: 12 });
+    CONE(g, M.black, .26, .22, lx, .72, lz, { seg: 10 });
+  }
+  // مرجيحة وبيت لعب صغير
+  const swing = G(g, -13.5, -.7, 20.5, .5);
+  for (const s of [-1, 1]) {
+    CYL(swing, M.woodDark, .07, .07, 2.9, s * 1.55, 1.45, -.55, { rx: .32 });
+    CYL(swing, M.woodDark, .07, .07, 2.9, s * 1.55, 1.45, .55, { rx: -.32 });
+  }
+  CYL(swing, M.woodDark, .07, .07, 3.5, 0, 2.82, 0, { rz: Math.PI / 2 });
+  const seat = G(swing, -.75, 2.82, 0);
+  for (const s of [-1, 1]) CYL(seat, M.chrome, .022, .022, 1.7, s * .34, -.85, 0);
+  B(seat, M.wood, .85, .08, .42, 0, -1.72, 0);
+  anim.swing = seat;
+  const seat2 = G(swing, .85, 2.82, 0);
+  for (const s of [-1, 1]) CYL(seat2, M.chrome, .022, .022, 1.7, s * .34, -.85, 0);
+  B(seat2, colorMat(0xe4572e, .6), .85, .08, .42, 0, -1.72, 0);
+  anim.swing2 = seat2;
+
+  /* ---- حمام السباحة (إعادة تصميم الجولة التاسعة) ---- */
+  const pool = G(g, 16.2, 0, 14.5, 0);
+  // سطح خشب دافئ واسع حوالين المياه + إطار حجر هادي
+  const deckMat = cheapMat({ map: stoneTexture(), color: 0xcbb493, roughness: .85 });
+  B(pool, deckMat, 13.4, .42, 10.8, 0, -.52, 0);
+  B(pool, M.stone, 11.2, .3, 8.4, 0, -.36, 0);
+  // قاع الحمام: بلاط فيروزي هادي تحت مياه شفافة
+  const poolFloorTex = canvasTex(256, (gg, ss) => {
+    gg.fillStyle = '#7fc9dc'; gg.fillRect(0, 0, ss, ss);
+    gg.strokeStyle = 'rgba(255,255,255,.35)'; gg.lineWidth = 2;
+    for (let i = 0; i <= 8; i++) {
+      gg.beginPath(); gg.moveTo(i * 32, 0); gg.lineTo(i * 32, ss); gg.stroke();
+      gg.beginPath(); gg.moveTo(0, i * 32); gg.lineTo(ss, i * 32); gg.stroke();
+    }
+  }, 5, 4);
+  B(pool, cheapMat({ map: poolFloorTex, roughness: .35 }), 9.4, .5, 6.4, 0, -.55, 0);
+  // جدران داخلية فاتحة
+  const innerMat = colorMat(0xbfe3ee, .4);
+  B(pool, innerMat, 9.4, .55, .18, 0, -.32, -3.12, { cast: false });
+  B(pool, innerMat, 9.4, .55, .18, 0, -.32, 3.12, { cast: false });
+  B(pool, innerMat, .18, .55, 6.4, -4.62, -.32, 0, { cast: false });
+  B(pool, innerMat, .18, .55, 6.4, 4.62, -.32, 0, { cast: false });
+  // سطح المياه: شفاف لامع بموجات ناعمة (بيتحرك في حلقة الرسم)
+  const water = new THREE.Mesh(new THREE.PlaneGeometry(9.25, 6.25, 28, 19), M.poolWater);
+  water.rotation.x = -Math.PI / 2; water.position.y = -.02;
+  water.receiveShadow = true; pool.add(water); anim.poolWater = water;
+  // رغوة خفيفة على الحواف
+  const foamMat = cheapMat({ color: 0xffffff, transparent: true, opacity: .5, roughness: .6 });
+  for (const [w, d, x, z] of [[9.3, .16, 0, -3.05], [9.3, .16, 0, 3.05], [.16, 6.2, -4.56, 0], [.16, 6.2, 4.56, 0]])
+    B(pool, foamMat, w, .03, d, x, .005, z, { cast: false });
+  // حافة حجر فاتحة هادية (بدل الفسيفساء الصارخة) + خط فيروزي رفيع
+  const copingMat = cheapMat({ map: marbleTexture(), color: 0xe8e0d0, roughness: .45 });
+  B(pool, copingMat, 10.1, .16, .55, 0, -.16, -3.48, { cast: false });
+  B(pool, copingMat, 10.1, .16, .55, 0, -.16, 3.48, { cast: false });
+  B(pool, copingMat, .55, .16, 6.5, -4.9, -.16, 0, { cast: false });
+  B(pool, copingMat, .55, .16, 6.5, 4.9, -.16, 0, { cast: false });
+  const trimMat = colorMat(0x2a9dc4, .3);
+  B(pool, trimMat, 9.6, .05, .12, 0, -.1, -3.24, { cast: false });
+  B(pool, trimMat, 9.6, .05, .12, 0, -.1, 3.24, { cast: false });
+  // درجات نزول مدمجة في الركن + إضاءة تحت المياه (بتولع بالليل)
+  for (let i = 0; i < 3; i++)
+    B(pool, innerMat, 1.7 - i * .35, .16, .62, -3.75 + i * .18, -.22 - i * .17, 2.72 - i * .3, { cast: false });
+  anim.poolGlow = new THREE.Mesh(new THREE.CircleGeometry(.34, 20),
+    cheapMat({ color: 0xbdf1ff, emissive: 0x35c8ee, emissiveIntensity: .25, roughness: .3 }));
+  for (const gx of [-2.8, 0, 2.8]) {
+    const disc = anim.poolGlow.clone();
+    disc.rotation.x = -Math.PI / 2; disc.position.set(gx, -.28, -2.95); pool.add(disc);
+  }
+  // سلّم معدني نضيف بمقابض منحنية
+  for (const sz of [-1, 1]) {
+    CYL(pool, M.chrome, .035, .035, 1.05, 4.35, .28, sz * .4);
+    const bend = new THREE.Mesh(new THREE.TorusGeometry(.34, .035, 8, 14, Math.PI / 2), M.chrome);
+    bend.position.set(4.02, .8, sz * .4); bend.rotation.y = Math.PI / 2; bend.castShadow = true; pool.add(bend);
+    CYL(pool, M.chrome, .035, .035, .75, 3.68, .43, sz * .4);
+  }
+  for (let i = 0; i < 3; i++)
+    CYL(pool, M.chrome, .028, .028, .8, 3.68, .05 + i * .3, 0, { rx: Math.PI / 2 });
+  // كراسي استلقاء مصممة: إطار خشب بشرائح + مخدة كريمي + مسند مائل + مخدة صغيرة
+  const cushionMat = cachedTex('fabmat'+'#f4ead6', () => cheapMat({ map: fabricTexture('#f4ead6'), roughness: .95 }));
+  const towelMat = cachedTex('fabmat'+'#3fa7c4', () => cheapMat({ map: fabricTexture('#3fa7c4'), roughness: .95 }));
+  const loungerAt = (x, z, ry, towel) => {
+    const L = G(pool, x, -.3, z, ry);
+    for (const [lx, lz] of [[-.36, -.85], [.36, -.85], [-.36, .85], [.36, .85]])
+      B(L, M.woodDark, .09, .34, .09, lx, .17, lz);
+    B(L, M.wood, .86, .09, 2.05, 0, .38, 0);                       // قاعدة الإطار
+    for (let i = 0; i < 5; i++) B(L, M.woodDark, .8, .04, .16, 0, .44, -.75 + i * .38); // شرائح
+    B(L, cushionMat, .74, .13, 1.3, 0, .5, .34);                    // مخدة الجسم
+    const back = B(L, cushionMat, .74, .13, .95, 0, .78, -.72, { rx: -.72 }); // مسند مائل
+    B(L, towelMat, .5, .09, .34, 0, .98, -.92, { rx: -.72 });       // مخدة راس فيروزية
+    if (towel) B(L, towelMat, .6, .05, .8, 0, .59, .55);            // فوطة
+    return L;
+  };
+  // الكراسي على الحافة البعيدة (شمال) وشها للمياه والكاميرا — مش سدّة المشهد
+  loungerAt(-3.1, -4.55, 0, true);
+  loungerAt(-.9, -4.55, 0, false);
+  loungerAt(1.3, -4.55, 0, true);
+  // ترابيزة جانبية بمشروبات بين الكراسي
+  CYL(pool, M.woodDark, .3, .24, .5, -.0, -.05, -4.55, { seg: 14 });
+  CYL(pool, colorMat(0xf2a541, .4), .07, .055, .2, -.1, .3, -4.5, { seg: 10 });
+  CYL(pool, colorMat(0xe26a8a, .4), .07, .055, .2, .12, .3, -4.62, { seg: 10 });
+  // شمسية صغيرة مخططة فيروزية/بيضاء ورا الكراسي — ما تسدش المشهد
+  const stripeTex = canvasTex(256, (gg, ss) => {
+    for (let i = 0; i < 8; i++) { gg.fillStyle = i % 2 ? '#f6efe0' : '#2f9db8'; gg.fillRect(i * 32, 0, 32, ss); }
+  }, 2, 1);
+  const umb = G(pool, .15, -.3, -4.95); umb.rotation.z = .07;
+  CYL(umb, M.woodDark, .04, .05, 2.5, 0, 1.25, 0);
+  CYL(umb, M.stoneDark, .3, .36, .22, 0, .11, 0, { seg: 14 });
+  CONE(umb, cheapMat({ map: stripeTex, roughness: .9, side: THREE.DoubleSide }),
+    1.25, .48, 0, 2.62, 0, { seg: 12 });
+  SPH(umb, M.woodDark, .07, 0, 2.92, 0, { seg: 10 });
+  // عوامة ملونة عائمة + كورة شاطئ
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(.42, .16, 12, 26),
+    cheapMat({ map: stripeTex, roughness: .5 }));
+  ring.rotation.x = Math.PI / 2; ring.position.set(2.1, .1, 1.15); ring.castShadow = true;
+  pool.add(ring); anim.poolRing = ring;
+  SPH(pool, colorMat(0xf2c14e, .45), .3, -5.6, .0, 3.9, { seg: 16 });
+  SPH(pool, colorMat(0xe4572e, .45), .22, -5.05, -.08, 4.35, { seg: 16 });
+  // أصص نباتات حوالين السطح الخشبي
+  for (const [px, pz, ps] of [[-6.1, -4.6, 1.0], [6.1, -4.6, .9], [-6.1, 4.6, .9], [6.1, 4.6, 1.05], [5.9, 0, .8]]) {
+    CYL(pool, colorMat(0xb0653f, .85), .34 * ps, .26 * ps, .55 * ps, px, -.05, pz, { seg: 14 });
+    SPH(pool, M.leaf, .5 * ps, px, .5 * ps, pz, { sy: .9, seg: 12 });
+    SPH(pool, M.leafLight, .36 * ps, px + .3 * ps, .72 * ps, pz + .12, { seg: 12 });
+    SPH(pool, M.leafLight, .3 * ps, px - .32 * ps, .66 * ps, pz - .1, { seg: 12 });
+  }
+  // حاجز زجاجي قصير فخم على الجهة البعيدة بس (مش سجن، ومش قدام الكاميرا)
+  const railGlass = cheapMat({ color: 0xcfeef6, transparent: true, opacity: .28,
+    roughness: .06, metalness: 0, side: THREE.DoubleSide });
+  B(pool, railGlass, 12.6, .85, .05, 0, .15, -5.32, { cast: false });
+  CYL(pool, M.chrome, .035, .035, 12.6, 0, .6, -5.32, { rz: Math.PI / 2 });
+  for (let i = 0; i < 7; i++) CYL(pool, M.chrome, .03, .03, .9, -6 + i * 2, .15, -5.32);
+  // (السلّم الخارجي بدعاماته اتشال نهائيًا في الجولة 12 — التراس من جوه البيت بس)
+  // شجيرات Kenney مقصوصة حوالين البيت بدل كرات خضرا
+  for (const [bx, bz, bs] of [[-12.3, 9.5, 2.6], [12.3, 9.5, 2.6], [-12.3, -3, 2.2],
+      [12.3, -3, 2.2], [-6, 11.8, 2.0], [6, 11.8, 2.0], [-13.5, 15, 2.4], [11.5, 21.5, 2.4]])
+    furn(g, 'plant_bush', bx, -.72, bz, rnd(0, 3), bs,
+      () => { SPH(g, M.leaf, .7, bx, -.25, bz, { sy: .78, seg: 12 }); });
+  // نافورة صغيرة جنب الحمام
+  const fountain = G(g, -9.5, -.7, 17.5);
+  CYL(fountain, M.stone, 1.85, 2.05, .75, 0, .38, 0, { seg: 24 });
+  CYL(fountain, M.stoneDark, 1.95, 1.95, .18, 0, .8, 0, { seg: 24 });
+  const fWater = CYL(fountain, M.water, 1.68, 1.68, .08, 0, .93, 0, { seg: 24, cast: false });
+  anim.waters.push(fWater);
+  CYL(fountain, M.stone, .24, .36, 1.25, 0, 1.35, 0, { seg: 14 });
+  CYL(fountain, M.stone, .95, .6, .3, 0, 2.05, 0, { seg: 20 });
+  CYL(fountain, M.stone, .13, .2, .7, 0, 2.5, 0, { seg: 12 });
+  SPH(fountain, M.gold, .2, 0, 2.98, 0);
+  anim.fountainJets = [];
+  for (let i = 0; i < 10; i++) {
+    const a = i / 10 * Math.PI * 2;
+    const jet = CYL(fountain, cheapMat({ color: 0xbfefff, transparent: true,
+      opacity: .55, roughness: .1 }), .028, .05, 1.15,
+      Math.cos(a) * .62, 2.45, Math.sin(a) * .62, { seg: 6, cast: false });
+    jet.rotation.z = Math.cos(a) * .62; jet.rotation.x = -Math.sin(a) * .62;
+    anim.fountainJets.push(jet);
+  }
+  // برجولة جنينة بكراسي
+  const perg = G(g, -14.5, -.7, 1.5, .25);
+  for (const [dx, dz] of [[-2.2, -1.6], [2.2, -1.6], [-2.2, 1.6], [2.2, 1.6]])
+    B(perg, M.woodDark, .2, 3.0, .2, dx, 1.5, dz);
+  for (let i = 0; i < 8; i++) B(perg, M.wood, .16, .14, 3.9, -2.2 + i * .63, 3.1, 0);
+  sofa(perg, 0, 0, .9, Math.PI, 2.8, M.cream);
+  coffeeTable(perg, 0, 0, -.35, 0);
+  plant(perg, -2.5, 0, -1.8, 1.0); plant(perg, 2.5, 0, -1.8, .9, 0x33526b);
+  return g;
+}
+
+/* ============================ 8) الشخصيات ============================
+   سجلّ الشخصيات: كل شخصية تعريف واحد هنا (الاسم، الأوضة، المكان، الألوان).
+   لما محمود يبعت شخصياته: حط ملفها (صورة sprite أو موديل GLB) وغيّر
+   type إلى 'sprite' أو 'model' وحط src — من غير ما تلمس باقي الكود.
+   أي شخصية لازم ترجع مجموعة فيها userData: { armL, armR, bird, eyes }
+   عشان أنيميشن التلويح والترميش يشتغل عليها زي الحالية بالظبط. */
+export const CHARACTERS = [
+  { id: 'youssef', name: 'يوسف', type: 'procedural', bird: true, hero: true },
+  { id: 'mama', name: 'ماما', type: 'procedural', shirt: 0x9b7bb8, pants: 0x6e4a7a,
+    hijab: 0xf0e2c8, dress: true, scale: .92, x: 4.35, y: .24, z: -2.1, ry: -2.35,
+    rooms: ['kitchen', 'dining'] },
+  { id: 'baba', name: 'بابا', type: 'procedural', shirt: 0x33526b, pants: 0x2e3a59,
+    beard: true, scale: 1.02, x: 2.85, y: 4.42, z: -1.15, ry: 3.0, rooms: ['office'] },
+  { id: 'anas', name: 'أنس', type: 'procedural', shirt: 0x3a7bd5, pants: 0x2e4a6b,
+    cap: 0xe4572e, scale: .8, x: 8.6, y: 4.42, z: -2.2, ry: 2.9, rooms: ['guest'] },
+  { id: 'layan', name: 'ليان', type: 'procedural', shirt: 0xe26a8a, pants: 0xc95a7a,
+    bow: true, dress: true, scale: .78, x: 7.0, y: 4.42, z: 4.6, ry: 3.0, rooms: ['play'] },
+];
+/* بناء شخصية من تعريفها: procedural (الحالية) أو sprite (صورة) أو model (GLB).
+   الصورة/الموديل بيتحمّلوا في الخلفية ولو فشلوا الشخصية الإجرائية بتفضل. */
+function buildCharacter(root, def) {
+  const g = buildYoussef(root, def);
+  if (def.type === 'sprite' && def.src) {
+    new THREE.TextureLoader().load(def.src, (tex) => {
+      tex.colorSpace = THREE.SRGBColorSpace;
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true }));
+      sp.scale.set(1.5, 2.3, 1); sp.position.y = 1.15; g.add(sp);
+      g.children.forEach(c => { if (c !== sp) c.visible = false; });
+    }, undefined, () => { /* الصورة فشلت: الإجرائية تفضل باينة */ });
+  } else if (def.type === 'model' && def.src) {
+    new GLTFLoader().load(def.src, (gltf) => {
+      const o = gltf.scene;
+      const box = new THREE.Box3().setFromObject(o);
+      const h = Math.max(.01, box.max.y - box.min.y);
+      o.scale.setScalar(2.25 / h); o.position.y = -box.min.y * (2.25 / h);
+      g.add(o);
+      g.children.forEach(c => { if (c !== o) c.visible = false; });
+    }, undefined, () => { /* الموديل فشل: الإجرائية تفضل باينة */ });
+  }
+  return g;
+}
+
+/* ============================ يوسف والسما ============================ */
+function buildYoussef(root, opts = {}) {
+  const g = G(root, opts.x ?? -6.2, opts.y ?? .24, opts.z ?? 2.9, opts.ry ?? .5);
+  const skin = colorMat(opts.skin || 0xf2b98a, .65);
+  const hoodie = colorMat(opts.shirt || 0xf2704d, .85);
+  const pants = colorMat(opts.pants || 0x33526b, .85);
+  const hair = colorMat(opts.hair || 0x3a2a1c, .9);
+  if (opts.scale) g.scale.setScalar(opts.scale);
+  // رجلين وحذاء
+  for (const s of [-1, 1]) {
+    CYL(g, pants, .13, .15, .62, s * .17, .36, 0);
+    B(g, colorMat(0xe4572e, .55), .24, .14, .42, s * .17, .07, .07);
+    B(g, M.white, .25, .06, .43, s * .17, .03, .07);
+  }
+  // جسم الهودي ونجمة على الصدر (أو فستان لماما وليان)
+  if (opts.dress) {
+    const skirt = CONE(g, hoodie, .52, 1.05, 0, .72, 0, { seg: 20 });
+    skirt.scale.z = .85;
+  }
+  const body = CYL(g, hoodie, .34, .42, .78, 0, 1.02, 0, { seg: 20 });
+  body.scale.z = .82;
+  const star = new THREE.Mesh(new THREE.CylinderGeometry(.17, .17, .05, 5),
+    cheapMat({ color: 0xf2c14e, emissive: 0xa87800, emissiveIntensity: .35, roughness: .5 }));
+  star.rotation.x = Math.PI / 2; star.position.set(0, 1.12, .34); g.add(star);
+  // دراعات
+  const armL = G(g, -.4, 1.32, 0); const armR = G(g, .4, 1.32, 0);
+  for (const [arm, s] of [[armL, -1], [armR, 1]]) {
+    CYL(arm, hoodie, .11, .13, .58, s * .1, -.28, 0, { rz: s * .28 });
+    SPH(arm, skin, .12, s * .2, -.6, 0);
+  }
+  // راس وشعر وملامح
+  SPH(g, skin, .42, 0, 1.86, 0, { sy: .96 });
+  const hairCap = SPH(g, hair, .445, 0, 1.97, -.05, { sy: .82 });
+  hairCap.scale.z = .96;
+  SPH(g, hair, .2, .18, 2.24, .18, { sy: .6 });
+  const eyes = [];
+  for (const s of [-1, 1]) {
+    eyes.push(SPH(g, M.white, .085, s * .16, 1.9, .38, { cast: false }));
+    eyes.push(SPH(g, M.black, .045, s * .16, 1.9, .455, { cast: false }));
+    SPH(g, colorMat(0xf6a08a, .8), .09, s * .28, 1.74, .33,
+      { cast: false, sx: 1, sy: .7, sz: .4 });
+    SPH(g, skin, .09, s * .42, 1.86, 0);
+  }
+  const smile = new THREE.Mesh(new THREE.TorusGeometry(.13, .028, 8, 18, Math.PI),
+    colorMat(0x8a4a34, .7));
+  smile.position.set(0, 1.74, .4); smile.rotation.z = Math.PI; g.add(smile);
+  if (opts.hijab) { // حجاب ماما بلون هادي حوالين الوش
+    const hj = SPH(g, colorMat(opts.hijab, .9), .5, 0, 1.92, -.1, { sy: 1.08 });
+    hj.scale.z = .95;
+    CYL(g, colorMat(opts.hijab, .9), .4, .52, .55, 0, 1.42, -.05, { seg: 16 });
+  }
+  if (opts.beard) SPH(g, hair, .3, 0, 1.58, .22, { sy: .8, sz: .7 });
+  if (opts.cap) { // كاب أنس
+    const cap = SPH(g, colorMat(opts.cap, .8), .46, 0, 2.08, -.02, { sy: .55 });
+    B(g, colorMat(opts.cap, .8), .55, .06, .34, 0, 2.02, .48);
+  }
+  if (opts.bow) for (const s of [-1, 1]) // فيونكة ليان
+    SPH(g, colorMat(0xe26a8a, .7), .13, .3 + s * .13, 2.32, .18, { sx: 1.3, sy: .7 });
+  // عصفور أصفر على كتفه (يوسف بس)
+  const bird = G(g, .52, 1.62, .1);
+  if (!opts.bird) bird.visible = false;
+  const birdMat = colorMat(0xffd23f, .7);
+  SPH(bird, birdMat, .17, 0, .12, 0, { sy: .92 });
+  SPH(bird, birdMat, .13, .05, .32, .03);
+  CONE(bird, colorMat(0xf28c28, .6), .06, .14, .2, .3, .05, { rz: -Math.PI / 2 });
+  SPH(bird, M.black, .032, .13, .37, .12, { cast: false });
+  SPH(bird, birdMat, .11, -.1, .16, .13, { sx: 1.2, sy: .55, sz: .35 });
+  g.userData = { armL, armR, bird, eyes };
+  return g;
+}
+function buildButterflies(root, anim) {
+  anim.butterflies = [];
+  const cols = [0xe26a8a, 0xf2c14e, 0x7fb2d9];
+  for (let i = 0; i < 3; i++) {
+    const g = G(root, -8 + i * 7, 1.6, 15 + i * 2.5);
+    const wl = B(g, colorMat(cols[i], .7), .34, .03, .26, -.18, 0, 0, { cast: false });
+    const wr = B(g, colorMat(cols[i], .7), .34, .03, .26, .18, 0, 0, { cast: false });
+    CYL(g, M.black, .035, .035, .3, 0, 0, 0, { rx: Math.PI / 2, cast: false });
+    anim.butterflies.push({ g, wl, wr, phase: i * 2.1, cx: -8 + i * 7, cz: 15 + i * 2.5 });
+  }
+}
+function buildSky(root, anim) {
+  const sky = G(root, 0, 0, 0);
+  anim.clouds = [];
+  for (let i = 0; i < 9; i++) {
+    const cloud = G(sky, rnd(-46, 46), rnd(27, 38), rnd(-44, 18));
+    const cm = cheapMat({ color: 0xffffff, roughness: 1, transparent: true, opacity: .34, emissive: 0x8899aa, emissiveIntensity: .12 });
+    for (let j = 0; j < 5; j++)
+      SPH(cloud, cm, rnd(1.1, 2.0), j * 1.45 - 2.8, rnd(-.3, .4), rnd(-.7, .7),
+        { sy: .55, cast: false, seg: 12 });
+    anim.clouds.push(cloud);
+  }
+  // شمس وقمر ونجوم (بيظهروا حسب نهار/ليل)
+  anim.sunBall = SPH(sky, new THREE.MeshBasicMaterial({ color: 0xfff3b0 }), 2.4, 34, 30, -30, { cast: false });
+  anim.moonBall = SPH(sky, new THREE.MeshBasicMaterial({ color: 0xf4f0dc }), 1.7, -32, 28, -28, { cast: false });
+  anim.moonBall.visible = false;
+  const starGeo = new THREE.BufferGeometry();
+  const pts = [];
+  for (let i = 0; i < 700; i++) {
+    const a = rnd(0, Math.PI * 2), e = rnd(.18, 1.35), r = 85;
+    pts.push(Math.cos(a) * Math.cos(e) * r, Math.sin(e) * r, Math.sin(a) * Math.cos(e) * r);
+  }
+  starGeo.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
+  anim.stars = new THREE.Points(starGeo, new THREE.PointsMaterial({ color: 0xffffff, size: .55,
+    transparent: true, opacity: 0 }));
+  sky.add(anim.stars);
+  // تلال بعيدة
+  for (const [x, z, r] of [[-38, -34, 20], [36, -36, 23], [0, -44, 26], [-44, 8, 17], [44, 10, 18]])
+    SPH(sky, colorMat(0x5d9455, 1),
+      r, x, -r * .72, z, { sy: .5, cast: false, seg: 16 });
+  return sky;
+}
+
+
+/* دمج الأجزاء الثابتة: آلاف القطع الصغيرة بتتجمع حسب الخامة في عدد قليل
+   من الشبكات، فالرسم يبقى خفيف على الموبايل من غير ما الشكل يتغير.
+   الأجزاء المتحركة (يوسف، المياه، النار، السحاب، المرجيحة) بتفضل لوحدها. */
+function mergeStatic(world, anim, kid, groups) {
+  const dynamic = new Set();
+  const mark = (o) => { if (o) o.traverse ? o.traverse(c => dynamic.add(c)) : dynamic.add(o); };
+  mark(kid);
+  (anim.clouds || []).forEach(mark);
+  [anim.swing, anim.swing2, anim.poolWater, anim.sunBall, anim.moonBall].forEach(mark);
+  (anim.doors || []).forEach(d => d.pivots.forEach(({pv}) => mark(pv)));
+  (anim.interactives || []).forEach(it => mark(it.group)); // القابل للدوس يفضل لوحده
+  (anim.family || []).forEach(f => mark(f.g));
+  (anim.butterflies || []).forEach(b => mark(b.g));
+  [...(anim.flames || []), ...(anim.smoke || []), ...(anim.waters || []),
+   ...(anim.fountainJets || [])].forEach(m => dynamic.add(m));
+  world.updateMatrixWorld(true);
+  const groupOf = new Map();
+  for (const [name, grp] of Object.entries(groups || {})) groupOf.set(grp, name);
+  const findGroup = (o) => { let c = o; while (c) { if (groupOf.has(c)) return c; c = c.parent; } return world; };
+  const byKey = new Map();
+  world.traverse(o => {
+    if (!o.isMesh || dynamic.has(o)) return;
+    if (o.material === M.water || o.material === M.poolWater) return;
+    if (o.material.transparent && o.material.opacity < .15) return;
+    const grp = findGroup(o);
+    const gname = groupOf.get(grp) || 'world';
+    let cell = '';
+    if (gname === 'garden') { // الجنينة بس خلايا: تقسيم الهيكل زوّد الرسمات أكتر ما وفّر
+      // خلايا مكانية: اللي برّه الكاميرا (أو في دور تاني) ما يترسمش خالص
+      const e = o.matrixWorld.elements;
+      cell = Math.floor((e[12] + 24) / 16) + ',' + Math.floor((e[14] + 16) / 16);
+    }
+    const key = gname + '|' + o.material.uuid + '|' + cell;
+    if (!byKey.has(key)) byKey.set(key, { grp, gname, mat: o.material, items: [] });
+    byKey.get(key).items.push(o);
+  });
+  for (const { grp, gname, mat, items } of byKey.values()) {
+    if (items.length < 2) continue;
+    const grpInv = new THREE.Matrix4().copy(grp.matrixWorld).invert();
+    let vCount = 0, iCount = 0;
+    const geos = items.map(o => {
+      let geo = o.geometry.index ? o.geometry : o.geometry.toNonIndexed();
+      if (!geo.attributes.uv) {
+        geo = geo.clone();
+        geo.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(geo.attributes.position.count * 2), 2));
+      }
+      vCount += geo.attributes.position.count;
+      iCount += geo.index ? geo.index.count : geo.attributes.position.count;
+      return { geo, matrix: new THREE.Matrix4().multiplyMatrices(grpInv, o.matrixWorld) };
+    });
+    const pos = new Float32Array(vCount * 3), nor = new Float32Array(vCount * 3),
+          uv = new Float32Array(vCount * 2), idx = new Uint32Array(iCount);
+    let vOff = 0, iOff = 0;
+    const v = new THREE.Vector3(), nm = new THREE.Matrix3();
+    for (const { geo, matrix } of geos) {
+      nm.getNormalMatrix(matrix);
+      const pp = geo.attributes.position, nn = geo.attributes.normal, uu = geo.attributes.uv;
+      for (let i = 0; i < pp.count; i++) {
+        v.fromBufferAttribute(pp, i).applyMatrix4(matrix);
+        pos.set([v.x, v.y, v.z], (vOff + i) * 3);
+        v.fromBufferAttribute(nn, i).applyMatrix3(nm).normalize();
+        nor.set([v.x, v.y, v.z], (vOff + i) * 3);
+        uv.set([uu.getX(i), uu.getY(i)], (vOff + i) * 2);
+      }
+      if (geo.index) for (let i = 0; i < geo.index.count; i++) idx[iOff + i] = geo.index.getX(i) + vOff;
+      else for (let i = 0; i < pp.count; i++) idx[iOff + i] = i + vOff;
+      iOff += geo.index ? geo.index.count : pp.count;
+      vOff += pp.count;
+    }
+    const merged = new THREE.BufferGeometry();
+    merged.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    merged.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+    merged.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    merged.setIndex(new THREE.BufferAttribute(idx, 1));
+    merged.computeBoundingSphere();
+    const mesh = new THREE.Mesh(merged, mat);
+    // ظلال للهيكل والجنينة والتراس بس — الأثاث الداخلي من غير ظل (أداء)
+    mesh.castShadow = ['shell', 'garden', 'terrace'].includes(gname) &&
+      !mat.transparent && items.some(o => o.castShadow);
+    mesh.receiveShadow = true;
+    grp.add(mesh);
+    items.forEach(o => o.parent && o.parent.remove(o));
+  }
+}
+
+/* ============================ 9) أماكن الكاميرا لكل أوضة ============================ */
+// pos = مكان الكاميرا، look = بتبص على إيه، kid = يوسف يقف فين
+export const ROOMS = [
+  { id: 'outside', label: '🏰 البيت من برّه', pos: [17.5, 7.4, 28.5], look: [-1.2, 3.9, 4], kid: [3.4, -.7, 12.2] },
+  { id: 'living',  label: '🛋️ أوضة القعدة',  pos: [-8.55, 3.35, 2.6], look: [-4.7, .9, -1.7], fpLook: [-8.2, 1.2, -2.4], kid: [-6.9, .24, 2.1] },
+  { id: 'dining',  label: '🍽️ السفرة',       pos: [-1.5, 3.4, 2.4], look: [2.4, .9, -.6], fpLook: [2.2, 1.0, -3.5], kid: [-.6, .26, 1.2] },
+  { id: 'kitchen', label: '🍳 المطبخ',        pos: [3.85, 3.45, 2.75], look: [7.7, .9, -3.9], fpLook: [6.8, 1.2, -3.8], kid: [5.6, .26, -.6] },
+  { id: 'laundry', label: '🧺 الغسيل والمخزن', pos: [6.1, 2.7, 3.6], look: [10.0, .6, -1.5], fpLook: [10.0, .8, -2.2], fpPitch: -.14, kid: [9.5, .24, .9] },
+  { id: 'stairs',  label: '🪜 السلّم',        pos: [9.85, 2.05, 6.5], look: [9.85, 3.05, -3.4], fpLook: [9.85, 3.4, -5.5], kid: [9.85, 2.32, .6] },
+  { id: 'bedroom', label: '🛏️ أوضة يوسف',    pos: [-6.1, 7.35, 5.7], look: [-9.5, 5.0, -2.0], kid: [-8.7, 4.42, 1.7] },
+  { id: 'balcony', label: '🌿 بلكونة يوسف',   pos: [-13.5, 7.6, 15.5], look: [-8.4, 5.4, 7.6], fpLook: [-8.4, 4.8, 18], fpPitch: -.24, kid: [-8.05, 4.48, 7.9] },
+  { id: 'parents', label: '💛 أوضة ماما وبابا', pos: [-4.4, 7.1, 3.2], look: [-6.3, 5.1, -2.9], kid: [-5.7, 4.42, .9] },
+  { id: 'parentsBalcony', label: '🌸 بلكونة ماما وبابا', pos: [-9.5, 7.6, 16.5], look: [-4.75, 5.4, 7.6], fpLook: [-4.75, 4.8, 18], fpPitch: -.24, kid: [-4.35, 4.48, 7.9] },
+  { id: 'bath',    label: '🛁 الحمام',        pos: [-3.7, 7.0, 2.0], look: [-2.2, 5.2, -4.6], kid: [-1.1, 4.46, -.9] },
+  { id: 'bath2',   label: '🚿 الحمام التاني', pos: [.15, 7.35, 2.75], look: [-2.4, 4.95, 5.9], fpLook: [-3.4, 5.3, 6.3], kid: [-.7, 4.46, 3.6] },
+  { id: 'office',  label: '📚 المكتب',        pos: [4.9, 7.45, 3.3], look: [1.8, 5.2, -3.0], kid: [1.2, 4.42, 1.6] },
+  { id: 'prayer', label: '🕌 أوضة الصلاة', pos: [0.72, 7.25, 2.5], look: [3.05, 5.0, 5.95], fpLook: [2.85, 5.7, 6.6], kid: [2.85, 4.42, 3.65] },
+  { id: 'guest',   label: '🧢 أوضة أنس',  pos: [5.4, 7.5, 2.3], look: [8.5, 5.0, -4.4], fpLook: [6.7, 5.1, -4.5], kid: [7.9, 4.42, -2.2] },
+  { id: 'play',    label: '🎀 أوضة ليان',    pos: [5.6, 7.35, 1.55], look: [8.9, 4.95, 5.7], kid: [7.9, 4.42, 3.1] },
+  { id: 'guestRoom', label: '🛎️ أوضة الضيوف', pos: [-2.5, 3.55, 3.7], look: [-7.6, .9, 5.5], kid: [-3.6, .26, 4.2] },
+  { id: 'playRoom', label: '🧸 أوضة اللعب', pos: [-.95, 3.6, 6.55], look: [2.9, .9, 4.5], kid: [2.6, .28, 3.7] },
+  { id: 'terrace', label: '🌙 التراس',        pos: [5.6, 8.6, 15.8], look: [-1.4, 5.7, 8.4], fpLook: [-1.9, 5.2, 18], fpPitch: -.2, kid: [2.2, 5.38, 8.2] },
+  { id: 'roof',    label: '🕌 السطح',         pos: [7.5, 10.5, 18.5], look: [1.6, 5.9, 8.4], fpLook: [2.15, 5.6, 18], fpPitch: -.2, kid: [2.15, 5.38, 8.15] },
+  { id: 'pool',    label: '🏊 حمام السباحة',  pos: [24.8, 6.0, 27.6], look: [14.6, -.2, 14.4], fpLook: [14.6, .4, 10], fpPitch: -.14, kid: [14.6, -.3, 19.2] },
+  { id: 'garden',  label: '🌳 الجنينة',       pos: [-1.5, 3.8, 25.5], look: [-9.5, .6, 15], fpLook: [-2, 2.2, 9], fpPitch: -.1, kid: [-7.0, -.7, 16.8] },
+];
+
+/* ============================ 10) التشغيل والواجهة والحركة ============================ */
+export async function initHouse3D(container, opts = {}) {
+  makeMaterials();
+  // شاشة تحميل بسيطة لحد ما موديلات Kenney تجهز (أو 9 ثواني بالكتير)
+  container.innerHTML = '<div style="position:absolute;inset:0;display:flex;align-items:center;' +
+    'justify-content:center;font-weight:900;color:#2e3a59;font-size:21px;background:#9fd4f2;' +
+    'font-family:system-ui">🏰 بنجهّز البيت…</div>';
+  await Promise.race([preloadModels(),
+    new Promise(r => setTimeout(r, 9000))]);
+  // توسعة الجولة 12: البيت والأرض أوسع بكتير (1.52× أفقيًا و1.2× ارتفاعًا)
+  // أوض وممرات وسلالم أعرض وسقوف أعلى وجنينة وحمام سباحة أرحب — صفر حشر
+  const SX = 1.52, SY = 1.2, SZ = 1.52;
+  const scalePt = a => [a[0] * SX, a[1] * SY, a[2] * SZ];
+  if (!ROOMS._scaled) {
+    for (const r of ROOMS) { r.pos = scalePt(r.pos); r.look = scalePt(r.look); r.kid = scalePt(r.kid); if (r.fpLook) r.fpLook = scalePt(r.fpLook); }
+    ROOMS._scaled = true;
+  }
+  container.innerHTML = '';
+  // ما نمسحش ستايل الحاوية الأصلي (position/height) — بنضيف بس اللي ناقص
+  if (!container.style.position) container.style.position = 'relative';
+  container.style.overflow = 'hidden';
+  container.style.background = '#9fd4f2';
+  container.style.fontFamily = 'system-ui,"Segoe UI",Tahoma,sans-serif';
+  container.style.direction = 'rtl';
+  if (!container.clientHeight) container.style.height = '100%';
+
+  const isMobile = window.matchMedia && window.matchMedia('(pointer:coarse)').matches;
+  // جولة 16: محمود قال «بطئ موت» على موبايله — الوضع الافتراضي على الموبايل
+  // بقى «سريع» (دقة 0.8، تأثيرات واقفة، إضاءات أقل ما يمكن)، وفيه زرار
+  // جودة واضح: سريع/متوازن/عالي، والاختيار بيتحفظ.
+  const qParam = new URLSearchParams(location.search).get('quality');
+  let savedQ = null; try { savedQ = localStorage.getItem('bayty-quality'); } catch (e) {}
+  let qualityMode = ['fast','balanced','high'].includes(qParam) ? qParam
+    : (qParam === 'low' || opts.lowQuality) ? 'fast'
+    : ['fast','balanced','high'].includes(opts.quality) ? opts.quality
+    : ['fast','balanced','high'].includes(savedQ) ? savedQ
+    : (isMobile ? 'fast' : 'balanced');
+  const lowQuality = qualityMode === 'fast';
+  const shadowsOn = qualityMode === 'high' && (!isMobile ||
+    new URLSearchParams(location.search).get('shadows') === '1');
+  // من غير Antialias على الموبايل (غالي جدًا) — الدقة 1.0 بتكفي مع الأسلوب الكرتوني
+  const renderer = new THREE.WebGLRenderer({ antialias: !isMobile, stencil: false,
+    alpha: false, powerPreference: 'high-performance' });
+  renderer.shadowMap.enabled = shadowsOn; // على الموبايل الظلال مقفولة افتراضيًا (أداء)
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.shadowMap.autoUpdate = false; // الظل بيترسم عند الحاجة بس (أداء موبايل)
+  renderer.toneMapping = qualityMode === 'fast' ? THREE.NoToneMapping : THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.18;
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  // جولة 14: دقة 1.0 كانت مبيّنة البكسلات على موبايل محمود — بداية 1.15
+  // وسقف 1.3، والجودة التكيفية تنزل فورًا لو الإطارات وقعت (السرعة محفوظة)
+  const QPR = { fast: [1.0, 1.5], balanced: [1.25, 1.75], high: [1.5, 2.0] };
+  let maxPixelRatio = Math.min(window.devicePixelRatio || 1, QPR[qualityMode][1]);
+  let pixelRatio = Math.min(maxPixelRatio, QPR[qualityMode][0]);
+  renderer.setPixelRatio(pixelRatio);
+  container.appendChild(renderer.domElement);
+  renderer.domElement.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;';
+
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(CONFIG.skyDay);
+  scene.fog = new THREE.Fog(CONFIG.skyDay, 85, 175);
+  const camera = new THREE.PerspectiveCamera(70, 1, .05, 190); // near أقصر: ما يقصش الدرابزين القريب
+
+  /* ---- الإضاءة السينمائية ---- */
+  const hemi = new THREE.HemisphereLight(0xffe9cc, 0xb09a72, 1.0);
+  scene.add(hemi);
+  const sun = new THREE.DirectionalLight(CONFIG.sunDay, 2.9);
+  sun.position.set(30, 38, 26);
+  sun.castShadow = shadowsOn;
+  sun.shadow.mapSize.set(1024, 1024);
+  sun.shadow.camera.left = -46; sun.shadow.camera.right = 46;
+  sun.shadow.camera.top = 46; sun.shadow.camera.bottom = -46;
+  sun.shadow.camera.near = 4; sun.shadow.camera.far = 110;
+  sun.shadow.bias = -0.0006; sun.shadow.normalBias = .03;
+  scene.add(sun); scene.add(sun.target);
+  const fill = new THREE.DirectionalLight(0xbfd9ff, .5);
+  fill.position.set(-26, 18, 30); fill.visible = false; scene.add(fill); // مقفولة: إضاءة أقل = أخف
+  // إضاءة داخلية دافية في كل أوضة (من غير ظلال عشان الأداء)
+  const roomLights = [];
+  const addRoomLight = (x, y, z, rooms, intensity = 30, dist = 15) => {
+    const l = new THREE.PointLight(CONFIG.lampWarm, intensity, dist * 1.3, 1.7);
+    l.position.set(x, y, z); l.userData.rooms = rooms; l.userData.base = intensity;
+    scene.add(l); roomLights.push(l); return l;
+  };
+  addRoomLight(-6.4, 3.3, .4, ['living', 'outside', 'garden', 'guestRoom']);
+  addRoomLight(2.0, 3.4, 4.9, ['playRoom'], 20, 10);
+  addRoomLight(4.6, 3.4, -.6, ['kitchen', 'outside']);
+  addRoomLight(-8.8, 7.6, .4, ['bedroom', 'balcony']);
+  addRoomLight(-5.75, 7.6, .2, ['parents', 'parentsBalcony'], 24);
+  addRoomLight(-1.75, 7.7, -.6, ['bath', 'bath2'], 22);
+  addRoomLight(2.85, 7.7, .2, ['office', 'prayer'], 24);
+  addRoomLight(7.05, 7.7, .4, ['guest', 'play', 'terrace', 'roof'], 24);
+  addRoomLight(9.6, 2.1, .6, ['laundry'], 30, 9);
+  addRoomLight(2.2, 3.5, .6, ['dining'], 22, 11);
+  addRoomLight(9.85, 5.6, -.4, ['stairs'], 34, 15); // نور بئر السلّم فوق الدرجات
+  const poolLight = new THREE.PointLight(0x35c8ee, 0, 18, 1.6);
+  poolLight.position.set(16.2, 1.2, 14.5); scene.add(poolLight);
+  const moonLight = new THREE.DirectionalLight(0x9db8e8, 0);
+  moonLight.position.set(-28, 34, 18); scene.add(moonLight);
+
+  /* ---- بناء العالم ---- */
+  const anim = { flames: [], fireLights: [], lanterns: [], waters: [], smoke: [], clouds: [],
+                 interactives: [], tweens: [], family: [] };
+  CUR_ANIM = anim;
+  const world = G(scene, 0, 0, 0); world.scale.set(SX, SY, SZ);
+  const groups = {};
+  groups.sky = buildSky(world, anim);
+  groups.garden = buildGarden(world, anim);
+  groups.shell = buildShell(world, anim);
+  groups.living = buildLiving(world, anim);
+  groups.kitchen = buildKitchenDining(world, anim);
+  groups.bedroom = buildBedroom(world, anim);
+  groups.bath = buildBathroom(world, anim);
+  groups.office = buildOffice(world, anim);
+  groups.guestUp = buildGuest(world, anim);
+  groups.terrace = buildTerrace(world, anim);
+  Object.assign(groups, buildExtraRooms(world, anim));
+  buildButterflies(world, anim);
+  // العيلة من سجلّ الشخصيات CHARACTERS (جاهز لشخصيات محمود اللي هيبعتها)
+  const charDefs = (opts.characters || CHARACTERS);
+  for (const fd of charDefs.filter(c => !c.hero)) {
+    const member = buildCharacter(world, fd);
+    anim.family.push({ g: member, baseY: fd.y, phase: rnd(0, 6), rooms: fd.rooms, id: fd.id });
+  }
+  const heroDef = charDefs.find(c => c.hero) || { bird: true };
+  const kid = buildCharacter(world, { ...heroDef, bird: true });
+  world.remove(kid); scene.add(kid); kid.scale.setScalar(.74 * SY);
+  for (const l of [...roomLights, poolLight]) l.position.set(l.position.x * SX, l.position.y * SY, l.position.z * SZ);
+  for (const d of (anim.doors || [])) {
+    d.pos = scalePt(d.pos);
+    if (d.box) d.box = [d.box[0] * SX, d.box[1] * SZ, d.box[2] * SX, d.box[3] * SZ, d.box[4] * SY, d.box[5] * SY];
+  }
+  mergeStatic(world, anim, kid, groups);  // تجميع الثابت حسب الأوضة لتخفيف الرسم
+  /* إخفاء مجموعات الأوض البعيدة عن الأوضة الحالية (room culling) */
+  const ROOM_GROUPS = {
+    outside: [], garden: [], pool: [],
+    balcony: ['bedroom'], parentsBalcony: ['parents'],
+    terrace: ['prayer'], roof: ['prayer'],
+    living: ['living', 'kitchen', 'groundRooms'],
+    dining: ['kitchen', 'living'], kitchen: ['kitchen', 'living'],
+    laundry: ['kitchen', 'laundry'],
+    stairs: ['kitchen', 'living', 'guestUp'],
+    bedroom: ['bedroom', 'parents'], parents: ['parents', 'bedroom'],
+    bath: ['bath', 'bath2'], bath2: ['bath2', 'bath'],
+    office: ['office', 'prayer'], prayer: ['prayer', 'office'],
+    guest: ['guestUp', 'anasLayan', 'playUp'],
+    play: ['playUp', 'guestUp', 'anasLayan'],
+    guestRoom: ['groundRooms', 'living'], playRoom: ['groundRooms', 'kitchen'],
+  };
+  /* إخفاء صارم: برّه البيت بس بنشوف الجنينة والسما والتراس. جوه الأوض
+     بنخفي اللي ورا الحيطان (كان بيترسم كله وبيعمل overdraw وتهنيج). */
+  const EXTERIOR_GROUPS = {
+    outside: ['shell', 'garden', 'sky', 'terrace'],
+    garden: ['shell', 'garden', 'sky', 'terrace'],
+    pool: ['shell', 'garden', 'sky', 'terrace'],
+    balcony: ['shell', 'garden', 'sky', 'terrace'],
+    parentsBalcony: ['shell', 'garden', 'sky', 'terrace'],
+    terrace: ['shell', 'garden', 'sky', 'terrace'],
+    roof: ['shell', 'garden', 'sky', 'terrace'],
+    living: ['shell', 'garden'], dining: ['shell', 'garden'],
+    kitchen: ['shell', 'garden'], laundry: ['shell'],
+    stairs: ['shell'], guestRoom: ['shell', 'garden'], playRoom: ['shell', 'garden'],
+    bedroom: ['shell', 'garden', 'terrace'], parents: ['shell', 'garden', 'terrace'],
+    prayer: ['shell', 'garden', 'terrace'],
+    bath: ['shell'], bath2: ['shell'], office: ['shell'],
+    guest: ['shell'], play: ['shell'],
+  };
+  let visibleGroups = [];
+  function applyCulling(roomId) {
+    const show = new Set([...(EXTERIOR_GROUPS[roomId] || ['shell']),
+                          ...(ROOM_GROUPS[roomId] || [])]);
+    visibleGroups = [...show];
+    for (const [name, grp] of Object.entries(groups)) grp.visible = show.has(name);
+    for (const f of anim.family) f.g.visible = f.rooms.includes(roomId);
+    for (const b of anim.butterflies || []) b.g.visible = show.has('garden');
+    if (typeof markDayNightDirty === 'function') markDayNightDirty();
+  }
+  const kidTarget = new THREE.Vector3(-.8 * SX, -.7 * SY, 16.5 * SZ);
+  /* ---- واجهة التحكم ---- */
+  const ui = document.createElement('div');
+  ui.innerHTML = `
+    <style>
+      .h3d-top{position:absolute;top:0;right:0;left:0;z-index:6;display:flex;flex-direction:column;gap:6px;
+        padding:calc(8px + env(safe-area-inset-top,0px)) 10px 10px;box-sizing:border-box;
+        background:linear-gradient(180deg,rgba(20,28,44,.55),rgba(20,28,44,0));pointer-events:none}
+      .h3d-row{display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:center;pointer-events:none}
+      .h3d-row button{pointer-events:auto;border:0;border-radius:999px;padding:8px 11px;
+        font-size:clamp(12px,3.4vw,14px);line-height:1.15;white-space:nowrap;font-weight:800;
+        box-shadow:0 4px 14px rgba(0,0,0,.25);cursor:pointer;font-family:inherit}
+      .h3d-title{flex:1 1 auto;min-width:0;text-align:center;color:#fff;font-weight:900;
+        font-size:clamp(13px,4vw,16px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+        text-shadow:0 2px 8px rgba(0,0,0,.45)}
+      .h3d-hint{align-self:center;max-width:96%;text-align:center;color:#fff;
+        font-size:clamp(11px,3.1vw,12.5px);font-weight:700;line-height:1.5;
+        text-shadow:0 2px 6px rgba(0,0,0,.6);background:rgba(20,28,44,.35);
+        border-radius:999px;padding:3px 12px;pointer-events:none}
+      @media (max-width:560px){ .h3d-title{display:none} }
+    </style>
+    <div class="h3d-top">
+      <div class="h3d-row">
+        <button data-act="back" style="background:#fff;color:#2e3a59">⌂ ارجع للعبة</button>
+        <div class="h3d-title">🏰 بيت بيتي 3D</div>
+        <button data-act="map" style="background:#fff;color:#2e3a59">🗺️ الأوض</button>
+        <button data-act="eye" style="background:#ffc23c;color:#2e3a59">👁️ من عين الطفل</button>
+        <button data-act="night" style="background:#2e3a59;color:#ffe9b0">🌙 ليل</button>
+        <button data-act="quality" style="background:#2e6f5e;color:#fff">⚡ سريع</button>
+      </div>
+      <div data-role="hint" class="h3d-hint">دوس على أوضة… أو على أي حاجة جوّه ✨</div>
+    </div>
+    <div data-role="doorprompt" style="position:absolute;right:12px;bottom:92px;z-index:10;
+      box-sizing:border-box;max-width:calc(100vw - 192px);display:none;align-items:center;justify-content:center;flex-wrap:wrap;gap:8px;
+      background:rgba(20,28,44,.86);border:2px solid rgba(255,255,255,.7);
+      border-radius:26px;padding:9px 11px;box-shadow:0 10px 30px rgba(0,0,0,.4)">
+      <span data-role="doorlabel" style="color:#fff;font-weight:900;font-size:15px;white-space:nowrap;flex:1 1 100%;text-align:center">باب</span>
+      <button data-act="dooropen" style="border:0;border-radius:999px;padding:11px 18px;font-size:16px;font-weight:900;background:#ffc23c;color:#2e3a59;cursor:pointer">افتح 🚪</button>
+      <button data-act="doorclose" style="border:0;border-radius:999px;padding:11px 18px;font-size:16px;font-weight:900;background:#fff;color:#2e3a59;cursor:pointer">اقفل</button>
+    </div>
+    <div data-role="toast" style="position:absolute;left:50%;bottom:242px;transform:translateX(-50%) scale(.9);
+      z-index:11;background:rgba(255,194,60,.96);color:#2e3a59;font-weight:900;font-size:19px;
+      border-radius:999px;padding:10px 22px;box-shadow:0 8px 24px rgba(0,0,0,.3);opacity:0;
+      pointer-events:none;transition:opacity .25s,transform .25s;white-space:nowrap"></div>
+    <div data-role="learn" style="position:absolute;right:12px;bottom:212px;
+      z-index:10;display:none;gap:8px;flex-wrap:wrap;justify-content:flex-end;box-sizing:border-box;max-width:calc(100vw - 192px)">
+      <button data-act="roomcontent" style="border:3px solid #fff;border-radius:999px;padding:12px 20px;white-space:nowrap;
+        font-size:17px;font-weight:900;background:#2e6f5e;color:#fff;cursor:pointer;
+        box-shadow:0 8px 22px rgba(0,0,0,.3)">🕌 المحتوى هنا — افتح</button>
+    </div>
+    <div data-role="rooms" style="position:absolute;bottom:0;right:0;left:0;display:flex;gap:8px;
+      padding:12px;overflow-x:auto;z-index:5;background:linear-gradient(0deg,rgba(20,28,44,.5),transparent);
+      scrollbar-width:none;-webkit-overflow-scrolling:touch"></div>
+    <div data-role="map" style="position:absolute;inset:0;z-index:9;display:none;align-items:center;justify-content:center;
+      background:rgba(18,24,40,.55);backdrop-filter:blur(3px)">
+      <div style="background:rgba(255,251,242,.97);border-radius:24px;padding:18px;width:min(92vw,430px);
+        box-shadow:0 18px 50px rgba(0,0,0,.4);max-height:88vh;overflow-y:auto">
+        <div style="font-size:21px;font-weight:900;color:#2e3a59;text-align:center;margin-bottom:12px">🏠 اختار أوضة</div>
+        <div data-role="mapgrid" style="display:grid;grid-template-columns:1fr 1fr;gap:10px"></div>
+        <button data-act="closemap" style="margin-top:14px;width:100%;border:0;border-radius:999px;padding:12px;
+          font-size:16px;font-weight:800;background:#2e3a59;color:#fff;cursor:pointer">إغلاق</button>
+      </div>
+    </div>
+    <div data-role="joy" style="position:absolute;bottom:92px;left:18px;z-index:8;display:none;
+      width:132px;height:132px;border-radius:50%;direction:ltr;touch-action:none;cursor:pointer;
+      background:radial-gradient(circle at 50% 42%,rgba(255,255,255,.34),rgba(255,255,255,.14) 62%,rgba(20,28,44,.28));
+      border:3px solid rgba(255,255,255,.75);box-shadow:0 8px 24px rgba(0,0,0,.35),inset 0 2px 10px rgba(255,255,255,.35)">
+      <div style="position:absolute;inset:0;display:flex;align-items:flex-start;justify-content:center;
+        padding-top:7px;color:#fff;font-size:17px;font-weight:900;text-shadow:0 1px 5px rgba(0,0,0,.6);pointer-events:none">▲</div>
+      <div style="position:absolute;inset:0;display:flex;align-items:flex-end;justify-content:center;
+        padding-bottom:7px;color:#fff;font-size:17px;font-weight:900;text-shadow:0 1px 5px rgba(0,0,0,.6);pointer-events:none">▼</div>
+      <div data-role="joyknob" style="position:absolute;left:50%;top:50%;width:58px;height:58px;margin:-29px 0 0 -29px;
+        border-radius:50%;pointer-events:none;
+        background:radial-gradient(circle at 38% 32%,#ffe9a8,#ffc23c 58%,#e8a51c);
+        border:3px solid rgba(255,255,255,.9);box-shadow:0 6px 16px rgba(0,0,0,.4)"></div>
+    </div>
+    </div>`;
+  container.appendChild(ui);
+  const roomsBar = ui.querySelector('[data-role="rooms"]');
+  const chipStyle = (active) => 'flex:0 0 auto;border:2px solid ' + (active ? '#ffc23c' : 'rgba(255,255,255,.65)') +
+    ';border-radius:999px;padding:11px 17px;font-size:16px;font-weight:800;cursor:pointer;' +
+    'background:' + (active ? '#ffc23c' : 'rgba(255,255,255,.94)') + ';color:#2e3a59;' +
+    'box-shadow:0 4px 14px rgba(0,0,0,.22)';
+  const chips = {};
+  for (const room of ROOMS) {
+    const b = document.createElement('button');
+    b.textContent = room.label; b.style.cssText = chipStyle(false);
+    b.onclick = () => goRoom(room.id, true);
+    roomsBar.appendChild(b); chips[room.id] = b;
+  }
+  const nightBtn = ui.querySelector('[data-act="night"]');
+  ui.querySelector('[data-act="back"]').onclick = () => { if (opts.onBack) opts.onBack(); };
+  nightBtn.onclick = () => setNight(!state.night, true);
+  const qualityBtn = ui.querySelector('[data-act="quality"]');
+  const QLABEL = { fast: '⚡ سريع', balanced: '⚖️ متوازن', high: '✨ عالي' };
+  qualityBtn.textContent = QLABEL[qualityMode];
+  qualityBtn.onclick = () => {
+    const order = ['fast', 'balanced', 'high'];
+    applyQualityMode(order[(order.indexOf(qualityMode) + 1) % 3]);
+  };
+  /* ---- الكاميرا: دوران باللمس + انتقال سينمائي ---- */
+  const state = { room: 'outside', night: false, running: true, tween: null };
+  const cam = { target: new THREE.Vector3(...ROOMS[0].look), radius: 40, theta: .55, phi: 1.12 };
+  function syncCamFromPreset(room) {
+    const p = new THREE.Vector3(...room.pos), t = new THREE.Vector3(...room.look);
+    const off = p.clone().sub(t);
+    cam.target.copy(t);
+    cam.radius = off.length();
+    cam.theta = Math.atan2(off.x, off.z);
+    cam.phi = Math.acos(THREE.MathUtils.clamp(off.y / cam.radius, -1, 1));
+  }
+  function applyCam() {
+    cam.phi = THREE.MathUtils.clamp(cam.phi, .18, 1.52);
+    cam.radius = THREE.MathUtils.clamp(cam.radius, 3.2, 78);
+    camera.position.set(
+      cam.target.x + cam.radius * Math.sin(cam.phi) * Math.sin(cam.theta),
+      cam.target.y + cam.radius * Math.cos(cam.phi),
+      cam.target.z + cam.radius * Math.sin(cam.phi) * Math.cos(cam.theta));
+    if (camera.position.y < .55) camera.position.y = .55;
+    camera.lookAt(cam.target);
+  }
+
+  /* ---- كاميرا «المحتوى»: لما شاشة أوضة الصلاة تفتح، الكاميرا تظبط لقطة
+     فيها الولد واقف والأوضة باينة وراه. مفيش أي تغيير في تصميم البيت —
+     دي مجرد لقطة زيادة بتترجع لأصلها أول ما الشاشة تقفل. ---- */
+  const PRAYER_CONTENT_CAM = { pos: [2.85, 6.417, .395], look: [2.85, 4.292, 3.487] };
+  PRAYER_CONTENT_CAM.pos = scalePt(PRAYER_CONTENT_CAM.pos);
+  PRAYER_CONTENT_CAM.look = scalePt(PRAYER_CONTENT_CAM.look);
+  let camAnim = null;
+  function camTo(pos, look, dur = .9) {
+    state.tween = null;
+    camAnim = { t: 0, dur,
+      from: camera.position.clone(), fromLook: cam.target.clone(),
+      to: new THREE.Vector3(pos[0], pos[1], pos[2]),
+      toLook: new THREE.Vector3(look[0], look[1], look[2]) };
+  }
+  function framePrayerContent(on) {
+    if (fp.on) return;
+    if (on) {
+      if (state.room !== 'prayer') return;
+      // بالعرض الشاشة بتبقى على اليمين، فنلف الكاميرا شوية عشان الولد يفضل باين على الشمال
+      const land = container.clientWidth > container.clientHeight * 1.15;
+      if (land) camTo([2.85 * SX, 6.17 * SY, 2.1 * SZ], [1.3 * SX, 4.33 * SY, 4.85 * SZ], .9);
+      else camTo(PRAYER_CONTENT_CAM.pos, PRAYER_CONTENT_CAM.look, .9);
+    } else {
+      const r = ROOMS.find(x => x.id === state.room);
+      if (r) camTo(r.pos, r.look, .8);
+    }
+  }
+  /* ---- التنقل الحقيقي: يوسف يمشي ويطلع السلالم بنفسه ---- */
+  const NAV = {
+    outside: [2.6, -.7, 17.6], garden: [-7, -.7, 16.8], pool: [14.6, -.3, 19.2],
+    gate: [0, -.7, 21], doorOut: [0, -.2, 9.6], hall: [0, .2, 4.6],
+    living: [-7.4, .24, 2.1], dining: [2.2, .26, 3.25], kitchen: [5.2, .26, .9],
+    laundry: [9.5, .24, .9],
+    stairB: [9.85, .2, 6.6], stairT: [9.85, 4.42, -5.4],
+    prayer: [2.85, 4.42, 3.65], guestRoom: [-3.6, .26, 4.2], playRoom: [2.6, .28, 3.7], guest: [7.9, 4.42, -2.2], play: [7.6, 4.42, 3.85], office: [1.2, 4.42, 1.6],
+    bath: [-1.1, 4.46, -.9], bath2: [-.7, 4.46, 3.6],
+    parents: [-5.7, 4.42, .9], bedroom: [-8.7, 4.42, 1.7], stairs: [9.85, 2.32, .6],
+    balcony: [-8.05, 4.48, 7.9], parentsBalcony: [-4.35, 4.48, 7.9],
+    terrace: [2.2, 5.38, 8.2],
+    roof: [2.15, 5.38, 8.15],
+  };
+  for (const k in NAV) NAV[k] = scalePt(NAV[k]);
+  const stairPts = (a, b, n = 7) => Array.from({ length: n }, (_, i) => {
+    const t = (i + 1) / (n + 1);
+    return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+  });
+  const EDGES = [
+    ['outside','gate'],['outside','garden'],['outside','doorOut'],['garden','doorOut'],
+    ['garden','pool'],['outside','pool'],
+    ['doorOut','hall'],['hall','living'],['hall','dining'],['living','dining'],
+    ['dining','kitchen'],['hall','kitchen'],['hall','guestRoom'],['living','guestRoom'],['hall','playRoom'],['dining','playRoom'],['kitchen','laundry'],
+    ['kitchen','stairB'],['hall','stairB'],
+    ['stairB','stairs'],['stairs','stairT'],['stairT','guest'],
+    ['guest','play'],['guest','office'],['office','prayer'],['office','bath'],['bath','bath2'],
+    ['bath','parents'],['parents','bedroom'],
+    ['bedroom','balcony'],['parents','parentsBalcony'],
+    ['prayer','terrace'],['terrace','roof'],
+  ];
+  const DOOR_PTS = { 'guest|office': [5.2, 4.42, 4.0], 'office|bath': [.5, 4.42, 4.0],
+                     'bath|parents': [-4, 4.42, 4.0], 'bedroom|parents': [-7.5, 4.42, 4.0],
+                     'guest|play': [6.7, 4.42, 1.0], 'bath|bath2': [-1.0, 4.42, 2.8],
+                     'kitchen|laundry': [9.0, .24, .6], 'guestRoom|hall': [-3.0, .26, 2.9], 'hall|playRoom': [2.2, .28, 3.1],
+                     'balcony|bedroom': [-8.4, 4.48, 7.0],
+                     'parents|parentsBalcony': [-4.75, 4.48, 7.0],
+                     'prayer|terrace': [2.85, 4.9, 7.9] };
+  for (const k in DOOR_PTS) DOOR_PTS[k] = scalePt(DOOR_PTS[k]);
+  function routePath(fromId, toId) {
+    if (fromId === toId) return [NAV[toId]];
+    const prev = { [fromId]: null }, q = [fromId];
+    while (q.length) {
+      const cur = q.shift(); if (cur === toId) break;
+      for (const [a, b] of EDGES) {
+        const nxt = a === cur ? b : b === cur ? a : null;
+        if (nxt && !(nxt in prev)) { prev[nxt] = cur; q.push(nxt); }
+      }
+    }
+    if (!(toId in prev)) return [NAV[toId]];
+    const chain = []; let c = toId;
+    while (c) { chain.unshift(c); c = prev[c]; }
+    const pts = [];
+    for (let i = 1; i < chain.length; i++) {
+      const a = NAV[chain[i - 1]], b = NAV[chain[i]];
+      const key = [chain[i - 1], chain[i]].sort().join('|');
+      if (DOOR_PTS[key]) pts.push(DOOR_PTS[key]);
+      if (Math.abs(b[1] - a[1]) > 1.2) pts.push(...stairPts(a, b));
+      pts.push(b);
+    }
+    return pts;
+  }
+  let kidPath = [];
+  const fp = { on: false, yaw: 0, pitch: -.08, eyeY: 0, keys: {}, joy: { x: 0, y: 0 }, joyT: { x: 0, y: 0 } };
+  const learnEl = ui.querySelector('[data-role="learn"]');
+  const standalone = !!(window.__modelData);
+  // صفحات التعلّم: في النسخة المستقلة مضمّنة جوه الملف (window.__learnPages)
+  // وبتتفتح كصفحة blob، وفي اللعبة بتتفتح من ملفاتها جنب اللعبة — مفيش رابط مكسور
+  /* أوضة الصلاة: المحتوى بقى جوّه البيت نفسه — مفيش صفحة برّه ولا تاب جديد.
+     نفس النصوص بالحرف من prayer.html و wudu.html (شوف prayerRoomData.js). */
+  const prayerRoom = createPrayerRoomUI(container, {
+    onOpen: () => framePrayerContent(true),
+    onClose: () => framePrayerContent(false),
+  });
+  ui.querySelector('[data-act="roomcontent"]').onclick = () => prayerRoom.open('prayer');
+  function goRoom(id, animate = true) {
+    const room = ROOMS.find(r => r.id === id) || ROOMS[0];
+    state.room = room.id;
+    applyCulling(room.id);
+    const inPrayerRoom = (room.id === 'prayer');
+    learnEl.style.display = inPrayerRoom ? 'flex' : 'none';
+    if (!inPrayerRoom && prayerRoom.isOpen()) prayerRoom.close();
+    // الولد دخل أوضة الصلاة بنفسه: المحتوى يبقى قدامه جوّه الأوضة
+    if (inPrayerRoom && !fp.on) prayerRoom.open('prayer');
+    for (const r of ROOMS) chips[r.id].style.cssText = chipStyle(r.id === room.id);
+    chips[room.id].scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' });
+    kidTarget.set(...room.kid);
+    if (animate) {
+      // لو يوسف واقف في مكان يدوي، يمشي الأول لأقرب نقطة تنقّل في نفس الدور
+      let fromId = state.prevRoom || 'outside';
+      const cur = kid.position;
+      const home = NAV[fromId];
+      const manual = Math.hypot(cur.x - home[0], cur.z - home[2]) > 1.6 || Math.abs(cur.y - home[1]) > 1.2;
+      let prefix = [];
+      if (manual) {
+        let best = null, bestD = 1e9;
+        for (const [id, p] of Object.entries(NAV)) {
+          if (Math.abs(p[1] - cur.y) > 1.3) continue;
+          const d = Math.hypot(p[0] - cur.x, p[2] - cur.z);
+          if (d < bestD) { bestD = d; best = id; }
+        }
+        if (best) { fromId = best; prefix = [[cur.x, cur.y, cur.z]]; }
+      }
+      kidPath = [...prefix, ...routePath(fromId, room.id)]
+        .map(p => new THREE.Vector3(...p));
+    } else kidPath = [];
+    state.prevRoom = room.id;
+    if (fp.on) { state.tween = null; return; }
+    const from = { pos: camera.position.clone(), look: cam.target.clone() };
+    const to = { pos: new THREE.Vector3(...room.pos), look: new THREE.Vector3(...room.look) };
+    if (!animate) { state.tween = null; syncCamFromPreset(room); applyCam(); kid.position.copy(kidTarget); kidPath = []; return; }
+    // مسار سينمائي: يطلع لفوق شوية في النص وبعدين ينزل للأوضة
+    const mid = from.pos.clone().add(to.pos).multiplyScalar(.5);
+    mid.y = Math.max(from.pos.y, to.pos.y) + Math.min(9, from.pos.distanceTo(to.pos) * .28);
+    state.tween = { t: 0, dur: 2.1, from, mid, to, room };
+  }
+  // سحب للدوران + عجلة/قرص للتقريب
+  const pointers = new Map(); let pinchDist = 0;
+  const el = renderer.domElement;
+  el.addEventListener('pointerdown', (e) => {
+    el.setPointerCapture(e.pointerId);
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    state.tween = null;
+  });
+  el.addEventListener('pointermove', (e) => {
+    if (!pointers.has(e.pointerId)) return;
+    const prev = pointers.get(e.pointerId);
+    const dx = e.clientX - prev.x, dy = e.clientY - prev.y;
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pointers.size === 1 && fp.on) { fp.yaw -= dx * .005; fp.pitch = THREE.MathUtils.clamp(fp.pitch - dy * .004, -.5, .5); } // حدود نظر ما تدخلش أرضية ولا سقف
+    else if (pointers.size === 1) { cam.theta -= dx * .006; cam.phi -= dy * .005; }
+    else if (pointers.size === 2) {
+      const [a, b] = [...pointers.values()];
+      const d = Math.hypot(a.x - b.x, a.y - b.y);
+      if (pinchDist) cam.radius *= pinchDist / d;
+      pinchDist = d;
+    }
+    if (!fp.on) applyCam();
+  });
+  const endPointer = (e) => { pointers.delete(e.pointerId); pinchDist = 0; };
+  el.addEventListener('pointerup', endPointer);
+  el.addEventListener('pointercancel', endPointer);
+  el.addEventListener('wheel', (e) => {
+    e.preventDefault(); state.tween = null;
+    cam.radius *= e.deltaY > 0 ? 1.09 : .92; applyCam();
+  }, { passive: false });
+  /* ---- أصوات صغيرة مبهجة بالكود (من غير ملفات صوت) ---- */
+  let audioCtx = null;
+  function tone(freq, dur = .18, type = 'sine', vol = .16, when = 0) {
+    try {
+      audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      const o = audioCtx.createOscillator(), gn = audioCtx.createGain();
+      const t0 = audioCtx.currentTime + when;
+      o.type = type; o.frequency.setValueAtTime(freq, t0);
+      gn.gain.setValueAtTime(vol, t0);
+      gn.gain.exponentialRampToValueAtTime(.001, t0 + dur);
+      o.connect(gn).connect(audioCtx.destination);
+      o.start(t0); o.stop(t0 + dur + .02);
+    } catch (e) { /* الصوت اختياري */ }
+  }
+  function noiseSfx(dur = .5, vol = .12) {
+    try {
+      audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+      const len = audioCtx.sampleRate * dur;
+      const buf = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
+      const d = buf.getChannelData(0);
+      for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len);
+      const src = audioCtx.createBufferSource(); src.buffer = buf;
+      const gn = audioCtx.createGain(); gn.gain.value = vol;
+      const flt = audioCtx.createBiquadFilter(); flt.type = 'lowpass'; flt.frequency.value = 900;
+      src.connect(flt).connect(gn).connect(audioCtx.destination); src.start();
+    } catch (e) { /* الصوت اختياري */ }
+  }
+  const toastEl = ui.querySelector('[data-role="toast"]');
+  let toastTimer = 0;
+  function toast(text) {
+    toastEl.textContent = text;
+    toastEl.style.opacity = '1';
+    toastEl.style.transform = 'translateX(-50%) scale(1)';
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => {
+      toastEl.style.opacity = '0';
+      toastEl.style.transform = 'translateX(-50%) scale(.9)';
+    }, 1900);
+  }
+  function triggerInteractive(item) {
+    item.on = !item.on;
+    const g = item.group;
+    // نطّة صغيرة مبهجة لأي عنصر يتداس
+    const baseScale = g.scale.x;
+    tween(anim, .45, k => {
+      const b = Math.sin(k * Math.PI);
+      g.scale.set(baseScale * (1 + b * .05), baseScale * (1 - b * .07), baseScale * (1 + b * .05));
+    }, () => g.scale.setScalar(baseScale));
+    if (item.label) toast(item.label);
+    switch (item.act) {
+      case 'fridge':
+        tone(item.on ? 520 : 380, .2, 'triangle');
+        for (const d of item.doors || []) {
+          const from = d.o.rotation.y, to = d.base + (item.on ? d.dir * 1.9 : 0);
+          tween(anim, .6, k => { d.o.rotation.y = from + (to - from) * k; });
+        }
+        break;
+      case 'tv': if (item.screen) item.screen.visible = item.on; tone(item.on ? 880 : 440, .15, 'square', .06); break;
+      case 'stove': (item.glows || []).forEach(x => x.visible = item.on);
+        if (item.on) noiseSfx(.7, .05); tone(item.on ? 300 : 240, .2, 'triangle'); break;
+      case 'lamp':
+        if (item.glow) item.glow.visible = item.on;
+        (item.mats || []).forEach(m => { if (m.emissive) m.emissiveIntensity = item.on ? .9 : 0; });
+        tone(item.on ? 990 : 660, .12, 'sine', .1); break;
+      case 'shower': if (item.rain) item.rain.visible = item.on;
+        if (item.on) noiseSfx(1.2, .1); break;
+      case 'toilet':
+        if (item.swirl) { item.swirl.visible = true;
+          tween(anim, 1.1, k => { item.swirl.rotation.y = k * 14; },
+            () => { item.swirl.visible = false; }); }
+        noiseSfx(.9, .13); break;
+      case 'washer': {
+        tone(200, .3, 'triangle', .12);
+        const bx = item.baseX ?? g.position.x;
+        tween(anim, 1.4, k => { g.position.x = bx + Math.sin(k * 40) * .02 * (1 - k); },
+          () => { g.position.x = bx; });
+        break; }
+      case 'piano':
+        [523, 659, 784, 1047].forEach((f, i) => tone(f, .5, 'triangle', .14, i * .16));
+        break;
+      case 'quran':
+        tone(659, .4, 'sine', .12); tone(880, .55, 'sine', .12, .18);
+        break;
+      default: tone(700, .15, 'triangle', .1);
+    }
+    // يوسف يفرح ويتنطط
+    if (!fp.on) tween(anim, .5, k => {
+      kid.position.y = kidTarget.y + Math.sin(k * Math.PI) * .32;
+    });
+  }
+  /* ---- اللمس: دوس على الأوضة نفسها في المشهد ---- */
+  const hitMat = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false });
+  hitMat.visible = false; // صناديق اللمس ما تترسمش خالص (كانت overdraw على الفاضي)
+  const hitBoxes = [];
+  const addHit = (id, w, h, d, x, y, z) => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), hitMat);
+    m.position.set(x, y, z); m.userData.room = id; scene.add(m); hitBoxes.push(m);
+  };
+  addHit('living', 9.6, 4.2, 13.4, -6.1, 2.3, 0);
+  addHit('kitchen', 9.6, 4.2, 13.4, 3.6, 2.3, 0);
+  addHit('stairs', 2.4, 4.6, 12.4, 9.85, 2.4, .2);
+  addHit('dining', 4.6, 4.2, 9, 2.2, 2.3, .6);
+  addHit('laundry', 2.0, 3.2, 7.4, 9.85, 1.8, -.5);
+  addHit('bedroom', 3.5, 3.8, 13.4, -9.25, 6.3, 0);
+  addHit('balcony', 3.3, 3.4, 2.1, -8.4, 6.1, 8.0);
+  addHit('parents', 3.5, 3.8, 13.4, -5.75, 6.3, 0);
+  addHit('parentsBalcony', 2.7, 3.4, 2.1, -4.75, 6.1, 8.0);
+  addHit('bath', 4.4, 3.8, 13.4, -1.75, 6.3, 0);
+  addHit('office', 4.6, 3.8, 13.4, 2.85, 6.3, 0);
+  addHit('bath2', 4.4, 3.8, 4.0, -1.75, 6.3, 4.8);
+  addHit('prayer', 4.6, 3.8, 4.5, 2.85, 6.3, 4.45);
+  addHit('guest', 5.6, 3.8, 7.8, 8.1, 6.3, -2.9);
+  addHit('play', 5.6, 3.8, 5.6, 8.1, 6.3, 3.9);
+  addHit('roof', 3.4, 3.2, 3.2, 1.9, 6.9, 8.55);
+  addHit('guestRoom', 9.6, 4.2, 3.8, -6.1, 2.3, 4.9);
+  addHit('playRoom', 6.4, 4.2, 3.6, 2.0, 2.3, 4.95);
+  addHit('terrace', 7.2, 3.2, 3.4, 0, 6.9, 8.55);
+  addHit('pool', 11.5, 2.2, 8.5, 16.2, .8, 14.5);
+  addHit('garden', 17, 3.5, 15, -10, 1, 17);
+  for (const h of hitBoxes) {
+    h.position.set(h.position.x * SX, h.position.y * SY, h.position.z * SZ);
+    h.scale.set(SX, SY, SZ);
+  }
+  const flash = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1),
+    new THREE.MeshBasicMaterial({ color: 0xffc23c, transparent: true, opacity: 0, depthWrite: false }));
+  flash.visible = false;
+  scene.add(flash); let flashUntil = 0;
+  const raycaster = new THREE.Raycaster();
+  let tapStart = null;
+  el.addEventListener('pointerdown', (e) => { tapStart = { x: e.clientX, y: e.clientY, t: performance.now() }; });
+  el.addEventListener('pointerup', (e) => {
+    if (!tapStart) return;
+    const moved = Math.hypot(e.clientX - tapStart.x, e.clientY - tapStart.y);
+    const dtTap = performance.now() - tapStart.t; tapStart = null;
+    if (moved > 9 || dtTap > 450) return; // دي سحبة مش دوسة
+    const r = el.getBoundingClientRect();
+    const ndc = new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1,
+      -((e.clientY - r.top) / r.height) * 2 + 1);
+    raycaster.setFromCamera(ndc, camera);
+    // الأول: عنصر تفاعلي؟ (تلاجة/تلفزيون/لمبة/دش...) من غير ما يعدي من حيطة
+    const exterior = ['outside', 'garden', 'pool', 'balcony', 'parentsBalcony', 'terrace', 'roof'];
+    if (fp.on || !exterior.includes(state.room)) {
+      const targets = (anim.interactives || []).filter(it => {
+        let o = it.group, vis = true;
+        while (o) { if (!o.visible) { vis = false; break; } o = o.parent; }
+        return vis;
+      }).map(it => it.group);
+      const ihit = raycaster.intersectObjects(targets, true)[0];
+      if (ihit && ihit.distance < 20) {
+        const wallHit = raycaster.intersectObject(groups.shell, true)[0];
+        if (!wallHit || ihit.distance <= wallHit.distance + .6) {
+          let o = ihit.object;
+          const item = (anim.interactives || []).find(it => {
+            let c = o; while (c) { if (c === it.group) return true; c = c.parent; } return false;
+          });
+          if (item) { triggerInteractive(item); return; }
+        }
+      }
+    }
+    const hit = raycaster.intersectObjects(hitBoxes, false)[0];
+    if (hit) {
+      const id = hit.object.userData.room;
+      flash.scale.copy(hit.object.geometry.parameters ? new THREE.Vector3(
+        hit.object.geometry.parameters.width, hit.object.geometry.parameters.height,
+        hit.object.geometry.parameters.depth) : new THREE.Vector3(1,1,1));
+      flash.position.copy(hit.object.position);
+      flash.visible = true; flash.material.opacity = .22; flashUntil = performance.now() + 850;
+      goRoom(id, true);
+    }
+  });
+  /* ---- خريطة الأوض الكبيرة ---- */
+  const mapEl = ui.querySelector('[data-role="map"]');
+  const mapGrid = ui.querySelector('[data-role="mapgrid"]');
+  for (const room of ROOMS) {
+    const b = document.createElement('button');
+    b.textContent = room.label;
+    b.style.cssText = 'border:2px solid #e8dcc2;border-radius:16px;padding:15px 8px;font-size:17px;' +
+      'font-weight:800;background:#fff;color:#2e3a59;cursor:pointer;box-shadow:0 3px 10px rgba(0,0,0,.08)';
+    b.onclick = () => { mapEl.style.display = 'none'; goRoom(room.id, true); };
+    mapGrid.appendChild(b);
+  }
+  ui.querySelector('[data-act="map"]').onclick = () => { mapEl.style.display = 'flex'; };
+  ui.querySelector('[data-act="closemap"]').onclick = () => { mapEl.style.display = 'none'; };
+  mapEl.addEventListener('pointerdown', (e) => { if (e.target === mapEl) mapEl.style.display = 'none'; });
+  /* ---- من عين الطفل (منظور الشخص الأول) ---- */
+  const eyeBtn = ui.querySelector('[data-act="eye"]');
+  const fpPad = ui.querySelector('[data-role="joy"]');
+  const hintEl = ui.querySelector('[data-role="hint"]');
+  function setFP(on) {
+    fp.on = !!on;
+    eyeBtn.textContent = fp.on ? '🏰 من برّه' : '👁️ من عين الطفل';
+    fpPad.style.display = fp.on ? 'block' : 'none';
+    camera.fov = baseFov() + (fp.on ? 5 : 0); camera.near = .05; camera.updateProjectionMatrix();
+    kid.visible = !fp.on;
+    hintEl.textContent = fp.on
+      ? 'إنت يوسف 👀 امشِ بالدايرة · ودوس على الحاجات حواليك'
+      : 'دوس على أوضة… أو على أي حاجة جوّه ✨';
+    if (fp.on) {
+      state.tween = null;
+      const _r = ROOMS.find(r => r.id === state.room) || ROOMS[0];
+      const look = new THREE.Vector3(...(_r.fpLook || _r.look));
+      fp.yaw = Math.atan2(look.x - kid.position.x, look.z - kid.position.z) + Math.PI;
+      fp.pitch = (_r.fpPitch !== undefined ? _r.fpPitch : -.04); fp.eyeY = 0; // تنعيم العين يبدأ من مكان يوسف الحالي
+    } else {
+      goRoom(state.room, true);
+    }
+  }
+  eyeBtn.onclick = () => setFP(!fp.on);
+  // دايرة التحكم (Joystick): اسحبها لقدام/ورا/يمين/شمال، والسرعة حسب قوة السحب
+  const joyKnob = fpPad.querySelector('[data-role="joyknob"]');
+  let joyPointer = null;
+  function joySet(e) {
+    const r = fpPad.getBoundingClientRect();
+    let dx = e.clientX - (r.left + r.width / 2);
+    let dy = e.clientY - (r.top + r.height / 2);
+    const max = r.width / 2 - 16;
+    const len = Math.hypot(dx, dy);
+    if (len > max) { dx = dx / len * max; dy = dy / len * max; }
+    const dead = 7, mag = Math.min(1, len / max);
+    const curved = mag < dead / max ? 0 : Math.pow((mag - dead / max) / (1 - dead / max), 1.35);
+    fp.joyT.x = len ? dx / len * curved : 0;
+    fp.joyT.y = len ? -dy / len * curved : 0; // لفوق = لقدام، وحساسية ناعمة في الأول
+    joyKnob.style.transform = `translate(${dx}px,${dy}px)`;
+  }
+  function joyReset() {
+    joyPointer = null; fp.joyT.x = 0; fp.joyT.y = 0;
+    joyKnob.style.transform = 'translate(0px,0px)';
+  }
+  fpPad.addEventListener('pointerdown', (e) => {
+    e.preventDefault(); e.stopPropagation();
+    joyPointer = e.pointerId;
+    try { fpPad.setPointerCapture(e.pointerId); } catch (_) {}
+    kidPath = []; joySet(e);
+  });
+  fpPad.addEventListener('pointermove', (e) => {
+    if (joyPointer === e.pointerId) { e.preventDefault(); joySet(e); }
+  });
+  for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture'])
+    fpPad.addEventListener(ev, (e) => { if (joyPointer === e.pointerId) joyReset(); });
+  window.addEventListener('keydown', (e) => {
+    const map = { ArrowUp: 'f', ArrowDown: 'b', ArrowLeft: 'l', ArrowRight: 'r', w: 'f', s: 'b', a: 'l', d: 'r' };
+    if (map[e.key]) { fp.keys[map[e.key]] = true; kidPath = []; }
+  });
+  window.addEventListener('keyup', (e) => {
+    const map = { ArrowUp: 'f', ArrowDown: 'b', ArrowLeft: 'l', ArrowRight: 'r', w: 'f', s: 'b', a: 'l', d: 'r' };
+    if (map[e.key]) fp.keys[map[e.key]] = false;
+  });
+  function groundYRaw(x, z, curY) {
+    if (curY > 3 && z > 6.9 && z < 8.95 &&
+        ((x > -10.05 && x < -6.75) || (x > -6.1 && x < -3.4) || (x > 6.75 && x < 10.05)))
+      return 4.48;                                                // بلكونات الأوض
+    if (curY < .9 && x > 8.9 && x < 10.9 && z > -4.3 && z < 3.3) return .24; // غسيل تحت السلّم (ما يخطفش النازل من السلّم)
+    if (x > 8.85 && x < 10.85 && z > -5.7 && z < 6.1)          // السلّم الداخلي
+      return .2 + THREE.MathUtils.clamp((5.6 - z) / 11.0, 0, 1) * 4.22;
+    if (curY > 3.5 && x > 2.1 && x < 3.6 && z >= 6.9 && z <= 8.7) // درجات باب الصلاة للتراس
+      return 4.42 + THREE.MathUtils.clamp((z - 7.0) / 1.55, 0, 1) * .96;
+    if (curY > 4 && Math.abs(x) < 3.55 && z > 6.85 && z < 10.25) return 5.38; // التراس
+    if (Math.abs(x) < 10.95 && Math.abs(z) < 6.95) return curY > 3 ? 4.42 : .2;
+    if (Math.abs(x) < 2.3 && z >= 6.95 && z < 11.2)             // درج المدخل (منحدر)
+      return .25 - THREE.MathUtils.clamp((z - 8.4) / 2.6, 0, 1) * .95;
+    if (Math.abs(x) < 3.4 && z >= 6.95 && z < 9.9) return .25;  // رواق المدخل
+    if (x > 9.45 && x < 22.95 && z > 9.05 && z < 19.95) return -.3; // سطح حمام السباحة
+    return -.7;
+  }
+  const groundY = (x, z, curY) => groundYRaw(x / SX, z / SZ, curY / SY) * SY;
+  /* ---- التصادم الحقيقي: حيطان وأثاث ودرابزين (انزلاق ناعم، مش عَدّي من جوّه) ---- */
+  const COLLIDERS = [];
+  const C = (x1, z1, x2, z2, y0 = 0, y1 = 1.7) => COLLIDERS.push({ x1, z1, x2, z2, y0, y1 });
+  // الحيطان الخارجية (باب المدخل مفتوح في النص بس)
+  C(-11.3, 6.72, -1.08, 7.28, 0, 4.4); C(1.08, 6.72, 11.3, 7.28, 0, 4.4);
+  C(-11.3, 6.72, -9.15, 7.28, 4.4, 8.4); C(-7.65, 6.72, -5.35, 7.28, 4.4, 8.4);
+  C(-4.15, 6.72, 2.15, 7.28, 4.4, 8.4); C(3.55, 6.72, 7.65, 7.28, 4.4, 8.4); // واجهة العلوي مع فتحة باب التراس
+  C(9.15, 6.72, 11.3, 7.28, 4.4, 8.4);
+  C(-11.3, -7.28, 11.3, -6.72, 0, 8.4);                       // الضهر
+  C(-11.28, -7.3, -10.72, 7.3, 0, 8.4); C(10.72, -7.3, 11.28, 7.3, 0, 8.4); // الجوانب
+  // حيطان داخلية علوية مع فتحات أبواب عند z=4 (و z=-4 بين الحمام والمكتب)
+  const part = (x, gaps) => {
+    let segs = [[-6.75, 6.75]];
+    for (const [a, b] of gaps) {
+      const out = [];
+      for (const [s0, s1] of segs) {
+        if (a > s0) out.push([s0, a]);
+        if (b < s1) out.push([b, s1]);
+      }
+      segs = out;
+    }
+    for (const [a, b] of segs) if (b - a > .05) C(x - .17, a, x + .17, b, 4.4, 8.4);
+  };
+  part(-4, [[3.35, 4.65]]); part(.5, [[-4.65, -3.35], [3.35, 4.65]]); part(5.2, [[3.35, 4.65]]);
+  part(-7.5, [[3.35, 4.65]]);
+  // حيطان أفقية: ضيوف/لعب وحمام/حمام تاني مع فتحات أبواب
+  C(5.2, .83, 6.05, 1.17, 4.4, 8.4); C(7.35, .83, 10.85, 1.17, 4.4, 8.4);
+  C(-4.15, 2.63, -1.65, 2.97, 4.4, 8.4); C(-.35, 2.63, .65, 2.97, 4.4, 8.4);
+  C(.35, 2.03, 2.2, 2.37, 4.4, 8.4); C(3.5, 2.03, 5.35, 2.37, 4.4, 8.4); // حيطة أوضة الصلاة
+  C(4.62, 3.3, 5.28, 5.5, 4.4, 7.2); C(.5, 5.35, 1.35, 6.55, 4.4, 6.2); C(1.9, 6.25, 3.8, 6.78, 4.4, 7.4);
+  // حيطة الغسيل تحت السلّم مع باب
+  C(8.83, -4.35, 9.17, -1.25, 0, 3.4); C(8.83, 1.25, 9.17, 3.35, 0, 3.4);
+  // درابزين البلكونات (واجهة وجوانب) — يقدر يمشي فيها ومايقعش
+  for (const [bx, bw] of [[-8.4, 3.2], [-4.75, 2.55], [8.4, 3.2]]) {
+    C(bx - bw / 2, 8.68, bx + bw / 2, 8.95, 4.4, 5.75);
+    C(bx - bw / 2 - .12, 7.0, bx - bw / 2 + .16, 8.9, 4.4, 5.75);
+    C(bx + bw / 2 - .16, 7.0, bx + bw / 2 + .12, 8.9, 4.4, 5.75);
+    C(bx - bw / 2 + .25, 7.75, bx - bw / 2 + 1.35, 8.75, 4.4, 5.55); // كرسي البلكونة
+  }
+  // أعمدة الفاصل الأرضي + درابزين السلّم الداخلي (الدخول من تحت، الخروج من فوق)
+  C(-1.52, -3.72, -.88, -3.08, 0, 4.2); C(-1.52, 3.08, -.88, 3.72, 0, 4.2);
+  C(8.7, -4.75, 9.0, -.15, 0, 8.4); C(8.7, 1.35, 9.0, 5.95, 0, 8.4); // درابزين السلّم مع فتحة باب الغسيل
+  // أثاث الأرضي
+  C(-11.1, -.75, -9.95, 1.55);                                // مدفأة
+  C(-6.28, -1.58, -4.92, 2.38);                               // كنبة القعدة
+  C(-9.65, .35, -8.15, 1.85); C(-8.35, -3.05, -6.85, -1.55);  // كراسي
+  C(-8.08, -.62, -6.92, 1.42, 0, 1.0);                        // ترابيزة قهوة
+  C(-10.65, 4.15, -7.95, 6.45);                               // بيانو
+  C(-10.45, -6.78, -3.35, -5.92, 0, 3.7);                     // مكتبات القعدة
+  C(.42, -1.5, 3.98, 2.7);                                    // سفرة وكراسيها
+  C(.85, -6.75, 3.55, -5.65);                                 // وحدة تلفزيون
+  C(3.95, -6.78, 10.8, -5.72, 0, 3.9);                        // دواليب المطبخ
+  C(9.4, -5.25, 10.9, -3.85, 0, 2.8);                         // تلاجة
+  C(5.12, -4.12, 8.88, -2.68, 0, 1.5);                        // جزيرة المطبخ
+  for (const lx of [5.9, 7.0, 8.1]) C(lx - .34, -2.59, lx + .34, -1.91, 0, 1.1); // كراسي الجزيرة
+  for (const [lx, lz] of [[-4.35, 2.1], [-4.35, -1.5]]) C(lx - .3, lz - .3, lx + .3, lz + .3, 0, 2.1); // لمبات أرضية
+  // أثاث العلوي (y من 4.4)
+  const U = (x1, z1, x2, z2, y1 = 6.2) => C(x1, z1, x2, z2, 4.4, y1);
+  U(-10.35, -2.15, -7.95, .95);                               // سرير يوسف
+  U(-10.72, 1.22, -9.98, 1.88); U(-10.72, -3.08, -9.98, -2.42);
+  U(-7.88, -6.78, -4.52, -5.78, 7.7);                         // دولاب يوسف
+  U(-7.5, 5.3, -5.7, 6.35);                                   // مكتب يوسف (بعيد عن الباب)
+  U(-10.78, 3.6, -10.12, 6.2, 7.3);                           // مكتبة يوسف
+  U(-10.6, 2.3, -9.1, 4.0);                                   // خيمة لعب (بعيد عن باب البلكونة)
+  U(-6.05, -5.65, -4.55, -4.15);                              // كرسي يوسف
+  U(-4.18, -5.35, -1.02, -3.45);                              // بانيو
+  U(-3.42, -6.78, -.08, -5.72);                               // أحواض الحمام
+  U(-3.98, 4.58, -2.12, 6.42, 7.2);                           // دش زجاجي
+  U(-3.88, .22, -3.02, 1.18);                                 // تواليت
+  U(.52, -6.78, 4.58, -5.92, 7.9);                            // مكتبات المكتب
+  U(4.62, -5.28, 5.28, -1.52, 7.9);
+  U(1.95, -.15, 3.75, 1.25);                                  // مكتب
+  U(.52, 4.88, 1.88, 6.22); U(1.9, 4.72, 3.4, 5.88, 5.6);     // كرسي وترابيزة المكتب
+  U(5.72, -5.88, 7.68, -2.72);                                // سرير الضيوف
+  U(5.2, -5.82, 5.92, -5.18); U(7.2, -5.82, 7.9, -5.18);
+  U(5.3, -4.68, 6.26, -1.92, 7.5);                            // دولاب الضيوف
+  U(5.32, -1.72, 6.58, .92);                                  // كنبة الضيوف
+  U(6.48, -1.42, 7.62, .62, 5.5);                             // ترابيزة الضيوف
+  U(5.42, 5.02, 6.78, 6.38);                                  // كرسي الضيوف
+  U(9.05, 5.25, 10.05, 6.85);                                 // تلفزيون الضيوف
+  U(5.22, -3.0, 6.55, -2.15, 5.6);                            // صندوق لعب
+  U(-6.85, -5.05, -4.65, -2.05);                              // سرير ماما وبابا
+  U(-5.45, -1.45, -3.65, -.75, 5.6);                          // تسريحة
+  U(5.55, 2.65, 7.15, 4.05, 5.6);                             // ترابيزة لعب وكراسيها
+  U(8.0, 4.55, 9.85, 6.15, 5.6);                              // مكعبات اللعب
+  U(-.95, 5.75, .65, 6.75);                                   // حوض الحمام التاني
+  U(-3.9, 3.2, -3.0, 4.1);                                    // تواليت الحمام التاني
+  C(9.35, -3.2, 10.75, -.65, 0, 1.7);                         // غسالة ومجفف
+  C(-11.15, 2.73, -3.65, 3.07, 0, 4.4); C(-2.35, 2.73, -1.05, 3.07, 0, 4.4);
+  C(-1.35, 2.93, 1.55, 3.27, 0, 4.4); C(2.85, 2.93, 5.35, 3.27, 0, 4.4);
+  C(-7.5, 3.9, -4.7, 6.0); C(-4.7, 4.75, -1.7, 6.35); C(-3.15, 5.35, -.95, 6.45);
+  C(-.15, 4.0, 2.15, 5.8); C(3.0, 4.85, 4.85, 6.15); C(3.8, 5.75, 5.7, 6.75);
+  C(9.95, 2.1, 10.7, 3.0, 0, 1.2);                           // سلة غسيل (بعيد عن الباب)
+  C(9.9, 1.05, 10.65, 2.05, 0, 1.2);                         // ترابيزة جانبية
+  // التراس: درابزينات مقفولة من كل الجهات (الدخول من باب الصلاة بس)
+  C(-3.58, 9.98, 3.58, 10.28, 5.3, 6.6);
+  C(-3.58, 6.95, -3.28, 10.2, 5.3, 6.6);
+  C(3.28, 6.95, 3.58, 10.2, 5.3, 6.6);
+  // أثاث التراس
+  C(-3.25, 8.48, -.55, 9.72, 5.3, 6.6); C(-2.88, 7.45, -.92, 8.52, 5.3, 6.1);
+  C(-.05, 8.5, 1.25, 9.8, 5.3, 6.6);
+  // حمام السباحة: المياه نفسها والكراسي والشمسية والحاجز الزجاجي
+  C(11.5, 11.2, 20.9, 17.8, -1.2, .7);
+  C(12.35, 9.28, 18.75, 10.62, -.4, 1.0);
+  C(15.95, 9.28, 16.75, 10.05, -.4, 2.4);
+  C(9.85, 9.02, 22.55, 9.32, -.4, 1.1);
+  // الجنينة: سور وبوابة (فتحة في النص) ونافورة ومرجيحة وبرجولة وشجر ولمبات وأحواض ورد
+  C(-19.2, 25.75, -2.15, 26.25, -.7, 1.6); C(2.15, 25.75, 19.2, 26.25, -.7, 1.6);
+  C(-19.25, -12.2, -18.75, 26.2, -.7, 1.6);
+  C(18.75, -12.2, 19.25, 4.2, -.7, 1.6);
+  C(-19.2, -12.25, 19.2, -11.75, -.7, 1.6);
+  C(18.95, 5.4, 19.45, 24.6, -.7, .35);                       // حد حمام السباحة الحجري
+  C(-11.55, 15.45, -7.45, 19.55, -.7, 1.2);                   // نافورة
+  C(-15.45, 18.9, -11.55, 22.1, -.7, 1.6);                    // مرجيحة
+  C(-17.0, -.6, -12.0, 3.6, -.7, 1.6);                        // برجولة الجنينة
+  for (const [tx, tz] of [[-15,18],[-16.5,6],[-14.5,-6],[-8,-11],[7,-11],[15,-7],[18.4,7.5],
+      [-16,24],[13.5,-11],[-13,11],[-12.6,14.5],[11.2,1.2]])
+    C(tx - .42, tz - .42, tx + .42, tz + .42, -.7, 3.2);
+  for (let i = 0; i < 5; i++) for (const sd of [-1, 1]) {
+    const lx = sd * 2.1, lz = 12.5 + i * 3.4;
+    C(lx - .3, lz - .3, lx + .3, lz + .3, -.7, 1.4);          // لمبات الممر
+  }
+  for (const fx of [-9.5, -6.5, -3.6, 3.6, 6.5, 9.5])
+    C(fx - 1.3, 7.88, fx + 1.3, 8.82, -.7, .75);              // أحواض ورد الواجهة
+  C(-3.05, 9.25, -2.35, 9.95, -.7, 4.6); C(2.35, 9.25, 3.05, 9.95, -.7, 4.6); // أعمدة الرواق
+
+  for (const b of COLLIDERS) { b.x1 *= SX; b.x2 *= SX; b.z1 *= SZ; b.z2 *= SZ; b.y0 *= SY; b.y1 *= SY; }
+  const doors = anim.doors || [];
+  let nearDoor = null;
+  const doorPrompt = ui.querySelector('[data-role="doorprompt"]');
+  const doorLabel = ui.querySelector('[data-role="doorlabel"]');
+  const setDoor = (door, open) => { if (door) door.open = !!open; };
+  ui.querySelector('[data-act="dooropen"]').onclick = () => setDoor(nearDoor, true);
+  ui.querySelector('[data-act="doorclose"]').onclick = () => setDoor(nearDoor, false);
+  const PLAYER_R = .42; // مسافة أمان من الحيطان والدرابزين (جولة 14)
+  function collides(x, z, feetY) {
+    const headY = feetY + 1.32;
+    for (const b of COLLIDERS) {
+      if (b.y1 <= feetY + .28 || b.y0 >= headY - .08) continue;
+      const cx = Math.max(b.x1, Math.min(x, b.x2));
+      const cz = Math.max(b.z1, Math.min(z, b.z2));
+      const dx = x - cx, dz = z - cz;
+      if (dx * dx + dz * dz < PLAYER_R * PLAYER_R) return true;
+    }
+    for (const d of doors) { // الباب المقفول يمنع، المفتوح يعدي
+      if (d.open || !d.box) continue;
+      const [x1, z1, x2, z2, y0, y1] = d.box;
+      if (y1 <= feetY + .28 || y0 >= headY - .08) continue;
+      const cx = Math.max(x1, Math.min(x, x2)), cz = Math.max(z1, Math.min(z, z2));
+      if ((x - cx) ** 2 + (z - cz) ** 2 < PLAYER_R * PLAYER_R) return true;
+    }
+    return false;
+  }
+  // حركة بمحورين منفصلين + خطوات صغيرة = انزلاق ناعم على الحيطة من غير اختراق
+  function moveWithCollision(dx, dz) {
+    const dist = Math.hypot(dx, dz);
+    if (!dist) return;
+    const steps = Math.max(1, Math.ceil(dist / .07));
+    const sx = dx / steps, sz = dz / steps;
+    for (let i = 0; i < steps; i++) {
+      for (const [mx, mz] of [[sx, 0], [0, sz]]) {
+        if (!mx && !mz) continue;
+        const nx = THREE.MathUtils.clamp(kid.position.x + mx, -18.6 * SX, 22.7 * SX);
+        const nz = THREE.MathUtils.clamp(kid.position.z + mz, -11.5 * SZ, 27.6 * SZ);
+        const gy = groundY(nx, nz, kid.position.y);
+        if (gy - kid.position.y > .62) continue;              // ما يطلعش حيطة/سطح فجأة
+        if (collides(nx, nz, Math.max(gy, kid.position.y - .4))) continue;
+        kid.position.x = nx; kid.position.z = nz;
+      }
+      // الأرض تحت رجليه: يطلع السلالم بنعومة وينزل من غير ما يقع فجأة
+      // قناة السلّم (جولة 14): فوق أرضية الغسيل، يوسف يفضل في نص السلّم
+      // بعيد عن الدرابزين والحيطة الشرقية فالكاميرا ما تدخلش فيهم
+      if (kid.position.y > .9 * SY && kid.position.x > 8.85 * SX &&
+          kid.position.x < 10.85 * SX && kid.position.z > -5.7 * SZ && kid.position.z < 6.1 * SZ)
+        kid.position.x = THREE.MathUtils.clamp(kid.position.x, 9.32 * SX, 10.38 * SX);
+      const gy = groundY(kid.position.x, kid.position.z, kid.position.y);
+      kid.position.y += (gy - kid.position.y) * .55;
+      if (Math.abs(gy - kid.position.y) < .015) kid.position.y = gy;
+    }
+  }
+  /* ---- نهار / ليل ---- */
+  let nightMix = 0; // 0 نهار .. 1 ليل (بيتحرك بنعومة)
+  let dayNightDirty = true;
+  let qualityLevel = qualityMode === 'fast' ? 2 : 0; // سريع: تأثيرات واقفة من الأول
+  function markDayNightDirty() { dayNightDirty = true; }
+  function setNight(on, animate = true) {
+    state.night = !!on;
+    nightBtn.textContent = state.night ? '☀️ نهار' : '🌙 ليل';
+    if (!animate) nightMix = state.night ? 1 : 0;
+  }
+  const cDay = new THREE.Color(CONFIG.skyDay), cNight = new THREE.Color(CONFIG.skyNight);
+  const cSunDay = new THREE.Color(CONFIG.sunDay), cSunNight = new THREE.Color(0x8fb0e0);
+  function applyDayNight() {
+    const n = nightMix;
+    scene.background.copy(cDay).lerp(cNight, n);
+    scene.fog.color.copy(scene.background);
+    sun.intensity = 2.9 * (1 - n) + .12;
+    sun.color.copy(cSunDay).lerp(cSunNight, n);
+    hemi.intensity = 1.18 - n * .68; // جولة 14: ممرات وسلّم أفتح
+    fill.intensity = .5 - n * .35;
+    moonLight.intensity = n * .85; moonLight.visible = n > .05;
+    poolLight.intensity = n * 42;
+    M.water.emissiveIntensity = .16 + n * .55;
+    if (M.poolWater) M.poolWater.emissiveIntensity = .2 + n * .8;
+    if (anim.poolGlow) anim.poolGlow.material.emissiveIntensity = .25 + n * 2.6;
+    M.lampGlow.emissiveIntensity = .55 + n * 2.4;
+    // ميزانية إضاءة: على الموبايل بالنهار مفيش إضاءات نقطية (الشمس والسماء
+    // بيكفّوا)، وبالليل واحدة بس في الأوضة الحالية — دي كانت تكلفة كبيرة.
+    let lit = false;
+    const wantPoint = !isMobile || n > .08 || state.room === 'stairs'; // بئر السلّم منوّر دايمًا
+    roomLights.forEach(l => {
+      const mine = wantPoint && !lit && qualityLevel < 3 &&
+        l.userData.rooms.includes(state.room);
+      l.visible = mine;
+      if (mine) { lit = true; l.intensity = (l.userData.base || 30) * (.55 + n * .9); }
+    });
+    poolLight.visible = n > .08 &&
+      ['outside', 'garden', 'pool', 'terrace', 'roof', 'balcony', 'parentsBalcony'].includes(state.room);
+    (anim.fireLights || []).forEach(l => {
+      l.visible = state.room === 'living' && (!isMobile || n > .08); });
+    if (anim.stars) anim.stars.material.opacity = n * .95;
+    if (anim.sunBall) anim.sunBall.visible = n < .6;
+    if (anim.moonBall) anim.moonBall.visible = n > .35;
+    renderer.toneMappingExposure = 1.2 - n * .2;
+  }
+  /* ---- المقاس والأداء التكيفي ---- */
+  let lastW = 0, lastH = 0;
+  function baseFov() {
+    const a = camera.aspect || .5;
+    return a < .55 ? 74 : a < .85 ? 68 : 62; // بورتريه الموبايل محتاج زاوية أوسع
+  }
+  function resize(force = false) {
+    const w = Math.max(50, container.clientWidth || window.innerWidth || 360);
+    const h = Math.max(50, container.clientHeight || window.innerHeight || 640);
+    if (!force && w === lastW && h === lastH) return; // ما نعيدش التهيئة على الفاضي
+    lastW = w; lastH = h;
+    renderer.setSize(w, h, false);
+    renderer.domElement.style.width = '100%';
+    renderer.domElement.style.height = '100%';
+    camera.aspect = THREE.MathUtils.clamp(w / h, .3, 3.2);
+    camera.fov = baseFov() + (fp.on ? 5 : 0);
+    camera.updateProjectionMatrix();
+  }
+  resize();
+  const ro = new ResizeObserver(resize); ro.observe(container);
+  window.addEventListener('resize', resize);
+  window.addEventListener('orientationchange', () => setTimeout(resize, 60));
+  if (window.visualViewport) window.visualViewport.addEventListener('resize', resize);
+  /* جودة تكيفية سريعة: نافذة قياس 0.8 ثانية. لو FPS تحت 45 نخفف فورًا
+     (دقة أقل، بعدين تأثيرات أقل، بعدين إضاءات نقطية مقفولة)، ولو فوق 57
+     مرتين ورا بعض نرجع نرفع تدريجيًا — من غير قطع يحس بيه اللاعب. */
+  let fpsAcc = 0, fpsN = 0, fpsTime = 0, goodWindows = 0, adaptWarmup = .3;
+  function setPixelRatio2(v) {
+    pixelRatio = THREE.MathUtils.clamp(v, 1.0, maxPixelRatio);
+    renderer.setPixelRatio(pixelRatio); resize(true);
+  }
+  function applyQualityMode(mode) {
+    qualityMode = mode;
+    try { localStorage.setItem('bayty-quality', mode); } catch (e) {}
+    maxPixelRatio = Math.min(window.devicePixelRatio || 1, QPR[mode][1]);
+    qualityLevel = mode === 'fast' ? 2 : 0;
+    renderer.toneMapping = mode === 'fast' ? THREE.NoToneMapping : THREE.ACESFilmicToneMapping;
+    scene.traverse(o => { if (o.isMesh && o.material) o.material.needsUpdate = true; });
+    setPixelRatio2(Math.min(maxPixelRatio, QPR[mode][0]));
+    qualityBtn.textContent = QLABEL[mode];
+    markDayNightDirty();
+    toast(mode === 'fast' ? '⚡ وضع سريع' : mode === 'balanced' ? '⚖️ وضع متوازن' : '✨ وضع عالي');
+  }
+  function adaptQuality(dt) {
+    if (adaptWarmup > 0) { adaptWarmup -= dt; return; }
+    fpsAcc += dt; fpsN++; fpsTime += dt;
+    if (fpsTime < .5) return;
+    const avgFps = fpsN / Math.max(fpsAcc, .001);
+    if (avgFps < 43) {
+      goodWindows = 0;
+      if (avgFps < 30) { // بطء واضح: أخف وضع فورًا من غير انتظار
+        qualityLevel = 3; setPixelRatio2(1.0); markDayNightDirty();
+      } else {
+        if (pixelRatio > 1.02) setPixelRatio2(pixelRatio - .15);
+        if (avgFps < 36 && qualityLevel < 2) qualityLevel = 2;
+        else if (qualityLevel < 1) qualityLevel = 1;
+      }
+      if (avgFps < 22) {
+        qualityLevel = 3;
+        if (sun.castShadow) { sun.castShadow = false; renderer.shadowMap.enabled = false; }
+        markDayNightDirty();
+      }
+    } else if (avgFps > 57) {
+      if (++goodWindows >= 2) {
+        goodWindows = 0;
+        if (pixelRatio < maxPixelRatio) setPixelRatio2(pixelRatio + .1);
+        else if (qualityLevel > 0) { qualityLevel--; markDayNightDirty(); }
+      }
+    } else goodWindows = 0;
+    fpsAcc = 0; fpsN = 0; fpsTime = 0;
+  }
+  /* ---- حلقة الرسم والحركة ---- */
+  const clock = new THREE.Clock();
+  let elapsed = 0, frameNo = 0, lastRenderAt = 0, fpsEma = 0, shownDoor = null;
+  // سقف 60 إطار: شاشات 120Hz كانت بترسم ضعف الشغل وتسخّن الموبايل على الفاضي
+  const maxFps = +(new URLSearchParams(location.search).get('fps') || opts.maxFps || 60);
+  function tick() {
+    if (!state.running) return;
+    requestAnimationFrame(tick);
+    const nowMs = performance.now();
+    if (maxFps && nowMs - lastRenderAt < 1000 / maxFps - 1) return;
+    lastRenderAt = nowMs;
+    const dtRaw = Math.min(clock.getDelta(), .25);
+    const dt = Math.min(dtRaw, .05);
+    elapsed += dt;
+    if (dtRaw > 0) fpsEma = fpsEma ? fpsEma * .95 + (1 / dtRaw) * .05 : 1 / dtRaw;
+    adaptQuality(dtRaw); // FPS فعلي من غير سقف
+    // انتقال الكاميرا السينمائي (منحنى بيزيه)
+    if (state.tween) {
+      const tw = state.tween;
+      tw.t += dtRaw / tw.dur;
+      const t = Math.min(1, tw.t);
+      const e = t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+      const a = tw.from.pos.clone().lerp(tw.mid, e);
+      const b = tw.mid.clone().lerp(tw.to.pos, e);
+      camera.position.copy(a.lerp(b, e));
+      cam.target.copy(tw.from.look.clone().lerp(tw.to.look, e));
+      camera.lookAt(cam.target);
+      if (t >= 1) { syncCamFromPreset(tw.room); state.tween = null; }
+      camAnim = null;
+    } else if (camAnim) {
+      camAnim.t += dtRaw / camAnim.dur;
+      const t = Math.min(1, camAnim.t);
+      const e = t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+      camera.position.lerpVectors(camAnim.from, camAnim.to, e);
+      cam.target.lerpVectors(camAnim.fromLook, camAnim.toLook, e);
+      camera.lookAt(cam.target);
+      if (t >= 1) {
+        const off = camAnim.to.clone().sub(camAnim.toLook);
+        cam.target.copy(camAnim.toLook);
+        cam.radius = off.length();
+        cam.theta = Math.atan2(off.x, off.z);
+        cam.phi = Math.acos(THREE.MathUtils.clamp(off.y / cam.radius, -1, 1));
+        camAnim = null;
+      }
+    }
+    // نهار/ليل بنعومة
+    const nightGoal = state.night ? 1 : 0;
+    if (Math.abs(nightMix - nightGoal) > .001) {
+      nightMix += Math.sign(nightGoal - nightMix) * dtRaw * .55;
+      nightMix = THREE.MathUtils.clamp(nightMix, 0, 1);
+    }
+    if (dayNightDirty || Math.abs(nightMix - nightGoal) > .001) {
+      applyDayNight(); dayNightDirty = false;
+    }
+    // مياه حمام السباحة بتتحرك (بس لو الجنينة باينة)
+    if (anim.poolWater && groups.garden.visible && qualityLevel < 2 && (frameNo % 3 === 0)) {
+      const pos = anim.poolWater.geometry.attributes.position;
+      for (let i = 0; i < pos.count; i++) {
+        const x = pos.getX(i), y = pos.getY(i);
+        pos.setZ(i, Math.sin(x * 1.6 + elapsed * 2.2) * .035 + Math.cos(y * 2.1 + elapsed * 1.7) * .03);
+      }
+      pos.needsUpdate = true;
+      if (M.poolWater && M.poolWater.map) M.poolWater.map.offset.set(elapsed * .012, elapsed * .008);
+      if (anim.poolRing) { anim.poolRing.position.y = .1 + Math.sin(elapsed * 1.8) * .045; anim.poolRing.rotation.z = Math.sin(elapsed * 1.3) * .06; }
+    }
+    // نار المدفأة (بس لو القعدة باينة)
+    if (groups.living.visible) anim.flames.forEach((f, i) => {
+      f.scale.y = 1 + Math.sin(elapsed * 9 + i * 1.7) * .28;
+      f.scale.x = f.scale.z = 1 + Math.cos(elapsed * 7 + i) * .14;
+    });
+    if (groups.living.visible) anim.fireLights.forEach(l => { if (l.visible) l.intensity = 13 + Math.sin(elapsed * 8.3) * 3.5 + nightMix * 8; });
+    // دخان المدخنة وسحاب ومرجيحة ونافورة
+    if (groups.sky.visible && qualityLevel < 2) anim.smoke.forEach((p, i) => {
+      p.position.y += dt * .35; p.position.x += dt * .22;
+      if (p.position.y > 17.5) { p.position.y = 13.6; p.position.x = -8.6; }
+      p.material.opacity = .22 - i * .03;
+    });
+    if (groups.sky.visible && qualityLevel < 2) anim.clouds.forEach((c, i) => {
+      c.position.x += dt * (0.35 + i * .05);
+      if (c.position.x > 52) c.position.x = -52;
+    });
+    if (groups.garden.visible && anim.swing) anim.swing.rotation.x = Math.sin(elapsed * 1.5) * .34;
+    if (groups.garden.visible && anim.swing2) anim.swing2.rotation.x = Math.sin(elapsed * 1.5 + 1.4) * .3;
+    if (groups.garden.visible && anim.fountainJets) anim.fountainJets.forEach((j, i) => {
+      j.scale.y = 1 + Math.sin(elapsed * 6 + i) * .12;
+    });
+    // يوسف بيمشي على مسار حقيقي: أرض وسلالم وبسطة
+    if (flash.visible && performance.now() > flashUntil) {
+      flash.material.opacity = Math.max(0, flash.material.opacity - dt * .5);
+      if (flash.material.opacity <= 0) flash.visible = false;
+    }
+    // مشي يدوي في وضع عين الطفل: دايرة التحكم أو الأسهم، وكل خطوة بتصادم حقيقي
+    // تنعيم دايرة التحكم: تسارع ووقوف ناعم بدل قفزات مفاجئة
+    const joyEase = Math.min(1, dtRaw * 11);
+    fp.joy.x += (fp.joyT.x - fp.joy.x) * joyEase;
+    fp.joy.y += (fp.joyT.y - fp.joy.y) * joyEase;
+    if (Math.hypot(fp.joy.x, fp.joy.y) < .012 && !joyPointer) { fp.joy.x = 0; fp.joy.y = 0; }
+    const joyMag = Math.hypot(fp.joy.x, fp.joy.y);
+    const keyF = (fp.keys.f ? 1 : 0) - (fp.keys.b ? 1 : 0);
+    const keyS = (fp.keys.r ? 1 : 0) - (fp.keys.l ? 1 : 0);
+    if (fp.on && (joyMag > .04 || keyF || keyS)) {
+      const fwdAmt = joyMag > .04 ? fp.joy.y : keyF;
+      const sideAmt = joyMag > .04 ? fp.joy.x : keyS;
+      const mag = Math.min(1, Math.hypot(fwdAmt, sideAmt));
+      const sp = 4.0 * mag * dtRaw; // السرعة حسب قوة سحب الدايرة
+      const fwd = new THREE.Vector3(-Math.sin(fp.yaw), 0, -Math.cos(fp.yaw));
+      const side = new THREE.Vector3(-fwd.z, 0, fwd.x);
+      const mv = fwd.multiplyScalar(fwdAmt).add(side.multiplyScalar(sideAmt));
+      if (mv.lengthSq() > 0) {
+        mv.normalize().multiplyScalar(sp);
+        moveWithCollision(mv.x, mv.z);
+      }
+      kid.rotation.y = fp.yaw + Math.PI;
+      kid.userData.armL.rotation.x = Math.sin(elapsed * 9) * .7 * mag;
+      kid.userData.armR.rotation.x = -Math.sin(elapsed * 9) * .7 * mag;
+    } else if (kidPath.length) {
+      const target = kidPath[0];
+      const toKid = target.clone().sub(kid.position);
+      const dist = toKid.length();
+      if (dist < .12) { kidPath.shift(); }
+      else {
+        const step = Math.min(dist, dtRaw * 4.5);
+        kid.position.add(toKid.normalize().multiplyScalar(step));
+        // (النطّة البصرية في ارتفاع العين بس — ما بنزودهاش على مكان يوسف عشان ما يعومش)
+        if (Math.abs(toKid.x) + Math.abs(toKid.z) > .01)
+          kid.rotation.y = Math.atan2(toKid.x, toKid.z);
+        kid.userData.armL.rotation.x = Math.sin(elapsed * 9) * .7;
+        kid.userData.armR.rotation.x = -Math.sin(elapsed * 9) * .7;
+      }
+    } else if (!fp.on) {
+      kid.position.y = kidTarget.y + Math.sin(elapsed * 2.1) * .025;
+      kid.userData.armL.rotation.x = Math.sin(elapsed * 2.1) * .12;
+      kid.userData.armR.rotation.x = -2.5 + Math.sin(elapsed * 5.2) * .45; // بيلوّح
+      const faceCam = Math.atan2(camera.position.x - kid.position.x, camera.position.z - kid.position.z);
+      let dAng = faceCam - kid.rotation.y;
+      while (dAng > Math.PI) dAng -= Math.PI * 2;
+      while (dAng < -Math.PI) dAng += Math.PI * 2;
+      kid.rotation.y += dAng * Math.min(1, dt * 3);
+    }
+    // الأبواب: اختيار افتح/اقفل لما يقف قدام باب، وحركة ناعمة، وفتح تلقائي في المشي الموجّه
+    nearDoor = null; let nearDist = 3.1;
+    for (const d of doors) {
+      const dist = Math.hypot(kid.position.x - d.pos[0], kid.position.z - d.pos[2]);
+      if (dist < nearDist && Math.abs(kid.position.y - d.pos[1]) < 2.1) { nearDoor = d; nearDist = dist; }
+      if (kidPath.length && dist < 3.4 && Math.abs(kid.position.y - d.pos[1]) < 2.1) d.open = true;
+      for (const { pv, open, closed } of d.pivots) {
+        const target = d.open ? open : closed;
+        if (Math.abs(target - pv.rotation.y) > .001)
+          pv.rotation.y += (target - pv.rotation.y) * Math.min(1, dtRaw * 6);
+      }
+    }
+    if (nearDoor !== shownDoor) { // تحديث DOM عند التغيير بس (كان كل فريم وبيهنّج)
+      shownDoor = nearDoor;
+      if (nearDoor) {
+        doorLabel.textContent = '🚪 ' + nearDoor.label;
+        doorPrompt.style.display = 'flex';
+      } else doorPrompt.style.display = 'none';
+    }
+    // كاميرا عين الطفل: على مستوى نظر يوسف وبتمشي معاه
+    if (fp.on) {
+      // ارتفاع عين يوسف الحقيقي (عينه عند 1.69 فوق رجليه) — كانت 1.3 قريبة من الأرض
+      // وتنعيم يتبع الدرجات بسلاسة (جولة 14) من غير قفزات فوق السلّم
+      const eyeTarget = kid.position.y + 1.66 + (kidPath.length ? Math.abs(Math.sin(elapsed * 9)) * .025 : 0);
+      if (!fp.eyeY || Math.abs(eyeTarget - fp.eyeY) > 1.1) fp.eyeY = eyeTarget;
+      fp.eyeY += (eyeTarget - fp.eyeY) * Math.min(1, dtRaw * 7.5);
+      let back = .24;
+      const bx = kid.position.x + Math.sin(fp.yaw) * back;
+      const bz = kid.position.z + Math.cos(fp.yaw) * back;
+      if (collides(bx, bz, kid.position.y)) back = 0; // ما نرجعش جوّه حيطة وراه
+      camera.position.set(kid.position.x + Math.sin(fp.yaw) * back, fp.eyeY,
+        kid.position.z + Math.cos(fp.yaw) * back);
+      const dir = new THREE.Vector3(-Math.sin(fp.yaw) * Math.cos(fp.pitch),
+        Math.sin(fp.pitch), -Math.cos(fp.yaw) * Math.cos(fp.pitch));
+      camera.lookAt(camera.position.clone().add(dir));
+      if (kidPath.length) { // بص ناحية المشي
+        const t = kidPath[0];
+        const want = Math.atan2(-(t.x - kid.position.x), -(t.z - kid.position.z));
+        let d = want - fp.yaw;
+        while (d > Math.PI) d -= Math.PI * 2;
+        while (d < -Math.PI) d += Math.PI * 2;
+        fp.yaw += d * Math.min(1, dt * 2.2);
+      }
+    }
+    kid.userData.bird.position.y = 1.62 + Math.sin(elapsed * 3.4) * .045;
+    kid.userData.bird.rotation.y = Math.sin(elapsed * 1.3) * .5;
+    // حركات التفاعلات (باب تلاجة، نطّة عنصر، اهتزاز غسالة...)
+    if (anim.tweens && anim.tweens.length) {
+      for (let i = anim.tweens.length - 1; i >= 0; i--) {
+        const tw = anim.tweens[i];
+        tw.t += dtRaw / tw.dur;
+        const k = Math.min(1, tw.t);
+        tw.fn(k * k * (3 - 2 * k));
+        if (k >= 1) { anim.tweens.splice(i, 1); if (tw.done) tw.done(); }
+      }
+    }
+    // تلفزيون شغال: ألوان بتتغير، ودش شغال: مياه نازلة
+    for (const it of anim.tvScreens || [])
+      if (it.on && it.screen) it.screen.material.emissive.setHSL((elapsed * .12) % 1, .75, .55);
+    for (const it of anim.showerRain || []) {
+      if (!it.on || !it.rain) continue;
+      const pos = it.rain.geometry.attributes.position;
+      for (let i = 0; i < pos.count; i++) {
+        let y = pos.getY(i) - dtRaw * 3.4;
+        if (y < 0) y = 2.1;
+        pos.setY(i, y);
+      }
+      pos.needsUpdate = true;
+    }
+    // العيلة حية: تمايل خفيف وترميش وتلويح
+    for (const f of anim.family) {
+      if (!f.g.visible) continue;
+      f.g.position.y = f.baseY + Math.sin(elapsed * 2 + f.phase) * .03;
+      f.g.rotation.z = Math.sin(elapsed * 1.6 + f.phase) * .035;
+      f.g.userData.armR.rotation.x = -2.4 + Math.sin(elapsed * 4 + f.phase) * .4;
+      const blink = (elapsed + f.phase) % 3.4 < .12 ? .12 : 1;
+      (f.g.userData.eyes || []).forEach(e => e.scale.y = blink);
+    }
+    const kidBlink = elapsed % 3.1 < .12 ? .12 : 1;
+    (kid.userData.eyes || []).forEach(e => e.scale.y = kidBlink);
+    // فراشات الجنينة (بس لو الجنينة باينة والجودة تسمح)
+    for (const b of (groups.garden.visible && qualityLevel < 2) ? (anim.butterflies || []) : []) {
+      const t = elapsed * .45 + b.phase;
+      b.g.position.set(b.cx + Math.sin(t) * 2.6, 1.5 + Math.sin(elapsed * 2.2 + b.phase) * .45,
+        b.cz + Math.cos(t * .8) * 2.2);
+      b.g.rotation.y = Math.atan2(Math.cos(t), -Math.sin(t * .8) * .8);
+      const flap = Math.sin(elapsed * 18 + b.phase) * .85;
+      b.wl.rotation.z = flap; b.wr.rotation.z = -flap;
+    }
+    // في وضع عين الطفل: إخفاء الأوض البعيدة حسب أقرب أوضة ليوسف
+    if (fp.on && (frameNo % 30) === 0) {
+      let best = state.room, bestD = 1e9;
+      for (const r of ROOMS) {
+        const d = Math.hypot(r.kid[0] - kid.position.x, r.kid[2] - kid.position.z) +
+          Math.abs(r.kid[1] - kid.position.y) * 2;
+        if (d < bestD) { bestD = d; best = r.id; }
+      }
+      if (best !== state.room) { state.room = best; applyCulling(best); }
+    }
+    if ((frameNo++ % 60) === 0 && shadowsOn) renderer.shadowMap.needsUpdate = true;
+    renderer.render(scene, camera);
+  }
+  // بداية: من برّه، أو حسب باراميترات الرابط (?room=kitchen&night=1) للمعاينة
+  const params = new URLSearchParams(location.search);
+  const startRoom = params.get('room') || opts.room || 'outside';
+  goRoom(startRoom, false);
+  if (params.get('open') === 'prayer') prayerRoom.open('prayer');
+  if (params.get('night') === '1' || opts.night) setNight(true, false);
+  if (params.get('fp') === '1' || opts.fp) setFP(true);
+  applyDayNight(); applyCam();
+  tick(); 
+
+  const api = {
+    goRoom, setNight, setFP, prayerRoom,
+    _test: { applyQualityMode, collides, groundY, moveWithCollision, fp, kid, camera, renderer, scene, COLLIDERS, doors, setDoor, nearDoor: () => nearDoor, interactives: anim.interactives, triggerInteractive, groups, applyCulling, camTo, PRAYER_CONTENT_CAM },
+    pause() { state.running = false; },
+    resume() { if (!state.running) { state.running = true; clock.getDelta(); tick(); } },
+    state: () => ({ room: state.room, night: state.night, nightMix, fp: fp.on, pathLeft: kidPath.length,
+      camPos: camera.position.toArray().map(v => +v.toFixed(2)),
+      kidPos: kid.position.toArray().map(v => +v.toFixed(2)),
+      meshes: (() => { let n = 0; scene.traverse(o => { if (!o.isMesh) return; let c = o, v = true; while (c) { if (!c.visible) { v = false; break; } c = c.parent; } if (v) n++; }); return n; })(),
+      fps: Math.round(fpsEma), pixelRatio, shadows: shadowsOn, qualityLevel, qualityMode, antialias: !isMobile,
+      modelsLoaded: loadedModels.size, visibleGroups,
+      drawCalls: renderer.info.render.calls, triangles: renderer.info.render.triangles }),
+    // لقطة من الكانفس نفسه (مفيدة للمعاينة والاختبار)
+    snapshot() {
+      if (fp.on) {
+        camera.position.set(kid.position.x, kid.position.y + 1.66, kid.position.z);
+        const dir = new THREE.Vector3(-Math.sin(fp.yaw) * Math.cos(fp.pitch),
+          Math.sin(fp.pitch), -Math.cos(fp.yaw) * Math.cos(fp.pitch));
+        camera.lookAt(camera.position.clone().add(dir));
+      } else if (!state.tween) applyCam();
+      renderer.render(scene, camera);
+      return renderer.domElement.toDataURL('image/png');
+    },
+    destroy() {
+      state.running = false; ro.disconnect();
+      renderer.dispose(); container.innerHTML = '';
+    },
+  };
+  window.__house3d = api;
+  window.__houseStats = () => api.state(); // قياس أداء فعلي: رسمات/مثلثات/FPS
+  window.__houseCharacters = charDefs; // سجلّ الشخصيات (جاهز لشخصيات محمود)
+  return api;
+}
