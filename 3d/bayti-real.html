@@ -915,18 +915,23 @@ function wuduTarget(i){
   const p = PLACED.find(q => q.k === 'bath');
   const k = (i === undefined) ? W.i : i;
   const key = WTARGET[k];
-  const base = {yaw: Math.PI*0.12, pitch: 0.20, dist: 2.60, tx: p.x + 1.02, ty: p.y + 0.80, tz: p.z + 0.92};
-  if (key === 'face' || key === 'head' || key === 'ears'){
-    base.dist = 2.20; base.ty = p.y + 1.00; base.pitch = 0.14;
-  } else if (key === 'hands'){
-    base.dist = 1.80; base.ty = p.y + 0.88; base.pitch = 0.36;
-    base.yaw = 0.72; base.tx = p.x + 0.45; base.tz = p.z + 0.58;
-  } else if (key === 'arms'){
-    base.dist = 2.45; base.ty = p.y + 0.84; base.pitch = 0.16;
-  } else if (key === 'feet'){
-    base.dist = 3.00; base.ty = p.y + 0.55; base.pitch = 0.10; base.tx = p.x + 1.15; base.tz = p.z + 1.05;
-  }
-  return base;
+  // كاميرا لكل خطوة: الكادر بيتظبط على الحاجة اللي الخطوة بتعلّمها
+  const kx = KID0 ? KID0.x : p.x + 0.21, ky = KID0 ? KID0.y : p.y, kz = KID0 ? KID0.z : p.z + 0.55;
+  const T = {
+    // ١ الكفين — متجمّدة، متتلمسش
+    hands: {yaw:0.72, pitch:0.36, dist:1.80, tx:p.x + 0.45, ty:p.y + 0.88, tz:p.z + 0.58},
+    // ٢ الوجه — الوش كبير والإيدين عليه
+    face:  {yaw:0.45, pitch:0.06, dist:0.95, tx:kx, ty:ky + 1.12, tz:kz},
+    // ٣ الدراعات — الساعد والكف اللي بيمسك
+    arms:  {yaw:0.65, pitch:0.20, dist:1.15, tx:kx + 0.10, ty:ky + 1.02, tz:kz},
+    // ٤ الراس — القمة والإيد عليها
+    head:  {yaw:0.55, pitch:0.28, dist:1.05, tx:kx, ty:ky + 1.25, tz:kz},
+    // ٥ الودنين — الصوابع والودن
+    ears:  {yaw:0.35, pitch:0.10, dist:0.95, tx:kx, ty:ky + 1.15, tz:kz},
+    // ٦ الرجلين — القدم والقاع
+    feet:  {yaw:0.80, pitch:0.22, dist:1.60, tx:kx, ty:ky + 0.55, tz:kz}
+  };
+  return Object.assign({}, T[key] || T.hands);
 }
 // لو مكان الخطوة وقع تحت الكارت، نرفع الكادر لحد ما يبان
 function wuduFit(){
