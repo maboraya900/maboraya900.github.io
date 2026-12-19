@@ -668,7 +668,7 @@ function auPlay(key, onEnd){
   } catch(e){}
 }
 
-let kidB = null;
+let kidB = null, KID0 = null;
 const partHit = {};
 (function buildBathKid(){
   const br = roomGs.bath; if (!br) return;
@@ -676,6 +676,27 @@ const partHit = {};
   const BX = bp.x, BY = bp.y, BZ = bp.z;
   ADD = br;
   kidB = buildKid(BX + 1.25, BY, BZ + 0.30, 0.72);
+  KID0 = {x: kidB.position.x, y: kidB.position.y, z: kidB.position.z};
+  // بلوك صغير جنبه — الرجل بتترفع عليه في خطوة الرجلين
+  const stoolMat = new THREE.MeshStandardMaterial({color:0xE4D6BE, roughness:0.85});
+  const stool = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.42, 0.28), stoolMat);
+  stool.position.set(kidB.position.x - 0.45 - 0.092, BY + 0.21, kidB.position.z + 0.395 + 0.320);
+  stool.castShadow = true; stool.receiveShadow = true; br.add(stool);
+  const stoolTop = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.028, 0.32),
+    new THREE.MeshStandardMaterial({color:0xF3E8D4, roughness:0.8}));
+  stoolTop.position.set(stool.position.x, BY + 0.434, stool.position.z);
+  stoolTop.castShadow = true; br.add(stoolTop);
+  // كوز صغير في الإيد اليمين، بيتنزل منه مية على القدم في خطوة الرجلين
+  const jugMat = new THREE.MeshStandardMaterial({color:0xA9C0D2, roughness:0.55, metalness:0});
+  const jugG = new THREE.Group();
+  const jugBody = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.034, 0.070, 14), jugMat);
+  jugBody.castShadow = true; jugG.add(jugBody);
+  const jugNeck = new THREE.Mesh(new THREE.CylinderGeometry(0.013, 0.019, 0.032, 12), jugMat);
+  jugNeck.position.set(0, 0.048, 0.014); jugNeck.rotation.x = 0.55; jugG.add(jugNeck);
+  const jugSpout = new THREE.Object3D(); jugSpout.position.set(0, 0.062, 0.040); jugG.add(jugSpout);
+  jugG.position.set(0, -0.050, 0.030); jugG.rotation.x = 1.25; jugG.visible = false;
+  kidB.userData.arms.R.hand.add(jugG);
+  kidB.userData.jug = jugG; kidB.userData.jugSpout = jugSpout;
   ADD = shellG;
   const defs = {
     water:[[BX+1.45,BY+0.96,BZ+0.30,0.30]],
@@ -740,7 +761,7 @@ const drops = new THREE.Points(dropGeo, dropMat); drops.visible = false; drops.f
 const streamMat = new THREE.MeshBasicMaterial({color:0xCFEBFF, transparent:true, opacity:0.42, depthWrite:false, side:THREE.DoubleSide});
 const stream = new THREE.Mesh(new THREE.CylinderGeometry(0.013, 0.021, 1, 10, 1, true), streamMat);
 stream.visible = false; stream.frustumCulled = false; scene.add(stream);
-const waterBase = new THREE.Vector3(); let waterOn = false; let waterSrc = null; let waterFloorY = 0.02; let waterDropFloorY = 0.02;
+const waterBase = new THREE.Vector3(); let waterOn = false; let waterSrc = null; let waterFloorY = 0.02; let waterDropFloorY = 0.02; let waterCap = 0.16;
 function waterStart(v){ waterBase.copy(v); waterOn = true; drops.visible = true; stream.visible = true;
   for (let i=0;i<DROPS;i++){ dropPos[i*3] = v.x + dropOff[i][0]; dropPos[i*3+1] = v.y + dropOff[i][1] + Math.random()*0.22; dropPos[i*3+2] = v.z + dropOff[i][2]; }
   dropGeo.attributes.position.needsUpdate = true; }
@@ -758,7 +779,7 @@ function waterStep(dt){
     }
   }
   dropGeo.attributes.position.needsUpdate = true;
-  const sTop = waterBase.y + 0.04, sBot = waterFloorY, sLen = Math.min(0.16, Math.max(0.02, sTop - sBot));
+  const sTop = waterBase.y + 0.04, sBot = waterFloorY, sLen = Math.min(waterCap, Math.max(0.02, sTop - sBot));
   stream.position.set(waterBase.x, sBot + sLen*0.5, waterBase.z);
   stream.scale.set(1, sLen, 1);
 }
@@ -776,7 +797,8 @@ const POSES = {
   // الذراعين: الدراع الشمال ممدودة قدام وعبر الصدر، والإيد اليمين بتغسل ساعدها
   arms:  {L:{ax:-1.60,az:0.45,ex:-0.20,hx:0.00,hz:0.00}, R:{ax:-1.00,az:-0.60,ex:-1.42,hx:-1.80,hz:0.45}},
   // الرجلين: الرجل الشمال مرفوعة والقدم مايلة لفوق والإيدين على القدم
-  feet:  {L:{ax:0.31,az:0.22,ex:-0.81,hx:1.80,hz:-1.33, hip:-2.30, knee: 2.90, foot:-0.30}, R:{ax:0.32,az:-0.30,ex:-0.81,hx:1.80,hz:-1.33}},
+  feet:  {L:{ax:-0.60,az:-0.30,ex: 0.22,hx:-1.21,hz:-0.70, hip:-2.00, hipz:-1.20, knee: 1.90, foot:-0.10},
+          R:{ax:-0.60,az:-0.66,ex: 0.22,hx:-0.95,hz:-0.45}, kx:-0.45, kz:0.395},
   rest:  {L:{ax: 0,az: 0,ex: 0},          R:{ax: 0,az: 0,ex: 0}}
 };
 let poseTarget = null;
@@ -818,11 +840,19 @@ function poseStep(dt){
     const lg = kidB.userData.legs && kidB.userData.legs[side];
     if (lg){
       lg.hip.rotation.x += ((t.hip||0) - lg.hip.rotation.x)*k;
+      lg.hip.rotation.z += ((t.hipz||0) - lg.hip.rotation.z)*k;
       lg.knee.rotation.x += ((t.knee||0) - lg.knee.rotation.x)*k;
       lg.foot.rotation.x += ((t.foot||0) - lg.foot.rotation.x)*k;
     }
   }
-  if (kidB) kidB.rotation.x += ((poseTarget.bow||0) - kidB.rotation.x)*k;
+  if (kidB){
+    kidB.rotation.x += ((poseTarget.bow||0) - kidB.rotation.x)*k;
+    // الطفل يتحرك خطوة للجنب في خطوة الرجلين عشان يبقى في النص المفتوح
+    if (KID0){
+      kidB.position.x += ((KID0.x + (poseTarget.kx||0)) - kidB.position.x)*k;
+      kidB.position.z += ((KID0.z + (poseTarget.kz||0)) - kidB.position.z)*k;
+    }
+  }
 }
 
 const ring = new THREE.Mesh(new THREE.RingGeometry(.048,.072,26), ringMat);
@@ -891,11 +921,20 @@ function wuduShow(){
   // الوضع: الدراعات تروح للعضو. والغسل: مية بتنزل. المسح: مفيش مية
   const tkey = WTARGET[W.i];
   applyPose(tkey || 'rest');
+  if (kidB && kidB.userData.jug) kidB.userData.jug.visible = (tkey === 'feet');
   const isMasah = (tkey === 'head' || tkey === 'ears');
   if (!isMasah && tkey && partHit[tkey]){
     const wv = new THREE.Vector3();
     const partMesh = partHit[tkey][0];
-    if (tkey === 'hands' && kidB && kidB.userData.arms){
+    if (tkey === 'feet' && kidB && kidB.userData.jugSpout){
+      const js = kidB.userData.jugSpout;
+      waterSrc = (out) => {
+        js.getWorldPosition(out);
+        const fw = new THREE.Vector3(); partHit.feet[0].getWorldPosition(fw);
+        out.x = fw.x; out.z = fw.z;      // المية تنزل من الكوز على القدم بالظبط
+        waterFloorY = fw.y;              // وتقف عند سطح القدم
+      };
+    } else if (tkey === 'hands' && kidB && kidB.userData.arms){
       const a = kidB.userData.arms;
       waterSrc = (out) => {
         const l = new THREE.Vector3(), r = new THREE.Vector3();
@@ -906,8 +945,19 @@ function wuduShow(){
       waterSrc = (out) => { partMesh.getWorldPosition(out); };
     }
     waterSrc(wv); wv.y += 0.06;            // مكان المية الأول، وبعده أرضية المية
-    waterFloorY = (tkey === 'hands') ? 0.76 : (tkey === 'face' ? Math.max(0.02, wv.y - 0.06) : Math.max(0.02, wv.y - 0.10));
-    waterDropFloorY = (tkey === 'feet') ? 0.02 : waterFloorY;   // مية الرجلين تنزل من القدم لحد الأرض
+    if (tkey === 'feet' && kidB && KID0){
+      const kx2 = KID0.x - 0.45, kz2 = KID0.z + 0.395;
+      tweenTo({yaw: Math.PI*0.15, pitch: 0.34, dist: 3.5, tx: kx2, ty: KID0.y + 0.55, tz: kz2 + 0.25}, 520);
+    }
+    if (tkey === 'feet'){
+      const fv = new THREE.Vector3(); partHit.feet[0].getWorldPosition(fv);
+      waterFloorY = fv.y;            // المية تنزل من الكوز لحد القدم نفسها
+      waterCap = 0.55;
+      waterDropFloorY = 0.02;        // وبعد كده القطرات تكمّل لحد الأرض
+    } else {
+      waterFloorY = (tkey === 'hands') ? 0.76 : (tkey === 'face' ? Math.max(0.02, wv.y - 0.06) : Math.max(0.02, wv.y - 0.10));
+      waterCap = 0.16; waterDropFloorY = waterFloorY;
+    }
 
     waterStart(wv);
   } else { waterSrc = null; waterStop(); }
@@ -921,6 +971,7 @@ function wuduTarget(){
 function wuduFit(){
   const key = WTARGET[W.i];
   if (!key || !partHit[key]) return;
+  if (key === 'feet') return;
 
   camera.updateMatrixWorld();
   const v = new THREE.Vector3(); partHit[key][0].getWorldPosition(v); v.project(camera);
@@ -944,6 +995,7 @@ function wuduStart(){
 }
 function wuduStop(){
   W.on = false; W.lock = false; ring.visible = false;
+  if (kidB && kidB.userData.jug) kidB.userData.jug.visible = false;
   applyPose('rest');
   waterStop(); auStop();
   if (roomGs.bath) roomGs.bath.traverse(o => { if (o.userData && o.userData.isActionLabel) o.visible = true; });
@@ -1183,6 +1235,7 @@ window.__house = {cam, apply, camera, WK, walkKid:()=>walkKid, walk:{start:walkS
   pick:(cx,cy)=>{ray.setFromCamera(screenToNDC(cx,cy), camera); const h=ray.intersectObjects(hitBoxes,false); return h.length?h[0].object.userData.key:null;},
   screenOf:(x,y,z)=>{const v=new THREE.Vector3(x,y,z).project(camera); return [(v.x*0.5+0.5)*innerWidth, (-v.y*0.5+0.5)*innerHeight];},
   arms:()=>kidB&&kidB.userData.arms,
+  kid0:()=>KID0, poseT:()=>poseTarget,
   dbg:{on:DBG, tgt:HANDTGT, update:dbgUpdate,
     palmPos:(s)=>{const a=kidB.userData.arms[s]; const v=new THREE.Vector3(); a.palm.getWorldPosition(v); kidB.worldToLocal(v); return [+v.x.toFixed(4),+v.y.toFixed(4),+v.z.toFixed(4)];},
     palmN:(s)=>{const a=kidB.userData.arms[s]; const q=a.palm.getWorldQuaternion(new THREE.Quaternion()); const qi=kidB.getWorldQuaternion(new THREE.Quaternion()).invert(); q.premultiply(qi); const v=new THREE.Vector3(0,0,1).applyQuaternion(q); return [+v.x.toFixed(3),+v.y.toFixed(3),+v.z.toFixed(3)];},
