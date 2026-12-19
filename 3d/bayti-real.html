@@ -882,10 +882,19 @@ function wuduShow(){
   // الوضع: الدراعات تروح للعضو. والغسل: مية بتنزل. المسح: مفيش مية
   const tkey = WTARGET[W.i];
   // الودنين: نقطة اللمس الحقيقية بتيجي من الأوضة للموديول
-  if (MOTION && MOTION.setStepArgs && partHit.ears){
-    const er = partHit.ears[1].getWorldPosition(new THREE.Vector3());
-    const el = partHit.ears[0].getWorldPosition(new THREE.Vector3());
-    MOTION.setStepArgs('ears', { ears:[{ side:'R', p:{x:er.x,y:er.y,z:er.z} }, { side:'L', p:{x:el.x,y:el.y,z:el.z} }] });
+  if (MOTION && MOTION.setStepArgs && MOTION.bones && MOTION.bones['Bip01_Head']){
+    // الودن بتتحسب من عظمة الراس نفسها: يمين الراس × نص عرض الراس
+    const hb = MOTION.bones['Bip01_Head'];
+    if (kidB) kidB.updateMatrixWorld(true);
+    const hp = hb.getWorldPosition(new THREE.Vector3());
+    const hq = hb.getWorldQuaternion(new THREE.Quaternion());
+    const rx = new THREE.Vector3(1,0,0).applyQuaternion(hq);
+    const uy = new THREE.Vector3(0,1,0).applyQuaternion(hq);
+    const halfW = 0.068;
+    const earOf = (sgn) => hp.clone().add(rx.clone().multiplyScalar(sgn*halfW)).add(uy.clone().multiplyScalar(0.005));
+    const eR = earOf(1), eL = earOf(-1);
+    MOTION.setStepArgs('ears', { ears:[{ side:'R', p:{x:eR.x,y:eR.y,z:eR.z} }, { side:'L', p:{x:eL.x,y:eL.y,z:eL.z} }] });
+    window.__earDbg = { head:[+hp.x.toFixed(2),+hp.y.toFixed(2),+hp.z.toFixed(2)], R:[+eR.x.toFixed(2),+eR.y.toFixed(2),+eR.z.toFixed(2)], L:[+eL.x.toFixed(2),+eL.y.toFixed(2),+eL.z.toFixed(2)], hit: partHit.ears ? partHit.ears[0].getWorldPosition(new THREE.Vector3()).toArray().map(v=>+v.toFixed(2)) : null };
   }
   applyPose(tkey || 'rest');
   // خطوة الرجلين: يلف ١٨٠ درجة عشان وشه يبقى ناحية الأرض المفتوحة والكاميرا تشوفه — الحوض وراه
