@@ -360,7 +360,7 @@ export function createChildMotion(THREE, opt){
   // أي مجموعة خطوات جديدة (صلاة، سنن، حركات يومية) تتضاف هنا كصفوف.
   const STEPDEF = {
     hands: { base:'idle_breathe', gesture:'palmsTogether', loop:true,
-      args:(t)=>({ up:-0.035 + Math.sin(t*2.1)*0.008, fwd:0.40 + Math.cos(t*2.1)*0.006, tilt:0.30, curl:0.55 + Math.sin(t*4.2)*0.12 }),
+      args:(t)=>({ up:-0.060 + Math.sin(t*2.1)*0.008, fwd:0.40 + Math.cos(t*2.1)*0.006, tilt:0.30, curl:0.55 + Math.sin(t*4.2)*0.12 }),
       overlay:{ spx:0.10, chx:0.06, nkx:0.08, hdx:0.05, hdy:0.0 } },
     face: { base:'idle_breathe', gesture:'palmOnFace', loop:true,
       args:(t)=>({ side:'R', slide:0.5 + Math.sin(t*1.35)*0.45 }),
@@ -463,9 +463,11 @@ export function createChildMotion(THREE, opt){
       const head = bn('Bip01_Head');
       if (head){
         const local = head.worldToLocal(mid.clone());
-        const yaw = Math.atan2(local.x, Math.abs(local.z) < 1e-4 ? 1e-4 : local.z);
-        const pitch = Math.atan2(-local.y, Math.hypot(local.x, local.z));
-        head.quaternion.multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(pitch*0.8, yaw*0.8, 0, 'YXZ')));
+        const yawRaw = Math.atan2(local.x, Math.abs(local.z) < 1e-4 ? 1e-4 : local.z);
+        const pitchRaw = Math.atan2(-local.y, Math.hypot(local.x, local.z));
+        const clamp = (v, a) => Math.max(-a, Math.min(a, v));
+        const yaw = clamp(yawRaw, 0.85), pitch = clamp(pitchRaw, 0.55);   // الراس ما تطلعش للسقف ولا تدخل في الصدر
+        head.quaternion.multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(-pitch*0.8, yaw*0.8, 0, 'YXZ')));
       }
     }
     kid.updateMatrixWorld(true);
