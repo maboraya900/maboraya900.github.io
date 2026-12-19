@@ -613,18 +613,25 @@ function labelSide(){
     lb.visible = (v.x*cx + v.z*cz) > -3.0;
   }
 }
-// جوّه الأوضة: مافيش لفّة كاملة — الكاميرا بتتحرك في قوس قصاد الأوضة بس،
-// فمافيش كادر جوّه حيطة ولا فوق السقف، والطفل بيفضل في النص على نفس المسافة.
-const ROOM_ARC = 0.80;
+// جوّه الأوضة: الكاميرا واقفة في باب الأوضة على الناحية اللي الطفل بيبصّ عليها،
+// والحركة لفّة خفيفة في النظر (±17 درجة). الكاميرا نفسها ثابتة، فمافيش كادر جوّه حيطة.
+const ROOM_ARC = 0.30;
 function roomClamp(){
   const k = st.roomKey; if (!k) return false;
-  const p = PLACED.find(q => q.k === k); if (!p) return false;
-  const base = 0.02;
-  if (cam.yaw > base + 0.34){ cam.yaw = base + 0.34; if (TURN.on) TURN.dir = -1; }
+  const p = PLACED.find(q => q.k === k), r = R[k]; if (!p || !r) return false;
+  const base = 0.45;
+  if (cam.yaw > base + ROOM_ARC){ cam.yaw = base + ROOM_ARC; if (TURN.on) TURN.dir = -1; }
   if (cam.yaw < base - ROOM_ARC){ cam.yaw = base - ROOM_ARC; if (TURN.on) TURN.dir =  1; }
-  if (cam.pitch < 0.16) cam.pitch = 0.16;
-  if (cam.pitch > 0.62) cam.pitch = 0.62;
-  return false;
+  if (cam.pitch < 0.04) cam.pitch = 0.04;
+  if (cam.pitch > 0.45) cam.pitch = 0.45;
+  const cp = Math.cos(cam.pitch);
+  const px = cam.tx + Math.sin(base)*cam.dist*cp;
+  const py = Math.max(p.y + 0.55, Math.min(p.y + FLOOR_H - 0.10, cam.ty + Math.sin(cam.pitch)*cam.dist));
+  const pz = cam.tz + Math.cos(base)*cam.dist*cp;
+  camera.position.set(px, py, pz);
+  const d = cam.yaw - base, sway = 0.30;
+  camera.lookAt(cam.tx + Math.sin(d)*sway, cam.ty, cam.tz);
+  return true;
 }
 function resize(){
   const w = innerWidth, h = innerHeight;
@@ -790,7 +797,7 @@ const partHit = {};
   const bp = PLACED.find(q => q.k === 'bath') || {x:0,y:0,z:0};
   const BX = bp.x, BY = bp.y, BZ = bp.z;
   ADD = br;
-  kidB = buildKid(BX + 1.25, BY, BZ + 0.30, 0.72);
+  kidB = buildKid(BX + 1.22, BY, BZ + 0.36, 0.72);
   KID0 = {x: kidB.position.x, y: kidB.position.y, z: kidB.position.z};
   // بلوك صغير جنبه — الرجل بتترفع عليه في خطوة الرجلين
   const stoolMat = new THREE.MeshStandardMaterial({color:0xE4D6BE, roughness:0.85});
@@ -1107,7 +1114,8 @@ function wuduShow(){
 }
 function wuduTarget(){
   const p = PLACED.find(q => q.k === 'bath');
-  return {yaw: 0.02, pitch: 0.30, dist: 4.7, tx: p.x + 1.15, ty: p.y + 0.42, tz: p.z + 0.32};
+  const kd = kidB ? kidB.position : {x: p.x + 1.25, y: p.y, z: p.z + 0.30};
+  return {yaw: 0.45, pitch: 0.24, dist: 3.15, tx: kd.x, ty: kd.y + 0.50, tz: kd.z};
 }
 // لو مكان الخطوة وقع تحت الكارت، نرفع الكادر لحد ما يبان
 function wuduFit(){
@@ -1123,7 +1131,9 @@ function wuduFit(){
   if (sy > limit){
     const k = (sy - limit) / innerHeight;
     const world = k * 2 * Math.tan(camera.fov*Math.PI/360) * cam.dist;
-    const to = Object.assign({}, cam); to.ty = cam.ty - world*1.2;
+    const to = Object.assign({}, cam);
+    to.ty = cam.ty - world*1.2;
+    if (st.roomKey) to.ty = Math.max(1.02, to.ty);
     tweenTo(to, 300);
   }
 }
