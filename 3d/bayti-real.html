@@ -655,6 +655,7 @@ const partHit = {};
   tapDown.position.set(BX + 0.46, BY + 1.048, BZ + 0.55); tapDown.castShadow = true; sinkG.add(tapDown);
   const tapSpout = new THREE.Object3D();
   tapSpout.position.set(BX + 0.46, BY + 1.018, BZ + 0.55); sinkG.add(tapSpout);
+  window.__tapSpoutObj = tapSpout;   // مخرج الصنبور الحقيقي: بيتحرك مع مجموعة الحوض
   // أرضية مبلولة حوالين قاعدة الحوض
   const wetMat = new THREE.MeshStandardMaterial({color:0xC9D8DE, roughness:0.18, metalness:0.05, transparent:true, opacity:0.26});
   const wet = new THREE.Mesh(new THREE.CircleGeometry(0.40, 26), wetMat);
@@ -902,8 +903,9 @@ function wuduShow(){
       waterSrc = (out) => {
         const hw = MOTION.handsWorld();
         if (!hw || !hw.mid) return;
-        const sp = window.__tapSpout;
-        out.set(sp ? sp.x : hw.mid.x, (sp ? sp.y + 0.01 : hw.mid.y + 0.28), (sp ? sp.z : hw.mid.z));
+        const sp = window.__tapSpoutObj;
+        if (sp){ const sv = new THREE.Vector3(); sp.getWorldPosition(sv); out.set(sv.x, sv.y + 0.01, sv.z); }
+        else { out.set(hw.mid.x, hw.mid.y + 0.28, hw.mid.z); }
         waterFloorY = hw.mid.y;           // العمود فوق الإيد وبينتهي عند سطحها
       };
     } else {
@@ -1109,8 +1111,6 @@ window.__boySource = 'barefoot';
 Promise.all([ loadGLBParts('./child-body-barefoot', 5).catch(e => { window.__boySource = 'old: ' + e.message; return loadGLB('./rocketbox-boy.glb'); }), loadGLB('./rocketbox-clips-male.glb') ]).then(([a, b]) => {
   BOYSRC = a.scene; CLIPSET = b.animations || [];
   // محور النموذج الجديد أعلى من القدمين بـ١.٠٦٨ م — ننزّله لأرضية النموذج القديم
-  // النزول بيتطبّق مرتين (النموذج بيتحمّل مرتين في مسار الإقلاع) فالقيمة نص المطلوب
-  if (window.__boySource === 'barefoot') a.scene.position.y -= 0.7335;
   bindKid(kidB);
   applyPose('rest');
   window.__clips = CLIPSET.map(c => c.name);
