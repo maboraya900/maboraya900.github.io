@@ -786,6 +786,8 @@ function waterStep(dt){
   { const sp = (kidB && kidB.userData && kidB.userData.jugSpout) ? kidB.userData.jugSpout.getWorldPosition(new THREE.Vector3()) : null;
     if (sp && sp.y > waterBase.y + 0.03 && sp.distanceTo(waterBase) < 1.2) sTopV.copy(sp); }
   const sBotV = new THREE.Vector3(waterBase.x, waterFloorY, waterBase.z);
+  // الخيط بيتحرك — من غير حركة العين مش شايفاه مية
+  if (streamMat.map){ streamMat.map.wrapT = THREE.RepeatWrapping; streamMat.map.repeat.y = 3; streamMat.map.offset.y -= dt * 2.2; }
   const sDir = sTopV.clone().sub(sBotV); const sLen = Math.max(0.02, sDir.length());
   const sQ = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0), sDir.clone().normalize());
   stream.position.copy(sBotV).add(sDir.clone().multiplyScalar(0.5));
@@ -923,7 +925,7 @@ function wuduShow(){
       // خطوة الساعد: المية تنزل على نص الساعد الممدود نفسه، مش على الكف ولا على الكم
       waterSrc = (out) => {
         const fp = MOTION.ANCHOR.forearm('R', 0.55);
-        out.copy(fp); out.y += 0.30;
+        out.copy(fp); out.y += 0.10;   // المية تبدأ فوق الساعد ١٠ سم، مش ٣٠ — عشان تبقى عند الإيد فعلاً
         waterFloorY = fp.y;
       };
     } else if (tkey === 'hands' && MOTION && MOTION.handsWorld){
