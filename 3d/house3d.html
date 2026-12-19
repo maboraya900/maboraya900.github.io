@@ -402,14 +402,28 @@ function buildKid(x, y, z, ry){
     const fore = tube(0.034, 0.040, 0.185, SKIN, 14); fore.position.set(0, -0.103, 0); elbowG.add(fore);
     const wrist = ball(0.034, SKIN, 1, 1, 1, 12); wrist.position.set(0, -0.203, 0); elbowG.add(wrist);
     const hand = new THREE.Group(); hand.position.set(0, -0.228, 0); elbowG.add(hand);
-    const palm = new THREE.Mesh(new THREE.BoxGeometry(0.062, 0.075, 0.030), sm(SKIN, 0.75));
-    palm.position.set(0, -0.030, 0.004); palm.castShadow = true; hand.add(palm);
+    // ===== كف حقيقي: راحة عريضة ورقيقة، أربع صوابع بمفصلين وفرجة بينها، وإبهام مايل =====
+    const palm = new THREE.Mesh(new THREE.BoxGeometry(0.054, 0.056, 0.021), sm(SKIN, 0.75));
+    palm.position.set(0, -0.030, 0.002); palm.castShadow = true; hand.add(palm);
+    const heel = ball(0.026, SKIN, 1.0, 0.85, 0.72, 14); heel.position.set(0, -0.006, 0.001); hand.add(heel);
+    const knuck = ball(0.027, SKIN, 1.0, 0.55, 0.75, 14); knuck.position.set(0, -0.056, 0.003); hand.add(knuck);
+    const L1 = [0.024, 0.027, 0.026, 0.020], L2 = [0.019, 0.022, 0.021, 0.016];
     for (let f = 0; f < 4; f++){
-      const fg = new THREE.Mesh(new THREE.CapsuleGeometry(0.0075, 0.036, 4, 8), sm(SKIN, 0.75));
-      fg.position.set((f - 1.5)*0.0155, -0.085, 0.004); fg.castShadow = true; hand.add(fg);
+      const fx = (f - 1.5) * 0.0142;
+      const j1 = new THREE.Group(); j1.position.set(fx, -0.058, 0.003); j1.rotation.x = -0.20; hand.add(j1);
+      const s1 = new THREE.Mesh(new THREE.CapsuleGeometry(0.0068, L1[f], 4, 8), sm(SKIN, 0.75));
+      s1.position.set(0, -L1[f]*0.5 - 0.003, 0); s1.castShadow = true; j1.add(s1);
+      const j2 = new THREE.Group(); j2.position.set(0, -L1[f] - 0.004, 0); j2.rotation.x = -0.30; j1.add(j2);
+      const s2 = new THREE.Mesh(new THREE.CapsuleGeometry(0.0056, L2[f], 4, 8), sm(SKIN, 0.75));
+      s2.position.set(0, -L2[f]*0.5 - 0.003, 0); s2.castShadow = true; j2.add(s2);
     }
-    const th = new THREE.Mesh(new THREE.CapsuleGeometry(0.0085, 0.030, 4, 8), sm(SKIN, 0.75));
-    th.position.set(-sx*0.034, -0.036, 0.012); th.rotation.z = sx*0.7; th.castShadow = true; hand.add(th);
+    const thG = new THREE.Group(); thG.position.set(-sx*0.024, -0.026, 0.004);
+    thG.rotation.z = sx*0.95; thG.rotation.x = -0.22; hand.add(thG);
+    const th1 = new THREE.Mesh(new THREE.CapsuleGeometry(0.0078, 0.019, 4, 8), sm(SKIN, 0.75));
+    th1.position.set(0, -0.012, 0); th1.castShadow = true; thG.add(th1);
+    const th2 = new THREE.Group(); th2.position.set(0, -0.024, 0); th2.rotation.x = -0.22; thG.add(th2);
+    const thS = new THREE.Mesh(new THREE.CapsuleGeometry(0.0066, 0.015, 4, 8), sm(SKIN, 0.75));
+    thS.position.set(0, -0.010, 0); thS.castShadow = true; th2.add(thS);
     arms[sx < 0 ? 'L' : 'R'] = {arm, elbow: elbowG, hand};
   }
   kid.userData.arms = arms;
