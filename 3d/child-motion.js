@@ -361,7 +361,7 @@ export function createChildMotion(THREE, opt){
   const STEPDEF = {
     hands: { base:'idle_breathe', gesture:'palmsTogether', loop:true,
       args:(t)=>({ up:-0.085 + Math.sin(t*2.1)*0.012, fwd:0.145 + Math.cos(t*2.1)*0.008, tilt:0.25, curl:0.55 + Math.sin(t*4.2)*0.12 }),
-      overlay:{ spx:0.06, chx:0.03, nkx:0.10, hdx:0.16, hdy:-0.03 } },
+      overlay:{ spx:0.10, chx:0.06, nkx:0.08, hdx:0.05, hdy:0.0 } },
     face: { base:'idle_breathe', gesture:'palmOnFace', loop:true,
       args:(t)=>({ side:'R', slide:0.5 + Math.sin(t*1.35)*0.45 }),
       overlay:{ spx:0.04, chx:0.02, nkx:0.06, hdx:0.10, hdy:-0.06 } },
@@ -453,6 +453,19 @@ export function createChildMotion(THREE, opt){
           if (chain.length === 3 && tipObj) ccd(chain, tipObj, sp.tip.at, 8);
         }
         lastSpecs.push(sp);
+      }
+    }
+    // الراس يتبع الإيدين في كل خطوة — مكان واحد هنا، مش إعداد لكل خطوة
+    if (def.gesture && def.look !== false && HANDS.L && HANDS.R){
+      const l = HANDS.L.hand.getWorldPosition(new THREE.Vector3());
+      const r = HANDS.R.hand.getWorldPosition(new THREE.Vector3());
+      const mid = l.add(r).multiplyScalar(0.5);
+      const head = bn('Bip01_Head');
+      if (head){
+        const local = head.worldToLocal(mid.clone());
+        const yaw = Math.atan2(local.x, Math.abs(local.z) < 1e-4 ? 1e-4 : local.z);
+        const pitch = Math.atan2(-local.y, Math.hypot(local.x, local.z));
+        head.quaternion.multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(pitch*0.8, yaw*0.8, 0, 'YXZ')));
       }
     }
     kid.updateMatrixWorld(true);
