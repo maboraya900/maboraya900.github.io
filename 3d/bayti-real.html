@@ -749,10 +749,10 @@ function streamTexture(){
   const t = new THREE.CanvasTexture(cv); t.needsUpdate = true; return t;
 }
 const streamMat = new THREE.MeshBasicMaterial({color:0xFFFFFF, map:streamTexture(), transparent:true, opacity:0.78, depthWrite:false, side:THREE.DoubleSide});
-const stream = new THREE.Mesh(new THREE.CylinderGeometry(0.013, 0.017, 1, 12, 1, true), streamMat);
+const stream = new THREE.Mesh(new THREE.CylinderGeometry(0.007, 0.011, 1, 12, 1, true), streamMat);
 stream.visible = false; stream.frustumCulled = false; scene.add(stream);
 // حرف غامق حوالين العمود عشان المية تبان على الحيطة الفاتحة
-const streamEdge = new THREE.Mesh(new THREE.CylinderGeometry(0.017, 0.021, 1, 14, 1, true),
+const streamEdge = new THREE.Mesh(new THREE.CylinderGeometry(0.010, 0.014, 1, 14, 1, true),
   new THREE.MeshBasicMaterial({color:0x93AEBF, transparent:true, opacity:0.55, depthWrite:false, side:THREE.DoubleSide}));
 streamEdge.visible = false; streamEdge.frustumCulled = false; scene.add(streamEdge);
 const splash = new THREE.Mesh(new THREE.RingGeometry(0.022, 0.055, 22),
@@ -961,7 +961,7 @@ const CAM_FRAME = {
   arms: {up:0.40, down:0.16},
   head: {up:0.12, down:0.46},
   ears: {up:0.12, down:0.46},
-  feet: {up:0.55, down:0.04}    // من القدم لحد وسطه — الراس مش لازم تكون في الكادر
+  feet: {up:0.90, down:0.04}    // الجسم كله من القدم لفوق الراس — ممنوع جسم من غير راس
 };
 const CAM_PAD = 0.08;           // هامش حوالين المحتوى، نسبة من المساحة الحرة
 const CAM_YAW_OFF = -0.06;      // إزاحة صغيرة قدام وشه
@@ -1044,6 +1044,11 @@ function wuduTarget(i){
   // التصويب على العضو مش على نص الجسم
   const viewH = 2 * dist * tanH;
   let ty = P.y - (1 - 2*sPart) * viewH / 2;
+  if (key === 'feet'){
+    // الرجلين: الجسم كله في الشريط الفاضي، وقدمه فوق الكارت بنسبة ٨٨٪ من الشريط
+    const sBotF = Math.min(0.90, 0.88 * free);
+    ty = botY + (2 * sBotF - 1) * viewH / 2;
+  }
   const headCap = (topY + 0.08) - viewH * 0.47;      // لو ينفع الراس تفضل في الكادر
   if (ty < headCap && key !== 'feet') ty = headCap;
   return { yaw: yaw, pitch: 0.10, dist,
