@@ -749,11 +749,11 @@ function streamTexture(){
   const t = new THREE.CanvasTexture(cv); t.needsUpdate = true; return t;
 }
 const streamMat = new THREE.MeshBasicMaterial({color:0xFFFFFF, map:streamTexture(), transparent:true, opacity:0.78, depthWrite:false, side:THREE.DoubleSide});
-const stream = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.026, 1, 12, 1, true), streamMat);
+const stream = new THREE.Mesh(new THREE.CylinderGeometry(0.030, 0.036, 1, 12, 1, true), streamMat);
 stream.visible = false; stream.frustumCulled = false; scene.add(stream);
 // حرف غامق حوالين العمود عشان المية تبان على الحيطة الفاتحة
-const streamEdge = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.031, 1, 14, 1, true),
-  new THREE.MeshBasicMaterial({color:0x93AEBF, transparent:true, opacity:0.40, depthWrite:false, side:THREE.DoubleSide}));
+const streamEdge = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.042, 1, 14, 1, true),
+  new THREE.MeshBasicMaterial({color:0x93AEBF, transparent:true, opacity:0.55, depthWrite:false, side:THREE.DoubleSide}));
 streamEdge.visible = false; streamEdge.frustumCulled = false; scene.add(streamEdge);
 const splash = new THREE.Mesh(new THREE.RingGeometry(0.022, 0.055, 22),
   new THREE.MeshBasicMaterial({color:0xEAF6FF, transparent:true, opacity:0.55, depthWrite:false, side:THREE.DoubleSide}));
@@ -795,7 +795,8 @@ function applyPose(name){
   if (!MOTION) return;
   // الوضع بيقول شكله (إيد قدام الصدر)، والأوضة هي اللي تحط الحوض تحت الإيد
   // (بنجرّب من غير تمرير نقطة الحنفية: التمرير كان بيقصّر الدراع جوه الجسم)
-  MOTION.setStep(name || 'rest');
+  try { MOTION.setStep(name || 'rest'); window.__wuduErr = null; }
+  catch(e){ window.__wuduErr = (e && (e.stack || e.message)) || String(e); }
 }
 function poseStep(dt){ if (MOTION) MOTION.update(dt); }
 
@@ -998,7 +999,20 @@ function wuduTarget(i){
   const usableV = Math.max(0.18, freeFrac() * (1 - 2*CAM_PAD));
   const distV = H / (usableV * 2 * tanH);
   const distH = (2 * halfW) / ((1 - 2*CAM_PAD) * 2 * tanH * aspect);
-  const dist = Math.max(distV, distH, 0.55);
+  let dist = Math.max(distV, distH, 0.55);
+  // الكاميرا تفضل جوه الحمام: لو طلعت ورا الحيطة، نقرّبها لحد ما ترجع جوه
+  if (roomGs && roomGs.bath && roomGs.bath.visible){
+    if (!window.__bathBox) window.__bathBox = new THREE.Box3().setFromObject(roomGs.bath);
+    const bb = window.__bathBox.clone().expandByScalar(-0.25);
+    const cyw = Math.cos(0.10), syw = Math.sin(0.10);
+    const ay2 = (topY + botY)/2;
+    let found = 0;
+    for (let dd = dist; dd >= 0.55; dd -= 0.06){
+      const px = ax + Math.sin(yaw)*dd*cyw, py = ay2 + syw*dd, pz = az + Math.cos(yaw)*dd*cyw;
+      if (px > bb.min.x && px < bb.max.x && py > bb.min.y && py < bb.max.y && pz > bb.min.z && pz < bb.max.z){ found = dd; break; }
+    }
+    if (found) dist = found;
+  }
   return { yaw: yaw, pitch: 0.10, dist,
     tx: ax, ty: (topY + botY)/2, tz: az };
 }
@@ -1455,7 +1469,15 @@ requestAnimationFrame(tick);
   setTimeout(go, 1500);
 })();
 
-window.__house = {cam, apply, camera, WK, walkKid:()=>walkKid, walk:{start:walkStart, stop:walkStop, tap:walkTap}, R, GW, GD, Y, ROOF, PLACED, DATA, enterRoom, exitRoom, roomTarget, st,
+window.__house = {cam, apply, camera, WK,
+  wudu:{
+    ringPx:()=>{ if(!ring.visible) return 'absent'; const v=ring.getWorldPosition(new THREE.Vector3()); const s2=v.clone().project(camera); return [Math.round((s2.x*0.5+0.5)*innerWidth), Math.round((-s2.y*0.5+0.5)*innerHeight)]; },
+    jugPx:()=>{ const j=kidB&&kidB.userData.jug; if(!j) return 'nojug'; const v=j.getWorldPosition(new THREE.Vector3()); const s2=v.clone().project(camera); return {vis:j.visible, y:+v.y.toFixed(2), px:[Math.round((s2.x*0.5+0.5)*innerWidth), Math.round((-s2.y*0.5+0.5)*innerHeight)]}; },
+    water:()=>({on:waterOn, stream:stream.visible, edge:streamEdge.visible, splash:splash.visible, drops:drops.visible, base:[+waterBase.x.toFixed(2),+waterBase.y.toFixed(2),+waterBase.z.toFixed(2)], cap:+waterCap.toFixed(2), floor:+waterFloorY.toFixed(2), sLen:+stream.scale.y.toFixed(2)}),
+    err:()=>window.__wuduErr||null,
+    cam:()=>({d:+cam.dist.toFixed(2), ty:+cam.ty.toFixed(2), yaw:+cam.yaw.toFixed(2), tx:+cam.tx.toFixed(2), tz:+cam.tz.toFixed(2)}),
+    step:()=>(MOTION?MOTION.step:null)
+  }, walkKid:()=>walkKid, walk:{start:walkStart, stop:walkStop, tap:walkTap}, R, GW, GD, Y, ROOF, PLACED, DATA, enterRoom, exitRoom, roomTarget, st,
   resolveTap, roomLabels,
   labelScreen:()=>roomLabels.map(lb=>{const v=new THREE.Vector3();lb.getWorldPosition(v);v.project(camera);return [lb.userData.roomKey,(v.x*0.5+0.5)*innerWidth,(-v.y*0.5+0.5)*innerHeight];}),
   pick:(cx,cy)=>{ray.setFromCamera(screenToNDC(cx,cy), camera); const h=ray.intersectObjects(hitBoxes,false); return h.length?h[0].object.userData.key:null;},
