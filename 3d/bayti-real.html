@@ -930,10 +930,22 @@ function wuduShow(){
   } else { waterSrc = null; waterStop(); }
   auPlay('s' + (W.i + 1));
 }
-// الكاميرا مش أرقام متحكم فيها: الهدف هو العضو الشغّال نفسه، والزاوية بتتحسب من وش الطفل
-const CAM_SPAN = { hands:1.10, face:1.00, arms:1.10, head:0.90, ears:0.90, feet:1.35 };
-const CAM_LIFT = { feet:0.30, hands:0.05 };
-const CAM_YAW_OFF = -0.06;   // إزاحة صغيرة قدام وشه — مقيسة مرة واحدة على الموديل ده
+// الكاميرا مش أرقام متحكم فيها: العضو الشغّال + الجسم + الكارت، والباقي بيتحسب
+// المدى الرأسي المطلوب حوالين العضو (متر، من الريج: الطفل طوله ١.٢٠)
+const CAM_FRAME = {
+  hands:{up:0.26, down:0.16},   // الإيد في الحوض والصنّور فوقهم
+  face: {up:0.12, down:0.34},
+  arms: {up:0.40, down:0.16},
+  head: {up:0.12, down:0.46},
+  ears: {up:0.12, down:0.46},
+  feet: {up:0.90, down:0.04}    // من القدم لحدّ فوق راسه
+};
+const CAM_PAD = 0.08;           // هامش حوالين المحتوى، نسبة من المساحة الحرة
+const CAM_YAW_OFF = -0.06;      // إزاحة صغيرة قدام وشه
+function freeFrac(){            // نسبة الشاشة اللي فوق الكارت — من الكارت نفسه مش رقم
+  const cardTop = (wcardEl && wcardEl.classList.contains('on')) ? wcardEl.getBoundingClientRect().top : innerHeight;
+  return Math.max(0.40, Math.min(1, cardTop / innerHeight));
+}
 function partPoint(key){
   if ((key === 'hands' || key === 'arms') && MOTION && MOTION.handsWorld){
     const hw = MOTION.handsWorld();
@@ -947,34 +959,49 @@ function wuduTarget(i){
   const p = PLACED.find(q => q.k === 'bath');
   const k = (i === undefined) ? W.i : i;
   const key = WTARGET[k];
-  const span = CAM_SPAN[key] || 0.75;
-  const t = partPoint(key);
-  const base = t || new THREE.Vector3(
-    (KID0 ? KID0.x : p.x + 0.21),
-    (KID0 ? KID0.y : p.y) + 0.85,
-    (KID0 ? KID0.z : p.z + 0.55));
+  const P = partPoint(key) || new THREE.Vector3(
+    (KID0 ? KID0.x : p.x + 0.21), (KID0 ? KID0.y : p.y) + 0.85, (KID0 ? KID0.z : p.z + 0.55));
+  const F = CAM_FRAME[key] || {up:0.45, down:0.15};
+  let topY = P.y + F.up, botY = P.y - F.down;
+  let ax = P.x, az = P.z, halfW = 0.24;
+  if (kidB){
+    kidB.updateMatrixWorld(true);
+    const bb = new THREE.Box3().setFromObject(kidB);
+    if (isFinite(bb.min.x) && isFinite(bb.max.x)){
+      topY = Math.min(topY, bb.max.y + 0.04);   // مش بنطلع فوق راسه
+      botY = Math.max(botY, bb.min.y);          // ومش بننزل تحت رجليه
+      ax = (bb.min.x + bb.max.x)/2; az = (bb.min.z + bb.max.z)/2;   // أفقيًا: نص الجسم عشان محدش يتقطع
+      halfW = Math.max(bb.max.x - ax, bb.max.z - az) + 0.04;
+    }
+  }
+  const H = Math.max(0.22, topY - botY);
+  const tanH = Math.tan(camera.fov * Math.PI / 360);
+  const aspect = camera.aspect || (innerWidth / innerHeight);
+  const usableV = Math.max(0.18, freeFrac() * (1 - 2*CAM_PAD));
+  const distV = H / (usableV * 2 * tanH);
+  const distH = (2 * halfW) / ((1 - 2*CAM_PAD) * 2 * tanH * aspect);
+  const dist = Math.max(distV, distH, 0.55);
   const ry = (kidB && typeof kidB.rotation.y === 'number') ? kidB.rotation.y : Math.PI/2;
-  const dist = span / (2 * Math.tan(camera.fov * Math.PI / 360));   // المسافة من اللي عايزين نشوفه، مش رقم متحكم فيه
   return { yaw: ry + CAM_YAW_OFF, pitch: 0.10, dist,
-    tx: base.x, ty: base.y + (CAM_LIFT[key] || 0), tz: base.z };
+    tx: ax, ty: (topY + botY)/2, tz: az };
 }
-// لو مكان الخطوة وقع تحت الكارت، نرفع الكادر لحد ما يبان
+// أمان: لو العضو لمس الكارت أو طلع فوق الحد، نرفع/ننزّل الكادر
 function wuduFit(){
   const key = WTARGET[W.i];
-  if (!key || !partHit[key]) return;
-  if (key === 'feet') return;
-
+  const P = key ? partPoint(key) : null;
+  if (!P) return;
   camera.updateMatrixWorld();
-  const v = new THREE.Vector3(); partHit[key][0].getWorldPosition(v); v.project(camera);
+  const v = P.clone().project(camera);
   const sy = (-v.y*0.5 + 0.5) * innerHeight;
-  const cardTop = wcardEl.classList.contains('on') ? wcardEl.getBoundingClientRect().top : innerHeight;
-  const limit = cardTop - 52;
-  if (sy > limit){
-    const k = (sy - limit) / innerHeight;
-    const world = k * 2 * Math.tan(camera.fov*Math.PI/360) * cam.dist;
-    const to = Object.assign({}, cam); to.ty = cam.ty - world*1.2;
-    tweenTo(to, 300);
-  }
+  const cardTop = (wcardEl && wcardEl.classList.contains('on')) ? wcardEl.getBoundingClientRect().top : innerHeight;
+  const bottom = cardTop * (1 - CAM_PAD), top = cardTop * CAM_PAD;
+  let dy = 0;
+  if (sy > bottom) dy = sy - bottom;
+  else if (sy < top) dy = sy - top;
+  if (Math.abs(dy) < 6) return;
+  const world = (dy / innerHeight) * 2 * Math.tan(camera.fov*Math.PI/360) * cam.dist;
+  const to = Object.assign({}, cam); to.ty = cam.ty - world;
+  tweenTo(to, 300);
 }
 function wuduStart(){
   const _ob=document.getElementById('orbitBtn'); if(_ob) _ob.classList.add('show');
@@ -1385,12 +1412,11 @@ requestAnimationFrame(tick);
     if (!window.__boyReady || !MOTION){ setTimeout(go, 150); return; }
     st.tween = null; st.mode = 'room'; showRoom('bath'); wuduStart();
     W.i = idx; W.taps = 0; W.lock = false; wuduShow();
-    let camSet = false;
     const iv = setInterval(() => {
       st.tween = null; st.mode = 'room';
       if (!roomGs.bath || !roomGs.bath.visible) showRoom('bath');
-      // الكاميرا تتظبط مرة واحدة بعد ما الأوضة تبان، وبعدها مالكها هو اللي بيمشيها
-      if (!close && !camSet && roomGs.bath && roomGs.bath.visible){ Object.assign(cam, wuduTarget()); camSet = true; }
+      // الكاميرا تتتحسب كل تكة من الوضع اللي استقر، مش مرة واحدة قبل ما البوز يستقر
+      if (!close) Object.assign(cam, wuduTarget());
     }, 300);
     setTimeout(() => clearInterval(iv), 60000);
     setInterval(() => { try { document.title = 'M ' + JSON.stringify(MOTION.measure()) + ' step=' + MOTION.step + ' base=' + MOTION.base; } catch(e){ document.title = 'MERR ' + e.message; } }, 350);
