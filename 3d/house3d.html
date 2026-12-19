@@ -2,11 +2,11 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>بيتي 3D — البيت</title>
 <style>
-  html,body{margin:0;height:100%;background:#0e1a2e;overflow:hidden;font-family:system-ui,-apple-system,"Segoe UI",sans-serif}
-  #c{display:block;width:100vw;height:100vh}
+  html,body{margin:0;height:100%;background:#0e1a2e;overflow:hidden;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;touch-action:none;overscroll-behavior:none;-webkit-text-size-adjust:100%}
+  #c{display:block;width:100vw;height:100vh;touch-action:none;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
   #hint{position:fixed;left:50%;transform:translateX(-50%);bottom:18px;background:rgba(20,32,52,.78);color:#fff;
         padding:9px 16px;border-radius:14px;font-size:13px;white-space:nowrap;z-index:4}
   #bar{position:fixed;top:0;left:0;right:0;padding:12px 16px;display:none;align-items:center;gap:10px;
@@ -18,10 +18,45 @@
         font-size:17px;font-weight:700;font-family:inherit;box-shadow:0 6px 18px rgba(0,0,0,.35)}
   #back.on{display:block}
   #back:active{transform:translateX(-50%) scale(.96)}
+  /* ====== كارت الوضوء ====== */
+  #wcard{position:fixed;left:10px;right:10px;bottom:84px;display:none;z-index:8;
+        background:rgba(16,28,46,.95);border:2px solid rgba(255,213,79,.55);border-radius:18px;
+        padding:12px 14px 12px;color:#fff;box-shadow:0 10px 30px rgba(0,0,0,.5)}
+  #wcard.on{display:block}
+  #wtop{display:flex;align-items:center;gap:8px;margin-bottom:4px}
+  #wcount{font-size:14px;color:#9fb6d6}
+  #wkind{font-size:13px;font-weight:700;padding:2px 9px;border-radius:10px;background:#243b5e;color:#cfe0f7}
+  #wkind.fard{background:#8e2f2f;color:#ffdede}
+  #wkind.sunnah{background:#1f5a44;color:#d9ffe9}
+  #wname{font-size:25px;font-weight:800;color:#FFD54F;line-height:1.25;margin-bottom:3px}
+  #whow{font-size:18px;line-height:1.6;font-weight:600}
+  #wq{font-size:19px;color:#ffe9a8;line-height:1.75;margin-top:5px;font-weight:700}
+  #wtaps{font-size:16px;color:#9fe0a8;margin-top:5px;min-height:19px;font-weight:700}
+  #wdone{display:none;margin-top:9px;background:#FFD54F;color:#20304A;border:0;border-radius:14px;
+         padding:12px 22px;font-size:18px;font-weight:800;font-family:inherit;width:100%}
+  #wdone.on{display:block}
+  #wfoot{display:none;font-size:15px;line-height:1.6;color:#cfe0f7;margin-top:8px}
+  #wfoot.on{display:block}
+  #wlink{display:none;margin-top:8px;background:#243b5e;color:#ffe9a8;border:1px solid rgba(255,213,79,.5);
+         border-radius:12px;padding:11px 18px;font-size:16px;font-weight:700;font-family:inherit;width:100%}
+  #wlink.on{display:block}
+  #wrep{font-size:17px;color:#ffd9a0;font-weight:700;margin-top:2px}
 </style>
 <script>
 window.__fatal=function(msg){try{var d=document.getElementById('fatal');if(!d){d=document.createElement('div');d.id='fatal';d.style.cssText='position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:24px;background:#0e1a2e;color:#fff;font-family:system-ui,sans-serif;text-align:center;z-index:99999;line-height:1.7';document.body.appendChild(d);}d.innerHTML='<div><div style="font-size:20px;font-weight:700;margin-bottom:10px">اللعبة محتاجة تحديث</div><div style="font-size:15px;opacity:.9">الصفحة مش قادرة تشغّل الرسم ثلاثي الأبعاد على الجهاز ده.<br>جرّب تحديث الصفحة، ولو ما اشتغلتش ابعت الرسالة دي:</div><div style="margin-top:12px;font-size:12px;opacity:.75;word-break:break-word">'+String(msg||'').slice(0,220)+'</div></div>';}catch(e){}};
 window.addEventListener('error',function(e){window.__fatal((e.message||'')+' @'+(e.filename||'').split('/').pop()+':'+(e.lineno||''));});
+// منع الزوم بالصوابع على الموبايل — الزوم بيلخبط مكان الدوسة
+['gesturestart','gesturechange','gestureend'].forEach(function(t){
+  document.addEventListener(t,function(e){e.preventDefault();},{passive:false});
+});
+document.addEventListener('dblclick',function(e){e.preventDefault();},{passive:false});
+window.addEventListener('unhandledrejection',function(e){window.__fatal('promise: '+((e.reason&&(e.reason.message||e.reason))||''));});
+// لو الصفحة ما اشتغلتش في ١٢ ثانية، الطفل لازم يشوف رسالة مش شاشة فاضية
+window.__booted=false;
+setTimeout(function(){
+  if (window.__booted || (window.__p3d && window.__p3d.ready)) return;
+  window.__fatal('الصفحة اتأخرت في التشغيل على الجهاز ده. جرّب تحديث الصفحة أو افتحها على متصفح أحدث.');
+},12000);
 </script>
 </head>
 <body>
@@ -29,11 +64,23 @@ window.addEventListener('error',function(e){window.__fatal((e.message||'')+' @'+
 <div id="hint">دوس على أي أوضة عشان تدخلها</div>
 <div id="bar"><span id="barName"></span></div>
 <button id="back">رجوع للبيت</button>
+<div id="wcard">
+  <div id="wtop"><span id="wcount"></span><span id="wkind"></span></div>
+  <div id="wname"></div>
+  <div id="whow"></div>
+  <div id="wq"></div>
+  <div id="wtaps"></div>
+  <div id="wrep"></div>
+  <div id="wfoot"></div>
+  <button id="wlink"></button>
+  <button id="wdone">تمام</button>
+</div>
 <script type="importmap">{"imports":{"three":"./three.module.min.js"}}</script>
 <script type="module">
 import * as THREE from 'three';
 import './rooms.js';
 import './rooms-extra.js';
+import './wudu-steps.js';
 try{ const t=document.createElement('canvas'); if(!(t.getContext('webgl2')||t.getContext('webgl'))) throw new Error('no webgl'); }catch(e){ window.__fatal('webgl unavailable'); throw e; }
 
 const canvas = document.getElementById('c');
@@ -404,8 +451,8 @@ function roomTarget(k){
 const st = {mode:'house', tween:null};
 const barEl = document.getElementById('bar'), barName = document.getElementById('barName');
 const backEl = document.getElementById('back'), hintEl = document.getElementById('hint');
-function tweenTo(to, dur, onMid){
-  st.tween = {from:Object.assign({}, cam), to, t0:performance.now(), dur, onMid, fired:false};
+function tweenTo(to, dur, onMid, onDone){
+  st.tween = {from:Object.assign({}, cam), to, t0:performance.now(), dur, onMid, onDone, fired:false};
 }
 function stepTween(){
   const tw = st.tween; if (!tw) return;
@@ -414,7 +461,7 @@ function stepTween(){
   for (const k in tw.to) cam[k] = tw.from[k] + (tw.to[k] - tw.from[k])*e;
   apply();
   if (!tw.fired && u > 0.45){ tw.fired = true; if (tw.onMid) tw.onMid(); }
-  if (u >= 1){ st.tween = null; if (tw.onMid && !tw.fired) tw.onMid(); }
+  if (u >= 1){ st.tween = null; if (tw.onMid && !tw.fired) tw.onMid(); if (tw.onDone) tw.onDone(); }
 }
 function showRoom(k){
   shellG.visible = false;
@@ -441,14 +488,146 @@ function showHouse(){
 function enterRoom(k){
   if (st.mode !== 'house') return;
   st.mode = 'room';
-  tweenTo(roomTarget(k), 900, () => showRoom(k));
+  tweenTo(roomTarget(k), 900, () => showRoom(k), () => { if (k === 'bath') wuduStart(); });
 }
 function exitRoom(){
   if (st.mode !== 'room') return;
+  wuduStop();
   st.mode = 'house';
   showHouse();
   tweenTo(HOUSE, 850);
 }
+
+// ====== الوضوء: يوسف على الحنفية، والخطوات واحدة واحدة ======
+// النصوص كلها في wudu-steps.js — مفيش ولا كلمة دينية مكتوبة هنا
+const WSTEPS = window.BAYTI_WUDU || [];
+const WTARGET = WSTEPS.map(s => s.target);
+const WTITLE = window.BAYTI_WUDU_TITLE || 'خطوات الوضوء';
+const wcardEl = document.getElementById('wcard'), wcountEl = document.getElementById('wcount'),
+      wkindEl = document.getElementById('wkind'), wnameEl = document.getElementById('wname'),
+      whowEl = document.getElementById('whow'), wqEl = document.getElementById('wq'),
+      wtapsEl = document.getElementById('wtaps'), wdoneEl = document.getElementById('wdone'),
+      wrepEl = document.getElementById('wrep'), wfootEl = document.getElementById('wfoot'),
+      wlinkEl = document.getElementById('wlink');
+function toAr(n){ return String(n).replace(/[0-9]/g, d => '٠١٢٣٤٥٦٧٨٩'[+d]); }
+
+let kidB = null;
+const partHit = {};
+(function buildBathKid(){
+  const br = roomGs.bath; if (!br) return;
+  const bp = PLACED.find(q => q.k === 'bath') || {x:0,y:0,z:0};
+  const BX = bp.x, BY = bp.y, BZ = bp.z;
+  ADD = br;
+  kidB = buildKid(BX + 0.92, BY, BZ + 0.30, Math.PI/2);
+  ADD = shellG;
+  const defs = {
+    water:[[BX+1.45,BY+0.96,BZ+0.30,0.30]],
+    chest:[[0,0.95,0.10,0.28]],
+    hands:[[-0.26,0.64,0.05,0.16],[0.26,0.64,0.05,0.16]],
+    mouth:[[0,1.222,0.17,0.075]],
+    nose: [[0,1.300,0.17,0.070]],
+    face: [[0,1.300,0.12,0.20]],
+    arms: [[-0.27,0.92,0,0.14],[0.27,0.92,0,0.14]],
+    head: [[0,1.380,0,0.26]],
+    ears: [[-0.19,1.300,0,0.090],[0.19,1.300,0,0.090]],
+    feet: [[-0.10,0.05,0.06,0.14],[0.10,0.05,0.06,0.14]]
+  };
+  const hm = new THREE.MeshBasicMaterial({transparent:true, opacity:0, depthWrite:false});
+  for (const key in defs){
+    partHit[key] = [];
+    for (const d of defs[key]){
+      const m = new THREE.Mesh(new THREE.SphereGeometry(d[3], 8, 6), hm);
+      m.position.set(d[0], d[1], d[2]);
+      m.userData.wpart = key;
+      (key === 'water' ? br : kidB).add(m);
+      partHit[key].push(m);
+    }
+  }
+})();
+
+const ringMat = new THREE.MeshBasicMaterial({color:0xFFD54F, transparent:true, opacity:.95, side:THREE.DoubleSide, depthTest:false});
+const ring = new THREE.Mesh(new THREE.RingGeometry(.085,.125,26), ringMat);
+ring.renderOrder = 999; ring.visible = false; scene.add(ring);
+const W = {on:false, i:0, taps:0, lock:false};
+
+function wuduNeed(){ const s = WSTEPS[W.i]; return Math.max(1, (s && s.taps) || 1); }
+function wuduPlaceRing(){
+  const key = WTARGET[W.i];
+  if (!key || !partHit[key]) { ring.visible = false; return; }
+  const v = new THREE.Vector3(); partHit[key][0].getWorldPosition(v);
+  ring.position.copy(v); ring.visible = true;
+}
+function wuduShow(){
+  const s = WSTEPS[W.i]; if (!s) return;
+  wcountEl.textContent = WTITLE + ' · خطوة ' + toAr(W.i+1) + ' من ' + toAr(WSTEPS.length);
+  const kd = s.badge || '';
+  wkindEl.textContent = kd; wkindEl.className = (kd==='فرض') ? 'fard' : (kd==='سنة') ? 'sunnah' : '';
+  wkindEl.style.display = kd ? '' : 'none';
+  wnameEl.textContent = s.name || '';
+  wrepEl.textContent = s.rep || '';
+  whowEl.textContent = s.howto || '';
+  wqEl.style.display = 'none';
+  wfootEl.classList.remove('on'); wlinkEl.classList.remove('on');
+  const need = wuduNeed();
+  wtapsEl.textContent = need > 1 ? ('دوس ' + toAr(need) + ' مرات — ' + toAr(W.taps) + ' من ' + toAr(need)) : '';
+  wdoneEl.classList.remove('on');
+  wuduPlaceRing();
+}
+function wuduTarget(){
+  const p = PLACED.find(q => q.k === 'bath');
+  return {yaw: Math.PI*0.16, pitch: 0.30, dist: 3.9, tx: p.x + 0.85, ty: p.y + 1.02, tz: p.z + 0.30};
+}
+function wuduStart(){
+  if (!WSTEPS.length || !kidB) return;
+  W.on = true; W.i = 0; W.taps = 0; W.lock = false;
+  wcardEl.classList.add('on');
+  wuduShow();
+  tweenTo(wuduTarget(), 750);
+}
+function wuduStop(){
+  W.on = false; W.lock = false; ring.visible = false;
+  wcardEl.classList.remove('on'); wdoneEl.classList.remove('on');
+}
+function wuduNudge(){ ringMat.color.setHex(0xFF6B6B); setTimeout(()=>ringMat.color.setHex(0xFFD54F), 260); }
+function wuduTapAt(cx, cy){
+  if (!W.on || W.lock) return false;
+  const key = WTARGET[W.i];
+  if (!key || !partHit[key]) return false;
+  const r = canvas.getBoundingClientRect();
+  ray.setFromCamera(new THREE.Vector2(((cx-r.left)/r.width)*2-1, -((cy-r.top)/r.height)*2+1), camera);
+  if (!ray.intersectObjects(partHit[key], false).length){ wuduNudge(); return false; }
+  W.taps++;
+  const need = wuduNeed();
+  if (W.taps >= need){
+    W.lock = true; wtapsEl.textContent = 'تم ✓';
+    ringMat.color.setHex(0x7BE495);
+    setTimeout(()=>{
+      ringMat.color.setHex(0xFFD54F);
+      W.i++; W.taps = 0; W.lock = false;
+      if (W.i >= WSTEPS.length) wuduDone(); else wuduShow();
+    }, 520);
+  } else {
+    wtapsEl.textContent = 'دوس ' + toAr(need) + ' مرات — ' + toAr(W.taps) + ' من ' + toAr(need);
+    ring.scale.setScalar(1.35); setTimeout(()=>ring.scale.setScalar(1), 140);
+  }
+  return true;
+}
+function wuduDone(){
+  W.lock = false;
+  wcountEl.textContent = WTITLE;
+  wnameEl.textContent = 'تمام!';
+  wrepEl.textContent = '';
+  whowEl.textContent = 'خلصت خطوات الوضوء الستة.';
+  wtapsEl.textContent = ''; wkindEl.style.display = 'none';
+  wfootEl.textContent = window.BAYTI_WUDU_FOOT || '';
+  wfootEl.classList.add('on');
+  wlinkEl.textContent = window.BAYTI_WUDU_LINK || 'درس الوضوء كامل';
+  wlinkEl.classList.add('on');
+  ring.visible = false;
+  wdoneEl.classList.add('on');
+}
+wlinkEl.addEventListener('click', () => { location.href = '../wudu.html'; });
+wdoneEl.addEventListener('click', () => { wuduStop(); tweenTo(roomTarget('bath'), 700); });
 
 // ====== دوس على أوضة ======
 const hitMat = new THREE.MeshBasicMaterial({colorWrite:false, depthWrite:false});
@@ -462,28 +641,64 @@ for (const p of PLACED){
   scene.add(m); hitBoxes.push(m);
 }
 const ray = new THREE.Raycaster();
+function screenToNDC(x, y){
+  const r = canvas.getBoundingClientRect();
+  return new THREE.Vector2(((x - r.left)/r.width)*2 - 1, -((y - r.top)/r.height)*2 + 1);
+}
+let lastPointerTap = 0;
+function tapAt(x, y){
+  if (W.on){ wuduTapAt(x, y); return; }
+  if (st.mode !== 'house' || st.tween) return;
+  ray.setFromCamera(screenToNDC(x, y), camera);
+  const hits = ray.intersectObjects(hitBoxes, false);
+  if (hits.length) enterRoom(hits[0].object.userData.key);
+}
+// المسار الأساسي: pointer events (بتشتغل باللمس والماوس)
 let downAt = null;
-canvas.addEventListener('pointerdown', e => { downAt = {x:e.clientX, y:e.clientY, t:Date.now()}; });
+canvas.addEventListener('pointerdown', e => { downAt = {x:e.clientX, y:e.clientY}; }, {passive:true});
 canvas.addEventListener('pointerup', e => {
   if (!downAt) return;
   const moved = Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y);
-  const quick = Date.now() - downAt.t < 700;
   downAt = null;
-  if (moved > 14 || !quick) return;
-  if (st.mode !== 'house' || st.tween) return;
-  const r = canvas.getBoundingClientRect();
-  const ndc = new THREE.Vector2(((e.clientX - r.left)/r.width)*2 - 1, -((e.clientY - r.top)/r.height)*2 + 1);
-  ray.setFromCamera(ndc, camera);
-  const hits = ray.intersectObjects(hitBoxes, false);
-  if (hits.length) enterRoom(hits[0].object.userData.key);
-});
+  if (moved > 24) return;
+  lastPointerTap = Date.now();
+  tapAt(e.clientX, e.clientY);
+}, {passive:true});
+canvas.addEventListener('pointercancel', () => { downAt = null; }, {passive:true});
+// مسار احتياطي لللمس لو المتصفح مابعتش pointer events
+let tDown = null;
+canvas.addEventListener('touchstart', e => {
+  const t0 = e.changedTouches && e.changedTouches[0];
+  tDown = t0 ? {x:t0.clientX, y:t0.clientY} : null;
+}, {passive:true});
+canvas.addEventListener('touchmove', e => {
+  const t0 = e.changedTouches && e.changedTouches[0];
+  if (tDown && t0 && Math.hypot(t0.clientX - tDown.x, t0.clientY - tDown.y) > 24) tDown = null;
+}, {passive:true});
+canvas.addEventListener('touchend', e => {
+  const t0 = e.changedTouches && e.changedTouches[0];
+  if (!t0) return;
+  const moved = tDown ? Math.hypot(t0.clientX - tDown.x, t0.clientY - tDown.y) : 0;
+  tDown = null;
+  if (moved > 24) return;
+  if (Date.now() - lastPointerTap < 600) return;   // نفس الدوسة وصلت من مسارين
+  tapAt(t0.clientX, t0.clientY);
+}, {passive:true});
 backEl.addEventListener('click', exitRoom);
 addEventListener('keydown', e => { if (e.key === 'Escape') exitRoom(); });
 
+window.__booted = true;
 let t = 0;
-function tick(){ t += 0.016; stepTween(); renderer.render(scene, camera); if(!window.__p3d) window.__p3d={ready:true}; requestAnimationFrame(tick); }
+function tick(){ t += 0.016; stepTween();
+  if (ring.visible){ const k = 1 + Math.sin(t*4.2)*0.16; ring.scale.set(k,k,k); ring.quaternion.copy(camera.quaternion); } renderer.render(scene, camera); if(!window.__p3d) window.__p3d={ready:true}; requestAnimationFrame(tick); }
 requestAnimationFrame(tick);
-window.__house = {cam, apply, R, GW, GD, Y, ROOF, PLACED, DATA, enterRoom, exitRoom, roomTarget, st};
+window.__house = {cam, apply, camera, R, GW, GD, Y, ROOF, PLACED, DATA, enterRoom, exitRoom, roomTarget, st,
+  pick:(cx,cy)=>{ray.setFromCamera(screenToNDC(cx,cy), camera); const h=ray.intersectObjects(hitBoxes,false); return h.length?h[0].object.userData.key:null;},
+  screenOf:(x,y,z)=>{const v=new THREE.Vector3(x,y,z).project(camera); return [(v.x*0.5+0.5)*innerWidth, (-v.y*0.5+0.5)*innerHeight];},
+  wudu:{W, WSTEPS, WTARGET, start:wuduStart, stop:wuduStop, tap:wuduTapAt, need:wuduNeed,
+        targetPos:(k)=>{const v=new THREE.Vector3(); (partHit[k]&&partHit[k][0]||ring).getWorldPosition(v); return v.toArray();},
+        screen:(k)=>{const v=new THREE.Vector3(); (partHit[k]&&partHit[k][0]||ring).getWorldPosition(v); v.project(camera);
+          return [ (v.x*0.5+0.5)*innerWidth, (-v.y*0.5+0.5)*innerHeight ]; }}};
 </script>
 </body>
 </html>
