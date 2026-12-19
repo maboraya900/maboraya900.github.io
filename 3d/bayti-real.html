@@ -891,6 +891,13 @@ function wuduShow(){
         out.x = fw.x; out.z = fw.z;      // المية تنزل من الكوز على القدم بالظبط
         waterFloorY = fw.y;              // وتقف عند سطح القدم
       };
+    } else if (tkey === 'arms' && MOTION && MOTION.ANCHOR){
+      // خطوة الساعد: المية تنزل على نص الساعد الممدود نفسه، مش على الكف ولا على الكم
+      waterSrc = (out) => {
+        const fp = MOTION.ANCHOR.forearm('R', 0.55);
+        out.copy(fp); out.y += 0.30;
+        waterFloorY = fp.y;
+      };
     } else if (tkey === 'hands' && MOTION && MOTION.handsWorld){
       waterSrc = (out) => {
         const hw = MOTION.handsWorld();
