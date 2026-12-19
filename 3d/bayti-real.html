@@ -117,7 +117,7 @@ import './wudu-steps.js';
 import { GLTFLoader } from './GLTFLoader.js';
 import { clone as skelClone } from './SkeletonUtils.js';
 import { MeshoptDecoder } from './meshopt_decoder.module.js';
-import { createChildMotion } from './child-motion.js?v=6';
+import { createChildMotion } from './child-motion.js?v=7';
 try{ const t=document.createElement('canvas'); if(!(t.getContext('webgl2')||t.getContext('webgl'))) throw new Error('no webgl'); }catch(e){ window.__fatal('webgl unavailable'); throw e; }
 
 const canvas = document.getElementById('c');
@@ -932,7 +932,7 @@ function wuduTarget(i){
     // ٢ الوجه — الوش كبير والإيدين عليه
     face:  {yaw:0.45, pitch:0.06, dist:0.95, tx:kx, ty:ky + 1.12, tz:kz},
     // ٣ الدراعات — الساعد والكف اللي بيمسك
-    arms:  {yaw:0.65, pitch:0.20, dist:1.15, tx:kx + 0.10, ty:ky + 1.02, tz:kz},
+    arms:  {yaw:0.55, pitch:0.16, dist:1.45, tx:kx + 0.06, ty:ky + 0.96, tz:kz + 0.02},
     // ٤ الراس — القمة والإيد عليها
     head:  {yaw:0.55, pitch:0.28, dist:1.05, tx:kx, ty:ky + 1.25, tz:kz},
     // ٥ الودنين — الصوابع والودن
