@@ -795,8 +795,8 @@ function waterStep(dt){
 let MOTION = null;
 function applyPose(name){
   if (!MOTION) return;
-  // الأوضة هي اللي بتقول الطفل إيده تروح فين — الموديول مبيدورش على حنفية الحمام دي
-  if (name === 'hands' && window.__tapSpout) MOTION.setStepArgs('hands', { at: window.__tapSpout });
+  // الوضع بيقول شكله (إيد قدام الصدر)، والأوضة هي اللي تحط الحوض تحت الإيد
+  // (بنجرّب من غير تمرير نقطة الحنفية: التمرير كان بيقصّر الدراع جوه الجسم)
   MOTION.setStep(name || 'rest');
 }
 function poseStep(dt){ if (MOTION) MOTION.update(dt); }
