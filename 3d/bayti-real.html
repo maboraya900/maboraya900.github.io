@@ -877,18 +877,14 @@ function wuduShow(){
         out.x = fw.x; out.z = fw.z;      // المية تنزل من الكوز على القدم بالظبط
         waterFloorY = fw.y;              // وتقف عند سطح القدم
       };
-    } else if (tkey === 'hands' && kidB){
-      const handBones = [];
-      kidB.traverse(o => { if (/Hand/i.test(o.name || '')) handBones.push(o); });
+    } else if (tkey === 'hands' && kidB && kidB.userData.arms){
+      const a = kidB.userData.arms;
       waterSrc = (out) => {
-        const mid = new THREE.Vector3();
-        if (handBones.length){
-          for (const hb of handBones) mid.add(hb.getWorldPosition(new THREE.Vector3()));
-          mid.multiplyScalar(1 / handBones.length);
-        } else if (window.__tapSpout){ mid.copy(window.__tapSpout); }
-        const topY = window.__tapSpout ? window.__tapSpout.y + 0.055 : mid.y + 0.30;
-        out.set(mid.x, topY, mid.z);      // العمود فوق الإيد بالظبط
-        waterFloorY = mid.y;              // وبينتهي عند سطح الإيد
+        const l = new THREE.Vector3(), r = new THREE.Vector3();
+        a.L.hand.getWorldPosition(l); a.R.hand.getWorldPosition(r);
+        const mid = l.clone().add(r).multiplyScalar(0.5);
+        out.set(mid.x, (window.__tapSpout ? window.__tapSpout.y + 0.055 : mid.y + 0.30), mid.z);
+        waterFloorY = mid.y;              // العمود فوق الإيد وبينتهي عند سطحها
       };
     } else {
       waterSrc = (out) => { partMesh.getWorldPosition(out); };
