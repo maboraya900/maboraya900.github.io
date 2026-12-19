@@ -360,33 +360,75 @@ for (const p of PLACED){ ADD = roomGs[p.k]; buildRoom(p.k, p.x, p.y, p.z); ADD =
 // ====== يوسف، واقف في أوضته ======
 function buildKid(x, y, z, ry){
   const kid = new THREE.Group(); kid.position.set(x, y, z); kid.rotation.y = ry || 0; ADD.add(kid);
-  const SKIN = 0xf3c9a0, SHIRT = 0xff8a65, PANTS = 0x3e5a8a, HAIR = 0x3b2a20;
-  const torso = new THREE.Mesh(new THREE.CapsuleGeometry(.19,.34,6,12), mat(SHIRT,.85));
-  torso.position.y = .95; torso.castShadow = true; kid.add(torso);
-  const head = new THREE.Mesh(new THREE.SphereGeometry(.2,16,12), mat(SKIN,.9));
-  head.position.y = 1.33; head.castShadow = true; kid.add(head);
-  const hair = new THREE.Mesh(new THREE.SphereGeometry(.212,16,12,0,Math.PI*2,0,Math.PI*.55), mat(HAIR,.9));
-  hair.position.y = 1.368; hair.castShadow = true; kid.add(hair);
-  for (const sx of [-1,1]){
-    const e = new THREE.Mesh(new THREE.SphereGeometry(.046,10,8), mat(0xffffff,.9));
-    e.position.set(sx*.058, 1.268, .182); kid.add(e);
-    const p2 = new THREE.Mesh(new THREE.SphereGeometry(.023,8,6), mat(0x2b2b33,.9));
-    p2.position.set(sx*.058, 1.268, .216); kid.add(p2);
+  const SKIN = 0xEFC49B, SKIN_D = 0xD9A87E, SHIRT = 0xE8623C, SHIRT_D = 0xC94E2C,
+        PANTS = 0x35507A, HAIR = 0x2E211A, EYE_W = 0xF7F3EC, IRIS = 0x3A2A1E;
+  const sm = (c, r) => new THREE.MeshStandardMaterial({color:c, roughness:(r==null?0.72:r), metalness:0});
+  const ball = (r, c, sx, sy, sz, seg) => {
+    const m = new THREE.Mesh(new THREE.SphereGeometry(r, seg||22, (seg||22)*0.75), sm(c));
+    m.scale.set(sx||1, sy||1, sz||1); m.castShadow = true; return m;
+  };
+  const tube = (r1, r2, h, c, seg) => {
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(r1, r2, h, seg||16), sm(c));
+    m.castShadow = true; return m;
+  };
+  // ===== الحوض والرجلين =====
+  const hip = ball(0.115, PANTS, 1.15, 0.9, 0.95); hip.position.y = 0.72; kid.add(hip);
+  for (const sx of [-1, 1]){
+    const thigh = tube(0.062, 0.070, 0.30, PANTS, 14); thigh.position.set(sx*0.072, 0.565, 0); kid.add(thigh);
+    const knee = ball(0.062, PANTS, 1, 1, 1, 14); knee.position.set(sx*0.072, 0.415, 0); kid.add(knee);
+    const shin = tube(0.048, 0.058, 0.28, SKIN, 14); shin.position.set(sx*0.072, 0.265, 0); kid.add(shin);
+    const ankle = ball(0.046, SKIN, 1, 1, 1, 12); ankle.position.set(sx*0.072, 0.115, 0); kid.add(ankle);
+    const foot = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.055, 0.19), sm(0x2C3A57, 0.85));
+    foot.position.set(sx*0.072, 0.030, 0.030); foot.castShadow = true; kid.add(foot);
+    const toe = ball(0.042, 0x2C3A57, 1.1, 0.7, 1, 12); toe.position.set(sx*0.072, 0.030, 0.122); kid.add(toe);
   }
-  const smile = new THREE.Mesh(new THREE.TorusGeometry(.072,.016,6,12,Math.PI), mat(0xb5513c,.9));
-  smile.position.set(0,1.215,.205); smile.rotation.z = Math.PI; kid.add(smile);
-  function limb(len, r, color, px, py, isLeg){
-    const grp = new THREE.Group(); grp.position.set(px, py, 0);
-    const m2 = new THREE.Mesh(new THREE.CapsuleGeometry(r, len, 5, 10), mat(color,.85));
-    m2.position.y = -len/2 - r*.4; m2.castShadow = true; grp.add(m2);
-    if (isLeg){
-      const foot = new THREE.Mesh(new THREE.BoxGeometry(.14,.07,.22), mat(0x2e3a59,.9));
-      foot.position.set(0, -len - r*.8, .04); foot.castShadow = true; grp.add(foot);
+  // ===== الجسم: بيخصّر عند الوسط ويوسّع عند الصدر =====
+  const waist = tube(0.105, 0.115, 0.10, SHIRT, 18); waist.position.y = 0.775; kid.add(waist);
+  const chest = new THREE.Mesh(new THREE.CylinderGeometry(0.132, 0.108, 0.30, 18), sm(SHIRT));
+  chest.position.y = 0.965; chest.castShadow = true; kid.add(chest);
+  const chestTop = ball(0.132, SHIRT, 1.12, 0.62, 0.92, 18); chestTop.position.y = 1.105; kid.add(chestTop);
+  const collar = tube(0.052, 0.058, 0.03, SHIRT_D, 14); collar.position.y = 1.155; kid.add(collar);
+  const neck = tube(0.042, 0.046, 0.075, SKIN, 14); neck.position.y = 1.19; kid.add(neck);
+  // ===== الرقبة والكتفين والدراعات =====
+  for (const sx of [-1, 1]){
+    const shoulder = ball(0.066, SHIRT, 1, 0.95, 1, 16); shoulder.position.set(sx*0.122, 1.088, 0); kid.add(shoulder);
+    const sleeve = tube(0.050, 0.055, 0.075, SHIRT, 14); sleeve.position.set(sx*0.140, 1.032, 0); kid.add(sleeve);
+    const upper = tube(0.040, 0.046, 0.21, SKIN, 14); upper.position.set(sx*0.145, 0.985, 0); kid.add(upper);
+    const elbow = ball(0.041, SKIN, 1, 1, 1, 12); elbow.position.set(sx*0.148, 0.875, 0); kid.add(elbow);
+    const fore = tube(0.034, 0.040, 0.20, SKIN, 14); fore.position.set(sx*0.150, 0.770, 0); kid.add(fore);
+    const wrist = ball(0.034, SKIN, 1, 1, 1, 12); wrist.position.set(sx*0.150, 0.668, 0); kid.add(wrist);
+    // كفّ بأصابع وإبهام
+    const palm = new THREE.Mesh(new THREE.BoxGeometry(0.062, 0.075, 0.030), sm(SKIN, 0.75));
+    palm.position.set(sx*0.150, 0.612, 0.004); palm.castShadow = true; kid.add(palm);
+    for (let f = 0; f < 4; f++){
+      const fg = new THREE.Mesh(new THREE.CapsuleGeometry(0.0075, 0.036, 4, 8), sm(SKIN, 0.75));
+      fg.position.set(sx*0.150 + (f - 1.5)*0.0155, 0.557, 0.004); fg.castShadow = true; kid.add(fg);
     }
-    kid.add(grp); return grp;
+    const th = new THREE.Mesh(new THREE.CapsuleGeometry(0.0085, 0.030, 4, 8), sm(SKIN, 0.75));
+    th.position.set(sx*0.150 - sx*0.034, 0.606, 0.012); th.rotation.z = sx*0.7; th.castShadow = true; kid.add(th);
   }
-  limb(.42,.075,PANTS,-.1,.62,true); limb(.42,.075,PANTS,.1,.62,true);
-  limb(.34,.06,SHIRT,-.26,1.06,false); limb(.34,.06,SHIRT,.26,1.06,false);
+  // ===== الراس والوش =====
+  const head = ball(0.172, SKIN, 1, 1.06, 0.98, 26); head.position.y = 1.395; kid.add(head);
+  const jaw = ball(0.105, SKIN, 0.95, 0.75, 0.9, 18); jaw.position.set(0, 1.315, 0.018); kid.add(jaw);
+  // عيون في محجر
+  for (const sx of [-1, 1]){
+    const socket = ball(0.039, SKIN_D, 1, 0.80, 0.35, 14); socket.position.set(sx*0.061, 1.394, 0.144); kid.add(socket);
+    const white = ball(0.026, EYE_W, 1, 0.95, 0.62, 16); white.position.set(sx*0.061, 1.394, 0.154); kid.add(white);
+    const iris = ball(0.0135, IRIS, 1, 1, 0.55, 12); iris.position.set(sx*0.061, 1.392, 0.169); kid.add(iris);
+    const lid = ball(0.029, SKIN, 1.05, 0.42, 0.55, 14); lid.position.set(sx*0.061, 1.410, 0.152); kid.add(lid);
+    const brow = new THREE.Mesh(new THREE.BoxGeometry(0.043, 0.009, 0.011), sm(HAIR, 0.9));
+    brow.position.set(sx*0.061, 1.430, 0.154); brow.rotation.z = -sx*0.10; kid.add(brow);
+    const ear = ball(0.032, SKIN, 0.45, 1, 0.85, 12); ear.position.set(sx*0.165, 1.385, 0.005); kid.add(ear);
+  }
+  const nose = new THREE.Mesh(new THREE.ConeGeometry(0.017, 0.038, 12), sm(SKIN, 0.7));
+  nose.position.set(0, 1.360, 0.158); nose.rotation.x = Math.PI*0.54; nose.castShadow = true; kid.add(nose);
+  const mouth = new THREE.Mesh(new THREE.TorusGeometry(0.024, 0.0055, 6, 14, Math.PI), sm(0xB5543F, 0.6));
+  mouth.position.set(0, 1.320, 0.150); mouth.rotation.z = Math.PI; kid.add(mouth);
+  // شعر بخط مقدمة واضح
+  const hair = new THREE.Mesh(new THREE.SphereGeometry(0.177, 24, 16, 0, Math.PI*2, 0, Math.PI*0.52), sm(HAIR, 0.85));
+  hair.position.set(0, 1.398, -0.004); hair.scale.set(1.02, 1.02, 1.0); hair.castShadow = true; kid.add(hair);
+  const sideHair = new THREE.Mesh(new THREE.SphereGeometry(0.180, 20, 12, 0, Math.PI*2, Math.PI*0.30, Math.PI*0.26), sm(HAIR, 0.85));
+  sideHair.position.set(0, 1.398, -0.012); sideHair.castShadow = true; kid.add(sideHair);
   return kid;
 }
 const kidsSpot = PLACED.find(p => p.k === 'kids');
@@ -604,7 +646,7 @@ const partHit = {};
   const bp = PLACED.find(q => q.k === 'bath') || {x:0,y:0,z:0};
   const BX = bp.x, BY = bp.y, BZ = bp.z;
   ADD = br;
-  kidB = buildKid(BX + 0.92, BY, BZ + 0.30, Math.PI/2);
+  kidB = buildKid(BX + 0.92, BY, BZ + 0.30, 0.72);
   ADD = shellG;
   const defs = {
     water:[[BX+1.45,BY+0.96,BZ+0.30,0.30]],
