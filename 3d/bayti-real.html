@@ -612,8 +612,42 @@ const partHit = {};
   const bp = PLACED.find(q => q.k === 'bath') || {x:0,y:0,z:0};
   const BX = bp.x, BY = bp.y, BZ = bp.z;
   ADD = br;
-  kidB = buildKid(BX + 1.15, BY, BZ + 1.05, 0.72);
+  kidB = buildKid(BX + 0.05, BY, BZ + 0.55, 0.72);
+  kidB.rotation.y = Math.PI/2;   // واقف جانب الحوض الجزيرة، وشه للكاميرا
   KID0 = {x: kidB.position.x, y: kidB.position.y, z: kidB.position.z};
+  // حوض جزيرة في وسط الحمام — عشان الكاميرا تلاقي مكان تقف فيه قصاد وشه
+  const sinkMat = new THREE.MeshStandardMaterial({color:0xFFFFFF, roughness:0.75});
+  const sinkG = new THREE.Group();
+  const basinBox = new THREE.Mesh(new THREE.BoxGeometry(0.44,0.14,0.56), sinkMat);
+  basinBox.position.set(BX + 0.55, BY + 0.82, BZ + 0.55); basinBox.castShadow = basinBox.receiveShadow = true; sinkG.add(basinBox);
+  const sinkPed = new THREE.Mesh(new THREE.BoxGeometry(0.20,0.74,0.20), sinkMat);
+  sinkPed.position.set(BX + 0.55, BY + 0.37, BZ + 0.55); sinkPed.castShadow = true; sinkG.add(sinkPed);
+  const tapMat = new THREE.MeshStandardMaterial({color:0xBFCFD8, roughness:0.4, metalness:0.3});
+  const tapPipe = new THREE.Mesh(new THREE.CylinderGeometry(0.020,0.020,0.22,10), tapMat);
+  tapPipe.position.set(BX + 0.65, BY + 1.00, BZ + 0.55); tapPipe.castShadow = true; sinkG.add(tapPipe);
+  const tapSpout = new THREE.Object3D();
+  tapSpout.position.set(BX + 0.60, BY + 0.95, BZ + 0.55); sinkG.add(tapSpout);
+  // بلاعة وأرضية مبلولة تحت الحوض — عشان يبان حوض حقيقي مش حوض مرمي في أوضة
+  const drainMat = new THREE.MeshStandardMaterial({color:0x9AA7AE, roughness:0.35, metalness:0.5});
+  const drain = new THREE.Mesh(new THREE.CylinderGeometry(0.055,0.055,0.012,14), drainMat);
+  drain.position.set(BX + 0.55, BY + 0.008, BZ + 0.55); sinkG.add(drain);
+  const wetMat = new THREE.MeshStandardMaterial({color:0xC9D8DE, roughness:0.18, metalness:0.05, transparent:true, opacity:0.55});
+  const wet = new THREE.Mesh(new THREE.CircleGeometry(0.44, 26), wetMat);
+  wet.rotation.x = -Math.PI/2; wet.position.set(BX + 0.55, BY + 0.006, BZ + 0.55); sinkG.add(wet);
+  // رف صغير فوق الحوض على عمود، وعليه زجازتين
+  const shelfMat = new THREE.MeshStandardMaterial({color:0xE4D6BE, roughness:0.8});
+  const shelfPost = new THREE.Mesh(new THREE.BoxGeometry(0.035,0.62,0.035), shelfMat);
+  shelfPost.position.set(BX + 0.79, BY + 1.18, BZ + 0.55); shelfPost.castShadow = true; sinkG.add(shelfPost);
+  const shelfTop = new THREE.Mesh(new THREE.BoxGeometry(0.26,0.030,0.34), shelfMat);
+  shelfTop.position.set(BX + 0.68, BY + 1.50, BZ + 0.55); shelfTop.castShadow = true; sinkG.add(shelfTop);
+  const bottleMat = new THREE.MeshStandardMaterial({color:0x9CC6B4, roughness:0.5});
+  const bottle = new THREE.Mesh(new THREE.CylinderGeometry(0.026,0.026,0.11,12), bottleMat);
+  bottle.position.set(BX + 0.66, BY + 1.57, BZ + 0.49); sinkG.add(bottle);
+  const bottle2 = new THREE.Mesh(new THREE.CylinderGeometry(0.022,0.022,0.09,12),
+    new THREE.MeshStandardMaterial({color:0xE3A9B6, roughness:0.5}));
+  bottle2.position.set(BX + 0.66, BY + 1.56, BZ + 0.62); sinkG.add(bottle2);
+  br.add(sinkG);
+  window.__tapSpout = new THREE.Vector3(BX + 0.60, BY + 0.95, BZ + 0.55);
   // بلوك صغير جنبه — الرجل بتترفع عليه في خطوة الرجلين
   const stoolMat = new THREE.MeshStandardMaterial({color:0xE4D6BE, roughness:0.85});
   const stool = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.17, 0.26), stoolMat);
@@ -637,7 +671,7 @@ const partHit = {};
   kidB.userData.jug = jugG; kidB.userData.jugSpout = jugSpout;
   ADD = shellG;
   const defs = {
-    water:[[BX+1.30,BY+0.72,BZ+0.30,0.22]],
+    water:[[BX+0.60,BY+0.95,BZ+0.55,0.22]],
     chest:[[0,0.80,0.06,0.20]],
     hands:[[-0.26,0.64,0.05,0.12],[0.26,0.64,0.05,0.12]],
     mouth:[[0,0.945,0.10,0.055]],
@@ -822,7 +856,9 @@ function wuduShow(){
       waterSrc = (out) => {
         const l = new THREE.Vector3(), r = new THREE.Vector3();
         a.L.hand.getWorldPosition(l); a.R.hand.getWorldPosition(r);
-        out.addVectors(l, r).multiplyScalar(0.5);
+        const mid = out.addVectors(l, r).multiplyScalar(0.5);
+        if (window.__tapSpout){ out.copy(window.__tapSpout); }   // المية من صنبور الحوض
+        waterFloorY = mid.y;                                      // وتقف عند سطح الإيدين
       };
     } else {
       waterSrc = (out) => { partMesh.getWorldPosition(out); };
@@ -852,7 +888,10 @@ function wuduTarget(i){
   const base = {yaw: Math.PI*0.12, pitch: 0.20, dist: 2.60, tx: p.x + 1.02, ty: p.y + 0.80, tz: p.z + 0.92};
   if (key === 'face' || key === 'head' || key === 'ears'){
     base.dist = 2.20; base.ty = p.y + 1.00; base.pitch = 0.14;
-  } else if (key === 'hands' || key === 'arms'){
+  } else if (key === 'hands'){
+    base.dist = 1.30; base.ty = p.y + 1.02; base.pitch = 0.10;
+    base.yaw = Math.PI/2; base.tx = p.x + 0.50; base.tz = p.z + 0.55;
+  } else if (key === 'arms'){
     base.dist = 2.45; base.ty = p.y + 0.84; base.pitch = 0.16;
   } else if (key === 'feet'){
     base.dist = 3.00; base.ty = p.y + 0.55; base.pitch = 0.10; base.tx = p.x + 1.15; base.tz = p.z + 1.05;
@@ -1209,6 +1248,7 @@ function tick(){
   waterStep(dt); poseStep(dt);
   if (W.on && ring.visible) wuduPlaceRing();   // الحلقة تتبع العضو وهو بيتحرك
   dbgUpdate();
+  apply();   // مالك واحد للكاميرا: كل فريم يتظبط من cam وبس
   if (ring.visible){ const k = 1 + Math.sin(t*4.2)*0.16; ring.scale.set(k,k,k); ring.quaternion.copy(camera.quaternion); } renderer.render(scene, camera); if(!window.__p3d) window.__p3d={ready:true}; requestAnimationFrame(tick); }
 requestAnimationFrame(tick);
 
@@ -1244,10 +1284,10 @@ requestAnimationFrame(tick);
     if (!window.__boyReady || !MOTION){ setTimeout(go, 150); return; }
     st.tween = null; st.mode = 'room'; showRoom('bath'); wuduStart();
     W.i = idx; W.taps = 0; W.lock = false; wuduShow();
+    if (!close) Object.assign(cam, wuduTarget());   // مرة واحدة: بعد كده مالك الكاميرا هو اللي بيظبطها
     const iv = setInterval(() => {
       st.tween = null; st.mode = 'room';
       if (!roomGs.bath || !roomGs.bath.visible) showRoom('bath');
-      if (!close) { Object.assign(cam, wuduTarget()); apply(); }
     }, 300);
     setTimeout(() => clearInterval(iv), 60000);
     setInterval(() => { try { document.title = 'M ' + JSON.stringify(MOTION.measure()) + ' step=' + MOTION.step + ' base=' + MOTION.base; } catch(e){ document.title = 'MERR ' + e.message; } }, 350);
