@@ -505,6 +505,7 @@ function buildKid(x, y, z, ry){
   hair.position.set(0, 1.398, -0.004); hair.scale.set(1.02, 1.02, 1.0); hair.castShadow = true; headG.add(_hy(hair));
   const sideHair = new THREE.Mesh(new THREE.SphereGeometry(0.180, 20, 12, 0, Math.PI*2, Math.PI*0.30, Math.PI*0.26), sm(HAIR, 0.85));
   sideHair.position.set(0, 1.398, -0.012); sideHair.castShadow = true; headG.add(_hy(sideHair));
+  kid.traverse(o=>{ if (o.isMesh && o.material && o.material.color){ const hx = o.material.color.getHex(); if (hx === SHIRT || hx === SHIRT_D){ o.material.roughness = 1; o.material.metalness = 0; } } });
   return kid;
 }
 const kidsSpot = PLACED.find(p => p.k === 'kids');
@@ -926,7 +927,7 @@ const POSES = {
   // الأذنين: سبابة مفرودة جوّه الودن والإبهام بره، باقي الصوابع مقفولة
   ears:  {L:{ax:-2.40,az:-0.55,ex:-1.45,hx:-1.70,hy:0.00,hz:1.00, thz:-1.45, pt:1, fg:[0.05,-1.45,-1.55,-1.60], fg2:[0,-1.60,-1.70,-1.70]}, R:{ax:-2.40,az:0.55,ex:-1.45,hx:-1.70,hy:0.00,hz:-1.00, thz: 1.45, pt:1, fg:[0.05,-1.45,-1.55,-1.60], fg2:[0,-1.60,-1.70,-1.70]}},
   // الذراعين: الدراع الشمال ممدودة قدام وعبر الصدر، والإيد اليمين بتغسل ساعدها
-  arms:  {L:{ax:-0.40,az:1.70,ar:-1.00,ex:-2.20,hx:0.00,hy:0.00,hz:0.40, fg:[-1.35,-1.45,-1.50,-1.55]}, R:{ax:-0.60,az:-1.10,ar:0.90,ex:-2.30}},
+  arms:  {L:{ax:-0.40,az:1.70,ar:-1.00,ex:-2.20,hx:0.00,hy:0.00,hz:0.40, fg:[-1.35,-1.45,-1.50,-1.55]}, R:{ax:-0.60,az:-1.10,ar:0.90,ex:-2.30,hy:-1.50}},
   // الرجلين: الرجل الشمال مرفوعة والقدم مايلة لفوق والإيدين على القدم
   feet:  {L:{ax:-0.30,az:0.20,ex: 0.00,hx:0.00,hy:1.20,hz:0.00},
           R:{ax:-0.30,az:-0.20,ex: 0.00,hx:0.00,hy:1.20,hz:-0.60, hip: 0.10, hipz:-0.40, knee:-1.60, foot: 0.25}, kx:-0.45, kz:0.395},
