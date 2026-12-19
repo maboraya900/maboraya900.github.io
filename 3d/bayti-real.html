@@ -749,10 +749,10 @@ function streamTexture(){
   const t = new THREE.CanvasTexture(cv); t.needsUpdate = true; return t;
 }
 const streamMat = new THREE.MeshBasicMaterial({color:0xFFFFFF, map:streamTexture(), transparent:true, opacity:0.78, depthWrite:false, side:THREE.DoubleSide});
-const stream = new THREE.Mesh(new THREE.CylinderGeometry(0.030, 0.036, 1, 12, 1, true), streamMat);
+const stream = new THREE.Mesh(new THREE.CylinderGeometry(0.013, 0.017, 1, 12, 1, true), streamMat);
 stream.visible = false; stream.frustumCulled = false; scene.add(stream);
 // حرف غامق حوالين العمود عشان المية تبان على الحيطة الفاتحة
-const streamEdge = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.042, 1, 14, 1, true),
+const streamEdge = new THREE.Mesh(new THREE.CylinderGeometry(0.017, 0.021, 1, 14, 1, true),
   new THREE.MeshBasicMaterial({color:0x93AEBF, transparent:true, opacity:0.55, depthWrite:false, side:THREE.DoubleSide}));
 streamEdge.visible = false; streamEdge.frustumCulled = false; scene.add(streamEdge);
 const splash = new THREE.Mesh(new THREE.RingGeometry(0.022, 0.055, 22),
@@ -781,7 +781,10 @@ function waterStep(dt){
     }
   }
   dropGeo.attributes.position.needsUpdate = true;
-  const sTop = waterBase.y + 0.04, sBot = waterFloorY, sLen = Math.min(waterCap, Math.max(0.02, sTop - sBot));
+  let sTopY = waterBase.y + 0.04;
+  { const sp = (kidB && kidB.userData && kidB.userData.jugSpout) ? kidB.userData.jugSpout.getWorldPosition(new THREE.Vector3()) : null;
+    if (sp && sp.y > waterBase.y + 0.03 && sp.distanceTo(waterBase) < 0.75) sTopY = sp.y; }
+  const sTop = sTopY, sBot = waterFloorY, sLen = Math.max(0.02, sTop - sBot);
   stream.position.set(waterBase.x, sBot + sLen*0.5, waterBase.z);
   stream.scale.set(1, sLen, 1);
   streamEdge.position.copy(stream.position); streamEdge.scale.copy(stream.scale);
@@ -945,10 +948,11 @@ const CAM_FRAME = {
   arms: {up:0.40, down:0.16},
   head: {up:0.12, down:0.46},
   ears: {up:0.12, down:0.46},
-  feet: {up:0.90, down:0.04}    // من القدم لحدّ فوق راسه
+  feet: {up:0.55, down:0.04}    // من القدم لحد وسطه — الراس مش لازم تكون في الكادر
 };
 const CAM_PAD = 0.08;           // هامش حوالين المحتوى، نسبة من المساحة الحرة
 const CAM_YAW_OFF = -0.06;      // إزاحة صغيرة قدام وشه
+const PART_BAND = 0.62;         // العضو الشغّال يقعد على ٦٢٪ من الشريط الفاضي فوق الكارت
 function freeFrac(){            // نسبة الشاشة اللي فوق الكارت — من الكارت نفسه مش رقم
   const cardTop = (wcardEl && wcardEl.classList.contains('on')) ? wcardEl.getBoundingClientRect().top : innerHeight;
   return Math.max(0.40, Math.min(1, cardTop / innerHeight));
@@ -1002,8 +1006,12 @@ function wuduTarget(i){
   const H = Math.max(0.22, topY - botY);
   const tanH = Math.tan(camera.fov * Math.PI / 360);
   const aspect = camera.aspect || (innerWidth / innerHeight);
-  const usableV = Math.max(0.18, freeFrac() * (1 - 2*CAM_PAD));
-  const distV = H / (usableV * 2 * tanH);
+  const free = freeFrac();
+  const sPart = Math.min(0.86, Math.max(0.34, PART_BAND * free));   // مكان العضو في الكادر
+  const A = Math.max(0.14, (topY + 0.08) - P.y);                    // اللي فوق العضو
+  const B = Math.max(0.03, P.y - (botY - 0.04));                    // اللي تحته
+  const viewNeed = Math.max(A / sPart, B / (1 - sPart), H / (free * (1 - 2*CAM_PAD)));
+  const distV = viewNeed / (2 * tanH);
   const distH = (2 * halfW) / ((1 - 2*CAM_PAD) * 2 * tanH * aspect);
   let dist = Math.max(distV, distH, 0.55);
   // الكاميرا تفضل جوه الحمام: لو طلعت ورا الحيطة، نقرّبها لحد ما ترجع جوه
@@ -1020,8 +1028,13 @@ function wuduTarget(i){
       if (found) dist = found;
     }
   }
+  // التصويب على العضو مش على نص الجسم
+  const viewH = 2 * dist * tanH;
+  let ty = P.y - (1 - 2*sPart) * viewH / 2;
+  const headCap = (topY + 0.08) - viewH * 0.47;      // لو ينفع الراس تفضل في الكادر
+  if (ty < headCap && key !== 'feet') ty = headCap;
   return { yaw: yaw, pitch: 0.10, dist,
-    tx: ax, ty: (topY + botY)/2, tz: az };
+    tx: ax, ty: ty, tz: az };
 }
 // أمان: لو العضو لمس الكارت أو طلع فوق الحد، نرفع/ننزّل الكادر
 function wuduFit(){
@@ -1494,7 +1507,10 @@ window.__house = {cam, apply, camera, WK,
     water:()=>({on:waterOn, stream:stream.visible, edge:streamEdge.visible, splash:splash.visible, drops:drops.visible, base:[+waterBase.x.toFixed(2),+waterBase.y.toFixed(2),+waterBase.z.toFixed(2)], cap:+waterCap.toFixed(2), floor:+waterFloorY.toFixed(2), sLen:+stream.scale.y.toFixed(2)}),
     err:()=>window.__wuduErr||null,
     cam:()=>({d:+cam.dist.toFixed(2), ty:+cam.ty.toFixed(2), yaw:+cam.yaw.toFixed(2), tx:+cam.tx.toFixed(2), tz:+cam.tz.toFixed(2)}),
-    step:()=>(MOTION?MOTION.step:null)
+    step:()=>(MOTION?MOTION.step:null),
+    specs:()=>(MOTION&&MOTION.specs?MOTION.specs.map(sp=>({side:sp.side, target:[+sp.target.x.toFixed(3),+sp.target.y.toFixed(3),+sp.target.z.toFixed(3)], tip: sp.tip&&sp.tip.at?[+sp.tip.at.x.toFixed(3),+sp.tip.at.y.toFixed(3),+sp.tip.at.z.toFixed(3)]:null})):null),
+    palms:()=>{ if(!MOTION||!MOTION.HANDS) return null; const o={}; for(const sd of ['L','R']){ const h=MOTION.HANDS[sd]; if(h&&h.hand){ const v=h.hand.getWorldPosition(new THREE.Vector3()); o[sd]=[+v.x.toFixed(3),+v.y.toFixed(3),+v.z.toFixed(3)]; } } return o; },
+    card:()=>{ const w=wcardEl; if(!w) return null; const r=w.getBoundingClientRect(); return {top:Math.round(r.top), on:w.classList.contains('on'), idx:(w.textContent||'').replace(/\s+/g,' ').trim().slice(0,90)}; }
   }, walkKid:()=>walkKid, walk:{start:walkStart, stop:walkStop, tap:walkTap}, R, GW, GD, Y, ROOF, PLACED, DATA, enterRoom, exitRoom, roomTarget, st,
   resolveTap, roomLabels,
   labelScreen:()=>roomLabels.map(lb=>{const v=new THREE.Vector3();lb.getWorldPosition(v);v.project(camera);return [lb.userData.roomKey,(v.x*0.5+0.5)*innerWidth,(-v.y*0.5+0.5)*innerHeight];}),
