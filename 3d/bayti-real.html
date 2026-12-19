@@ -117,7 +117,7 @@ import './wudu-steps.js';
 import { GLTFLoader } from './GLTFLoader.js';
 import { clone as skelClone } from './SkeletonUtils.js';
 import { MeshoptDecoder } from './meshopt_decoder.module.js';
-import { createChildMotion } from './child-motion.js?v=15';
+import { createChildMotion } from './child-motion.js?v=16';
 try{ const t=document.createElement('canvas'); if(!(t.getContext('webgl2')||t.getContext('webgl'))) throw new Error('no webgl'); }catch(e){ window.__fatal('webgl unavailable'); throw e; }
 
 const canvas = document.getElementById('c');
@@ -931,7 +931,7 @@ function wuduShow(){
   auPlay('s' + (W.i + 1));
 }
 // الكاميرا مش أرقام متحكم فيها: الهدف هو العضو الشغّال نفسه، والزاوية بتتحسب من وش الطفل
-const CAM_SPAN = { hands:0.90, face:0.60, arms:0.95, head:0.65, ears:0.65, feet:1.30 };
+const CAM_SPAN = { hands:1.10, face:1.00, arms:1.10, head:0.90, ears:0.90, feet:1.35 };
 const CAM_LIFT = { feet:0.30, hands:0.05 };
 const CAM_YAW_OFF = -0.06;   // إزاحة صغيرة قدام وشه — مقيسة مرة واحدة على الموديل ده
 function partPoint(key){
