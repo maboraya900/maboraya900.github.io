@@ -630,7 +630,7 @@ const partHit = {};
   jugNeck.position.set(0, 0.048, 0.014); jugNeck.rotation.x = 0.55; jugG.add(jugNeck);
   const jugSpout = new THREE.Object3D(); jugSpout.position.set(0, 0.062, 0.040); jugG.add(jugSpout);
   jugG.position.set(0, -0.050, 0.030); jugG.rotation.x = 1.25; jugG.visible = false;
-  kidB.userData.arms.R.hand.add(jugG);
+  kidB.userData.arms.L.hand.add(jugG);
   kidB.userData.jug = jugG; kidB.userData.jugSpout = jugSpout;
   ADD = shellG;
   const defs = {
@@ -736,20 +736,18 @@ const REST_ARM = {
   R:{ax: 0.151,ay:-0.052,az:-0.231,ex:-0.369,ey:-0.041,ez: 0.476}
 };
 const POSES = {
-  // أرقام محسوبة بـ IK على الهيكل: الكف يوصل بالظبط، والكوع تحت الكتف
-  hands: {L:{ax:-0.257,ay:-0.046,az:-0.013,ex:-1.636,ey: 0.441,ez:-0.406},
-          R:{ax:-0.254,ay: 0.028,az: 0.109,ex:-1.671,ey:-0.318,ez: 0.374}},
-  face:  {L:REST_ARM.L,
-          R:{ax:-1.406,ay: 0.054,az: 0.239,ex:-2.188,ey: 0.621,ez: 0.196}},
-  head:  {L:REST_ARM.L,
-          R:{ax:-0.387,ay:-0.357,az: 2.079,ex: 0.471,ey:-0.498,ez: 1.381}},
-  ears:  {L:{ax:-1.366,ay: 0.539,az:-1.088,ex:-1.564,ey: 0.829,ez:-0.965},
-          R:{ax:-0.319,ay:-0.216,az: 1.857,ex:-0.193,ey:-0.284,ez: 2.147}},
-  arms:  {L:{ax:-0.596,ay:-0.033,az:-0.295,ex:-1.593,ey: 0.441,ez:-0.501},
-          R:{ax:-0.534,ay: 0.015,az: 0.285,ex:-1.217,ey:-0.297,ez: 0.475}},
-  feet:  {L:{ax:-0.387,ay:-0.024,az:-0.307,ex:-0.224,ey: 0.016,ez:-0.026,
-             hip:-0.847,hipy:0.210,hipz:-0.529,knee:0.563,kneey:0.285,kneez:-0.249,foot:0},
-          R:{ax:-0.468,ay: 0.017,az: 0.272,ex:-0.715,ey:-0.064,ez: 0.230}},
+  hands : {L:{ax:-0.289,ay:-0.376,az:0.009,ex:-2.011,ey:-1.052,ez:-0.577,hx:0.788,hy:-0.187,hz:1.356},
+            R:{ax:-0.021,ay:-0.197,az:0.589,ex:-1.546,ey:0.189,ez:0.448,hx:-0.754,hy:2.075,hz:-0.378}},
+  face  : {L:{ax:0.172,ay:0.061,az:0.21,ex:-0.414,ey:0.031,ez:-0.392},
+            R:{ax:-1.486,ay:0.21,az:0.228,ex:-1.486,ey:-0.358,ez:0.646,hx:-0.186,hy:0.453,hz:2.43}},
+  arms  : {L:{ax:-0.424,ay:-1.372,az:0.31,ex:-1.153,ey:-0.176,ez:0.061,hx:-0.638,hy:-0.707,hz:0.915},
+            R:{ax:-0.534,ay:0.015,az:0.285,ex:-1.217,ey:-0.297,ez:0.475}},
+  head  : {L:{ax:0.172,ay:0.061,az:0.21,ex:-0.414,ey:0.031,ez:-0.392},
+            R:{ax:-0.252,ay:-0.155,az:2.13,ex:0.049,ey:-0.192,ez:1.196,hx:1.554,hy:2.7,hz:0.079}},
+  ears  : {L:{ax:-1.626,ay:0.175,az:-0.844,ex:-2.207,ey:0.674,ez:-0.653,hx:1.572,hy:2.123,hz:0.919},
+            R:{ax:0.346,ay:-0.556,az:1.984,ex:-0.678,ey:-0.335,ez:2.495,hx:1.709,hy:-1.873,hz:-0.909}},
+  feet  : {L:{ax:-0.387,ay:-0.024,az:-0.307,ex:-0.224,ey:0.016,ez:-0.026,hip:-2.307,hipy:0.21,hipz:-0.577,knee:1.435,kneey:0.285,kneez:-0.249,foot:0},
+            R:{ax:-0.824,ay:-1.665,az:0.141,ex:0.405,ey:-0.983,ez:0.392,hx:0.833,hy:-0.155,hz:0.862}},
   rest:  {L:REST_ARM.L, R:REST_ARM.R}
 };
 
@@ -762,7 +760,7 @@ const LIFE_POSE = {
   arms:   {spx:0.030, spz:0.032, chx:0.022, chz:0.040, nkx:0.020, nky:0.100, hdx:0.055, hdy:-0.230, hdz:-0.035,knee:0.055, stance:0.024, lean:-0.022},
   head:   {spx:0.022, spz:0.024, chx:0.020, chz:0.030, nkx:0.000, nky:0.050, hdx:0.020,hdy:-0.070, hdz:0.045, knee:0.055, stance:0.024, lean:0.020},
   ears:   {spx:0.020, spz:0.000, chx:0.020, chz:0.000, nkx:0.020, nky:0.000, hdx:0.030, hdy:0.000, hdz:0.000, knee:0.050, stance:0.022, lean:0.000},
-  feet:   {spx:0.100, spz:0.020, chx:0.050, chz:0.020, nkx:0.090, nky:-0.080,hdx:0.230, hdy:0.100,hdz:0.030, knee:0.105, stance:0.030, lean:0.020}
+  feet:   {spx:0.200, spz:0.020, chx:0.100, chz:0.020, nkx:0.060, nky:-0.080,hdx:0.180, hdy:0.100,hdz:0.030, knee:0.105, stance:0.030, lean:0.020}
 };
 // نابض تنعيم للعظام: بيوصل في حوالي 1/3 ثانية، بيتجاوز شوية ويرجع يستقر
 const EASE_K = 190, EASE_D = 17.5;
@@ -796,8 +794,9 @@ function poseStep(dt){
     a.elbow.rotation.x += (t.ex - a.elbow.rotation.x)*k;
     a.elbow.rotation.y += ((t.ey||0) - a.elbow.rotation.y)*k;
     a.elbow.rotation.z += ((t.ez||0) - a.elbow.rotation.z)*k;
-    const hx = t.hx || 0, hz = t.hz || 0;
+    const hx = t.hx || 0, hz = t.hz || 0, hy = t.hy || 0;
     a.hand.rotation.x += (hx - a.hand.rotation.x)*k;
+    a.hand.rotation.y += (hy - a.hand.rotation.y)*k;
     a.hand.rotation.z += (hz - a.hand.rotation.z)*k;
     // الصوابع: fg أربع زوايا لأول مفصل، fg2 للتاني، thx/thz للإبهام
     for (let f = 0; f < 4; f++){
@@ -1361,6 +1360,7 @@ window.__house = {cam, apply, camera, WK, walkKid:()=>walkKid, walk:{start:walkS
   setPose:(n)=>{applyPose(n);},
   handPos:()=>{ if(!kidB||!kidB.userData.arms) return null; const a=kidB.userData.arms; const l=new THREE.Vector3(),r=new THREE.Vector3(); a.L.hand.getWorldPosition(l); a.R.hand.getWorldPosition(r); kidB.worldToLocal(l); kidB.worldToLocal(r); return {L:[+l.x.toFixed(2),+l.y.toFixed(2),+l.z.toFixed(2)], R:[+r.x.toFixed(2),+r.y.toFixed(2),+r.z.toFixed(2)]}; },
   pose:(n)=>{ applyPose(n); }, kidB:()=>kidB, camera, scene, THREE,
+  setPoseObj:(o)=>{ poseTarget = o; }, poseStep:(dt)=>{ poseStep(dt); }, POSES, LIFE_POSE, partHit, KID0,
   wudu:{W, WSTEPS, WTARGET, start:wuduStart, stop:wuduStop, tap:wuduTapAt, need:wuduNeed, show:wuduShow, done:wuduDone,
         fit:wuduFit,
         targetPos:(k)=>{const v=new THREE.Vector3(); (partHit[k]&&partHit[k][0]||ring).getWorldPosition(v); return v.toArray();},
