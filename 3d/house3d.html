@@ -435,29 +435,31 @@ function buildKid(x, y, z, ry){
     arms[sx < 0 ? 'L' : 'R'] = {arm, elbow: elbowG, hand, palm, fingers, finger2, thumb: thG, thumb2: th2, sx};
   }
   kid.userData.arms = arms;
-  kid.userData.rest = () => { for (const k in arms){ arms[k].arm.rotation.set(0,0,0); arms[k].elbow.rotation.set(0,0,0); } };
+  kid.userData.rest = () => { for (const k in arms){ arms[k].arm.rotation.set(0,0,0); arms[k]._ax=arms[k]._az=arms[k]._ar=0; arms[k].elbow.rotation.set(0,0,0); } };
   // ===== الراس والوش =====
-  const head = ball(0.172, SKIN, 1, 1.06, 0.98, 26); head.position.y = 1.395; kid.add(head);
-  const jaw = ball(0.105, SKIN, 0.95, 0.75, 0.9, 18); jaw.position.set(0, 1.315, 0.018); kid.add(jaw);
+  const _hy = (m) => { m.position.y -= 1.30; return m; };
+  const headG = new THREE.Group(); headG.position.set(0, 1.30, 0); kid.add(headG); kid.userData.headG = headG;
+  const head = ball(0.172, SKIN, 1, 1.06, 0.98, 26); head.position.y = 1.395; headG.add(_hy(head));
+  const jaw = ball(0.105, SKIN, 0.95, 0.75, 0.9, 18); jaw.position.set(0, 1.315, 0.018); headG.add(_hy(jaw));
   // عيون في محجر
   for (const sx of [-1, 1]){
-    const socket = ball(0.039, SKIN_D, 1, 0.80, 0.35, 14); socket.position.set(sx*0.061, 1.394, 0.144); kid.add(socket);
-    const white = ball(0.026, EYE_W, 1, 0.95, 0.62, 16); white.position.set(sx*0.061, 1.394, 0.154); kid.add(white);
-    const iris = ball(0.0135, IRIS, 1, 1, 0.55, 12); iris.position.set(sx*0.061, 1.392, 0.169); kid.add(iris);
-    const lid = ball(0.029, SKIN, 1.05, 0.42, 0.55, 14); lid.position.set(sx*0.061, 1.410, 0.152); kid.add(lid);
+    const socket = ball(0.039, SKIN_D, 1, 0.80, 0.35, 14); socket.position.set(sx*0.061, 1.394, 0.144); headG.add(_hy(socket));
+    const white = ball(0.026, EYE_W, 1, 0.95, 0.62, 16); white.position.set(sx*0.061, 1.394, 0.154); headG.add(_hy(white));
+    const iris = ball(0.0135, IRIS, 1, 1, 0.55, 12); iris.position.set(sx*0.061, 1.392, 0.169); headG.add(_hy(iris));
+    const lid = ball(0.029, SKIN, 1.05, 0.42, 0.55, 14); lid.position.set(sx*0.061, 1.410, 0.152); headG.add(_hy(lid));
     const brow = new THREE.Mesh(new THREE.BoxGeometry(0.043, 0.009, 0.011), sm(HAIR, 0.9));
-    brow.position.set(sx*0.061, 1.430, 0.154); brow.rotation.z = -sx*0.10; kid.add(brow);
-    const ear = ball(0.032, SKIN, 0.45, 1, 0.85, 12); ear.position.set(sx*0.165, 1.385, 0.005); kid.add(ear);
+    brow.position.set(sx*0.061, 1.430, 0.154); brow.rotation.z = -sx*0.10; headG.add(_hy(brow));
+    const ear = ball(0.032, SKIN, 0.45, 1, 0.85, 12); ear.position.set(sx*0.165, 1.385, 0.005); headG.add(_hy(ear));
   }
   const nose = new THREE.Mesh(new THREE.ConeGeometry(0.017, 0.038, 12), sm(SKIN, 0.7));
-  nose.position.set(0, 1.360, 0.158); nose.rotation.x = Math.PI*0.54; nose.castShadow = true; kid.add(nose);
+  nose.position.set(0, 1.360, 0.158); nose.rotation.x = Math.PI*0.54; nose.castShadow = true; headG.add(_hy(nose));
   const mouth = new THREE.Mesh(new THREE.TorusGeometry(0.024, 0.0055, 6, 14, Math.PI), sm(0xB5543F, 0.6));
-  mouth.position.set(0, 1.320, 0.150); mouth.rotation.z = Math.PI; kid.add(mouth);
+  mouth.position.set(0, 1.320, 0.150); mouth.rotation.z = Math.PI; headG.add(_hy(mouth));
   // شعر بخط مقدمة واضح
   const hair = new THREE.Mesh(new THREE.SphereGeometry(0.177, 24, 16, 0, Math.PI*2, 0, Math.PI*0.52), sm(HAIR, 0.85));
-  hair.position.set(0, 1.398, -0.004); hair.scale.set(1.02, 1.02, 1.0); hair.castShadow = true; kid.add(hair);
+  hair.position.set(0, 1.398, -0.004); hair.scale.set(1.02, 1.02, 1.0); hair.castShadow = true; headG.add(_hy(hair));
   const sideHair = new THREE.Mesh(new THREE.SphereGeometry(0.180, 20, 12, 0, Math.PI*2, Math.PI*0.30, Math.PI*0.26), sm(HAIR, 0.85));
-  sideHair.position.set(0, 1.398, -0.012); sideHair.castShadow = true; kid.add(sideHair);
+  sideHair.position.set(0, 1.398, -0.012); sideHair.castShadow = true; headG.add(_hy(sideHair));
   return kid;
 }
 const kidsSpot = PLACED.find(p => p.k === 'kids');
@@ -798,7 +800,8 @@ const POSES = {
   // الكفين: مقعّرين فوق الحوض
   hands: {L:{ax:-0.30,az: 0.26,ex:-1.75,hx:-1.57,hz: 1.35}, R:{ax:-0.30,az:-0.26,ex:-1.75,hx:-1.57,hz:-1.35}},
   // الوجه: الكف عابرة الوش، الصوابع لفوق ناحية الصدغ
-  face:  {L:{ax:-0.15,az:0.47,ex:-1.91,hx:-1.80,hz:1.80}, R:{ax:-1.52,az:-0.54,ex:-1.93,hx:0.00,hy:0.30,hz:0.00,fg:[-0.10,-0.12,-0.14,-0.16],fg2:[-0.10,-0.12,-0.14,-0.16]}},
+  face:  {L:{ax:-2.88,az:-0.72,ar:1.80,ex:-1.92,hx:0.00,hy:-1.06,hz:1.60, fg:[-0.10,-0.12,-0.14,-0.16],fg2:[-0.10,-0.12,-0.14,-0.16]},
+           R:{ax:-2.88,az:0.72,ar:-1.80,ex:-1.92,hx:0.00,hy:1.06,hz:-1.60, fg:[-0.10,-0.12,-0.14,-0.16],fg2:[-0.10,-0.12,-0.14,-0.16]}, hd:0.00},
   // الرأس: الكف مبسوطة على قمة الراس والصوابع لورا (مسح، مفيش مية)
   head:  {L:{ax:-0.15,az:0.47,ex:-1.91,hx:-1.80,hz:1.80}, R:{ax:-3.00,az:-0.30,ex:0.25,hx:-1.51,hz:0.27}},
   // الأذنين: سبابة مفرودة جوّه الودن والإبهام بره، باقي الصوابع مقفولة
@@ -811,18 +814,27 @@ const POSES = {
   rest:  {L:{ax: 0,az: 0,ex: 0},          R:{ax: 0,az: 0,ex: 0}}
 };
 let poseTarget = null;
+const _eulQ = new THREE.Euler(), _rollQ = new THREE.Quaternion(), _AY = new THREE.Vector3(0,1,0);
+let _faceT0 = -1, _faceTilt = 0, _lastPoseName = '';
 function applyPose(name){
   const P = POSES[name] || POSES.rest;
   poseTarget = P;
+  if (name !== _lastPoseName){ _lastPoseName = name; _faceT0 = (name === 'face') ? performance.now() : -1; }
 }
 function poseStep(dt){
   if (!poseTarget || !kidB || !kidB.userData.arms) return;
   const arms = kidB.userData.arms, k = Math.min(1, dt*7);
+  const _eul = _eulQ, _roll = _rollQ, _ayAxis = _AY;
+  if (_faceT0 > 0){ const el = (performance.now() - _faceT0)/1000; _faceTilt = 0.16*Math.max(0, 1 - el/1.5); } else _faceTilt = 0;
   for (const side of ['L','R']){
     const t = poseTarget[side], a = arms[side];
     if (!t || !a) continue;
-    a.arm.rotation.x += (t.ax - a.arm.rotation.x)*k;
-    a.arm.rotation.z += (t.az - a.arm.rotation.z)*k;
+    if (a._ax == null){ a._ax = t.ax; a._az = t.az; a._ar = (t.ar||0); }
+    a._ax += (t.ax - a._ax)*k;
+    a._az += (t.az - a._az)*k;
+    a._ar += ((t.ar||0) - a._ar)*k;
+    a.arm.quaternion.setFromEuler(_eul.set(a._ax, 0, a._az, 'XYZ'));
+    if (Math.abs(a._ar) > 0.0005) a.arm.quaternion.multiply(_roll.setFromAxisAngle(_ayAxis, a._ar));
     a.elbow.rotation.x += (t.ex - a.elbow.rotation.x)*k;
     const hx = t.hx || 0, hz = t.hz || 0;
     a.hand.rotation.x += (hx - a.hand.rotation.x)*k;
@@ -857,6 +869,11 @@ function poseStep(dt){
   }
   if (kidB){
     kidB.rotation.x += ((poseTarget.bow||0) - kidB.rotation.x)*k;
+    if (kidB.userData.headG){
+      const hg = kidB.userData.headG;
+      const want = (poseTarget.hd||0) + _faceTilt;
+      hg.rotation.x += (want - hg.rotation.x)*Math.min(1, dt*6);
+    }
     // الطفل يتحرك خطوة للجنب في خطوة الرجلين عشان يبقى في النص المفتوح
     if (KID0){
       kidB.position.x += ((KID0.x + (poseTarget.kx||0)) - kidB.position.x)*k;
