@@ -250,7 +250,7 @@ export function createChildMotion(THREE, opt){
       const present = {
         side: other,
         target: () => c.clone().add(F.clone().multiplyScalar(p.fwd == null ? 0.175 : p.fwd))
-          .add(R.clone().multiplyScalar(-sideSign(other) * 0.055))
+          .add(R.clone().multiplyScalar(sideSign(other) * (p.across == null ? 0.055 : p.across)))
           .add(U.clone().multiplyScalar(-(p.down == null ? 0.065 : p.down))),
         fingers: R.clone().multiplyScalar(sideSign(other)),
         palm: U.clone(),
@@ -387,7 +387,7 @@ export function createChildMotion(THREE, opt){
       args:(t)=>({ side:'R', slide:0.5 + Math.sin(t*1.35)*0.45 }),
       overlay:{ spx:0.04, chx:0.02, nkx:-0.06, hdx:-0.34, hdy:-0.06 } },
     arms: { base:'idle_breathe', gesture:'gripForearm', loop:true,
-      args:(t)=>{ const u = (Math.sin(t*0.9)*0.5+0.5); return { hand:'L', t:0.18 + u*0.64, fwd:0.30, down:0.12 }; },
+      args:(t)=>{ const u = (Math.sin(t*0.9)*0.5+0.5); return { hand:'L', t:0.18 + u*0.64, fwd:0.10, down:0.10, across:0.22 }; },
       overlay:{ spx:0.03, spz:0.03, chx:0.02, nkx:-0.06, hdy:-0.18, hdx:-0.38 } },
     head: { base:'idle_breathe', gesture:'palmOnCrown', loop:true,
       args:(t)=>({ side:'R', slide:0.5 + Math.sin(t*1.1)*0.45 }),
@@ -398,10 +398,9 @@ export function createChildMotion(THREE, opt){
     // ٦ الرجلين: قرفصاء حقيقية — الحوض ينزل والقدمان ثابتين على الأرض والجذع ينثني فوق القدم
     feet: { base:'idle_breathe', gesture:'palmOnFoot', loop:true,
       args:(t)=>({ side:'R' }),
-      hipsDrop:-0.40,
-      // القدم بتترفع على المكان اللي الأوضة بتقوله (vars.footPlace) — مش رقم جوّه الوحدة
-      legIK:{ side:'R', at:()=> vars.footPlace || null },
-      overlay:{ spx:1.25, chx:0.90, nkx:-0.18, hdx:-0.42, hdy:0.06 } },
+      // واقف على رجله الشمال — اليمين بتتنى من الورك والركبة (زوايا مفاصل، مش IK)
+      legPose:{ side:'R', hip:[-1.35, 0, 0], knee:[1.45, 0, 0], ankle:[0.10, 0, 0] },
+      overlay:{ spx:0.35, chx:0.25, nkx:-0.06, hdx:-0.16, hdy:0.02 } },
     rest: { base:'idle_breathe', gesture:null, overlay:{} }
   };
   let cur = 'rest', lastSpecs = [], lastMeasure = {}, LEGERR = null;
@@ -463,6 +462,17 @@ export function createChildMotion(THREE, opt){
           .add(R.clone().multiplyScalar(L2.sideOff == null ? -0.05 : L2.sideOff));
       }
       LEGERR = solveLegTo(L2.side, tgt);
+      kid.updateMatrixWorld(true);
+    }
+    if (def.legPose){                       // وضع الرجل بزوايا المفاصل — من غير IK
+      const LP = def.legPose;
+      const TN = (typeof window !== 'undefined' && window.__legTune && window.__legTune.side === LP.side) ? window.__legTune : LP;
+      const setJ = (nm, r) => {
+        if (!r) return; const bo = bn(nm); if (!bo) return;
+        if (!bo.userData.restQ) bo.userData.restQ = bo.quaternion.clone();
+        bo.quaternion.copy(bo.userData.restQ).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(r[0], r[1], r[2], 'XYZ')));
+      };
+      setJ(S(LP.side) + 'Thigh', TN.hip); setJ(S(LP.side) + 'Calf', TN.knee); setJ(S(LP.side) + 'Foot', TN.ankle);
       kid.updateMatrixWorld(true);
     }
     lastSpecs = [];
