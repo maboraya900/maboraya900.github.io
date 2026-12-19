@@ -784,7 +784,8 @@ function waterStep(dt){
   // الخيط بينزل من صنبور الكوز على العضو — عمود مايل من المصدر لسطح العضو، مش عمود واقف
   const sTopV = new THREE.Vector3(waterBase.x, waterBase.y + 0.04, waterBase.z);
   { const sp = (kidB && kidB.userData && kidB.userData.jugSpout) ? kidB.userData.jugSpout.getWorldPosition(new THREE.Vector3()) : null;
-    if (sp && sp.y > waterBase.y + 0.03 && sp.distanceTo(waterBase) < 1.2) sTopV.copy(sp); }
+    // الخيط يبدأ من فوهة الكوز نفسها لو موجودة وقريبة — من غير شرط ارتفاع، لأن المصدر في خطوة القدم هو نفس ارتفاع الفوهة
+    if (sp && sp.y > waterFloorY + 0.02 && sp.distanceTo(waterBase) < 1.2) sTopV.copy(sp); }
   const sBotV = new THREE.Vector3(waterBase.x, waterFloorY, waterBase.z);
   // الخيط بيتحرك — من غير حركة العين مش شايفاه مية
   if (streamMat.map){ streamMat.map.wrapT = THREE.RepeatWrapping; streamMat.map.repeat.y = 3; streamMat.map.offset.y -= dt * 2.2; }
