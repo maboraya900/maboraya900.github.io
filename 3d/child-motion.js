@@ -249,9 +249,9 @@ export function createChildMotion(THREE, opt){
       // الإيد الممدودة: ساعد أفقي قدام الصدر، الكف لفوق
       const present = {
         side: other,
-        target: () => c.clone().add(F.clone().multiplyScalar(0.175))
+        target: () => c.clone().add(F.clone().multiplyScalar(p.fwd == null ? 0.175 : p.fwd))
           .add(R.clone().multiplyScalar(-sideSign(other) * 0.055))
-          .add(U.clone().multiplyScalar(-0.065)),
+          .add(U.clone().multiplyScalar(-(p.down == null ? 0.065 : p.down))),
         fingers: R.clone().multiplyScalar(sideSign(other)),
         palm: U.clone(),
         curl: 0.18, thumb: 0.15, thumbZ: 0.6,
@@ -387,7 +387,7 @@ export function createChildMotion(THREE, opt){
       args:(t)=>({ side:'R', slide:0.5 + Math.sin(t*1.35)*0.45 }),
       overlay:{ spx:0.04, chx:0.02, nkx:-0.06, hdx:-0.34, hdy:-0.06 } },
     arms: { base:'idle_breathe', gesture:'gripForearm', loop:true,
-      args:(t)=>{ const u = (Math.sin(t*0.9)*0.5+0.5); return { alternate:true, t:0.18 + u*0.64 }; },
+      args:(t)=>{ const u = (Math.sin(t*0.9)*0.5+0.5); return { hand:'L', t:0.18 + u*0.64, fwd:0.30, down:0.12 }; },
       overlay:{ spx:0.03, spz:0.03, chx:0.02, nkx:-0.06, hdy:-0.18, hdx:-0.38 } },
     head: { base:'idle_breathe', gesture:'palmOnCrown', loop:true,
       args:(t)=>({ side:'R', slide:0.5 + Math.sin(t*1.1)*0.45 }),
