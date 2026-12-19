@@ -437,18 +437,18 @@ function buildKid(x, y, z, ry){
   }
   kid.userData.legs = legs;
   // ===== الجسم: بيخصّر عند الوسط ويوسّع عند الصدر =====
-  const waist = tube(0.105, 0.115, 0.10, SHIRT, 18); waist.position.y = 0.775; waist.receiveShadow = false; waist.material.roughness = 1; kid.add(waist);
+  const waist = tube(0.105, 0.115, 0.10, SHIRT, 18); waist.position.y = 0.775; waist.receiveShadow = false; waist.material = new THREE.MeshLambertMaterial({color:SHIRT}); kid.add(waist);
   const chest = new THREE.Mesh(new THREE.CylinderGeometry(0.132, 0.108, 0.30, 18), sm(SHIRT));
-  chest.material.roughness = 1;
+  chest.material = new THREE.MeshLambertMaterial({color:SHIRT});
   chest.position.y = 0.965; chest.castShadow = true; chest.receiveShadow = false; kid.add(chest);
   const neck = tube(0.042, 0.046, 0.075, SKIN, 14); neck.position.y = 1.19; kid.add(neck);
   // ===== الرقبة والكتفين والدراعات (بمفصل كتف ومفصل كوع) =====
   const arms = {};
   for (const sx of [-1, 1]){
-    const shoulder = ball(0.074, SHIRT, 1.05, 1.0, 1.05, 18); shoulder.position.set(sx*0.120, 1.082, 0); shoulder.castShadow = false; shoulder.material.roughness = 1; kid.add(shoulder);
+    const shoulder = ball(0.074, SHIRT, 1.05, 1.0, 1.05, 18); shoulder.position.set(sx*0.120, 1.082, 0); shoulder.castShadow = false; shoulder.material = new THREE.MeshLambertMaterial({color:SHIRT}); kid.add(shoulder);
     // مجموعة الكتف: بلفّها عشان الدراع تروح للوش أو للكفّ
     const arm = new THREE.Group(); arm.position.set(sx*0.122, 1.070, 0); kid.add(arm);
-    const sleeve = tube(0.052, 0.060, 0.105, SHIRT, 14); sleeve.position.set(sx*0.016, -0.020, 0); sleeve.material.roughness = 1; arm.add(sleeve);
+    const sleeve = tube(0.052, 0.060, 0.105, SHIRT, 14); sleeve.position.set(sx*0.016, -0.020, 0); sleeve.material = new THREE.MeshLambertMaterial({color:SHIRT}); arm.add(sleeve);
     const upper = tube(0.038, 0.048, 0.190, SKIN, 14); upper.position.set(sx*0.022, -0.150, 0); arm.add(upper);
     const elbowG = new THREE.Group(); elbowG.position.set(sx*0.026, -0.253, 0); arm.add(elbowG);
     const elbow = ball(0.041, SKIN, 1, 1, 1, 12); elbowG.add(elbow);
