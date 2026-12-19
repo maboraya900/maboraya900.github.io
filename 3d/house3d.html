@@ -599,6 +599,32 @@ function apply(){
     cam.tz + Math.cos(cam.yaw)*cam.dist*cy
   );
   camera.lookAt(cam.tx, cam.ty, cam.tz);
+  labelSide();
+}
+// لافتات الأوض: نخبّي لافتة الأوضة اللي على الناحية التانية من البيت
+// عشان ما تتراكبش مع اللي قدامها (اللافتات مش بتتغطى بالحيط، فبتتقري فوق بعض).
+function labelSide(){
+  try { if (st.mode !== 'house') return; } catch(e){ return; }
+  const front = Math.cos(cam.yaw) > 0.15;      // الكاميرا قصاد البيت: كل اللافتات تبان
+  const cx = camera.position.x, cz = camera.position.z;
+  for (const lb of roomLabels){
+    if (front){ lb.visible = true; continue; }
+    const v = lb.position;
+    lb.visible = (v.x*cx + v.z*cz) > -3.0;
+  }
+}
+// جوّه الأوضة: مافيش لفّة كاملة — الكاميرا بتتحرك في قوس قصاد الأوضة بس،
+// فمافيش كادر جوّه حيطة ولا فوق السقف، والطفل بيفضل في النص على نفس المسافة.
+const ROOM_ARC = 0.80;
+function roomClamp(){
+  const k = st.roomKey; if (!k) return false;
+  const p = PLACED.find(q => q.k === k); if (!p) return false;
+  const base = 0.02;
+  if (cam.yaw > base + 0.34){ cam.yaw = base + 0.34; if (TURN.on) TURN.dir = -1; }
+  if (cam.yaw < base - ROOM_ARC){ cam.yaw = base - ROOM_ARC; if (TURN.on) TURN.dir =  1; }
+  if (cam.pitch < 0.16) cam.pitch = 0.16;
+  if (cam.pitch > 0.62) cam.pitch = 0.62;
+  return false;
 }
 function resize(){
   const w = innerWidth, h = innerHeight;
@@ -634,6 +660,7 @@ function stepTween(){
   if (u >= 1){ st.tween = null; if (tw.onMid && !tw.fired) tw.onMid(); if (tw.onDone) tw.onDone(); }
 }
 function showRoom(k){
+  st.roomKey = k;
   shellG.visible = false;
   for (const key in roomGs) roomGs[key].visible = (key === k);
   for (const o of roomOnly) o.visible = true;
@@ -658,6 +685,7 @@ function showHouse(){
   });
   hintEl.style.display = '';
   barEl.classList.remove('on'); backEl.classList.remove('on');
+  st.roomKey = null;
   { const tb=document.getElementById('turnBtn'); if (tb) tb.classList.remove('on'); if (typeof TURN!=='undefined'){ TURN.on=false; } }
   if (!WK.on) walkBtn.classList.add('on');
   shadowFocus(0, 5, 1, 16);
@@ -704,7 +732,7 @@ sndBtn.addEventListener('click', () => {
 
 // ====== لفّة ٣٦٠ حوالين الطفل: كاميرا بس ======
 const turnBtn = document.getElementById('turnBtn');
-const TURN = {on:false, acc:0, base:0};
+const TURN = {on:false, acc:0, base:0, dir:1};
 function turnPaint(){
   turnBtn.classList.toggle('off', !TURN.on);
   const tx = document.getElementById('turnTxt');
@@ -722,13 +750,17 @@ function houseOrbitCam(){
 turnBtn.addEventListener('click', () => {
   TURN.on = !TURN.on;
   if (TURN.on){
-    TURN.acc = 0; TURN.base = cam.yaw;
+    TURN.acc = 0; TURN.base = cam.yaw; TURN.dir = 1;
     if (!barEl.classList.contains('on')){
       // برّه البيت: لفّة حوالين البيت كله، بكاميرا بتبعد بالقدر اللي يخلي البيت كله في الشاشة
       const fit = houseOrbitCam();
       cam.tx = fit.tx; cam.ty = fit.ty; cam.tz = fit.tz;
       cam.dist = fit.dist; cam.pitch = fit.pitch;
       apply();
+    } else if (kidB){
+      // جوّه الأوضة: نقطة اللف هي الطفل نفسه، والكادر بيوسّع عشان الكارت ما يغطيهوش
+      cam.tx = kidB.position.x; cam.ty = kidB.position.y + 0.45; cam.tz = kidB.position.z;
+      roomClamp();
     }
   }
   turnPaint();
@@ -1075,7 +1107,7 @@ function wuduShow(){
 }
 function wuduTarget(){
   const p = PLACED.find(q => q.k === 'bath');
-  return {yaw: Math.PI*0.15, pitch: 0.34, dist: 3.5, tx: p.x + 1.15, ty: p.y + 0.80, tz: p.z + 0.32};
+  return {yaw: 0.02, pitch: 0.30, dist: 4.7, tx: p.x + 1.15, ty: p.y + 0.42, tz: p.z + 0.32};
 }
 // لو مكان الخطوة وقع تحت الكارت، نرفع الكادر لحد ما يبان
 function wuduFit(){
@@ -1282,7 +1314,7 @@ canvas.addEventListener('pointermove', e => {
   if (Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y) <= 10) return;
   cam.yaw -= dx*0.009;
   cam.pitch = Math.max(0.02, Math.min(1.25, cam.pitch - dy*0.005));
-  apply();
+  if (!roomClamp()) apply();
 }, {passive:true});
 canvas.addEventListener('pointerup', e => {
   lastMove = null;
@@ -1334,9 +1366,9 @@ function tick(){
   stepTween();
   if (TURN.on && !st.tween){
     const w = Math.PI*2/7;
-    const d = Math.min(dt, 0.05)*w;
-    cam.yaw += d; TURN.acc += d;
-    apply();
+    const d = Math.min(dt, 0.05)*w*(TURN.dir||1);
+    cam.yaw += d; TURN.acc += Math.abs(d);
+    if (!roomClamp()) apply();
     if (TURN.acc >= Math.PI*2 - 1e-6){ TURN.on = false; turnPaint(); }
   }
   if (WK.on){
@@ -1365,7 +1397,7 @@ window.__house = {cam, apply, camera, WK, walkKid:()=>walkKid, walk:{start:walkS
   pick:(cx,cy)=>{ray.setFromCamera(screenToNDC(cx,cy), camera); const h=ray.intersectObjects(hitBoxes,false); return h.length?h[0].object.userData.key:null;},
   screenOf:(x,y,z)=>{const v=new THREE.Vector3(x,y,z).project(camera); return [(v.x*0.5+0.5)*innerWidth, (-v.y*0.5+0.5)*innerHeight];},
   arms:()=>kidB&&kidB.userData.arms,
-  kid0:()=>KID0, poseT:()=>poseTarget, turn:()=>TURN,
+  kid0:()=>KID0, poseT:()=>poseTarget, turn:()=>TURN, roomClamp,
   dbg:{on:DBG, tgt:HANDTGT, update:dbgUpdate,
     palmPos:(s)=>{const a=kidB.userData.arms[s]; const v=new THREE.Vector3(); a.palm.getWorldPosition(v); kidB.worldToLocal(v); return [+v.x.toFixed(4),+v.y.toFixed(4),+v.z.toFixed(4)];},
     palmN:(s)=>{const a=kidB.userData.arms[s]; const q=a.palm.getWorldQuaternion(new THREE.Quaternion()); const qi=kidB.getWorldQuaternion(new THREE.Quaternion()).invert(); q.premultiply(qi); const v=new THREE.Vector3(0,0,1).applyQuaternion(q); return [+v.x.toFixed(3),+v.y.toFixed(3),+v.z.toFixed(3)];},
