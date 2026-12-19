@@ -117,7 +117,7 @@ import './wudu-steps.js';
 import { GLTFLoader } from './GLTFLoader.js';
 import { clone as skelClone } from './SkeletonUtils.js';
 import { MeshoptDecoder } from './meshopt_decoder.module.js';
-import { createChildMotion } from './child-motion.js?v=14';
+import { createChildMotion } from './child-motion.js?v=15';
 try{ const t=document.createElement('canvas'); if(!(t.getContext('webgl2')||t.getContext('webgl'))) throw new Error('no webgl'); }catch(e){ window.__fatal('webgl unavailable'); throw e; }
 
 const canvas = document.getElementById('c');
@@ -615,6 +615,8 @@ const partHit = {};
   kidB = buildKid(BX + 0.21, BY, BZ + 0.55, 1.5708);
   kidB.rotation.y = Math.PI/2;   // واقف جانب الحوض الجزيرة، وشه للكاميرا
   KID0 = {x: kidB.position.x, y: kidB.position.y, z: kidB.position.z};
+  // بيت البيت بيتقفل هنا مرة واحدة: مش من أول فريم، عشان الوش ما يبقاش قرعة
+  window.__home0 = {x: kidB.position.x, z: kidB.position.z, ry: Math.PI/2};
   // حوض جزيرة في وسط الحمام — كاونتر مجوّف بصنبور متصل، والمية بتنزل على الإيد جواه
   const sinkMat = new THREE.MeshStandardMaterial({color:0xF2F0EC, roughness:0.72});
   const bowlMat = new THREE.MeshStandardMaterial({color:0xE8EDF0, roughness:0.35});
@@ -864,6 +866,7 @@ function wuduShow(){
   wrepEl.textContent = s.rep || '';
   whowEl.textContent = s.howto || '';
   wqEl.style.display = 'none';
+  setTimeout(() => { if (W.on) tweenTo(wuduTarget(), 420); }, 700);
   if (s.qual){ wqualEl.textContent = s.qual; wqualEl.classList.add('on'); }
   else { wqualEl.textContent = ''; wqualEl.classList.remove('on'); }
   wafterEl.classList.remove('on');
@@ -927,29 +930,33 @@ function wuduShow(){
   } else { waterSrc = null; waterStop(); }
   auPlay('s' + (W.i + 1));
 }
+// الكاميرا مش أرقام متحكم فيها: الهدف هو العضو الشغّال نفسه، والزاوية بتتحسب من وش الطفل
+const CAM_SPAN = { hands:0.90, face:0.60, arms:0.95, head:0.65, ears:0.65, feet:1.30 };
+const CAM_LIFT = { feet:0.30, hands:0.05 };
+const CAM_YAW_OFF = -0.06;   // إزاحة صغيرة قدام وشه — مقيسة مرة واحدة على الموديل ده
+function partPoint(key){
+  if ((key === 'hands' || key === 'arms') && MOTION && MOTION.handsWorld){
+    const hw = MOTION.handsWorld();
+    if (hw && hw.mid) return hw.mid.clone();
+    if (hw && hw.R) return hw.R.clone();
+  }
+  if (partHit[key] && partHit[key][0]) return partHit[key][0].getWorldPosition(new THREE.Vector3());
+  return null;
+}
 function wuduTarget(i){
   const p = PLACED.find(q => q.k === 'bath');
   const k = (i === undefined) ? W.i : i;
   const key = WTARGET[k];
-  // كاميرا لكل خطوة: الكادر بيتظبط على الحاجة اللي الخطوة بتعلّمها
-  let kx = KID0 ? KID0.x : p.x + 0.21, ky = KID0 ? KID0.y : p.y, kz = KID0 ? KID0.z : p.z + 0.55;
-  // خطوة الرجلين: هو واقف في وسط الأوضة — الكاميرا تتبعه بنفس أرقام باقي الخطوات
-  if (key === 'feet' && kidB){ kx = kidB.position.x; ky = kidB.position.y; kz = kidB.position.z; }
-  const T = {
-    // ١ الكفين — متجمّدة، متتلمسش
-    hands: {yaw:0.72, pitch:0.36, dist:1.80, tx:p.x + 0.45, ty:p.y + 0.88, tz:p.z + 0.58},
-    // ٢ الوجه — الوش كبير والإيدين عليه
-    face:  {yaw:0.45, pitch:0.06, dist:0.95, tx:kx, ty:ky + 1.12, tz:kz},
-    // ٣ الدراعات — الساعد والكف اللي بيمسك
-    arms:  {yaw:0.55, pitch:0.16, dist:1.55, tx:kx + 0.22, ty:ky + 0.88, tz:kz + 0.04},
-    // ٤ الراس — القمة والإيد عليها
-    head:  {yaw:0.55, pitch:0.28, dist:1.05, tx:kx, ty:ky + 1.25, tz:kz},
-    // ٥ الودنين — الصوابع والودن
-    ears:  {yaw:0.35, pitch:0.10, dist:1.40, tx:kx, ty:ky + 1.12, tz:kz},
-    // ٦ الرجلين — القدم والقاع
-    feet:  {yaw:0.55, pitch:0.12, dist:2.55, tx:kx + 0.02, ty:ky + 0.72, tz:kz + 0.02}
-  };
-  return Object.assign({}, T[key] || T.hands);
+  const span = CAM_SPAN[key] || 0.75;
+  const t = partPoint(key);
+  const base = t || new THREE.Vector3(
+    (KID0 ? KID0.x : p.x + 0.21),
+    (KID0 ? KID0.y : p.y) + 0.85,
+    (KID0 ? KID0.z : p.z + 0.55));
+  const ry = (kidB && typeof kidB.rotation.y === 'number') ? kidB.rotation.y : Math.PI/2;
+  const dist = span / (2 * Math.tan(camera.fov * Math.PI / 360));   // المسافة من اللي عايزين نشوفه، مش رقم متحكم فيه
+  return { yaw: ry + CAM_YAW_OFF, pitch: 0.10, dist,
+    tx: base.x, ty: base.y + (CAM_LIFT[key] || 0), tz: base.z };
 }
 // لو مكان الخطوة وقع تحت الكارت، نرفع الكادر لحد ما يبان
 function wuduFit(){
@@ -1331,8 +1338,7 @@ function tick(){
     walkCamera();
   }
   if (MOTION && kidB){
-    if (!window.__home0){ window.__home0 = {x:kidB.position.x, z:kidB.position.z, ry:kidB.rotation.y}; }
-    const H0 = window.__home0;
+    const H0 = window.__home0 || {x:kidB.position.x, z:kidB.position.z, ry:Math.PI/2};
     if (MOTION.step === 'feet'){
       kidB.position.x = H0.x + 0.63; kidB.position.z = H0.z + 1.02;
       kidB.rotation.y = H0.ry - 0.96;
