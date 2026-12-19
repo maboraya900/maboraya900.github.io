@@ -530,7 +530,7 @@ export function createChildMotion(THREE, opt){
   function handsWorld(){
     const out = {};
     for (const sd of ['L','R']){
-      const h = HANDS && HANDS[sd];
+      const h = HANDS && HANDS[sd] && HANDS[sd].hand;
       out[sd] = h ? h.getWorldPosition(new THREE.Vector3()) : null;
     }
     out.mid = (out.L && out.R) ? out.L.clone().add(out.R).multiplyScalar(0.5) : (out.L || out.R);
