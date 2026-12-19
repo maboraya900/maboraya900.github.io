@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- build 1218-1926-2d-hud-clock -->
+<!-- build 1219-1840-buddy-voice -->
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
@@ -2621,7 +2621,9 @@ function say(key, text, dur, gated){
   if (!gated && !narrExempt(key) && !narrGate(key, text, dur, line)) return;
   var dd = dur || Math.max(2.2, Math.min(5, line.length*0.085));
   S.speech = { text:line, t:0, dur:dd };
-  if (!narrExempt(key)){ NARR.last = (typeof S !== 'undefined' && S && S.t) ? S.t : 0; NARR.busyUntil = NARR.last + dd + 5.5; }
+  // أي سطر بيتكلم بياخد الدور: مفيش سطر تاني يبدأ فوقه
+  NARR.last = (typeof S !== 'undefined' && S && S.t) ? S.t : 0;
+  NARR.busyUntil = NARR.last + dd + 5.5;
   playVoice(key);
   S.buddy.hop = 1;
 }
@@ -3650,15 +3652,25 @@ function buddyMood(){
   return 'happy';
 }
 function buddyTick(dt){
-  if (!S.buddy) return;
-  if (gameHidden()){ S.buddy.moodT = 0; return; }
-  // وهو بيعمل حاجة أو في الصلاة، الصوص بيسكت خالص
-  if (childBusy()){ S.buddy.moodT = 0; return; }
-  S.buddy.moodT = (S.buddy.moodT||0) + dt;
-  if (S.buddy.moodT > 50 && !S.speech){
-    S.buddy.moodT = 0;
+  var b = S.buddy; if (!b) return;
+  if (gameHidden()) return;              // تاب في الخلفية: الساعة بتقف ومفيش كلام
+  // جوه الصلاة العصفورة ساكتة تمامًا وساعتها واقفة
+  if (inPrayerNow()){ b.calmT = 0; b.want = false; return; }
+  // ساعة العصفورة بتعدي وهو بيلعب، بس مش بتتكلم غير في لحظة هادية
+  b.moodT = (b.moodT||0) + dt;
+  if (childBusy()){ b.calmT = 0; return; }
+  b.calmT = (b.calmT||0) + dt;
+  if (!b.nextGap) b.nextGap = 15 + Math.random()*7;
+  // سطر واحد كل ١٥-٢٢ ثانية، بعد ثانية ونص هدوء، ومش فوق كلام حد تاني
+  if (b.moodT >= b.nextGap) b.want = true;
+  if (b.want && b.calmT >= 1.5 && !S.speech){
+    b.want = false; b.moodT = 0; b.calmT = 0; b.nextGap = 15 + Math.random()*7;
+    // من نفس الجمل المسجلة: مفيش تكرار لنفس الجملة مرتين ورا بعض
     var mood = buddyMood();
-    say(mood==='hungry' ? 'ch_thirsty' : (mood==='bored' ? 'ch_play' : 'rest'));
+    var pool = (mood==='hungry') ? ['drink','rest'] : (mood==='bored' ? ['play','rest'] : ['rest','play']);
+    var pick = (pool[0] === b.lastKey) ? pool[1] : pool[0];
+    b.lastKey = pick;
+    say(pick);
   }
 }
 function drawBuddyMood(x, y){
