@@ -64,9 +64,9 @@
   #wafter{display:none;font-size:19px;line-height:1.9;color:#ffe9a8;font-weight:700;margin-top:8px}
   #wafter.on{display:block}
 </style>
-<meta name="bayti-build" content="2026-12-19.w9">
+<meta name="bayti-build" content="2026-12-19.w10">
 <script>
-window.__BUILD='2026-12-19.w9';
+window.__BUILD='2026-12-19.w10';
 window.__fatal=function(msg){try{var d=document.getElementById('fatal');if(!d){d=document.createElement('div');d.id='fatal';d.style.cssText='position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:24px;background:#0e1a2e;color:#fff;font-family:system-ui,sans-serif;text-align:center;z-index:99999;line-height:1.7';document.body.appendChild(d);}d.innerHTML='<div><div style="font-size:20px;font-weight:700;margin-bottom:10px">اللعبة محتاجة تحديث</div><div style="font-size:15px;opacity:.9">الصفحة مش قادرة تشغّل الرسم ثلاثي الأبعاد على الجهاز ده.<br>جرّب تحديث الصفحة، ولو ما اشتغلتش ابعت الرسالة دي:</div><div style="margin-top:12px;font-size:12px;opacity:.75;word-break:break-word">'+String(msg||'').slice(0,220)+'</div></div>';}catch(e){}};
 window.addEventListener('error',function(e){window.__fatal((e.message||'')+' @'+(e.filename||'').split('/').pop()+':'+(e.lineno||''));});
 // منع الزوم بالصوابع على الموبايل — الزوم بيلخبط مكان الدوسة
@@ -938,7 +938,7 @@ function dropTexture(){
 }
 const dropGeo = new THREE.BufferGeometry();
 dropGeo.setAttribute('position', new THREE.BufferAttribute(dropPos, 3));
-const dropMat = new THREE.PointsMaterial({color:0xD6F2FF, size:0.032, map:dropTexture(), transparent:true, opacity:0.38, depthWrite:false, blending:THREE.AdditiveBlending});
+const dropMat = new THREE.PointsMaterial({color:0xD6F2FF, size:0.030, map:dropTexture(), transparent:true, opacity:0.55, depthWrite:false});
 const drops = new THREE.Points(dropGeo, dropMat); drops.visible = false; drops.frustumCulled = false; scene.add(drops);
 const streamMat = new THREE.MeshBasicMaterial({color:0xCFEBFF, transparent:true, opacity:0.42, depthWrite:false, side:THREE.DoubleSide});
 const stream = new THREE.Mesh(new THREE.CylinderGeometry(0.013, 0.021, 1, 10, 1, true), streamMat);
@@ -1166,12 +1166,18 @@ function wuduShow(){
       tapFloorY = 1;
     } else if (tkey === 'hands' && kidB && kidB.userData.arms){
       const a = kidB.userData.arms;
+      const basinM = (partHit.water && partHit.water[0]) ? partHit.water[0] : null;
+      const basinV = new THREE.Vector3();
       waterSrc = (out) => {
         const l = new THREE.Vector3(), r = new THREE.Vector3();
         a.L.hand.getWorldPosition(l); a.R.hand.getWorldPosition(r);
         out.addVectors(l, r).multiplyScalar(0.5);
+        if (basinM){ basinM.getWorldPosition(basinV); out.x = basinV.x; out.z = basinV.z; }
       };
-      waterSrc2 = (out) => { a.R.hand.getWorldPosition(out); };
+      waterSrc2 = (out) => {
+        a.R.hand.getWorldPosition(out);
+        if (basinM){ basinM.getWorldPosition(basinV); out.x = basinV.x; out.z = basinV.z; }
+      };
     } else {
       waterSrc = (out) => { partMesh.getWorldPosition(out); };
     }
@@ -1190,7 +1196,7 @@ function wuduShow(){
       waterCap = Math.max(0.16, wv.y - tapFloorY);
       waterDropFloorY = waterFloorY;
     } else {
-      waterFloorY = (tkey === 'hands') ? 0.76 : (tkey === 'face' ? Math.max(0.02, wv.y - 0.06) : Math.max(0.02, wv.y - 0.10));
+      waterFloorY = (tkey === 'hands') ? Math.max(0.5, (partHit.water && partHit.water[0] ? (new THREE.Vector3().setFromMatrixPosition(partHit.water[0].matrixWorld)).y - 0.14 : 0.82)) : (tkey === 'face' ? Math.max(0.02, wv.y - 0.06) : Math.max(0.02, wv.y - 0.10));
       waterCap = 0.16; waterDropFloorY = waterFloorY;
     }
 
