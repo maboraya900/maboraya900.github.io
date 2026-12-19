@@ -1108,6 +1108,8 @@ const loadGLBParts = (base, n) => new Promise((res, rej) => {
 window.__boySource = 'barefoot';
 Promise.all([ loadGLBParts('./child-body-barefoot', 5).catch(e => { window.__boySource = 'old: ' + e.message; return loadGLB('./rocketbox-boy.glb'); }), loadGLB('./rocketbox-clips-male.glb') ]).then(([a, b]) => {
   BOYSRC = a.scene; CLIPSET = b.animations || [];
+  // محور النموذج الجديد أعلى من القدمين بـ١.٠٦٨ م — ننزّله لأرضية النموذج القديم
+  if (window.__boySource === 'barefoot') a.scene.position.y -= 1.068;
   bindKid(kidB);
   applyPose('rest');
   // النموذج الجديد محوره أعلى من القدمين — ننزّله لنفس أرضية النموذج القديم (بعد ما الوضع يستقر)
