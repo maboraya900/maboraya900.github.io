@@ -612,7 +612,7 @@ const partHit = {};
   const bp = PLACED.find(q => q.k === 'bath') || {x:0,y:0,z:0};
   const BX = bp.x, BY = bp.y, BZ = bp.z;
   ADD = br;
-  kidB = buildKid(BX + 0.05, BY, BZ + 0.55, 0.72);
+  kidB = buildKid(BX + 0.02, BY, BZ + 0.55, 1.45);
   kidB.rotation.y = Math.PI/2;   // واقف جانب الحوض الجزيرة، وشه للكاميرا
   KID0 = {x: kidB.position.x, y: kidB.position.y, z: kidB.position.z};
   // حوض جزيرة في وسط الحمام — كاونتر مجوّف بصنبور متصل، والمية بتنزل على الإيد جواه
@@ -652,8 +652,8 @@ const partHit = {};
   const tapSpout = new THREE.Object3D();
   tapSpout.position.set(BX + 0.56, BY + 1.018, BZ + 0.55); sinkG.add(tapSpout);
   // أرضية مبلولة حوالين قاعدة الحوض
-  const wetMat = new THREE.MeshStandardMaterial({color:0xC9D8DE, roughness:0.18, metalness:0.05, transparent:true, opacity:0.55});
-  const wet = new THREE.Mesh(new THREE.CircleGeometry(0.52, 26), wetMat);
+  const wetMat = new THREE.MeshStandardMaterial({color:0xC9D8DE, roughness:0.18, metalness:0.05, transparent:true, opacity:0.26});
+  const wet = new THREE.Mesh(new THREE.CircleGeometry(0.40, 26), wetMat);
   wet.rotation.x = -Math.PI/2; wet.position.set(BX + 0.55, BY + 0.006, BZ + 0.55); sinkG.add(wet);
   br.add(sinkG);
   window.__tapSpout = new THREE.Vector3(BX + 0.56, BY + 1.018, BZ + 0.55);
@@ -900,8 +900,8 @@ function wuduTarget(i){
   if (key === 'face' || key === 'head' || key === 'ears'){
     base.dist = 2.20; base.ty = p.y + 1.00; base.pitch = 0.14;
   } else if (key === 'hands'){
-    base.dist = 1.55; base.ty = p.y + 0.95; base.pitch = 0.22;
-    base.yaw = 1.30; base.tx = p.x + 0.35; base.tz = p.z + 0.55;
+    base.dist = 1.20; base.ty = p.y + 0.86; base.pitch = 0.34;
+    base.yaw = 1.35; base.tx = p.x + 0.40; base.tz = p.z + 0.55;
   } else if (key === 'arms'){
     base.dist = 2.45; base.ty = p.y + 0.84; base.pitch = 0.16;
   } else if (key === 'feet'){
