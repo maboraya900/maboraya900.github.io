@@ -612,7 +612,7 @@ const partHit = {};
   const bp = PLACED.find(q => q.k === 'bath') || {x:0,y:0,z:0};
   const BX = bp.x, BY = bp.y, BZ = bp.z;
   ADD = br;
-  kidB = buildKid(BX + 0.02, BY, BZ + 0.55, 1.45);
+  kidB = buildKid(BX + 0.19, BY, BZ + 0.55, 1.48);
   kidB.rotation.y = Math.PI/2;   // واقف جانب الحوض الجزيرة، وشه للكاميرا
   KID0 = {x: kidB.position.x, y: kidB.position.y, z: kidB.position.z};
   // حوض جزيرة في وسط الحمام — كاونتر مجوّف بصنبور متصل، والمية بتنزل على الإيد جواه
@@ -719,7 +719,7 @@ const partHit = {};
   }
 })();
 
-const ringMat = new THREE.MeshBasicMaterial({color:0xFFD54F, transparent:true, opacity:.45, side:THREE.DoubleSide, depthTest:false, blending:THREE.AdditiveBlending});
+const ringMat = new THREE.MeshBasicMaterial({color:0xFFD54F, transparent:true, opacity:.30, side:THREE.DoubleSide, depthTest:false, blending:THREE.AdditiveBlending});
 // ====== المية: قطرات بتنزل من العضو اللي بيتغسل (الغسل بس، مش المسح) ======
 const DROPS = 110;
 const dropPos = new Float32Array(DROPS*3);
@@ -781,7 +781,7 @@ let MOTION = null;
 function applyPose(name){ if (MOTION) MOTION.setStep(name || 'rest'); }
 function poseStep(dt){ if (MOTION) MOTION.update(dt); }
 
-const ring = new THREE.Mesh(new THREE.RingGeometry(.026,.062,26), ringMat);
+const ring = new THREE.Mesh(new THREE.RingGeometry(.014,.030,26), ringMat);
 ring.renderOrder = 999; ring.visible = false; scene.add(ring);
 
 // ====== شاشة ضبط مؤقتة (?dbg=1): كورة حمرا عند مكان الإيد المطلوب، وخضرا عند مكانها الحقيقي ======
