@@ -9,10 +9,16 @@
    واحد متولّد أو متغيّر هنا.
    ===================================================================== */
 
-const PACK_OF = { info: 'info', reading: 'reading', core: 'core', cons: 'cons', sits: 'sits', env: 'env', adhan: 'adhan', arkan_a: 'arkan_a', arkan_b: 'arkan_b', quiz: 'quiz' };
+const PACK_OF = { info: 'info', reading: 'reading', core: 'core', cons: 'cons', sits: 'sits', env: 'env', adhan: 'adhan', arkan_a: 'arkan_a', arkan_b: 'arkan_b', quiz: 'quiz', sadaqah: 'sadaqah' };
 
 /* كل مفتاح وباكه — مأخوذ من ملفات الصوت نفسها */
 const KEYS = {
+  sd_01: 'sadaqah',
+  sd_02: 'sadaqah',
+  sd_03: 'sadaqah',
+  sd_04: 'sadaqah',
+  sd_05: 'sadaqah',
+  sd_06: 'sadaqah',
   opt_a10: 'quiz',
   opt_a4: 'quiz',
   opt_a5: 'quiz',
