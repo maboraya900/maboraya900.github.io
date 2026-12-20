@@ -4825,8 +4825,35 @@ export async function initHouse3D(container, opts = {}) {
   ui.querySelector('[data-act="dooropen"]').onclick = () => setDoor(nearDoor, true);
   ui.querySelector('[data-act="doorclose"]').onclick = () => setDoor(nearDoor, false);
   const PLAYER_R = .42; // مسافة أمان من الحيطان والدرابزين (جولة 14)
+  // صناديق تصادم الكاميرا: الحياطين + الموبيليا (تتبني مرة واحدة بعد تحميل الموديلات)
+  let camBoxes = null;
+  function buildCamBoxes() {
+    const out = [];
+    for (const b of COLLIDERS) out.push([b.x1, b.y0, b.z1, b.x2, b.y1, b.z2]);
+    for (const d of doors) if (d.box) out.push([d.box[0], d.box[4], d.box[1], d.box[2], d.box[5], d.box[3]]);
+    world.traverse(o => {
+      if (!o.isMesh || !o.geometry) return;
+      let f = false, c = o;
+      while (c) { if (c.userData && c.userData.furniture) { f = true; break; } c = c.parent; }
+      if (!f) return;
+      o.geometry.computeBoundingBox();
+      const bb = o.geometry.boundingBox.clone().applyMatrix4(o.matrixWorld);
+      if (bb.max.y - bb.min.y < .45) return;              // سجاد وأرضيات مش عوائق
+      out.push([bb.min.x, bb.min.y, bb.min.z, bb.max.x, bb.max.y, bb.max.z]);
+    });
+    camBoxes = out;
+    return out.length;
+  }
+  // ارتفاع بطن السلّم فوق أي نقطة (السلّم نفسه بيغطي الغسيل تحته)
+  const stairSoffitY = z => (z < 5.65 && z > -4.55) ? .2 + ((5.6 - z) / .72 + 1) * .28 : Infinity;
   function collides(x, z, feetY) {
     const headY = feetY + 1.32;
+    // ممنوع الدخول تحت السلّم لو السقف أوطى من طول الطفل (كانت الكاميرا بتخش في درجات السلّم)
+    // الطفل على الأرض (مش طالع السلّم) وسقف السلّم أوطى من طوله = ممنوع
+    if (x > 8.85 && x < 10.82 && feetY < .6) {
+      const clr = stairSoffitY(z) - feetY;
+      if (clr > .45 && clr < 1.75) return true;
+    }
     for (const b of COLLIDERS) {
       if (b.y1 <= feetY + .28 || b.y0 >= headY - .08) continue;
       const cx = Math.max(b.x1, Math.min(x, b.x2));
@@ -5169,8 +5196,28 @@ export async function initHouse3D(container, opts = {}) {
       const bx = kid.position.x + Math.sin(fp.yaw) * back;
       const bz = kid.position.z + Math.cos(fp.yaw) * back;
       if (collides(bx, bz, kid.position.y)) back = 0; // ما نرجعش جوّه حيطة وراه
-      camera.position.set(kid.position.x + Math.sin(fp.yaw) * back, fp.eyeY,
-        kid.position.z + Math.cos(fp.yaw) * back);
+      // الكاميرا ما تدخلش في بطن السلّم: قصّ العين تحت السقف المحلي
+      let eyeY = fp.eyeY;
+      if (kid.position.x > 8.85 && kid.position.x < 10.82) {
+        const cl = stairSoffitY(kid.position.z) - .12;
+        if (cl > kid.position.y + .55 && eyeY > cl) eyeY = cl;
+      }
+      let cx = kid.position.x + Math.sin(fp.yaw) * back;
+      let cz = kid.position.z + Math.cos(fp.yaw) * back;
+      // تصادم الكاميرا: ما تعديش جوه حيطة ولا موبيليا
+      if (!camBoxes && loadedModels.size) buildCamBoxes();
+      if (camBoxes) {
+        const pad = .14, hy = eyeY;
+        for (let it = 0; it < 8; it++) {
+          const hit = camBoxes.some(b => cx > b[0] - pad && cx < b[3] + pad && cz > b[2] - pad && cz < b[5] + pad &&
+            hy > b[1] - pad && hy < b[4] + pad);
+          if (!hit) break;
+          cx += (kid.position.x - cx) * .35; cz += (kid.position.z - cz) * .35;
+        }
+      }
+      // حد أدنى للارتفاع: الكاميرا ما تنزلش للأرض أبدًا
+      if (eyeY < kid.position.y + .85) eyeY = kid.position.y + .85;
+      camera.position.set(cx, eyeY, cz);
       const dir = new THREE.Vector3(-Math.sin(fp.yaw) * Math.cos(fp.pitch),
         Math.sin(fp.pitch), -Math.cos(fp.yaw) * Math.cos(fp.pitch));
       camera.lookAt(camera.position.clone().add(dir));
