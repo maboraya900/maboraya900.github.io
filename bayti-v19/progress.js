@@ -79,6 +79,15 @@ export function addXP(domain, n) {
 }
 
 /* ---- منع تكرار المكافأة لنفس الحاجة ---- */
+/* حفظ حالة لعبة الحساب (نفس مكان اللعبة الحية: bayti.learning.math) */
+export function saveMath(m) {
+  const l = getLearn();
+  l.math = m;
+  write(LEARN_KEY, l);
+  notify();
+  return m;
+}
+
 export function factSeen(id) { return getLearn().facts.indexOf(id) !== -1; }
 export function markFact(id, xp = 2, coin = 1) {
   const l = getLearn();

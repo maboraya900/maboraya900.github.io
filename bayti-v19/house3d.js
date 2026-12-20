@@ -17,7 +17,7 @@
    - أماكن الكاميرا لكل أوضة في قسم «أماكن الكاميرا».
    - كل أوضة ليها دالة لوحدها: buildLiving / buildKitchen / ... إلخ.
    ===================================================================== */
-import { getLearn, getSave, DOMAINS, DOMAIN_AR, levelOf, badgesOf, onChange as progressOnChange, addXP, addCoins, coins, totalXP } from './progress.js';
+import { getLearn, getSave, DOMAINS, DOMAIN_AR, levelOf, badgesOf, onChange as progressOnChange, addXP, addCoins, coins, totalXP, saveMath } from './progress.js';
 import * as THREE from './3d/three.module.min.js';
 import { GLTFLoader } from './3d/GLTFLoader.js';
 import { createPrayerRoomUI } from './prayerRoom.js';
@@ -28,6 +28,7 @@ import { createAnasRoomUI } from './anasRoom.js';
 import { createGardenRoomUI } from './gardenRoom.js';
 import { playVoice, voiceIndex, voiceButton, attachVoices } from './voice.js';
 import { FAMILY_ALL } from './familyData.js';
+import { mathState, pickOp, makeQuestion, questionVoice, arN } from './mathGame.js';
 import { CITIES as PRAYER_CITIES, PRAYERS as PRAYER_LIST, ADHAN_AT, timesFor, nextPrayer, formatTime as ptFormat, untilText } from './prayerTimes.js';
 
 /* ============================ 1) الإعدادات والألوان ============================ */
@@ -2711,6 +2712,7 @@ export async function initHouse3D(container, opts = {}) {
         <button data-act="prayertimes" style="background:#fff;color:#2e3a59">🕌 المواقيت</button>
         <button data-act="shop" style="background:#fff;color:#2e3a59">🛍️ الدكان</button>
         <button data-act="family" style="background:#fff;color:#2e3a59">📖 الحكايات</button>
+        <button data-act="math" style="background:#fff;color:#2e3a59">🔢 الحساب</button>
         <button data-act="night" style="background:#2e3a59;color:#ffe9b0">🌙 ليل</button>
         <button data-act="quality" style="background:#2e6f5e;color:#fff">⚡ سريع</button>
       </div>
@@ -2780,6 +2782,19 @@ export async function initHouse3D(container, opts = {}) {
         <div data-role="fam-title" style="font-size:20px;font-weight:900;color:#2e3a59;text-align:center">📖 حكايات العيلة</div>
         <div data-role="fam-body" style="margin-top:10px"></div>
         <button data-act="fam-close" style="margin-top:12px;width:100%;border:0;border-radius:999px;padding:12px;
+          font-size:16px;font-weight:800;background:#2e3a59;color:#fff;cursor:pointer">إغلاق</button>
+      </div>
+    </div>
+    <div data-role="math" style="position:absolute;inset:0;z-index:44;display:none;align-items:center;justify-content:center;
+      background:rgba(18,24,40,.55);backdrop-filter:blur(3px)">
+      <div style="background:rgba(255,251,242,.97);border-radius:24px;padding:16px;width:min(92vw,430px);
+        box-shadow:0 18px 50px rgba(0,0,0,.4);max-height:88vh;overflow-y:auto;text-align:center">
+        <div style="font-size:20px;font-weight:900;color:#2e3a59">🔢 الحساب</div>
+        <div data-role="mth-q" style="font-weight:900;color:#2e3a59;font-size:22px;line-height:1.5;margin:10px 0 4px"></div>
+        <div data-role="mth-dots" style="display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin:6px 0 10px"></div>
+        <div data-role="mth-opts" style="display:flex;gap:8px;justify-content:center"></div>
+        <div data-role="mth-stars" style="margin-top:12px;font-weight:900;color:#7a5a3a;font-size:14px"></div>
+        <button data-act="mth-close" style="margin-top:12px;width:100%;border:0;border-radius:999px;padding:12px;
           font-size:16px;font-weight:800;background:#2e3a59;color:#fff;cursor:pointer">إغلاق</button>
       </div>
     </div>
@@ -3058,6 +3073,99 @@ export async function initHouse3D(container, opts = {}) {
     if (++outfitTries < 40) setTimeout(applyWhenReady, 250);
   };
   applyWhenReady();
+
+  /* ---- لعبة الحساب: نفس تمارين اللعبة الحية بالحرف ---- */
+  const mthEl = ui.querySelector('[data-role="math"]');
+  const mthQEl = ui.querySelector('[data-role="mth-q"]');
+  const mthDotsEl = ui.querySelector('[data-role="mth-dots"]');
+  const mthOptsEl = ui.querySelector('[data-role="mth-opts"]');
+  const mthStarsEl = ui.querySelector('[data-role="mth-stars"]');
+  let mthSt = null;
+  const mthSave = () => saveMath(mathState(getLearn().math));
+  const mthLevels = () => mathState(getLearn().math);
+  const mthRender = () => {
+    if (!mthSt) return;
+    const q = mthSt.q;
+    mthQEl.textContent = q.text;
+    /* صور العدّ (نفس فكرة اللعبة الحية: دواير وناقص منها) */
+    const total = (q.dots || 0) + (q.dots2 || 0);
+    let dotsHtml = '';
+    for (let i = 0; i < total; i++) {
+      const taken = !!(q.take && i >= (q.dots || 0) - q.take && !q.dots2);
+      dotsHtml += '<span style="width:34px;height:34px;border-radius:50%;display:inline-block;' +
+        'background:' + (taken ? '#e3e3e3' : '#ffc23c') + ';' +
+        (taken ? 'border:3px solid #b9b9b9' : '') + '"></span>';
+    }
+    mthDotsEl.innerHTML = dotsHtml;
+    mthOptsEl.innerHTML = q.opts.map((v, k) => {
+      const right = q.shown >= 0 && v === q.ans;
+      const tried = !!(q.out && q.out[k]);
+      return '<button data-mopt="' + k + '" style="flex:1;min-width:0;border:2px solid ' +
+        (right ? '#7ed47c' : tried ? '#cfcfcf' : '#dce6f2') + ';background:' +
+        (right ? '#e7f7ea' : tried ? '#f0f0f0' : '#fff') + ';border-radius:18px;padding:16px 6px;' +
+        'font-size:26px;font-weight:900;color:#2e3a59;cursor:pointer">' + arN(v) + '</button>';
+    }).join('');
+    mthStarsEl.innerHTML = 'نجوم: ' + arN(mthSt.right) + ' من ' + arN(mthSt.need) +
+      (q.shown >= 0 ? ' · الإجابة الصح ' + arN(q.ans) : '');
+  };
+  const mthSay = (q) => { const k = questionVoice(q); if (k) playVoice(k); };
+  const mthNext = (ok) => {
+    const m = mthLevels(), q = mthSt.q, op = q.op;
+    if (ok) { m.ok[op] = (m.ok[op] || 0) + 1; m.miss[op] = 0; if (m.ok[op] >= 3 && m[op] < 3) { m[op]++; m.ok[op] = 0; } }
+    const nop = pickOp(m);
+    saveMath(m);
+    mthSt.q = makeQuestion(nop, Math.max(1, Math.min(3, m[nop] || 1)));
+    mthRender();
+    mthSay(mthSt.q);
+  };
+  const mthTap = (k) => {
+    if (!mthSt || mthSt.q.shown >= 0) return;
+    const q = mthSt.q, v = q.opts[k];
+    if (q.out && q.out[k]) return;
+    if (v === q.ans) {
+      q.shown = k; mthSt.right++;
+      playVoice('m_correct');
+      addXP('math', 1);
+      if (mthSt.right >= mthSt.need) {
+        addCoins(2);
+        mthRender();
+        mthStarsEl.innerHTML = 'خلصت الجولة! 🌟 ' + arN(mthSt.need) + ' نجوم صح · +٢ عملة';
+        setTimeout(() => { if (mthSt) { mthSt.right = 0; mthNext(true); } }, 1400);
+        return;
+      }
+      mthRender();
+      setTimeout(() => { if (mthSt) mthNext(true); }, 700);
+    } else {
+      q.tried = (q.tried || 0) + 1;
+      if (!q.out) q.out = {};
+      q.out[k] = true;
+      const m = mthLevels(); m.miss[q.op] = (m.miss[q.op] || 0) + 1; m.ok[q.op] = 0; saveMath(m);
+      if (q.tried < 2) playVoice('m_retry');
+      if (q.tried >= 2) {
+        if (m.miss[q.op] >= 2 && m[q.op] > 1) { m[q.op]--; m.miss[q.op] = 0; saveMath(m); }
+        q.shown = q.opts.indexOf(q.ans);
+        mthRender();
+        setTimeout(() => { if (mthSt) mthNext(false); }, 1800);
+        return;
+      }
+      mthRender();
+    }
+  };
+  const openMath = () => {
+    mthEl.style.display = 'flex';
+    const m = mthLevels();
+    const op = pickOp(m);
+    mthSt = { q: makeQuestion(op, Math.max(1, Math.min(3, m[op] || 1))), right: 0, need: 5 };
+    mthRender();
+    playVoice('m_count');
+    setTimeout(() => { if (mthSt) mthSay(mthSt.q); }, 900);
+  };
+  ui.querySelector('[data-act="math"]').onclick = openMath;
+  ui.querySelector('[data-act="mth-close"]').onclick = () => { mthEl.style.display = 'none'; mthSt = null; };
+  mthOptsEl.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-mopt]');
+    if (b) mthTap(parseInt(b.getAttribute('data-mopt'), 10));
+  });
 
   /* ---- حكايات العيلة: 35 مشهد (بدون المشاهد الدينية لحد ما تتوافق) ---- */
   const famEl = ui.querySelector('[data-role="family"]');
