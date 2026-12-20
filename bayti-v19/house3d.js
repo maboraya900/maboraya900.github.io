@@ -2726,6 +2726,28 @@ export async function initHouse3D(container, opts = {}) {
       <button data-act="coins">🪙 <span data-role="coincount">0</span></button>
       <button data-act="back">↩️ ارجع</button>
     </div>
+    <div data-role="celebrate" style="position:absolute;inset:0;z-index:60;display:none;
+      align-items:center;justify-content:center;pointer-events:none">
+      <div data-role="celebrate-card" style="background:rgba(255,251,242,.97);border:4px solid #ffc23c;border-radius:26px;
+        padding:18px 24px;box-shadow:0 18px 50px rgba(0,0,0,.35);text-align:center;max-width:86vw;
+        transform:scale(.7);opacity:0;transition:transform .25s cubic-bezier(.2,1.4,.5,1),opacity .25s">
+        <div data-role="celebrate-emoji" style="font-size:40px;line-height:1">🎉</div>
+        <div data-role="celebrate-title" style="font-size:20px;font-weight:900;color:#2e3a59;margin-top:6px"></div>
+        <div data-role="celebrate-sub" style="font-size:14px;font-weight:800;color:#6b7a99;margin-top:4px"></div>
+      </div>
+    </div>
+    <div data-role="sadaqah" style="position:absolute;inset:0;z-index:41;display:none;align-items:center;justify-content:center;
+      background:rgba(18,24,40,.55);backdrop-filter:blur(3px)">
+      <div style="background:rgba(255,251,242,.97);border-radius:24px;padding:16px;width:min(92vw,420px);
+        box-shadow:0 18px 50px rgba(0,0,0,.4);max-height:88vh;overflow-y:auto;text-align:center">
+        <div style="font-size:20px;font-weight:900;color:#2e3a59;margin-bottom:2px">🤲 الصدقة</div>
+        <div data-role="sd-body" style="margin-top:8px"></div>
+        <button data-act="sd-help" style="margin-top:12px;width:100%;border:0;border-radius:999px;padding:13px;
+          font-size:16px;font-weight:900;background:#2e6f5e;color:#fff;cursor:pointer">ساعده</button>
+        <button data-act="sd-close" style="margin-top:8px;width:100%;border:0;border-radius:999px;padding:12px;
+          font-size:16px;font-weight:800;background:#2e3a59;color:#fff;cursor:pointer">مش دلوقتي</button>
+      </div>
+    </div>
     <div data-role="prayer" style="position:absolute;inset:0;z-index:40;display:none;align-items:center;justify-content:center;
       background:rgba(18,24,40,.55);backdrop-filter:blur(3px)">
       <div style="background:rgba(255,251,242,.97);border-radius:24px;padding:16px;width:min(92vw,430px);
@@ -2845,7 +2867,104 @@ export async function initHouse3D(container, opts = {}) {
   const paintCoins = () => { coinsEl.textContent = readCoins(); };
   paintCoins();
   progressOnChange(paintCoins);
-  ui.querySelector('[data-act="coins"]').onclick = () => toast('🪙 ' + readCoins() + ' عملة');
+  /* ---- الاحتفالات: الإنجازات الكبيرة بس، ثانيتين ومش بتقفل اللعب ---- */
+  const celEl = ui.querySelector('[data-role="celebrate"]');
+  const celCard = ui.querySelector('[data-role="celebrate-card"]');
+  const celEmoji = ui.querySelector('[data-role="celebrate-emoji"]');
+  const celTitle = ui.querySelector('[data-role="celebrate-title"]');
+  const celSub = ui.querySelector('[data-role="celebrate-sub"]');
+  let celTimer = null, celHide = null;
+  function celebrate(title, sub, emoji) {
+    if (!celEl) return;
+    celEmoji.textContent = emoji || '🎉';
+    celTitle.textContent = title || 'برافو!';
+    celSub.textContent = sub || '';
+    celEl.style.display = 'flex';
+    clearTimeout(celTimer); clearTimeout(celHide);
+    requestAnimationFrame(() => { celCard.style.transform = 'scale(1)'; celCard.style.opacity = '1'; });
+    try { window.__baytiCel = { title: title, sub: sub, at: Date.now() }; } catch (e) {}
+    playVoice('bravo');
+    celTimer = setTimeout(() => { celCard.style.transform = 'scale(.7)'; celCard.style.opacity = '0'; }, 1500);
+    celHide = setTimeout(() => { celEl.style.display = 'none'; }, 1850);
+  }
+  /* شارة جديدة / سورة خلصت / الخمسة أركان / يوم كامل / العشرين سورة */
+  const badgeCount = () => DOMAINS.reduce((n, d) => n + badgesOf(getSave().xp ? (getSave().xp[d] || 0) : 0).length, 0);
+  const pillarsDone = () => Object.keys(getLearn().pillars || {}).filter(k => getLearn().pillars[k]).length;
+  const surahDone = () => {
+    const lv = getLearn().quran || {};
+    const Q = (typeof window !== 'undefined' && window.QURAN_DATA) || { surahs: {} };
+    const map = {};
+    for (const sid of Object.keys(Q.surahs || {})) {
+      const vs = (Q.surahs[sid] && Q.surahs[sid].ayahs) || [];
+      if (!vs.length) continue;
+      const key3 = String(sid).padStart(3, '0');
+      const okAll = vs.every((v, i) => ((lv[key3 + String(i + 1).padStart(3, '0')]) | 0) >= 3);
+      if (okAll) map[key3] = 1;
+    }
+    return Object.keys(map).length;
+  };
+  let celSnap = null;
+  const celTick = () => {
+    try { window.__celTicks = (window.__celTicks || 0) + 1; } catch (e) {}
+    const now = { badges: badgeCount(), pillars: pillarsDone(), surahs: surahDone(), rooms: (typeof DONE_ROOMS !== 'undefined' ? Object.keys(DONE_ROOMS).length : 0) };
+    if (!celSnap) { celSnap = now; return; }
+    if (now.badges > celSnap.badges) celebrate('شارة جديدة!', 'شطور يا يوسف — كمل كده', '🏅');
+    else if (now.pillars > celSnap.pillars && now.pillars >= 5) celebrate('خلصت الأركان الخمسة!', 'أركان الإسلام كلهم ✅', '🕋');
+    else if (now.surahs > celSnap.surahs) celebrate('سورة خلصت!', 'حفظت ' + now.surahs + ' سورة', '📖');
+    else if (now.surahs >= 20 && celSnap.surahs < 20) celebrate('العشرين سورة!', 'ما شاء الله 🎉', '🌟');
+    else if (now.rooms > celSnap.rooms && now.rooms >= 20) celebrate('يوم كامل!', 'لفّيت البيت كله واتعلمت', '🏠');
+    celSnap = now;
+  };
+  setInterval(celTick, 2500);
+
+  /* ---- الصدقة: نفس نظام اللعبة الحية (SADAQAH + sd_01..sd_06) ---- */
+  const SD = (typeof window !== 'undefined' && window.SADAQAH_DATA) || { people: [], lines: {} };
+  const sdEl = ui.querySelector('[data-role="sadaqah"]');
+  const sdBody = ui.querySelector('[data-role="sd-body"]');
+  const sdHelpBtn = ui.querySelector('[data-act="sd-help"]');
+  const sdDay = () => Math.floor(Date.now() / 86400000);
+  const sdSave = () => getSave();
+  const sdHelps = () => (sdSave().helps || []);
+  const sdToday = () => sdHelps().find(h => h.day === sdDay()) || null;
+  const sdPerson = () => {
+    const t = sdToday();
+    const n = SD.people.length || 1;
+    if (t) return SD.people[t.idx % n];
+    return SD.people[(sdDay() * 7 + 1) % n];
+  };
+  const renderSadaqah = () => {
+    if (!SD.people.length) { sdBody.innerHTML = '<div style="color:#6b7a99;font-weight:800">مفيش بيانات صدقة.</div>'; return; }
+    const p = sdPerson(), done = !!sdToday(), c = coins();
+    sdBody.innerHTML =
+      '<div style="font-size:44px;margin:4px 0 6px">' + (p.kind === 'sick' ? '🤒' : p.kind === 'kid' ? '🧒' : '🧍') + '</div>' +
+      '<div style="font-weight:900;color:#2e3a59;font-size:17px">' + p.who + '</div>' +
+      (done
+        ? '<div style="margin-top:10px;background:#eaf6ee;border:2px solid #9fd0b2;border-radius:16px;padding:11px;' +
+          'color:#1f5136;font-weight:900;font-size:14.5px;line-height:1.55">' + (SD.lines.sd_02 || '') + '</div>'
+        : '<div style="margin-top:8px;color:#6b7a99;font-weight:800;font-size:14px">محتاج ' + p.need + ' عملة · معاك 🪙 ' + c + '</div>') +
+      '<div style="margin-top:10px;font-size:13px;font-weight:800;color:#3d6b52">ساعدت ' + sdHelps().length + ' مرة · 🤍 ' + (sdSave().hearts || 0) + '</div>';
+    sdHelpBtn.style.display = done ? 'none' : 'block';
+    sdHelpBtn.disabled = c < p.need;
+    sdHelpBtn.style.opacity = c < p.need ? .5 : 1;
+  };
+  const openSadaqah = () => { sdEl.style.display = 'flex'; renderSadaqah();
+    playVoice(sdToday() ? 'sd_02' : 'sd_01'); };
+  const closeSadaqah = (skipped) => { sdEl.style.display = 'none'; if (skipped && !sdToday()) playVoice('sd_05'); };
+  ui.querySelector('[data-act="coins"]').onclick = openSadaqah;
+  ui.querySelector('[data-act="sd-close"]').onclick = () => closeSadaqah(true);
+  ui.querySelector('[data-act="sd-help"]').onclick = () => {
+    const p = sdPerson();
+    if (sdToday() || coins() < p.need) return;
+    addCoins(-p.need);
+    const sv = getSave();
+    sv.hearts = (sv.hearts || 0) + 1;
+    sv.helps = (sv.helps || []).concat([{ day: sdDay(), idx: (sdDay() * 7 + 1) % (SD.people.length || 1), who: p.who, need: p.need }]);
+    try { localStorage.setItem('bayti.save', JSON.stringify(sv)); } catch (e) {}
+    addXP('values', 2);
+    refreshChips();
+    renderSadaqah();
+    playVoice('sd_02');
+  };
   /* لوحة التقدّم: xp كل مجال + مستواه + شاراته */
   window.__baytiProfile = () => {
     const l = getLearn();

@@ -8,7 +8,8 @@
    الشكل بلون البيت نفسه: كحلي #22304f + كريمي #fffbf2 + دهبي #ffc23c.
    ===================================================================== */
 
-import { quranLevel, setQuranLevel } from './progress.js';
+import { quranLevel, setQuranLevel, addXP, addCoins, getLearn } from './progress.js';
+import { playVoice } from './voice.js';
 import { PRAYER_SRC as P, WUDU_SRC as W } from './prayerRoomData.js';
 
 const NAVY = '#22304f', NAVY2 = '#2e3a59', CREAM = '#fffbf2', CREAM2 = '#f6ead3', GOLD = '#ffc23c';
@@ -333,6 +334,7 @@ export function createPrayerRoomUI(host, opts = {}) {
           <button class="pr-tab" data-tab="prayer">🕌 الصلاة</button>
           <button class="pr-tab" data-tab="wudu">💧 الوضوء</button>
           <button class="pr-tab" data-tab="quran">📖 القرآن</button>
+          <button class="pr-tab" data-tab="islam">🕋 الإسلام</button>
           <button class="pr-tab" data-tab="arkan">📜 الأركان</button>
         </div>
       </div>
@@ -443,6 +445,23 @@ export function createPrayerRoomUI(host, opts = {}) {
         <div class="pr-chips">${SURAH_LIST.map(([k, name]) =>
           `<button data-surah="${k}" class="${k === S.surah ? 'on' : ''}">${esc(name)}</button>`).join('')}</div>
         ${versesHTML()}`;
+      return;
+    }
+    if (S.tab === 'islam') {
+      const A = (typeof window !== 'undefined' && window.ARKAN_ISLAM) || { pillars: [], title: 'أركان الإسلام' };
+      const done = (getLearn().pillars || {});
+      bodyEl.innerHTML = `<div class="pr-h">🕋 ${esc(A.title)} <small>${esc(A.sub || '')}</small></div>` +
+        `<div class="pr-src">${esc(A.intro || '')}</div>` +
+        A.pillars.map((x, i) => `
+          <button class="pr-card" data-islam="${i}">
+            <span class="ic">${done[x.key] ? '✅' : x.n}</span>
+            <span class="tx">
+              <span class="t1">${esc(x.dad)}</span>
+              <span class="t2">${esc(x.src)}</span>
+            </span>
+            <span class="go">🔊</span>
+          </button>`).join('') +
+        `<div class="pr-src">${esc(A.orderNote || '')}</div>`;
       return;
     }
     // arkan
@@ -611,6 +630,21 @@ export function createPrayerRoomUI(host, opts = {}) {
     const pi = t.getAttribute('data-pray');
     if (pi != null) { stopAudio(); S.prayer = +pi; S.step = 0; S.view = 'prayer'; S.tab = 'prayer'; render(); return; }
     const wi = t.getAttribute('data-wudu');
+    const is = t.getAttribute('data-islam');
+    if (is != null) {
+      const i = +is;
+      const A = (typeof window !== 'undefined' && window.ARKAN_ISLAM) || { pillars: [] };
+      const pl = A.pillars[i]; if (!pl) return;
+      const l = getLearn(); l.pillars = l.pillars || {};
+      if (!l.pillars[pl.key]) {                       // أول مرة بس: مكافأة
+        l.pillars[pl.key] = true;
+        try { localStorage.setItem('bayti.learning', JSON.stringify(l)); } catch (e) {}
+        addXP('values', 2); addCoins(1);
+      }
+      playVoice(pl.key);
+      render();
+      return;
+    }
     if (wi != null) { stopAudio(); S.step = +wi; S.view = 'wudu'; S.tab = 'wudu'; render(); return; }
     const pk = t.getAttribute('data-picksurah');
     if (pk) { stopAudio(); S.pick = pk; render(); return; }

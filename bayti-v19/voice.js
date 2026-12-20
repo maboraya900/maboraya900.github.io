@@ -9,11 +9,140 @@
    واحد متولّد أو متغيّر هنا.
    ===================================================================== */
 
-const PACK_OF = { info: 'info', reading: 'reading', core: 'core', cons: 'cons', sits: 'sits', env: 'env', adhan: 'adhan' };
+const PACK_OF = { info: 'info', reading: 'reading', core: 'core', cons: 'cons', sits: 'sits', env: 'env', adhan: 'adhan', arkan_a: 'arkan_a', arkan_b: 'arkan_b', quiz: 'quiz' };
 
 /* كل مفتاح وباكه — مأخوذ من ملفات الصوت نفسها */
 const KEYS = {
+  opt_a10: 'quiz',
+  opt_a4: 'quiz',
+  opt_a5: 'quiz',
+  opt_a6: 'quiz',
+  opt_a7: 'quiz',
+  opt_a8: 'quiz',
+  opt_a9: 'quiz',
+  opt_ask_owner: 'quiz',
+  opt_b10: 'quiz',
+  opt_b4: 'quiz',
+  opt_b5: 'quiz',
+  opt_b6: 'quiz',
+  opt_b7: 'quiz',
+  opt_b8: 'quiz',
+  opt_b9: 'quiz',
+  opt_basket: 'quiz',
+  opt_calm: 'quiz',
+  opt_close_tap: 'quiz',
+  opt_collect: 'quiz',
+  opt_eat_now: 'quiz',
+  opt_go: 'quiz',
+  opt_help: 'quiz',
+  opt_hide: 'quiz',
+  opt_ignore: 'quiz',
+  opt_keep: 'quiz',
+  opt_laugh: 'quiz',
+  opt_leave: 'quiz',
+  opt_leave_open: 'quiz',
+  opt_light_off: 'quiz',
+  opt_light_on: 'quiz',
+  opt_listen: 'quiz',
+  opt_open_water: 'quiz',
+  opt_pass: 'quiz',
+  opt_prepare: 'quiz',
+  opt_read_book: 'quiz',
+  opt_return_sorry: 'quiz',
+  opt_reuse_bag: 'quiz',
+  opt_shout: 'quiz',
+  opt_sorry: 'quiz',
+  opt_street: 'quiz',
+  opt_take_less: 'quiz',
+  opt_tap: 'quiz',
+  opt_tell_mama: 'quiz',
+  opt_throw_food: 'quiz',
+  opt_tidy: 'quiz',
+  opt_trash: 'quiz',
+  opt_truth: 'quiz',
+  opt_wait_mama: 'quiz',
+  opt_wait_turn: 'quiz',
+  opt_wash: 'quiz',
+  opt_water_plant: 'quiz',
+  qz_env_1: 'quiz',
+  qz_env_10: 'quiz',
+  qz_env_11: 'quiz',
+  qz_env_12: 'quiz',
+  qz_env_2: 'quiz',
+  qz_env_3: 'quiz',
+  qz_env_4: 'quiz',
+  qz_env_5: 'quiz',
+  qz_env_6: 'quiz',
+  qz_env_7: 'quiz',
+  qz_env_8: 'quiz',
+  qz_env_9: 'quiz',
+  qz_health_1: 'quiz',
+  qz_health_10: 'quiz',
+  qz_health_2: 'quiz',
+  qz_health_3: 'quiz',
+  qz_health_4: 'quiz',
+  qz_health_5: 'quiz',
+  qz_health_6: 'quiz',
+  qz_health_7: 'quiz',
+  qz_health_8: 'quiz',
+  qz_health_9: 'quiz',
+  qz_values_1: 'quiz',
+  qz_values_10: 'quiz',
+  qz_values_11: 'quiz',
+  qz_values_12: 'quiz',
+  qz_values_2: 'quiz',
+  qz_values_3: 'quiz',
+  qz_values_4: 'quiz',
+  qz_values_5: 'quiz',
+  qz_values_6: 'quiz',
+  qz_values_7: 'quiz',
+  qz_values_8: 'quiz',
+  qz_values_9: 'quiz',
+  why_env_1: 'quiz',
+  why_env_10: 'quiz',
+  why_env_11: 'quiz',
+  why_env_12: 'quiz',
+  why_env_2: 'quiz',
+  why_env_3: 'quiz',
+  why_env_4: 'quiz',
+  why_env_5: 'quiz',
+  why_env_6: 'quiz',
+  why_env_7: 'quiz',
+  why_env_8: 'quiz',
+  why_env_9: 'quiz',
+  why_health_1: 'quiz',
+  why_health_10: 'quiz',
+  why_health_2: 'quiz',
+  why_health_3: 'quiz',
+  why_health_4: 'quiz',
+  why_health_5: 'quiz',
+  why_health_6: 'quiz',
+  why_health_7: 'quiz',
+  why_health_8: 'quiz',
+  why_health_9: 'quiz',
+  why_values_1: 'quiz',
+  why_values_10: 'quiz',
+  why_values_11: 'quiz',
+  why_values_12: 'quiz',
+  why_values_2: 'quiz',
+  why_values_3: 'quiz',
+  why_values_4: 'quiz',
+  why_values_5: 'quiz',
+  why_values_6: 'quiz',
+  why_values_7: 'quiz',
+  why_values_8: 'quiz',
+  why_values_9: 'quiz',
   adhan: 'adhan',
+  ar_open: 'arkan_b',
+  ar_close: 'arkan_b',
+  ar_voc_baba: 'arkan_b',
+  ar_voc_mama: 'arkan_b',
+  ar_q_more: 'arkan_a',
+  ar_p1: 'arkan_a',
+  ar_p2: 'arkan_a',
+  ar_p3: 'arkan_a',
+  ar_p4: 'arkan_a',
+  ar_p5: 'arkan_a',
   bravo: 'core',
   col_01: 'info',
   col_02: 'info',
@@ -311,6 +440,7 @@ const KEYS = {
 const packs = new Map();       // باك → { مفتاح: dataURL }
 let el = null;                 // عنصر الصوت الوحيد
 let curKey = null;
+let seq = 0;                  // حارس ضد دوسة ورا دوسة: آخر طلب هو اللي يكسب
 const subs = new Set();
 
 const isMuted = () => {
@@ -324,6 +454,7 @@ export function currentKey() { return curKey; }
 export function onChange(fn) { subs.add(fn); return () => subs.delete(fn); }
 
 export function stopVoice() {
+  seq++;
   if (el) { try { el.pause(); } catch (e) {} try { el.remove(); } catch (e) {} }
   el = null;
   if (curKey) { curKey = null; notify(); }
@@ -349,8 +480,10 @@ export async function playVoice(key) {
   if (!hasVoice(key) || isMuted()) return false;
   if (curKey === key) { stopVoice(); return false; }
   stopVoice();
+  const my = ++seq;
   let src;
   try { src = await load(key); } catch (e) { return false; }   // الباك لسه مش موجود: ما نكسرش الشيت
+  if (my !== seq) return false;                                // اتطلب مقطع تاني وهو بيتحمّل
   const a = new Audio();
   a.src = src;
   a.preload = 'auto';
@@ -359,7 +492,8 @@ export async function playVoice(key) {
   document.body.appendChild(a);      // عشان زرار الكتم العام يلاقيه
   a.onended = () => { if (el === a) { try { a.remove(); } catch (e) {} el = null; curKey = null; notify(); } };
   a.onerror = () => { if (el === a) { try { a.remove(); } catch (e) {} el = null; curKey = null; notify(); } };
-  await a.play();
+  try { await a.play(); } catch (e) { try { a.remove(); } catch (e2) {} return false; }
+  if (my !== seq) { try { a.pause(); a.remove(); } catch (e) {} return false; }
   el = a; curKey = key; notify();
   return true;
 }

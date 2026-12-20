@@ -90,6 +90,14 @@ export function createFactsRoomUI(host, opts = {}) {
   const sub = root.querySelector('.fr-sub');
   const S = { open: false, revealed: {}, picked: {} };
 
+/* مفاتيح اختيار مستخدمة في أكتر من سؤال بصياغة مختلفة، فمقطع واحد
+   مش هيطابق نص كل واحد منها — من غير زرار صوت لحد ما تتسجّل النسخ.
+   opt_wash: أغسل إيديا الأول / أرجع أغسل بالصابون / أغسل إيديّا
+   opt_leave: أسيبها للصبح / أسيبه / أسيبها برة / أسيبها كده
+   opt_help: أساعده / أروح أساعدها
+   opt_hide: أرمي الزجاج وأمشي / أخبّيه في جيبي */
+const AMBIGUOUS_OPT = { opt_wash: 1, opt_leave: 1, opt_help: 1, opt_hide: 1 };
+
   function render() {
     sub.textContent = `(${QUIZ ? QUIZ.length : DATA.length})`;
     if (QUIZ) {
@@ -100,15 +108,17 @@ export function createFactsRoomUI(host, opts = {}) {
           let cls = 'fr-opt';
           if (on && k === q.ok) cls += ' on';
           else if (picked === k && k !== q.ok) cls += ' bad';
+          const ok = (q.optKeys || [])[k] || '';
+          const vb = AMBIGUOUS_OPT[ok] ? '' : voiceButton(ok, 'اسمع الاختيار');
           return `
-          <span class="${cls}${picked === k ? ' picked' : ''}" data-opt="${k}">${esc(o)}</span>`;
+          <span class="${cls}${picked === k ? ' picked' : ''}" data-opt="${k}">${esc(o)}${vb}</span>`;
         }).join('');
         return `<div class="fr-card fr-q" data-q="${i}">
           <span class="n">${i + 1}</span>
           <span class="tx">
-            <span class="fr-qt">${esc(q.q)}${opts.domain === 'env' ? voiceButton('env_q' + (i + 1), 'اسمع السؤال') : ''}</span>
+            <span class="fr-qt">${esc(q.q)}${voiceButton(q.qz || '', 'اسمع السؤال')}</span>
             <span class="fr-opts">${opts}</span>
-            ${on && q.why ? `<span class="fr-why">${esc(q.why)}${opts.domain === 'env' ? voiceButton('env_why' + (i + 1), 'اسمع ليه') : ''}</span>` : ''}
+            ${on && q.why ? `<span class="fr-why">${esc(q.why)}${voiceButton(q.whyKey || '', 'اسمع ليه')}</span>` : ''}
             ${on ? '' : (picked != null ? '<span class="fr-try">مش دي — جرّب تاني 🙂</span>' : '')}
           </span>
         </div>`;
@@ -143,7 +153,7 @@ export function createFactsRoomUI(host, opts = {}) {
           if (!S.revealed[i]) {                 // أول إجابة صح = مكافأة مرة واحدة
             S.revealed[i] = true;
             markQuestion(opts.domain || 'env');
-            if (opts.domain === 'env' && typeof playVoice === 'function') playVoice('env_why' + (i + 1));
+            if (typeof playVoice === 'function') playVoice(item.whyKey || '');
           }
         }
         render();
