@@ -2676,10 +2676,14 @@ export async function initHouse3D(container, opts = {}) {
       .h3d-top{position:absolute;top:0;right:0;left:0;z-index:6;display:flex;flex-direction:column;gap:6px;
         padding:calc(8px + env(safe-area-inset-top,0px)) 10px 10px;box-sizing:border-box;
         background:linear-gradient(180deg,rgba(20,28,44,.55),rgba(20,28,44,0));pointer-events:none}
-      .h3d-row{display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:center;pointer-events:none}
-      .h3d-row button{pointer-events:auto;border:0;border-radius:999px;padding:8px 11px;
-        font-size:clamp(12px,3.4vw,14px);line-height:1.15;white-space:nowrap;font-weight:800;
+      .h3d-row{display:flex;flex-wrap:nowrap;gap:5px;align-items:stretch;justify-content:center;pointer-events:none}
+      .h3d-row button{pointer-events:auto;border:0;border-radius:16px;padding:5px 6px;
+        display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;
+        min-width:0;flex:0 1 auto;overflow:hidden;
+        font-size:clamp(9px,2.55vw,13px);line-height:1.1;white-space:nowrap;font-weight:800;
         box-shadow:0 4px 14px rgba(0,0,0,.25);cursor:pointer;font-family:inherit}
+      .h3d-row button .e{font-size:1.35em;line-height:1;display:block}
+      .h3d-row button .t{display:block;font-size:1em;letter-spacing:-.2px}
       .h3d-title{flex:1 1 auto;min-width:0;text-align:center;color:#fff;font-weight:900;
         font-size:clamp(13px,4vw,16px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
         text-shadow:0 2px 8px rgba(0,0,0,.45)}
@@ -2708,13 +2712,13 @@ export async function initHouse3D(container, opts = {}) {
     <div class="h3d-top">
       <div class="h3d-row">
         <div class="h3d-title">🏰 بيت بيتي 3D</div>
-        <button data-act="map" style="background:#fff;color:#2e3a59">🗺️ الأوض</button>
-        <button data-act="prayertimes" style="background:#fff;color:#2e3a59">🕌 المواقيت</button>
-        <button data-act="shop" style="background:#fff;color:#2e3a59">🛍️ الدكان</button>
-        <button data-act="family" style="background:#fff;color:#2e3a59">📖 الحكايات</button>
-        <button data-act="math" style="background:#fff;color:#2e3a59">🔢 الحساب</button>
-        <button data-act="night" style="background:#2e3a59;color:#ffe9b0">🌙 ليل</button>
-        <button data-act="quality" style="background:#2e6f5e;color:#fff">⚡ سريع</button>
+        <button data-act="map" style="background:#fff;color:#2e3a59"><span class="e">🗺️</span><span class="t">الأوض</span></button>
+        <button data-act="prayertimes" style="background:#fff;color:#2e3a59"><span class="e">🕌</span><span class="t">المواقيت</span></button>
+        <button data-act="shop" style="background:#fff;color:#2e3a59"><span class="e">🛍️</span><span class="t">الدكان</span></button>
+        <button data-act="family" style="background:#fff;color:#2e3a59"><span class="e">📖</span><span class="t">الحكايات</span></button>
+        <button data-act="math" style="background:#fff;color:#2e3a59"><span class="e">🔢</span><span class="t">الحساب</span></button>
+        <button data-act="night" style="background:#2e3a59;color:#ffe9b0"><span class="e">🌙</span><span class="t">ليل</span></button>
+        <button data-act="quality" style="background:#2e6f5e;color:#fff"><span class="e">⚡</span><span class="t">سريع</span></button>
       </div>
       <div data-role="hint" class="h3d-hint">دوس على أوضة… أو على أي حاجة جوّه ✨</div>
     </div>
