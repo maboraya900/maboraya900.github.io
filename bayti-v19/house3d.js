@@ -2379,7 +2379,7 @@ function mergeStatic(world, anim, kid, groups) {
     const grpInv = bk ? outInv[bk] : new THREE.Matrix4().copy(grp.matrixWorld).invert();
     let vCount = 0, iCount = 0;
     const geos = items.map(o => {
-      let geo = o.geometry.index ? o.geometry : o.geometry.toNonIndexed();
+      let geo = o.geometry;   // الدمج بيتعامل مع indexed وغير indexed — النداء الغلط كان بيطلع تحذير مرتين
       if (!geo.attributes.uv) {
         geo = geo.clone();
         geo.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(geo.attributes.position.count * 2), 2));
@@ -2510,7 +2510,8 @@ export async function initHouse3D(container, opts = {}) {
   // Antialias شغال على الموبايل — الحواف كانت مسننة
   const renderer = new THREE.WebGLRenderer({ antialias: true, stencil: false,
     alpha: false, powerPreference: 'high-performance' });
-  renderer.shadowMap.enabled = shadowsOn; // على الموبايل الظلال مقفولة افتراضيًا (أداء)
+  // نبدأ خفيف: الظلال بتشتغل بعد ما المشهد يبان (كانت شغالة من أول فريم = أتقل بداية)
+  renderer.shadowMap.enabled = false;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.shadowMap.autoUpdate = false; // الظل بيترسم عند الحاجة بس (أداء موبايل)
   renderer.toneMapping = qualityMode === 'fast' ? THREE.NoToneMapping : THREE.ACESFilmicToneMapping;
@@ -2523,7 +2524,8 @@ export async function initHouse3D(container, opts = {}) {
      مش بيوصلها غير لو الإطارات وحشة فترة طويلة. */
   const PR_MAX = 2, PR_FLOOR = 1.5, PR_HARD = 1.0;
   let maxPixelRatio = Math.min(window.devicePixelRatio || 1, PR_MAX);
-  let pixelRatio = maxPixelRatio;
+  // نبدأ على أرضية الدقة مش السقف — الجودة التكيفية بترفعها لو الإطارات حلوة
+  let pixelRatio = Math.min(PR_FLOOR, maxPixelRatio);
   renderer.setPixelRatio(pixelRatio);
   container.appendChild(renderer.domElement);
   renderer.domElement.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;';
@@ -3411,8 +3413,9 @@ export async function initHouse3D(container, opts = {}) {
   wpGrid.addEventListener('click', (e) => {
     const b = e.target.closest('[data-kid]'); if (!b) return;
     const id = b.getAttribute('data-kid');
-    if (id === activeChild()) { wpEl.style.display = 'none'; return; }
-    setActiveChild(id);
+    const changed = id !== activeChild();
+    setActiveChild(id);            // الاختيار يتحفظ دايمًا — حتى لو هو الطفل الافتراضي
+    if (!changed) { wpEl.style.display = 'none'; paintWho(); return; }
     /* إعادة تحميل عشان كل الأنظمة تقرا تقدّم الطفل الجديد من أوله */
     location.reload();
   });
@@ -3666,16 +3669,23 @@ export async function initHouse3D(container, opts = {}) {
     doorHelp.disabled = coins() < DOOR_NEED;
     doorHelp.style.opacity = coins() < DOOR_NEED ? .5 : 1;
   };
+  // أي شيت أو لعبة مفتوحة (أوضة، حكايات، ألعاب، ألبوم، فعل...) = الخبط ما يقاطعش
+  const anyOverlayOpen = () => {
+    for (const el of ui.querySelectorAll('[data-role]')) {
+      const st = el.getAttribute('style') || '';
+      if (st.indexOf('inset:0') < 0 && st.indexOf('inset: 0') < 0) continue;
+      if (getComputedStyle(el).display !== 'none') return true;
+    }
+    return false;
+  };
   const knock = () => {
     if (doorOpen) return;
-    if (['prayer', 'sadaqah', 'shop', 'celebrate'].some((r) => {
-      const el = ui.querySelector('[data-role="' + r + '"]');
-      return el && getComputedStyle(el).display !== 'none';
-    })) return;
+    if (anyOverlayOpen()) return;
     if (visitorG) visitorG.visible = true;
     playVoice('dz_knock');
     toast('🚪 حد خبط على الباب');
     setTimeout(() => {
+      if (anyOverlayOpen()) return;   // اللاعب فتح حاجة في الوقت ده — ما نقاطعوش
       const g = window.__house3d && window.__house3d.goRoom;
       if (g) { try { g('outside', false); } catch (e) {} }
       setTimeout(() => {
@@ -4166,6 +4176,10 @@ export async function initHouse3D(container, opts = {}) {
     onOpen: () => { ui.classList.add('sr-open'); frameLivingContent(true); },
     onClose: () => { ui.classList.remove('sr-open'); frameLivingContent(false); },
   });
+  // أول فتح: ما نفتحش شيت محتوى أوضة لوحده قبل ما الطفل يتحرك (كان بيحجب أول مشية)
+  let bootQuiet = true;
+  const canAutoOpen = () => !bootQuiet && !fp.on;
+  setTimeout(() => { bootQuiet = false; }, 8000);
   function goRoom(id, animate = true) {
     const room = ROOMS.find(r => r.id === id) || ROOMS[0];
     state.room = room.id;
@@ -4176,41 +4190,42 @@ export async function initHouse3D(container, opts = {}) {
     if (!inPrayerRoom && prayerRoom.isOpen()) prayerRoom.close();
     if (!inLiving && storiesRoom.isOpen()) storiesRoom.close();
     // الولد دخل أوضة الصلاة بنفسه: المحتوى يبقى قدامه جوّه الأوضة
-    if (inPrayerRoom && !fp.on) prayerRoom.open('prayer');
+    if (inPrayerRoom && canAutoOpen()) prayerRoom.open('prayer');
     // ونفس الحكاية في أوضة القعدة: حكايات الأنبيا تفتح لوحدها
-    if (inLiving && !fp.on) storiesRoom.open('list');
+    if (inLiving && canAutoOpen()) storiesRoom.open('list');
     // المكتب: كروت المعلومات
     const inOffice = (room.id === 'office');
     if (!inOffice && factsRoom.isOpen()) factsRoom.close();
-    if (inOffice && !fp.on) factsRoom.open();
+    if (inOffice && canAutoOpen()) factsRoom.open();
     const inYusuf = (room.id === 'bedroom');
     if (!inYusuf && yusufRoom.isOpen()) yusufRoom.close();
-    if (inYusuf && !fp.on) yusufRoom.open();
+    if (inYusuf && canAutoOpen()) yusufRoom.open();
     const inKitchen = (room.id === 'kitchen');
     if (!inKitchen && kitchenRoom.isOpen()) kitchenRoom.close();
-    if (inKitchen && !fp.on) kitchenRoom.open();
+    if (inKitchen && canAutoOpen()) kitchenRoom.open();
     const inLian = (room.id === 'play');
     if (!inLian && lianRoom.isOpen()) lianRoom.close();
-    if (inLian && !fp.on) lianRoom.open('letters');
+    if (inLian && canAutoOpen()) lianRoom.open('letters');
     const inAnas = (room.id === 'guest');
     if (!inAnas && anasRoom.isOpen()) anasRoom.close();
-    if (inAnas && !fp.on) anasRoom.open();
+    if (inAnas && canAutoOpen()) anasRoom.open();
     const inGarden = (room.id === 'garden');
     if (!inGarden && gardenRoom.isOpen()) gardenRoom.close();
-    if (inGarden && !fp.on) gardenRoom.open();
+    if (inGarden && canAutoOpen()) gardenRoom.open();
     const inBalcony = (room.id === 'balcony');
     if (!inBalcony && balconyRoom.isOpen()) balconyRoom.close();
-    if (inBalcony && !fp.on) balconyRoom.open();
+    if (inBalcony && canAutoOpen()) balconyRoom.open();
     for (const [rid, ui4] of [['dining', diningRoom], ['parents', parentsRoom], ['guestRoom', guestRoomUI], ['playRoom', playRoomUI],
       ['bath', bathRoom], ['bath2', bath2Room], ['parentsBalcony', parentsBalconyRoom],
       ['roof', roofRoom], ['pool', poolRoom], ['outside', outsideRoom], ['stairs', stairsRoom]]) {
       const inR = (room.id === rid);
       if (!inR && ui4.isOpen()) ui4.close();
-      if (inR && !fp.on) ui4.open();
+      if (inR && canAutoOpen()) ui4.open();
     }
     /* الغسيل: «سلة الغسيل» · التراس: «اللي بعده إيه» — من كتالوج اللعبة الحية،
        بيفتحوا لوحدهم جوّه الأوضة وبيقفلوا أول ما الطفل يطلع */
-    const ROOM_GAME = { laundry: 'sallat_alghaseel', terrace: 'elle_ba3doh_eh' };
+    // شيت اللعبة ما يفتحش لوحده عند دخول الأوضة (كان بيقاطع) — بيتفتح من شيت الألعاب بس
+    const ROOM_GAME = {};
     const wantGame = ROOM_GAME[room.id] || null;
     if (wantGame) {
       if (!gm || gm.id !== wantGame) { gmOpen(wantGame); gmEl.style.background = 'rgba(18,24,40,.30)'; }
@@ -5128,6 +5143,7 @@ export async function initHouse3D(container, opts = {}) {
     const keyF = (fp.keys.f ? 1 : 0) - (fp.keys.b ? 1 : 0);
     const keyS = (fp.keys.r ? 1 : 0) - (fp.keys.l ? 1 : 0);
     if (fp.on && (joyMag > .04 || keyF || keyS)) {
+      bootQuiet = false;
       const fwdAmt = joyMag > .04 ? fp.joy.y : keyF;
       const sideAmt = joyMag > .04 ? fp.joy.x : keyS;
       const mag = Math.min(1, Math.hypot(fwdAmt, sideAmt));
@@ -5300,17 +5316,20 @@ export async function initHouse3D(container, opts = {}) {
   if (params.get('fp') === '1' || opts.fp) setFP(true);
   applyDayNight(); applyCam();
   tick(); 
+  if (shadowsOn) setTimeout(() => {
+    if (qualityLevel < 3) { renderer.shadowMap.enabled = true; renderer.shadowMap.needsUpdate = true; }
+  }, 2600);
 
   const api = {
     goRoom, setNight, setFP, prayerRoom,
-    _test: { THREE, placeCharacter, visitor: visitorG, family: anim.family, applyQualityMode, collides, groundY, moveWithCollision, fp, kid, camera, renderer, scene, COLLIDERS, doors, setDoor, nearDoor: () => nearDoor, interactives: anim.interactives, triggerInteractive, groups, applyCulling, camTo, PRAYER_CONTENT_CAM, storiesRoom, factsRoom, lianRoom, anasRoom, gardenRoom, balconyRoom, diningRoom, parentsRoom, guestRoomUI, playRoomUI, gameState: () => gm, ROOMS },
+    _test: { THREE, placeCharacter, visitor: visitorG, family: anim.family, applyQualityMode, collides, knock: () => knock(), anyOverlayOpen, groundY, moveWithCollision, fp, kid, camera, renderer, scene, COLLIDERS, doors, setDoor, nearDoor: () => nearDoor, interactives: anim.interactives, triggerInteractive, groups, applyCulling, camTo, PRAYER_CONTENT_CAM, storiesRoom, factsRoom, lianRoom, anasRoom, gardenRoom, balconyRoom, diningRoom, parentsRoom, guestRoomUI, playRoomUI, gameState: () => gm, ROOMS },
     pause() { state.running = false; },
     resume() { if (!state.running) { state.running = true; clock.getDelta(); tick(); } },
     state: () => ({ room: state.room, night: state.night, nightMix, fp: fp.on, pathLeft: kidPath.length,
       camPos: camera.position.toArray().map(v => +v.toFixed(2)),
       kidPos: kid.position.toArray().map(v => +v.toFixed(2)),
       meshes: (() => { let n = 0; scene.traverse(o => { if (!o.isMesh) return; let c = o, v = true; while (c) { if (!c.visible) { v = false; break; } c = c.parent; } if (v) n++; }); return n; })(),
-      fps: Math.round(fpsEma), pixelRatio, shadows: shadowsOn, qualityLevel, qualityMode, antialias: !!(renderer.getContext().getContextAttributes() || {}).antialias,
+      fps: Math.round(fpsEma), pixelRatio, shadows: renderer.shadowMap.enabled, qualityLevel, qualityMode, antialias: !!(renderer.getContext().getContextAttributes() || {}).antialias,
       modelsLoaded: loadedModels.size, visibleGroups,
       drawCalls: renderer.info.render.calls, triangles: renderer.info.render.triangles }),
     // لقطة من الكانفس نفسه (مفيدة للمعاينة والاختبار)
