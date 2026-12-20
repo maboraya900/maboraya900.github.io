@@ -758,18 +758,51 @@ streamEdge.visible = false; streamEdge.frustumCulled = false; scene.add(streamEd
 const splash = new THREE.Mesh(new THREE.RingGeometry(0.022, 0.055, 22),
   new THREE.MeshBasicMaterial({color:0xEAF6FF, transparent:true, opacity:0.55, depthWrite:false, side:THREE.DoubleSide}));
 splash.rotation.x = -Math.PI/2; splash.visible = false; scene.add(splash);
+// ===== خيط المية اللي من الكوز: قطرات صغيرة بتهبط مش أسطوانة =====
+const DRIPN = 24;
+const drip = new THREE.Group(); drip.visible = false; drip.frustumCulled = false; scene.add(drip);
+for (let i = 0; i < DRIPN; i++){
+  const m = new THREE.Mesh(new THREE.SphereGeometry(1, 8, 6),
+    new THREE.MeshBasicMaterial({color:0xE8F6FF, transparent:true, opacity:0.92, depthWrite:false}));
+  m.userData.ph = i / DRIPN;
+  m.userData.jx = (Math.random() - 0.5) * 0.010;
+  m.userData.jz = (Math.random() - 0.5) * 0.010;
+  m.userData.r = 0.005 + Math.random() * 0.0045;
+  m.userData.sp = 0.8 + Math.random() * 0.6;
+  drip.add(m);
+}
+// قطرات الوش والساعد — صغيرة ومنفصلة، مش كتلة
+const DRIP2N = 16;
+const drips2 = new THREE.Group(); drips2.visible = false; drips2.frustumCulled = false; scene.add(drips2);
+for (let i = 0; i < DRIP2N; i++){
+  const m = new THREE.Mesh(new THREE.SphereGeometry(1, 8, 6),
+    new THREE.MeshBasicMaterial({color:0xEAF7FF, transparent:true, opacity:0.8, depthWrite:false}));
+  m.userData.ph = i / DRIP2N;
+  m.userData.jx = (Math.random() - 0.5) * 0.022;
+  m.userData.jz = (Math.random() - 0.5) * 0.020;
+  m.userData.r = 0.004 + Math.random() * 0.0035;
+  m.userData.sp = 0.7 + Math.random() * 0.7;
+  drips2.add(m);
+}
+// سطح المية جوّ فوهة الكوز
+const spoutWater = new THREE.Mesh(new THREE.CircleGeometry(0.019, 18),
+  new THREE.MeshBasicMaterial({color:0xCFE9FA, transparent:true, opacity:0.8, depthWrite:false, side:THREE.DoubleSide}));
+spoutWater.rotation.x = -Math.PI/2; spoutWater.visible = false; scene.add(spoutWater);
 const palmPool = new THREE.Mesh(new THREE.SphereGeometry(0.050, 16, 12),
   new THREE.MeshBasicMaterial({color:0xBFE3F5, transparent:true, opacity:0.55, depthWrite:false}));
 palmPool.scale.set(1, 0.42, 1); palmPool.visible = false; palmPool.frustumCulled = false; scene.add(palmPool);
 const sheen = new THREE.Mesh(new THREE.SphereGeometry(0.075, 16, 12),
-  new THREE.MeshBasicMaterial({color:0xD8EFFB, transparent:true, opacity:0.38, depthWrite:false}));
-sheen.scale.set(0.52, 0.20, 0.52); sheen.visible = false; sheen.frustumCulled = false; scene.add(sheen);
+  new THREE.MeshBasicMaterial({color:0xD8EFFB, transparent:true, opacity:0.22, depthWrite:false}));
+sheen.scale.set(0.45, 0.14, 0.45); sheen.visible = false; sheen.frustumCulled = false; scene.add(sheen);
+const sheenGlint = new THREE.Mesh(new THREE.SphereGeometry(0.016, 12, 10),
+  new THREE.MeshBasicMaterial({color:0xFFFFFF, transparent:true, opacity:0.92, depthWrite:false}));
+sheenGlint.visible = false; sheenGlint.frustumCulled = false; scene.add(sheenGlint);
 let waterThread = true, waterPool = false, waterSheen = false, waterVertical = false;
 const waterBase = new THREE.Vector3(); let waterOn = false; let waterSrc = null; let waterFloorY = 0.02; let waterDropFloorY = 0.02; let waterCap = 0.16; let waterTop = null;   // مصدر الخيط بالظبط (فوهة الصنبور) — الخيط بيبدأ منه مش من الهوا
 function waterStart(v){ waterBase.copy(v); waterOn = true; drops.visible = true; stream.visible = true; streamEdge.visible = true; splash.visible = true;
   for (let i=0;i<DROPS;i++){ dropPos[i*3] = v.x + dropOff[i][0]; dropPos[i*3+1] = v.y + dropOff[i][1] + Math.random()*0.22; dropPos[i*3+2] = v.z + dropOff[i][2]; }
   dropGeo.attributes.position.needsUpdate = true; }
-function waterStop(){ waterOn = false; waterTop = null; waterThread = true; waterPool = false; waterSheen = false; waterVertical = false; palmPool.visible = false; sheen.visible = false; drops.visible = false; stream.visible = false; streamEdge.visible = false; splash.visible = false; waterSrc = null; }
+function waterStop(){ waterOn = false; waterTop = null; waterThread = true; waterPool = false; waterSheen = false; waterVertical = false; palmPool.visible = false; sheen.visible = false; sheenGlint.visible = false; drops.visible = false; stream.visible = false; streamEdge.visible = false; splash.visible = false; waterSrc = null; }
 function waterStep(dt){
   if (!waterOn) return;
   if (waterSrc){ waterSrc(waterBase); waterBase.y += 0.06; }   // المية تفضل مع الإيد وهي بتتحرك
@@ -798,16 +831,71 @@ function waterStep(dt){
   const sBotV = new THREE.Vector3(waterBase.x, waterFloorY, waterBase.z);
   if (waterVertical){ sTopV.x = sBotV.x; sTopV.z = sBotV.z; }   // خطوة القدم: المية تنزل عمودي على القدم
   // المية الملمومة في الكف اللي على الوش — الكف نفسه، مش نص المسافة بين الإيدين
-  if (waterPool){ const h = (MOTION && MOTION.HANDS && MOTION.HANDS.R) ? MOTION.HANDS.R.hand.getWorldPosition(new THREE.Vector3()) : null; if (h){ palmPool.position.copy(h); palmPool.scale.set(0.85, 0.45, 0.85); palmPool.visible = true; } }
-  if (waterSheen){ const fp = (MOTION && MOTION.ANCHOR) ? MOTION.ANCHOR.forearm('R', 0.55) : null; if (fp){ sheen.position.copy(fp); sheen.visible = true; } }
+  // مية الوش والساعد: قطرات صغيرة منفصلة + لمعة رقيقة على الجلد. مفيش كتلة صلبة.
+  const HR = (MOTION && MOTION.HANDS && MOTION.HANDS.R) ? MOTION.HANDS.R : null;
+  const hp2 = (HR && HR.hand) ? HR.hand.getWorldPosition(new THREE.Vector3()) : null;
+  const tt2 = performance.now() / 1000;
+  palmPool.visible = false; sheenGlint.visible = false;
+  drips2.visible = !!(hp2 && (waterPool || waterSheen));
+  if (hp2 && waterPool){
+    // قطرات بتنزل من كفه على وشه
+    const spR = (MOTION && MOTION.specs) ? MOTION.specs.filter(sp => sp.side === 'R')[0] : null;
+    const tipR = (spR && spR.tip && spR.tip.at) ? spR.tip.at : null;
+    const c0 = tipR ? hp2.clone().lerp(tipR, 0.45) : hp2.clone();   // وسط الكف
+    // القطرات تنزل من الكف على الوش نفسه: من نقطة الوش +٥ سم لتحتها −٩ سم
+    let fpt = c0.clone();
+    const hb = (MOTION && MOTION.bones && MOTION.bones['Bip01_Head']) ? MOTION.bones['Bip01_Head'].getWorldPosition(new THREE.Vector3()) : null;
+    if (hb && kidB){ const qq = kidB.getWorldQuaternion(new THREE.Quaternion());
+      fpt = hb.clone().add(new THREE.Vector3(0,1,0).multiplyScalar(0.055)).add(new THREE.Vector3(0,0,1).applyQuaternion(qq).multiplyScalar(0.055)); }
+    drips2.children.forEach((m) => {
+      const ph = (m.userData.ph + tt2 * 0.22 * m.userData.sp) % 1;
+      const y = fpt.y + 0.05 - ph * 0.14;
+      m.position.set(fpt.x + m.userData.jx * (0.35 + ph * 1.2), y, fpt.z + m.userData.jz * (0.35 + ph * 0.9) + 0.006);
+      m.scale.setScalar(m.userData.r * (0.65 + 0.55 * ph));
+    });
+  } else if (hp2 && waterSheen){
+    // قطرات على الساعد من الرسغ للمرفق + لمعة رقيقة
+    const anc = (MOTION && MOTION.ANCHOR) ? MOTION.ANCHOR : null;
+    drips2.children.forEach((m) => {
+      const ph = (m.userData.ph + tt2 * 0.10 * m.userData.sp) % 1;
+      let pp = null;
+      if (anc && anc.forearm) { try { pp = anc.forearm('R', 0.12 + ph * 0.8); } catch(e){ pp = null; } }
+      if (!pp) pp = hp2.clone();
+      m.position.set(pp.x + m.userData.jx, pp.y + m.userData.jz * 0.6, pp.z + m.userData.jz);
+      m.scale.setScalar(m.userData.r * (0.75 + 0.45 * Math.sin(ph * Math.PI)));
+    });
+    if (anc && anc.forearm){
+      try { sheen.position.copy(anc.forearm('R', 0.5)); sheen.visible = true; } catch(e){ sheen.visible = false; }
+    }
+  } else { sheen.visible = false; }
   // خطوة القدم: الكوز نفسه يتزح فوق القدم كل فريم، والمية تنزل منه عمودي عليها
-  if (waterVertical && kidB && kidB.userData && kidB.userData.jug && MOTION && MOTION.HANDS && MOTION.HANDS.R && partHit.feet){
-    const hand = MOTION.HANDS.R.hand; const hp = hand.getWorldPosition(new THREE.Vector3());
+  if (waterVertical && kidB && kidB.userData && kidB.userData.jug && kidB.userData.jugSpout && partHit.feet){
+    const jug = kidB.userData.jug, sp = kidB.userData.jugSpout;
+    const sw = sp.getWorldPosition(new THREE.Vector3());
+    const jw = jug.getWorldPosition(new THREE.Vector3());
     const fw2 = partHit.feet[0].getWorldPosition(new THREE.Vector3());
-    const want = new THREE.Vector3(fw2.x, hp.y, fw2.z);
-    kidB.userData.jug.position.copy(hand.worldToLocal(want));
+    // نفس مسكة الإيد، بس فوهة الكوز تتحرك للمحور اللي فوق القدم — حركة صغيرة مش نقل الكوز
+    const off = sw.clone().sub(jw);
+    const want = new THREE.Vector3(fw2.x, sw.y, fw2.z).sub(off);
+    if (jug.parent) jug.position.copy(jug.parent.worldToLocal(want));
   }
   stream.visible = waterThread; streamEdge.visible = waterThread; splash.visible = waterThread;
+  // خطوة الكوز: مفيش أسطوانة خالص — قطرات بتهبط من الفوهة على القدم
+  const useDrip = waterVertical && waterOn;
+  if (useDrip){
+    stream.visible = false; streamEdge.visible = false; drip.visible = true; spoutWater.visible = true;
+    const topY = waterBase.y, botY = waterFloorY, len = Math.max(0.05, topY - botY);
+    const tt = performance.now() / 1000;
+    drip.children.forEach((m, i) => {
+      const ph = (m.userData.ph + tt * 1.35 * m.userData.sp) % 1;
+      const y = topY - ph * len;
+      m.position.set(waterBase.x + m.userData.jx * (0.4 + ph), y, waterBase.z + m.userData.jz * (0.4 + ph));
+      const taper = 0.55 + 0.75 * ph;                       // القطرات تكبر شوية وهي نازلة
+      m.scale.set(m.userData.r * taper, m.userData.r * taper * 1.7, m.userData.r * taper);
+    });
+    spoutWater.position.set(waterBase.x, topY + 0.002, waterBase.z);
+    splash.scale.setScalar(1.35 + Math.sin(performance.now() * 0.018) * 0.22);
+  } else { drip.visible = false; spoutWater.visible = false; }
   // الخيط بيتحرك — من غير حركة العين مش شايفاه مية
   if (streamMat.map){ streamMat.map.wrapT = THREE.RepeatWrapping; streamMat.map.repeat.y = 3; streamMat.map.offset.y -= dt * 2.2; }
   const sDir = sTopV.clone().sub(sBotV); const sLen = Math.max(0.02, sDir.length());
@@ -873,7 +961,10 @@ function wuduPlaceRing(){
   const key = WTARGET[W.i];
   if (!key || !partHit[key]) { ring.visible = false; return; }
   const v = new THREE.Vector3();
-  if (key === 'hands' && window.__tapSpout) v.copy(window.__tapSpout);   // الحلقة على الصنبور: مكان ما الطفل بيدوس يفتح المية
+  if (key === 'face' && partHit.face && partHit.face[0]) {   // خطوة الوجه: الحلقة على الوش نفسه
+    partHit.face[0].getWorldPosition(v);
+  }
+  else if (key === 'hands' && window.__tapSpout) v.copy(window.__tapSpout);   // الحلقة على الصنبور: مكان ما الطفل بيدوس يفتح المية
   else if (key === 'feet' && MOTION && MOTION.bones && MOTION.bones['Bip01_R_Foot']) {   // الحلقة على القدم المرفوعة نفسها
     MOTION.bones['Bip01_R_Foot'].getWorldPosition(v); v.y += 0.035;
   }
@@ -1229,7 +1320,16 @@ function placeHits(){
     const p = bone.worldToLocal(wp.clone());
     list[0].position.copy(p); bone.add(list[0]);
   };
-  put('face', head, A.face());
+  put('face', head, (() => {
+    const wp = A.face();
+    const hc = head.getWorldPosition(new THREE.Vector3());
+    if (wp.distanceTo(hc) > 0.09){                     // الـraycast فشل → نقطة على سطح الوش نفسه
+      const qq = kidB.getWorldQuaternion(new THREE.Quaternion());
+      const fw = new THREE.Vector3(0,0,1).applyQuaternion(qq);
+      return hc.clone().add(fw.multiplyScalar(0.070)).add(new THREE.Vector3(0, 0.055, 0));
+    }
+    return wp;
+  })());
   put('head', head, A.crown());
   put('ears', head, A.ear('L'));
   if (partHit.ears && partHit.ears[1]) { const p = head.worldToLocal(A.ear('R').clone()); partHit.ears[1].position.copy(p); head.add(partHit.ears[1]); }
@@ -1559,7 +1659,7 @@ requestAnimationFrame(tick);
 
 window.__house = {cam, apply, camera, WK,
   wdbg:{
-    ringPx:()=>{ if(!ring.visible) return 'absent'; const v=ring.getWorldPosition(new THREE.Vector3()); const s2=v.clone().project(camera); return [Math.round((s2.x*0.5+0.5)*innerWidth), Math.round((-s2.y*0.5+0.5)*innerHeight)]; },
+    ringPx:()=>{ if(!ring.visible) return 'absent'; const v=ring.getWorldPosition(new THREE.Vector3()); const s2=v.clone().project(camera); return {px:[Math.round((s2.x*0.5+0.5)*innerWidth), Math.round((-s2.y*0.5+0.5)*innerHeight)], w:[+v.x.toFixed(3),+v.y.toFixed(3),+v.z.toFixed(3)], sc:+ring.scale.x.toFixed(2)}; },
     jugPx:()=>{ const j=kidB&&kidB.userData.jug; if(!j) return 'nojug'; const v=j.getWorldPosition(new THREE.Vector3()); const s2=v.clone().project(camera); return {vis:j.visible, y:+v.y.toFixed(2), px:[Math.round((s2.x*0.5+0.5)*innerWidth), Math.round((-s2.y*0.5+0.5)*innerHeight)]}; },
     water:()=>({on:waterOn, thread:waterThread, pool:waterPool, sheen:waterSheen, stream:stream.visible, edge:streamEdge.visible, splash:splash.visible, drops:drops.visible, base:[+waterBase.x.toFixed(2),+waterBase.y.toFixed(2),+waterBase.z.toFixed(2)], cap:+waterCap.toFixed(2), floor:+waterFloorY.toFixed(2), sLen:+stream.scale.y.toFixed(2)}),
     err:()=>window.__wuduErr||null,
@@ -1569,6 +1669,9 @@ window.__house = {cam, apply, camera, WK,
     palms:()=>{ if(!MOTION||!MOTION.HANDS) return null; const o={}; for(const sd of ['L','R']){ const h=MOTION.HANDS[sd]; if(h&&h.hand){ const v=h.hand.getWorldPosition(new THREE.Vector3()); o[sd]=[+v.x.toFixed(3),+v.y.toFixed(3),+v.z.toFixed(3)]; } } return o; },
     spout:()=>{ const o=window.__tapSpoutObj; if(!o) return 'nospout'; const v=new THREE.Vector3(); o.getWorldPosition(v); return [+v.x.toFixed(3),+v.y.toFixed(3),+v.z.toFixed(3)]; },
     thread:()=>{ if(!stream.visible) return 'absent'; const up=new THREE.Vector3(0,1,0).applyQuaternion(stream.quaternion).multiplyScalar(stream.scale.y*0.5); const a=stream.position.clone().sub(up), b=stream.position.clone().add(up); return {from:[+a.x.toFixed(3),+a.y.toFixed(3),+a.z.toFixed(3)], to:[+b.x.toFixed(3),+b.y.toFixed(3),+b.z.toFixed(3)], len:+stream.scale.y.toFixed(3)}; },
+    jugSpoutPx:()=>{ const s2=kidB&&kidB.userData&&kidB.userData.jugSpout; if(!s2) return 'nospout'; const v=s2.getWorldPosition(new THREE.Vector3()); const p=v.clone().project(camera); return {w:[+v.x.toFixed(3),+v.y.toFixed(3),+v.z.toFixed(3)], px:[Math.round((p.x*0.5+0.5)*innerWidth), Math.round((-p.y*0.5+0.5)*innerHeight)]}; },
+    handR:()=>{ const h=MOTION&&MOTION.HANDS&&MOTION.HANDS.R&&MOTION.HANDS.R.hand; if(!h) return 'nohand'; const v=h.getWorldPosition(new THREE.Vector3()); return [+v.x.toFixed(3),+v.y.toFixed(3),+v.z.toFixed(3)]; },
+    poolPx:()=>{ if(!palmPool.visible) return 'absent'; const v=palmPool.getWorldPosition(new THREE.Vector3()); const q=v.clone().project(camera); return {w:[+v.x.toFixed(3),+v.y.toFixed(3),+v.z.toFixed(3)], px:[Math.round((q.x*0.5+0.5)*innerWidth), Math.round((-q.y*0.5+0.5)*innerHeight)]}; },
     part:()=>{ const k=WTARGET[W.i]; const v=partPoint(k); return v?[+v.x.toFixed(3),+v.y.toFixed(3),+v.z.toFixed(3)]:'none'; },
     card:()=>{ const w=wcardEl; if(!w) return null; const r=w.getBoundingClientRect(); return {top:Math.round(r.top), on:w.classList.contains('on'), idx:(w.textContent||'').replace(/\s+/g,' ').trim().slice(0,90)}; }
   }, walkKid:()=>walkKid, walk:{start:walkStart, stop:walkStop, tap:walkTap}, R, GW, GD, Y, ROOF, PLACED, DATA, enterRoom, exitRoom, roomTarget, st,
