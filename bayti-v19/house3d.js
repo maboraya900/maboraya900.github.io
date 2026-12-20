@@ -1752,8 +1752,8 @@ function buildExtraRooms(root, anim) {
   for (let i = 0; i < 14; i++)
     B(gg, colorMat(cols[i % 5], .7), .36, .36, .36, 3.9 + rnd(-.7, .7), .46 + (i > 9 ? .36 : 0), 5.5 + rnd(-.45, .45), { ry: rnd(0, 1) });
   SPH(gg, colorMat(0xe26a8a, .5), .36, 4.55, .62, 3.95);
-  const tent2 = G(gg, -.35, .24, 5.75, .3);
-  CONE(tent2, cachedTex('fabmat'+'#bcd9ea', () => cheapMat({ map: fabricTexture('#bcd9ea'), roughness: .95 })), 1.0, 1.65, 0, .83, 0, { seg: 4 });
+  const tent2 = G(gg, -.35, .24, 5.85, .3);
+  CONE(tent2, cachedTex('fabmat'+'#bcd9ea', () => cheapMat({ map: fabricTexture('#bcd9ea'), roughness: .95 })), .7, 1.16, 0, .58, 0, { seg: 4 });
   bookshelf(gg, 4.75, .24, 6.25, Math.PI, 1.8, 2.3);
   painting(gg, 2.0, 2.65, 6.58, Math.PI, 2.0, 1.25, 20);
   chandelier(gg, 2.0, 3.65, 4.95, .72);
@@ -2429,7 +2429,7 @@ export const ROOMS = [
   { id: 'living',  label: '🛋️ أوضة القعدة',  pos: [-8.55, 3.35, 2.6], look: [-6.2, 1.05, 1.5], lookLand: [-5.92, 1.0, .13], fpLook: [-8.2, 1.2, -2.4], kid: [-6.9, .24, 2.1] },
   { id: 'dining',  label: '🍽️ السفرة',       pos: [-1.5, 3.4, 2.4], look: [1.0, .9, -2.0], fpLook: [1.0, 1.0, -4.0], kid: [-.6, .26, 1.2] },
   { id: 'kitchen', label: '🍳 المطبخ',        pos: [3.85, 3.45, 2.75], look: [7.7, .9, -3.9], fpLook: [6.8, 1.2, -3.8], kid: [5.6, .26, -.6] },
-  { id: 'laundry', label: '🧺 الغسيل والمخزن', pos: [9.3, 1.55, 2.7], look: [10.0, .85, -1.4], fpLook: [10.0, .8, -2.2], fpPitch: -.14, kid: [9.24, .24, -1.25] },
+  { id: 'laundry', label: '🧺 الغسيل والمخزن', pos: [9.3, 1.45, 2.7], look: [10.0, .18, -1.4], fpLook: [10.0, .8, -2.2], fpPitch: -.14, kid: [9.24, .24, -1.25] },
   { id: 'stairs',  label: '🪜 السلّم',        pos: [9.85, 2.05, 6.5], look: [9.85, 3.05, -3.4], fpLook: [9.85, 3.4, -5.5], kid: [9.85, 2.32, .6] },
   { id: 'bedroom', label: '🛏️ أوضة يوسف',    pos: [-10.13, 8.0, 6.71], look: [-8.55, 5.67, 1.58], kid: [-8.7, 4.42, 1.7] },
   { id: 'balcony', label: '🌿 بلكونة يوسف',   pos: [-13.5, 7.6, 15.5], look: [-8.4, 5.4, 7.6], fpLook: [-8.4, 4.8, 18], fpPitch: -.24, kid: [-8.05, 4.48, 7.9] },
