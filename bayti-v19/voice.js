@@ -28,6 +28,7 @@ const KEYS = {
   /* أصوات الألعاب الصغيرة: نفس مفاتيح اللعبة الحية (group house/sounds) */
   game_pairs: 'games', game_match: 'games', game_count: 'games', game_sort: 'games',
   game_place: 'games', game_bubbles: 'games',
+  prog_new: 'games', mission: 'games', sticker: 'games', album: 'games', tomorrow: 'games',
   s_cat: 'sounds', s_dog: 'sounds', s_rooster: 'sounds', s_duck: 'sounds',
   s_sheep: 'sounds', s_cow: 'sounds',
   sh_open: 'shop',
