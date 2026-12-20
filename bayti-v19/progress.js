@@ -19,7 +19,7 @@ export const LEVEL_AT = [0, 10, 24, 42];
 const SAVE_DFLT = { hour: 7, day: 1, meters: {}, stars: 0, done: {}, coins: 0, hearts: 0,
   helps: [], plantGrow: 0, starsToday: 0, x: 150, screen: 'play' };
 const LEARN_DFLT = { xp: { health: 0, science: 0, math: 0, arabic: 0, values: 0, env: 0 },
-  history: [], quran: null, rewards: [], prizes: [], math: null, badges: [], quizSolved: 0,
+  history: [], quran: null, rewards: [], prizes: [], math: null, badges: [], quizSolved: 0, stickers: [],
   gamesWon: 0, factDay: 0, facts: [], draws: [], drawCount: 0, val: {}, sitSeen: {},
   famSeen: {}, famLast: null, pray: null };
 
@@ -80,6 +80,20 @@ export function addXP(domain, n) {
 
 /* ---- منع تكرار المكافأة لنفس الحاجة ---- */
 /* حفظ حالة لعبة الحساب (نفس مكان اللعبة الحية: bayti.learning.math) */
+/* ---- الستيكرات: نفس كتالوج اللعبة الحية (١٠ ستيكرات بتلف) ---- */
+export const STICKERS = ['star', 'ball', 'flower', 'cat', 'balloon', 'rocket', 'fish', 'apple', 'moon', 'car'];
+export function stickerList() { const l = getLearn(); return Array.isArray(l.stickers) ? l.stickers.slice() : []; }
+export function addSticker() {
+  const l = getLearn();
+  const list = Array.isArray(l.stickers) ? l.stickers.slice() : [];
+  const next = STICKERS[list.length % STICKERS.length];
+  list.push(next);
+  l.stickers = list;
+  write(LEARN_KEY, l);
+  notify();
+  return next;
+}
+
 export function saveMath(m) {
   const l = getLearn();
   l.math = m;

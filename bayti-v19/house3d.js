@@ -17,7 +17,7 @@
    - أماكن الكاميرا لكل أوضة في قسم «أماكن الكاميرا».
    - كل أوضة ليها دالة لوحدها: buildLiving / buildKitchen / ... إلخ.
    ===================================================================== */
-import { getLearn, getSave, DOMAINS, DOMAIN_AR, levelOf, badgesOf, onChange as progressOnChange, addXP, addCoins, coins, totalXP, saveMath } from './progress.js';
+import { getLearn, getSave, DOMAINS, DOMAIN_AR, levelOf, badgesOf, onChange as progressOnChange, addXP, addCoins, coins, totalXP, saveMath, STICKERS, stickerList, addSticker } from './progress.js';
 import * as THREE from './3d/three.module.min.js';
 import { GLTFLoader } from './3d/GLTFLoader.js';
 import { createPrayerRoomUI } from './prayerRoom.js';
@@ -2813,6 +2813,18 @@ export async function initHouse3D(container, opts = {}) {
           font-size:16px;font-weight:800;background:#2e3a59;color:#fff;cursor:pointer">إغلاق</button>
       </div>
     </div>
+    <div data-role="album" style="position:absolute;inset:0;z-index:46;display:none;align-items:center;justify-content:center;
+      background:rgba(18,24,40,.55);backdrop-filter:blur(3px)">
+      <div style="background:rgba(255,249,238,.98);border-radius:24px;padding:16px;width:min(92vw,430px);
+        box-shadow:0 18px 50px rgba(0,0,0,.4);max-height:88vh;overflow-y:auto;text-align:center">
+        <div style="font-size:21px;font-weight:900;color:#7a5a3a">ستيكراتي</div>
+        <div data-role="alb-count" style="font-size:14px;font-weight:800;color:#9a7b5a;margin-top:2px"></div>
+        <div data-role="alb-grid" style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:12px"></div>
+        <div data-role="alb-empty" style="display:none;margin-top:12px;font-size:15px;font-weight:900;color:#b49b80">لسه مفيش ستيكرات، العب واجمع</div>
+        <button data-act="alb-close" style="margin-top:12px;width:100%;border:0;border-radius:999px;padding:12px;
+          font-size:16px;font-weight:800;background:#7a5a3a;color:#fff;cursor:pointer">إغلاق</button>
+      </div>
+    </div>
     <div data-role="sadaqah" style="position:absolute;inset:0;z-index:41;display:none;align-items:center;justify-content:center;
       background:rgba(18,24,40,.55);backdrop-filter:blur(3px)">
       <div style="background:rgba(255,251,242,.97);border-radius:24px;padding:16px;width:min(92vw,420px);
@@ -2847,6 +2859,9 @@ export async function initHouse3D(container, opts = {}) {
         box-shadow:0 18px 50px rgba(0,0,0,.4);max-height:88vh;overflow-y:auto">
         <div style="font-size:21px;font-weight:900;color:#2e3a59;text-align:center;margin-bottom:12px">🏠 اختار أوضة</div>
         <div data-role="mapgrid" style="display:grid;grid-template-columns:1fr 1fr;gap:10px"></div>
+        <button data-act="album" style="margin-top:14px;width:100%;border:2px solid #e8dcc2;border-radius:16px;padding:10px;
+          background:#fff9ee;cursor:pointer;font-family:inherit;font-weight:900;color:#7a5a3a;font-size:14.5px">
+          🎒 <span data-role="alb-chip">ستيكراتي</span></button>
         <div style="font-size:15px;font-weight:900;color:#2e3a59;margin:16px 0 8px;text-align:center">🎮 ألعاب صغيرة</div>
         <div data-role="gm-list" style="display:grid;grid-template-columns:1fr 1fr;gap:8px"></div>
         <button data-act="closemap" style="margin-top:14px;width:100%;border:0;border-radius:999px;padding:12px;
@@ -3248,6 +3263,8 @@ export async function initHouse3D(container, opts = {}) {
     if (r.render) gmRender();
     if (r.win) {
       addCoins(2);
+      addSticker(); albRefresh();
+      toast('ستيكر جديد! 🎉');
       gmBodyEl.insertAdjacentHTML('afterbegin',
         '<div style="background:#e7f7ea;border:3px solid #7ed47c;border-radius:18px;padding:12px;' +
         'font-weight:900;color:#1f5136;margin-bottom:10px">خلصتها! 🌟 +٢ عملة' +
@@ -3260,6 +3277,63 @@ export async function initHouse3D(container, opts = {}) {
     }
     if (r.then) setTimeout(() => { if (gm) { r.then(); gmRender(); } }, 900);
   });
+
+  /* ---- الستيكرات: نفس كتالوج اللعبة الحية (١٠) وشاشة عرضهم ---- */
+  const stickerSvg = (kind, size) => {
+    const S = size || 44;
+    let g = '';
+    if (kind === 'star') {
+      const pts = [];
+      for (let i = 0; i < 10; i++) {
+        const a = -Math.PI / 2 + i * Math.PI / 5, r = (i % 2 === 0) ? 34 : 15;
+        pts.push((Math.cos(a) * r).toFixed(1) + ',' + (Math.sin(a) * r).toFixed(1));
+      }
+      g = '<polygon points="' + pts.join(' ') + '" fill="#FFC23C"/>';
+    } else if (kind === 'ball') {
+      g = '<circle cx="0" cy="0" r="34" fill="#FF8A65"/><circle cx="-10" cy="-10" r="10" fill="#FFFFFF"/><circle cx="12" cy="8" r="8" fill="#FFD54F"/>';
+    } else if (kind === 'flower') {
+      for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3; g += '<circle cx="' + (Math.cos(a) * 18).toFixed(1) + '" cy="' + (Math.sin(a) * 18).toFixed(1) + '" r="13" fill="#FF9EC4"/>'; }
+      g += '<circle cx="0" cy="0" r="12" fill="#FFD54F"/>';
+    } else if (kind === 'cat') {
+      g = '<circle cx="0" cy="6" r="24" fill="#C9A96A"/><circle cx="-14" cy="-14" r="9" fill="#C9A96A"/><circle cx="14" cy="-14" r="9" fill="#C9A96A"/><circle cx="-8" cy="4" r="3" fill="#3B2A20"/><circle cx="8" cy="4" r="3" fill="#3B2A20"/>';
+    } else if (kind === 'balloon') {
+      g = '<ellipse cx="0" cy="4" rx="22" ry="26" fill="#7E9CFF"/><line x1="0" y1="30" x2="0" y2="42" stroke="#8FA3BF" stroke-width="2"/>';
+    } else if (kind === 'rocket') {
+      g = '<rect x="-12" y="-24" width="24" height="44" rx="10" fill="#FFFFFF" stroke="#DCE6F2" stroke-width="2"/>' +
+        '<polygon points="-12,-24 0,-40 12,-24" fill="#FF8A65"/><circle cx="0" cy="6" r="7" fill="#4FC3F7"/>';
+    } else if (kind === 'fish') {
+      g = '<ellipse cx="0" cy="0" rx="26" ry="16" fill="#4DD0E1"/><polygon points="22,0 36,-12 36,12" fill="#4DD0E1"/><circle cx="-12" cy="-4" r="3" fill="#1B2A44"/>';
+    } else if (kind === 'apple') {
+      g = '<circle cx="0" cy="6" r="24" fill="#E45B5B"/><rect x="-2" y="-26" width="4" height="12" rx="2" fill="#8A6A3E"/><circle cx="10" cy="-20" r="8" fill="#57BE68"/>';
+    } else if (kind === 'moon') {
+      g = '<circle cx="0" cy="0" r="26" fill="#FFD54F"/><circle cx="12" cy="-6" r="22" fill="#FFF9EE"/>';
+    } else {
+      g = '<rect x="-30" y="-14" width="60" height="28" rx="8" fill="#4DD0E1"/><circle cx="-14" cy="12" r="9" fill="#2E3A59"/><circle cx="14" cy="12" r="9" fill="#2E3A59"/>';
+    }
+    return '<svg viewBox="-50 -50 100 100" width="' + S + '" height="' + S + '" style="display:block">' + g + '</svg>';
+  };
+  const albEl = ui.querySelector('[data-role="album"]');
+  const albGrid = ui.querySelector('[data-role="alb-grid"]');
+  const albCount = ui.querySelector('[data-role="alb-count"]');
+  const albEmpty = ui.querySelector('[data-role="alb-empty"]');
+  const albChip = ui.querySelector('[data-role="alb-chip"]');
+  const albRefresh = () => {
+    const list = stickerList();
+    if (albChip) albChip.textContent = 'ستيكراتي — جمعت ' + gmAr(list.length);
+    albCount.textContent = 'جمعت ' + gmAr(list.length) + ' ستيكر';
+    let html = '';
+    for (let i = 0; i < 10; i++) {
+      const k = list[i];
+      html += '<div style="background:' + (k ? '#fff' : '#f1e6d6') + ';border:2px solid ' + (k ? '#e8dcc2' : '#e2d3bd') +
+        ';border-radius:18px;padding:6px;display:flex;align-items:center;justify-content:center;aspect-ratio:1/1">' +
+        (k ? stickerSvg(k, 38) : '<span style="font-size:26px;font-weight:900;color:#d8c6b0">؟</span>') + '</div>';
+    }
+    albGrid.innerHTML = html;
+    albEmpty.style.display = list.length ? 'none' : 'block';
+  };
+  ui.querySelector('[data-act="album"]').onclick = () => { albRefresh(); albEl.style.display = 'flex'; };
+  ui.querySelector('[data-act="alb-close"]').onclick = () => { albEl.style.display = 'none'; };
+  albRefresh();
 
   /* ---- حكايات العيلة: 35 مشهد (بدون المشاهد الدينية لحد ما تتوافق) ---- */
   const famEl = ui.querySelector('[data-role="family"]');
