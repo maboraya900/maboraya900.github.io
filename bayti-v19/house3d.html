@@ -15,11 +15,22 @@
      تقدر تفتح أوضة معينة على طول: house3d.html?room=kitchen
      أو وضع الليل: house3d.html?room=pool&night=1 -->
 <div id="house3d"></div>
+<script src="storiesData.js"></script>
+<script src="factsData.js"></script>
+<script src="actsData.js"></script>
+<script src="kitchenData.js"></script>
+<script src="readingData.js"></script>
+<script src="sitsData.js"></script>
+<script src="tasteData.js"></script>
+<script src="valuesData.js"></script>
+<script src="envData.js"></script>
+<script src="consData.js"></script>
+<script src="drawData.js"></script>
 <script type="module">
   try {
     const { initHouse3D } = await import('./house3d.js');
     initHouse3D(document.getElementById('house3d'), {
-      onBack: () => { location.href = 'index.html'; },
+      onBack: () => { location.href = '../index.html'; },
     });
   } catch (e) { console.error(e);
     document.getElementById('house3d').innerHTML =
