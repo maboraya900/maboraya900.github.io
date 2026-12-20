@@ -9,7 +9,7 @@
    واحد متولّد أو متغيّر هنا.
    ===================================================================== */
 
-const PACK_OF = { info: 'info', reading: 'reading', core: 'core', cons: 'cons', sits: 'sits', env: 'env', adhan: 'adhan', arkan_a: 'arkan_a', arkan_b: 'arkan_b', quiz: 'quiz', sadaqah: 'sadaqah', shop: 'shop', door: 'door', fs: 'fs', cs: 'cs', math: 'math', games: 'games', sounds: 'sounds' };
+const PACK_OF = { info: 'info', reading: 'reading', core: 'core', cons: 'cons', sits: 'sits', env: 'env', adhan: 'adhan', arkan_a: 'arkan_a', arkan_b: 'arkan_b', quiz: 'quiz', sadaqah: 'sadaqah', shop: 'shop', door: 'door', fs: 'fs', cs: 'cs', math: 'math', games: 'games', sounds: 'sounds', acts: 'acts' };
 /* مشاهد العائلة: أي مفتاح fs_/cs_ بيروح لباكه من غير ما نعدّده هنا */
 /* مشاهد العيلة: كل مشهد ليه باكه — fs_f01_salad_mama_open → audio/fs_f01_salad_mama.json
    ومفاتيح cs في باك واحد audio/cs.json */
@@ -31,6 +31,9 @@ const KEYS = {
   prog_new: 'games', mission: 'games', sticker: 'games', album: 'games', tomorrow: 'games',
   s_cat: 'sounds', s_dog: 'sounds', s_rooster: 'sounds', s_duck: 'sounds',
   s_sheep: 'sounds', s_cow: 'sounds',
+  /* أفعال البيت: النتيجة والخطوة */
+  act_wash_done: 'acts', act_water_done: 'acts', act_tidy_done: 'acts', act_eat_done: 'acts',
+  act_wash_hint: 'acts', act_water_hint: 'acts', act_tidy_hint: 'acts', act_eat_hint: 'acts',
   sh_open: 'shop',
   sh_ok: 'shop',
   sh_no: 'shop',

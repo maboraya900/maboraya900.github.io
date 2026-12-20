@@ -1142,7 +1142,9 @@ function buildShell(root, anim) {
     railing(house, x + w / 2 - .08, D / 2 + .12, x + w / 2 - .08, D / 2 + 1.82, F1 + .05, M.woodDark);
     armchair(house, x - w / 2 + .72, F1 + .06, D / 2 + 1.18, Math.PI + .35, M.cream);
     CYL(house, M.woodDark, .34, .28, .55, x + .15, F1 + .34, D / 2 + 1.25, { seg: 14 });
-    plant(house, x + w / 2 - .48, F1 + .06, D / 2 + 1.38, .58);
+    const balPlant = plant(house, x + w / 2 - .48, F1 + .06, D / 2 + 1.38, .58);
+    /* بلكونة يوسف: زرعها بيسقي (فعل water من اللعبة الحية) */
+    if (balPlant && Math.abs(x + 8.4) < .05) registerInteractive(balPlant, { act: 'water', label: 'اسقي الزرع 🌿' });
     rug(house, x, F1 + .07, D / 2 + .95, w - .8, 1.25, '#7a8b6f', '#e8dcc2', '#9a5f4d');
   };
   frenchDoor(2.85, 1.3, 'باب التراس'); // من أوضة الصلاة للتراس على طول
@@ -1394,7 +1396,8 @@ function buildKitchenDining(root, anim) {
     SPH(g, M.lampGlow, .09, x, 2.66, -3.4, { cast: false });
   }
   // فاكهة وأدوات على الجزيرة
-  CYL(g, M.white, .42, .3, .16, 6.3, 1.33, -3.5);
+  const fruitBowl = CYL(g, M.white, .42, .3, .16, 6.3, 1.33, -3.5);
+  if (fruitBowl) registerInteractive(fruitBowl, { act: 'eat', label: 'كل أكل 🍎' });
   for (let i = 0; i < 8; i++)
     SPH(g, colorMat([0xe4572e, 0xf2c14e, 0x9bc53d][i % 3], .55),
       .11, 6.3 + rnd(-.22, .22), 1.48 + (i > 5 ? .14 : 0), -3.5 + rnd(-.2, .2));
@@ -1454,6 +1457,7 @@ function buildBathroom(root, anim) {
   const tub = G(g, -2.6, .06, -4.4, .12);
   furn(tub, 'bathtub', 0, 0, 0, 0, 2.35,
     () => { const b = CYL(tub, M.white, 1.0, .82, .78, 0, .52, 0, { seg: 28 }); b.scale.set(1.45, 1, .82); });
+  registerInteractive(tub, { act: 'wash', label: 'اغسل إيديك 🧼' });
   const tubWater = CYL(tub, M.water, .92, .92, .06, 0, .8, 0, { seg: 28, cast: false });
   tubWater.scale.set(1.42, 1, .8); anim.waters.push(tubWater);
   CYL(tub, M.gold, .04, .04, .85, -1.5, .95, 0);
@@ -1469,7 +1473,8 @@ function buildBathroom(root, anim) {
   // أحواض Kenney مزدوجة ومراية بإضاءة
   for (const dx of [-.8, .8]) {
     furn(g, 'bathroomSinkSquare', -1.75 + dx, .06, -6.2, 0, 2.1,
-      () => { B(g, M.woodDark, 1.1, .9, .75, -1.75 + dx, .5, -6.2); });
+      () => { B(g, M.woodDark, 1.1, .9, .75, -1.75 + dx, .5, -6.2); },
+      dx < 0 ? { act: 'wash', label: 'اغسل إيديك 🚰' } : undefined);
     const mir = CYL(g, M.mirror, .52, .52, .06, -1.75 + dx, 2.15, -6.62, { rx: Math.PI / 2, seg: 28 });
     mir.castShadow = false;
     const frame = new THREE.Mesh(new THREE.TorusGeometry(.54, .045, 10, 36), M.gold);
@@ -1611,14 +1616,16 @@ function buildExtraRooms(root, anim) {
   CYL(g, M.woodDark, .09, .13, .55, 6.35, .3, 3.35);
   chair(g, 5.65, .02, 3.35, Math.PI / 2, M.blueFab);
   chair(g, 7.05, .02, 3.35, -Math.PI / 2, colorMat(0xf2c14e, .85));
-  SPH(g, colorMat(0xe4572e, .5), .34, 9.85, .38, 2.15);
+  const tidyBall = SPH(g, colorMat(0xe4572e, .5), .34, 9.85, .38, 2.15);
+  if (tidyBall) registerInteractive(tidyBall, { act: 'tidy', label: 'رتّب اللعب 🧸' });
   SPH(g, colorMat(0x3a7bd5, .5), .26, 9.25, .3, 1.65);
   painting(g, 7.9, 2.6, 6.58, Math.PI, 2.0, 1.25, 45);
   chandelier(g, 7.9, 3.35, 3.9, .72);
   g = bath2;
   // حمام تاني (جنوب الحمام الرئيسي): دش موجود + حوض وتواليت ومراية
   furn(g, 'bathroomSinkSquare', -.15, .06, 6.2, Math.PI, 2.1,
-    () => { B(g, M.woodDark, 1.1, .9, .7, -.15, .5, 6.2); });
+    () => { B(g, M.woodDark, 1.1, .9, .7, -.15, .5, 6.2); },
+    { act: 'wash', label: 'اغسل إيديك 🚰' });
   CYL(g, M.mirror, .48, .48, .06, -.15, 2.05, 6.62, { rx: Math.PI / 2, seg: 26 });
   furn(g, 'toilet', -3.45, .06, 3.65, Math.PI / 2, 2.55,
     () => { B(g, M.white, .62, .85, .3, -3.45, .75, 3.23); },
@@ -2825,6 +2832,24 @@ export async function initHouse3D(container, opts = {}) {
           font-size:16px;font-weight:800;background:#7a5a3a;color:#fff;cursor:pointer">إغلاق</button>
       </div>
     </div>
+    <div data-role="act" style="position:absolute;inset:0;z-index:47;display:none;align-items:center;justify-content:center;
+      background:rgba(18,24,40,.30);backdrop-filter:blur(2px)">
+      <div style="background:rgba(255,251,242,.97);border-radius:24px;padding:16px;width:min(92vw,420px);
+        box-shadow:0 18px 50px rgba(0,0,0,.4);text-align:center">
+        <div style="display:flex;align-items:center;justify-content:center;gap:8px">
+          <div data-role="act-title" style="font-size:20px;font-weight:900;color:#2e3a59">فعل</div>
+          <button data-act="act-say" title="اسمع" style="border:0;border-radius:999px;width:34px;height:34px;
+            background:#fff3d6;color:#9a6a12;font-size:16px;cursor:pointer;font-family:inherit">🔊</button>
+        </div>
+        <div data-role="act-hint" style="font-size:13.5px;font-weight:800;color:#6b7a99;margin-top:4px"></div>
+        <div data-role="act-prog" style="display:flex;gap:6px;justify-content:center;flex-wrap:wrap;min-height:44px;margin:10px 0 4px"></div>
+        <button data-act="act-tap" style="width:100%;border:3px solid #9fd0e8;background:#fff;border-radius:20px;
+          padding:16px 8px;font-size:38px;cursor:pointer;font-family:inherit"></button>
+        <div data-role="act-status" style="margin-top:10px;font-weight:900;color:#1f5136;font-size:15px;min-height:20px"></div>
+        <button data-act="act-close" style="margin-top:10px;width:100%;border:0;border-radius:999px;padding:12px;
+          font-size:16px;font-weight:800;background:#2e3a59;color:#fff;cursor:pointer">اقفل</button>
+      </div>
+    </div>
     <div data-role="whoplay" style="position:absolute;inset:0;z-index:70;display:none;align-items:center;justify-content:center;
       background:rgba(18,24,40,.62);backdrop-filter:blur(3px)">
       <div style="background:rgba(255,251,242,.98);border-radius:24px;padding:18px;width:min(92vw,400px);
@@ -3384,6 +3409,85 @@ export async function initHouse3D(container, opts = {}) {
     location.reload();
   });
   if (!childChosen()) { paintWhoGrid(); wpCancel.style.display = 'none'; wpEl.style.display = 'flex'; }
+
+  /* ---- أفعال البيت الحقيقية: غسل الإيد · سقي الزرع · ترتيب اللعب · الأكل ----
+     كل فعل: دوسة على حاجة الطفل شايفها في الأوضة → شيت فيه دوسات → نتيجة + صوت + مكافأة.
+     المكافأة اليومية بتتحفظ جوّه سجل الطفل نفسه (bayti.save.<child>) مش في سجل البيت. */
+  const ACT_DEF = {
+    wash:  { title: '🚰 غسل الإيد', icon: '🧼', mark: '🫧', taps: 5, voice: 'wash',
+             hint: 'دوس على الصابون ٥ مرات، وبعدين اشطف', tapHint: 'دلوقتي اشطف 💧',
+             done: 'إيديك نضيفة', domain: 'health', coin: 1 },
+    water: { title: '🌿 سقي الزرع', icon: '💧', mark: '💧', taps: 4, voice: 'water',
+             hint: 'دوس على المية ٤ مرات لحد ما الزرع يشرب', tapHint: 'الزرع شرب 💚',
+             done: 'سقيت الزرع', domain: 'env', coin: 1 },
+    tidy:  { title: '🧸 ترتيب اللعب', icon: '🧸', mark: '✅', taps: 4, voice: 'tidy',
+             hint: 'دوس على اللعب ٤ مرات ورتّبها', tapHint: 'خلصت الترتيب ✨',
+             done: 'أوضتك حلوة', domain: 'values', coin: 1 },
+    eat:   { title: '🍽️ الأكل', icon: '🍎', mark: '🍽️', taps: 4, voice: 'eat',
+             hint: 'دوس على الأكل ٤ مرات لحد ما تخلص', tapHint: 'خلصت الأكل 😋',
+             done: 'فطار جامد', domain: 'health', coin: 1 },
+  };
+  const actEl = ui.querySelector('[data-role="act"]');
+  const actTitle = ui.querySelector('[data-role="act-title"]');
+  const actHint = ui.querySelector('[data-role="act-hint"]');
+  const actProg = ui.querySelector('[data-role="act-prog"]');
+  const actStatus = ui.querySelector('[data-role="act-status"]');
+  const actTapBtn = ui.querySelector('[data-act="act-tap"]');
+  let actState = null;
+  const actAward = (key, coin, domain) => {
+    const sv = getSave();
+    sv.acts = sv.acts || {};
+    const today = new Date().toDateString();
+    if (sv.acts[key] === today) return false;
+    sv.acts[key] = today;
+    putSave(sv);
+    addCoins(coin); addXP(domain, 1);
+    return true;
+  };
+  const actPaint = () => {
+    if (!actState) return;
+    const d = ACT_DEF[actState.key];
+    let h = '';
+    for (let i = 0; i < d.taps; i++) {
+      h += '<span style="width:30px;height:30px;border-radius:50%;display:inline-flex;align-items:center;' +
+        'justify-content:center;font-size:18px;background:' + (i < actState.taps ? '#e6f6ff' : '#f1f1f1') + ';' +
+        'border:2px solid ' + (i < actState.taps ? '#9fd0e8' : '#e2e2e2') + '">' + (i < actState.taps ? d.mark : '') + '</span>';
+    }
+    actProg.innerHTML = h;
+    const full = actState.taps >= d.taps;
+    actTapBtn.textContent = full ? '✅' : d.icon;
+    actTapBtn.style.opacity = full ? '.7' : '1';
+    actHint.textContent = actState.done ? d.done : (full ? d.tapHint : d.hint);
+    actStatus.textContent = actState.done ? d.done + ' ✨' : '';
+  };
+  const actOpen = (key) => {
+    const d = ACT_DEF[key]; if (!d) return;
+    actState = { key, taps: 0, done: false };
+    actTitle.textContent = d.title;
+    actPaint();
+    actEl.style.display = 'flex';
+    /* سطر واحد بس بيشتغل لوحده عند الفتح: الخطوة (hint) */
+    playVoice('act_' + key + '_hint');
+  };
+  const actClose = () => { actEl.style.display = 'none'; actState = null; };
+  actTapBtn.onclick = () => {
+    if (!actState) return;
+    const d = ACT_DEF[actState.key];
+    if (actState.done) return;
+    if (actState.taps >= d.taps) {
+      actState.done = true; actPaint();
+      actAward(actState.key, d.coin, d.domain);
+      toast(d.done + ' ✨');
+      playVoice('act_' + actState.key + '_done');
+      return;
+    }
+    actState.taps++; actPaint();
+  };
+  actEl.querySelector('[data-act="act-close"]').onclick = actClose;
+  /* 🔊 يسمّع سطر الفعل الأساسي من اللعبة الحية (core) */
+  actEl.querySelector('[data-act="act-say"]').onclick = () => {
+    if (actState && ACT_DEF[actState.key]) playVoice(ACT_DEF[actState.key].voice);
+  };
 
   /* ---- مهمة النهاردة: نفس فكرة اللعبة الحية (يوم + got/need + ستيكر لما تخلص) ----
      اللعبة الحية فيها ٧ أفعال (سقي/قراية/غسيل/ترتيب/أكل/صلاة/لعب)؛
@@ -4294,6 +4398,10 @@ export async function initHouse3D(container, opts = {}) {
         item.on = false;
         if (typeof playRoomUI !== 'undefined' && playRoomUI) playRoomUI.open();
         break;
+      case 'wash': case 'water': case 'tidy': case 'eat':
+        item.on = false;
+        actOpen(item.act);
+        break;
       case 'facts':
         item.on = false;
         if (typeof factsRoom !== 'undefined' && factsRoom) factsRoom.open();
@@ -5140,7 +5248,7 @@ export async function initHouse3D(container, opts = {}) {
 
   const api = {
     goRoom, setNight, setFP, prayerRoom,
-    _test: { THREE, placeCharacter, visitor: visitorG, family: anim.family, applyQualityMode, collides, groundY, moveWithCollision, fp, kid, camera, renderer, scene, COLLIDERS, doors, setDoor, nearDoor: () => nearDoor, interactives: anim.interactives, triggerInteractive, groups, applyCulling, camTo, PRAYER_CONTENT_CAM, storiesRoom, factsRoom, lianRoom, anasRoom, gardenRoom, balconyRoom, diningRoom, parentsRoom, guestRoomUI, playRoomUI, gameState: () => gm },
+    _test: { THREE, placeCharacter, visitor: visitorG, family: anim.family, applyQualityMode, collides, groundY, moveWithCollision, fp, kid, camera, renderer, scene, COLLIDERS, doors, setDoor, nearDoor: () => nearDoor, interactives: anim.interactives, triggerInteractive, groups, applyCulling, camTo, PRAYER_CONTENT_CAM, storiesRoom, factsRoom, lianRoom, anasRoom, gardenRoom, balconyRoom, diningRoom, parentsRoom, guestRoomUI, playRoomUI, gameState: () => gm, ROOMS },
     pause() { state.running = false; },
     resume() { if (!state.running) { state.running = true; clock.getDelta(); tick(); } },
     state: () => ({ room: state.room, night: state.night, nightMix, fp: fp.on, pathLeft: kidPath.length,
