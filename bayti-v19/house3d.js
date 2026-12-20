@@ -2902,7 +2902,8 @@ export async function initHouse3D(container, opts = {}) {
   // الأوض اللي محتواها خلص فعلاً — الأسماء دي هي أسماء الأوض في ROOMS نفسها
   // (يوسف = bedroom، حروفي = play، مواقف = guest)، عشان العلامة تظهر على الخانة الصح.
   const DONE_ROOMS = new Set(['prayer', 'living', 'office', 'bedroom', 'kitchen', 'play',
-    'guest', 'garden', 'balcony', 'dining', 'parents', 'guestRoom', 'playRoom']);
+    'guest', 'garden', 'balcony', 'dining', 'parents', 'guestRoom', 'playRoom',
+    'bath', 'bath2', 'laundry']);
   const chips = {};
   const mapCellStyle = (done, active) => 'border:2px solid ' + (active ? '#ffc23c' : '#e8dcc2') +
     ';border-radius:16px;padding:9px 5px;font-size:14.5px;font-weight:800;cursor:pointer;text-align:center;' +
@@ -3787,6 +3788,8 @@ export async function initHouse3D(container, opts = {}) {
     parents: { pos: [-5.7, 6.52, -2.72], look: [-5.7, 4.9, .9] },
     guestRoom: { pos: [-2.5, 3.55, 3.7], look: [-7.6, .9, 5.5] },
     playRoom: { pos: [-.95, 3.6, 6.55], look: [2.9, .9, 4.5] },
+    bath: { pos: [-3.7, 7.0, 2.0], look: [-2.2, 4.9, -4.6] },
+    bath2: { pos: [-2.2, 6.6, 5.9], look: [-.4, 4.9, 3.4] },
   };
   for (const k in CONTENT_CAM) { CONTENT_CAM[k].pos = scalePt(CONTENT_CAM[k].pos); CONTENT_CAM[k].look = scalePt(CONTENT_CAM[k].look); }
   /* الإطار: في أوض كان راس الولد ماليّة تلت الشاشة اللي تحت وبيغطي المحتوى.
@@ -3957,6 +3960,21 @@ export async function initHouse3D(container, opts = {}) {
     onOpen: () => { ui.classList.add('fr-open'); frameRoomContent('garden', true); },
     onClose: () => { ui.classList.remove('fr-open'); frameRoomContent('garden', false); },
   });
+  /* الحمامين: كروت النضافة (بلوك FACTS من اللعبة الحية، نصه بالحرف) */
+  const bathFacts = (ids) => ((typeof window !== 'undefined' && Array.isArray(window.FACTS))
+    ? window.FACTS.filter((f) => ids.indexOf(f.id) !== -1) : []);
+  const bathRoom = createFactsRoomUI(container, {
+    data: bathFacts(['inf_02', 'inf_05', 'inf_18']),
+    title: 'النضافة',
+    onOpen: () => { ui.classList.add('fr-open'); frameRoomContent('bath', true); },
+    onClose: () => { ui.classList.remove('fr-open'); frameRoomContent('bath', false); },
+  });
+  const bath2Room = createFactsRoomUI(container, {
+    data: bathFacts(['inf_01', 'inf_05', 'inf_18']),
+    title: 'النضافة',
+    onOpen: () => { ui.classList.add('fr-open'); frameRoomContent('bath2', true); },
+    onClose: () => { ui.classList.remove('fr-open'); frameRoomContent('bath2', false); },
+  });
   /* بلكونة يوسف: نفس شيت «أزواج» (TASTE) على أصيص صغير في الركن */
   const balconyRoom = createGardenRoomUI(container, {
     onOpen: () => { ui.classList.add('fr-open'); frameRoomContent('balcony', true); },
@@ -4033,10 +4051,17 @@ export async function initHouse3D(container, opts = {}) {
     const inBalcony = (room.id === 'balcony');
     if (!inBalcony && balconyRoom.isOpen()) balconyRoom.close();
     if (inBalcony && !fp.on) balconyRoom.open();
-    for (const [rid, ui4] of [['dining', diningRoom], ['parents', parentsRoom], ['guestRoom', guestRoomUI], ['playRoom', playRoomUI]]) {
+    for (const [rid, ui4] of [['dining', diningRoom], ['parents', parentsRoom], ['guestRoom', guestRoomUI], ['playRoom', playRoomUI],
+      ['bath', bathRoom], ['bath2', bath2Room]]) {
       const inR = (room.id === rid);
       if (!inR && ui4.isOpen()) ui4.close();
       if (inR && !fp.on) ui4.open();
+    }
+    /* الغسيل: لعبة «سلة الغسيل» من كتالوج اللعبة الحية — بتفتح لوحدها جوّه الأوضة */
+    if (room.id === 'laundry') {
+      if (!gm || gm.id !== 'sallat_alghaseel') gmOpen('sallat_alghaseel');
+    } else if (gm && gm.id === 'sallat_alghaseel') {
+      gmEl.style.display = 'none'; gm = null;
     }
     /* أي شيت مسجّل عن طريق registry بيتفتح/يتقفل من هنا لوحده */
     for (const [rid, reg2] of SHEETS) {
