@@ -9,10 +9,11 @@
    واحد متولّد أو متغيّر هنا.
    ===================================================================== */
 
-const PACK_OF = { info: 'info', reading: 'reading', core: 'core', cons: 'cons', sits: 'sits', env: 'env' };
+const PACK_OF = { info: 'info', reading: 'reading', core: 'core', cons: 'cons', sits: 'sits', env: 'env', adhan: 'adhan' };
 
 /* كل مفتاح وباكه — مأخوذ من ملفات الصوت نفسها */
 const KEYS = {
+  adhan: 'adhan',
   bravo: 'core',
   col_01: 'info',
   col_02: 'info',
@@ -323,7 +324,7 @@ export function currentKey() { return curKey; }
 export function onChange(fn) { subs.add(fn); return () => subs.delete(fn); }
 
 export function stopVoice() {
-  if (el) { try { el.pause(); } catch (e) {} }
+  if (el) { try { el.pause(); } catch (e) {} try { el.remove(); } catch (e) {} }
   el = null;
   if (curKey) { curKey = null; notify(); }
 }

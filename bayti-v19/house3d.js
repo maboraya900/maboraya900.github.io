@@ -26,6 +26,8 @@ import { createFactsRoomUI } from './factsRoom.js';
 import { createLianRoomUI } from './lianRoom.js';
 import { createAnasRoomUI } from './anasRoom.js';
 import { createGardenRoomUI } from './gardenRoom.js';
+import { playVoice } from './voice.js';
+import { CITIES as PRAYER_CITIES, PRAYERS as PRAYER_LIST, ADHAN_AT, timesFor, nextPrayer, formatTime as ptFormat, untilText } from './prayerTimes.js';
 
 /* ============================ 1) الإعدادات والألوان ============================ */
 // غيّر أي لون من هنا وهيتطبق على البيت كله.
@@ -2694,6 +2696,7 @@ export async function initHouse3D(container, opts = {}) {
       <div class="h3d-row">
         <div class="h3d-title">🏰 بيت بيتي 3D</div>
         <button data-act="map" style="background:#fff;color:#2e3a59">🗺️ الأوض</button>
+        <button data-act="prayertimes" style="background:#fff;color:#2e3a59">🕌 المواقيت</button>
         <button data-act="night" style="background:#2e3a59;color:#ffe9b0">🌙 ليل</button>
         <button data-act="quality" style="background:#2e6f5e;color:#fff">⚡ سريع</button>
       </div>
@@ -2722,6 +2725,21 @@ export async function initHouse3D(container, opts = {}) {
       <button data-act="sound">🔊 الصوت</button>
       <button data-act="coins">🪙 <span data-role="coincount">0</span></button>
       <button data-act="back">↩️ ارجع</button>
+    </div>
+    <div data-role="prayer" style="position:absolute;inset:0;z-index:40;display:none;align-items:center;justify-content:center;
+      background:rgba(18,24,40,.55);backdrop-filter:blur(3px)">
+      <div style="background:rgba(255,251,242,.97);border-radius:24px;padding:16px;width:min(92vw,430px);
+        box-shadow:0 18px 50px rgba(0,0,0,.4);max-height:88vh;overflow-y:auto">
+        <div style="font-size:20px;font-weight:900;color:#2e3a59;text-align:center;margin-bottom:2px">🕌 مواقيت الصلاة</div>
+        <div data-role="pt-city" style="text-align:center;font-size:13px;font-weight:800;color:#6b7a99;margin-bottom:10px"></div>
+        <div data-role="pt-next" style="background:#eaf6ee;border:2px solid #9fd0b2;border-radius:18px;padding:11px 13px;
+          margin-bottom:10px;text-align:center;color:#1f5136;font-weight:900;font-size:15px;line-height:1.5"></div>
+        <div data-role="pt-list" style="display:flex;flex-direction:column;gap:7px"></div>
+        <button data-act="adhan" style="margin-top:12px;width:100%;border:0;border-radius:999px;padding:13px;
+          font-size:16px;font-weight:900;background:#2e6f5e;color:#fff;cursor:pointer">🔊 اسمع الأذان</button>
+        <button data-act="closeprayer" style="margin-top:8px;width:100%;border:0;border-radius:999px;padding:12px;
+          font-size:16px;font-weight:800;background:#2e3a59;color:#fff;cursor:pointer">إغلاق</button>
+      </div>
     </div>
     <div data-role="map" style="position:absolute;inset:0;z-index:9;display:none;align-items:center;justify-content:center;
       background:rgba(18,24,40,.55);backdrop-filter:blur(3px)">
@@ -3473,6 +3491,43 @@ export async function initHouse3D(container, opts = {}) {
     mapGrid.appendChild(b); chips[room.id] = b;
   }
   ui.querySelector('[data-act="map"]').onclick = () => { mapEl.style.display = 'flex'; };
+
+  /* ---- مواقيت الصلاة والأذان: حساب محلي بدون إنترنت ---- */
+  const ptEl = ui.querySelector('[data-role="prayer"]');
+  const ptCityEl = ui.querySelector('[data-role="pt-city"]');
+  const ptNextEl = ui.querySelector('[data-role="pt-next"]');
+  const ptListEl = ui.querySelector('[data-role="pt-list"]');
+  let ptTimer = null;
+  const ptCityId = () => (localStorage.getItem('bayti.city') || 'sohag');
+  const ptCity = () => PRAYER_CITIES.find(c => c.id === ptCityId()) || PRAYER_CITIES[0];
+
+  const renderTimes = () => {
+    const city = ptCity();
+    const now = new Date();
+    const t = timesFor(now, city);
+    const nx = nextPrayer(now, city);
+    ptCityEl.innerHTML = '📍 ' + city.name + ' · الهيئة المصرية العامة للمساحة';
+    ptNextEl.innerHTML = 'الصلاة الجاية: ' + nx.icon + ' ' + nx.name + ' — ' + ptFormat(nx.at) +
+      '<div style="font-size:13px;font-weight:800;color:#3d6b52;margin-top:3px">' + untilText(nx.at - now) + '</div>';
+    ptListEl.innerHTML = PRAYER_LIST.map(p => {
+      const at = t[p.id];
+      const isNext = nx.id === p.id && nx.today;
+      return '<div style="display:flex;align-items:center;gap:9px;border-radius:16px;padding:10px 12px;' +
+        'background:' + (isNext ? '#fff6df' : '#fff') + ';border:2px solid ' + (isNext ? '#ffc23c' : '#eadfc6') + '">' +
+        '<span style="font-size:17px">' + p.icon + '</span>' +
+        '<span style="flex:1;font-weight:900;color:#2e3a59;font-size:15px">' + p.name + '</span>' +
+        (isNext ? '<span style="background:#ffc23c;color:#2e3a59;border-radius:999px;padding:2px 9px;font-size:11px;font-weight:900">الجاية</span>' : '') +
+        '<span style="font-weight:900;color:#1f5136;font-size:15px;direction:ltr">' + ptFormat(at) + '</span>' +
+        '</div>';
+    }).join('');
+  };
+
+  const openTimes = () => { ptEl.style.display = 'flex'; renderTimes(); if (!ptTimer) ptTimer = setInterval(renderTimes, 20000); };
+  const closeTimes = () => { ptEl.style.display = 'none'; if (ptTimer) { clearInterval(ptTimer); ptTimer = null; } };
+
+  ui.querySelector('[data-act="prayertimes"]').onclick = openTimes;
+  ui.querySelector('[data-act="closeprayer"]').onclick = closeTimes;
+  ui.querySelector('[data-act="adhan"]').onclick = () => { playVoice('adhan'); };
   ui.querySelector('[data-act="closemap"]').onclick = () => { mapEl.style.display = 'none'; };
   mapEl.addEventListener('pointerdown', (e) => { if (e.target === mapEl) mapEl.style.display = 'none'; });
   /* ---- من عين الطفل (منظور الشخص الأول) ---- */
