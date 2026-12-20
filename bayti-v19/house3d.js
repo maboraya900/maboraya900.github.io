@@ -458,7 +458,7 @@ function registerInteractive(g, opts) {
   const size = g.userData.modelSize || new THREE.Vector3(1, 1, 1);
   if (opts.act === 'fridge') {
     item.doors = [];
-    g.traverse(o => { if (/^door(Left|Right)/.test(o.name)) item.doors.push({ o, base: o.rotation.y, dir: o.name.includes('Left') ? -1 : 1 }); });
+    g.traverse(o => { if (/door(Left|Right)/.test(o.name)) item.doors.push({ o, base: o.rotation.y, dir: o.name.includes('Left') ? -1 : 1 }); });
   } else if (opts.act === 'tv') {
     const scr = new THREE.Mesh(new THREE.PlaneGeometry(size.x * .84, size.y * .74),
       cheapMat({ color: 0x223a66, emissive: 0x3a7bd5, emissiveIntensity: 1.4, roughness: .3 }));
@@ -2695,7 +2695,7 @@ export async function initHouse3D(container, opts = {}) {
         padding:calc(8px + env(safe-area-inset-top,0px)) 10px 10px;box-sizing:border-box;
         background:linear-gradient(180deg,rgba(20,28,44,.55),rgba(20,28,44,0));pointer-events:none}
       .h3d-row{display:flex;flex-wrap:nowrap;gap:5px;align-items:stretch;justify-content:center;pointer-events:none}
-      .h3d-row button{pointer-events:auto;border:0;border-radius:16px;padding:5px 6px;
+      .h3d-row button{pointer-events:auto;border:0;border-radius:16px;padding:6px 6px;min-height:44px;
         display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;
         min-width:0;flex:0 1 auto;overflow:hidden;
         font-size:clamp(9px,2.55vw,13px);line-height:1.1;white-space:nowrap;font-weight:800;
@@ -2715,9 +2715,14 @@ export async function initHouse3D(container, opts = {}) {
         align-items:center;justify-content:center;
         padding:10px 12px calc(10px + env(safe-area-inset-bottom,0px));box-sizing:border-box;
         background:linear-gradient(0deg,rgba(20,28,44,.55),rgba(20,28,44,0));pointer-events:none}
-      .h3d-bottom button{pointer-events:auto;border:0;border-radius:999px;padding:11px 16px;
-        font-size:clamp(12.5px,3.6vw,15px);font-weight:900;line-height:1.15;white-space:nowrap;
+      .h3d-bottom button{pointer-events:auto;border:0;border-radius:999px;padding:11px 14px;
+        font-size:clamp(12px,3.6vw,15px);font-weight:900;line-height:1.15;white-space:nowrap;
+        min-height:48px;min-width:0;flex:0 1 auto;overflow:hidden;text-overflow:ellipsis;
         background:#fff;color:#2e3a59;box-shadow:0 6px 18px rgba(0,0,0,.28);cursor:pointer;font-family:inherit}
+      @media (max-width:380px){
+        .h3d-bottom{gap:6px;padding:8px 6px calc(8px + env(safe-area-inset-bottom,0px))}
+        .h3d-bottom button{flex:1 1 0;padding:10px 6px;font-size:12px;min-height:46px}
+      }
       .h3d-bottom button[data-act="eye"]{background:#ffc23c}
       @media (orientation:landscape) and (max-height:620px){
         .h3d-bottom{padding:6px 12px calc(6px + env(safe-area-inset-bottom,0px))}
@@ -2745,17 +2750,18 @@ export async function initHouse3D(container, opts = {}) {
       background:rgba(20,28,44,.86);border:2px solid rgba(255,255,255,.7);
       border-radius:26px;padding:9px 11px;box-shadow:0 10px 30px rgba(0,0,0,.4)">
       <span data-role="doorlabel" style="color:#fff;font-weight:900;font-size:15px;white-space:nowrap;flex:1 1 100%;text-align:center">باب</span>
-      <button data-act="dooropen" style="border:0;border-radius:999px;padding:11px 18px;font-size:16px;font-weight:900;background:#ffc23c;color:#2e3a59;cursor:pointer">افتح 🚪</button>
-      <button data-act="doorclose" style="border:0;border-radius:999px;padding:11px 18px;font-size:16px;font-weight:900;background:#fff;color:#2e3a59;cursor:pointer">اقفل</button>
+      <button data-act="dooropen" style="border:0;border-radius:999px;padding:11px 18px;font-size:16px;font-weight:900;min-height:46px;background:#ffc23c;color:#2e3a59;cursor:pointer">افتح 🚪</button>
+      <button data-act="doorclose" style="border:0;border-radius:999px;padding:11px 18px;font-size:16px;font-weight:900;min-height:46px;background:#fff;color:#2e3a59;cursor:pointer">اقفل</button>
     </div>
     <div data-role="toast" style="position:absolute;left:50%;bottom:150px;transform:translateX(-50%) scale(.9);
       z-index:11;background:rgba(255,194,60,.96);color:#2e3a59;font-weight:900;font-size:19px;
       border-radius:999px;padding:10px 22px;box-shadow:0 8px 24px rgba(0,0,0,.3);opacity:0;
       pointer-events:none;transition:opacity .25s,transform .25s;white-space:nowrap"></div>
-    <div data-role="learn" style="position:absolute;right:12px;bottom:212px;
-      z-index:10;display:none;gap:8px;flex-wrap:wrap;justify-content:flex-end;box-sizing:border-box;max-width:calc(100vw - 192px)">
-      <button data-act="roomcontent" style="border:3px solid #fff;border-radius:999px;padding:12px 20px;white-space:nowrap;
-        font-size:17px;font-weight:900;background:#2e6f5e;color:#fff;cursor:pointer;
+    <div data-role="learn" style="position:absolute;right:8px;left:8px;bottom:212px;
+      z-index:10;display:none;gap:8px;flex-wrap:wrap;justify-content:flex-end;box-sizing:border-box;pointer-events:none">
+      <button data-act="roomcontent" style="border:3px solid #fff;border-radius:22px;padding:11px 14px;
+        white-space:normal;word-break:break-word;max-width:100%;box-sizing:border-box;
+        font-size:clamp(13px,3.9vw,16px);line-height:1.35;font-weight:900;background:#2e6f5e;color:#fff;cursor:pointer;
         box-shadow:0 8px 22px rgba(0,0,0,.3)">🕌 المحتوى هنا — افتح</button>
     </div>
     <div class="h3d-bottom" data-role="bottombar">
@@ -4355,6 +4361,13 @@ export async function initHouse3D(container, opts = {}) {
     if (item.label) toast(item.label);
     switch (item.act) {
       case 'fridge':
+        if (!item.doors || !item.doors.length) {   // الموديل بيوصل بعد التسجيل — نجمع الأبواب دلوقتي
+          const cands = [];
+          (item.group || g).traverse(o => { if (/door(Left|Right)/.test(o.name || '')) cands.push(o); });
+          const under = o => { let c = o.parent; while (c) { if (cands.indexOf(c) >= 0) return true; c = c.parent; } return false; };
+          item.doors = cands.filter(o => !under(o))   // الأبواب العليا بس (مش الميش الابن) عشان ما تتلفش مرتين
+            .map(o => ({ o, base: o.rotation.y, dir: o.name.includes('Left') ? -1 : 1 }));
+        }
         tone(item.on ? 520 : 380, .2, 'triangle');
         for (const d of item.doors || []) {
           const from = d.o.rotation.y, to = d.base + (item.on ? d.dir * 1.9 : 0);
