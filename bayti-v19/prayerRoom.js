@@ -230,11 +230,14 @@ export function createPrayerRoomUI(host, opts = {}) {
         font-size:15px;font-weight:900;cursor:pointer;background:#ffc23c;color:#22304f;
         display:flex;align-items:center;justify-content:center;line-height:1}
       .pr-iconbtn.ghost{background:rgba(255,255,255,.16);color:#fff}
-      .pr-tabs{display:flex;gap:5px}
-      .pr-tab{flex:1 1 0;min-width:0;border:0;border-radius:999px;padding:7px 4px;
-        font-family:inherit;font-size:12px;font-weight:900;cursor:pointer;
+      /* التابات: كل تاب زرار بكامل ارتفاعه وعرضه — مساحة دوس 44px ومفيش فراغ ميت بينهم */
+      .pr-tabs{display:flex;gap:0;border-radius:999px;overflow:hidden;background:rgba(255,255,255,.10)}
+      .pr-tab{flex:1 1 0;min-width:0;min-height:44px;border:0;border-radius:0;padding:8px 3px;
+        display:flex;align-items:center;justify-content:center;text-align:center;
+        font-family:inherit;font-size:12px;font-weight:900;cursor:pointer;box-sizing:border-box;
         background:rgba(255,255,255,.14);color:#fff;white-space:nowrap;
-        overflow:hidden;text-overflow:ellipsis;transition:background .15s,color .15s}
+        overflow:hidden;text-overflow:ellipsis;transition:background .15s,color .15s;
+        -webkit-tap-highlight-color:transparent;touch-action:manipulation}
       .pr-tab.on{background:#ffc23c;color:#22304f}
       .pr-body{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;padding:10px 10px 12px;
         -webkit-overflow-scrolling:touch}
@@ -320,7 +323,7 @@ export function createPrayerRoomUI(host, opts = {}) {
         .pr-sheet{top:8px;bottom:8px;left:auto;right:8px;width:min(48vw,430px);max-height:none;
           border-radius:20px}
         .pr-title{font-size:14px}
-        .pr-tab{font-size:11px;padding:6px 3px}
+        .pr-tab{font-size:11px;padding:6px 3px;min-height:44px}
       }
     </style>
     <div class="pr-sheet" data-role="sheet">

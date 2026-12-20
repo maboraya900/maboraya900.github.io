@@ -4401,7 +4401,9 @@ export async function initHouse3D(container, opts = {}) {
     const t = timesFor(now, city);
     const nx = nextPrayer(now, city);
     ptCityEl.innerHTML = '📍 ' + city.name + ' · الهيئة المصرية العامة للمساحة';
-    ptNextEl.innerHTML = 'الصلاة الجاية: ' + nx.icon + ' ' + nx.name + ' — ' + ptFormat(nx.at) +
+    /* لو الصلاة الجاية في يوم تاني: نقول «بكرة» عشان ما تبانش غلطة جانب مواقيت النهاردة */
+    const nxSameDay = !!(nx.at && nx.at.toDateString() === now.toDateString());
+    ptNextEl.innerHTML = 'الصلاة الجاية: ' + nx.icon + ' ' + nx.name + (nxSameDay ? '' : ' بكرة') + ' — ' + ptFormat(nx.at) +
       '<div style="font-size:13px;font-weight:800;color:#3d6b52;margin-top:3px">' + untilText(nx.at - now) + '</div>';
     ptListEl.innerHTML = PRAYER_LIST.map(p => {
       const at = t[p.id];
