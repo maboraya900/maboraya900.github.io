@@ -26,7 +26,8 @@ import { createFactsRoomUI } from './factsRoom.js';
 import { createLianRoomUI } from './lianRoom.js';
 import { createAnasRoomUI } from './anasRoom.js';
 import { createGardenRoomUI } from './gardenRoom.js';
-import { playVoice } from './voice.js';
+import { playVoice, packKeys, voiceButton, attachVoices } from './voice.js';
+import { FAMILY_ALL } from './familyData.js';
 import { CITIES as PRAYER_CITIES, PRAYERS as PRAYER_LIST, ADHAN_AT, timesFor, nextPrayer, formatTime as ptFormat, untilText } from './prayerTimes.js';
 
 /* ============================ 1) الإعدادات والألوان ============================ */
@@ -2709,6 +2710,7 @@ export async function initHouse3D(container, opts = {}) {
         <button data-act="map" style="background:#fff;color:#2e3a59">🗺️ الأوض</button>
         <button data-act="prayertimes" style="background:#fff;color:#2e3a59">🕌 المواقيت</button>
         <button data-act="shop" style="background:#fff;color:#2e3a59">🛍️ الدكان</button>
+        <button data-act="family" style="background:#fff;color:#2e3a59">📖 الحكايات</button>
         <button data-act="night" style="background:#2e3a59;color:#ffe9b0">🌙 ليل</button>
         <button data-act="quality" style="background:#2e6f5e;color:#fff">⚡ سريع</button>
       </div>
@@ -2768,6 +2770,16 @@ export async function initHouse3D(container, opts = {}) {
         <div data-role="shop-coins" style="text-align:center;font-size:14px;font-weight:900;color:#6b7a99;margin:4px 0 10px"></div>
         <div data-role="shop-list" style="display:flex;flex-direction:column;gap:8px"></div>
         <button data-act="shop-close" style="margin-top:12px;width:100%;border:0;border-radius:999px;padding:12px;
+          font-size:16px;font-weight:800;background:#2e3a59;color:#fff;cursor:pointer">إغلاق</button>
+      </div>
+    </div>
+    <div data-role="family" style="position:absolute;inset:0;z-index:43;display:none;align-items:center;justify-content:center;
+      background:rgba(18,24,40,.55);backdrop-filter:blur(3px)">
+      <div style="background:rgba(255,251,242,.97);border-radius:24px;padding:16px;width:min(92vw,430px);
+        box-shadow:0 18px 50px rgba(0,0,0,.4);max-height:88vh;overflow-y:auto">
+        <div data-role="fam-title" style="font-size:20px;font-weight:900;color:#2e3a59;text-align:center">📖 حكايات العيلة</div>
+        <div data-role="fam-body" style="margin-top:10px"></div>
+        <button data-act="fam-close" style="margin-top:12px;width:100%;border:0;border-radius:999px;padding:12px;
           font-size:16px;font-weight:800;background:#2e3a59;color:#fff;cursor:pointer">إغلاق</button>
       </div>
     </div>
@@ -3045,6 +3057,110 @@ export async function initHouse3D(container, opts = {}) {
     if (++outfitTries < 40) setTimeout(applyWhenReady, 250);
   };
   applyWhenReady();
+
+  /* ---- حكايات العيلة: 35 مشهد (بدون المشاهد الدينية لحد ما تتوافق) ---- */
+  const famEl = ui.querySelector('[data-role="family"]');
+  const famBody = ui.querySelector('[data-role="fam-body"]');
+  const famTitle = ui.querySelector('[data-role="fam-title"]');
+  let famKeys = new Set();
+  let famOpenScene = null;
+  const famV = (k) => (famKeys.has(k) ? voiceButton(k) : '');
+  const famList = () => {
+    const rows = FAMILY_ALL.map((sc, i) =>
+      '<button data-scene="' + i + '" style="width:100%;text-align:right;border:2px solid #e6dcc4;background:#fff;' +
+      'border-radius:16px;padding:10px 12px;margin-bottom:7px;cursor:pointer;display:flex;gap:8px;align-items:center">' +
+      '<span style="font-size:20px">' + (sc.options.length ? '💬' : '🏠') + '</span>' +
+      '<span style="flex:1"><span style="display:block;font-weight:900;color:#2e3a59;font-size:15px">' + sc.title + '</span>' +
+      '<span style="display:block;color:#6b7a99;font-weight:800;font-size:12.5px">' + (sc.who ? sc.who + ' · ' : '') + (sc.topic || '') + '</span></span>' +
+      '</button>').join('');
+    famTitle.textContent = '📖 حكايات العيلة';
+    famBody.innerHTML = '<div style="color:#6b7a99;font-weight:800;font-size:13px;margin-bottom:8px">' +
+      FAMILY_ALL.length + ' مشهد · دوس على أي مشهد</div>' + rows;
+  };
+  const famScene = (i) => {
+    const sc = FAMILY_ALL[i]; if (!sc) { famList(); return; }
+    famOpenScene = i;
+    const head = '<div style="font-weight:900;color:#2e3a59;font-size:17px;text-align:center">' + sc.title + '</div>' +
+      (sc.who ? '<div style="text-align:center;color:#6b7a99;font-weight:800;font-size:13px;margin-bottom:6px">' + sc.who + ' · ' + (sc.topic || '') + '</div>' : '');
+    const bubble = (txt, key, col, bg) =>
+      '<div style="display:flex;gap:6px;align-items:flex-start;margin:8px 0">' +
+      '<div style="flex:1;background:' + bg + ';border:2px solid ' + col + ';border-radius:16px;padding:10px 12px;' +
+      'color:#2e3a59;font-weight:800;font-size:14.5px;line-height:1.6">' + txt + '</div>' + famV(key) + '</div>';
+    let html = head;
+    html += bubble(sc.open, sc.id.indexOf('cs_') === 0 ? 'cs_' + sc.id.slice(3) : 'fs_' + sc.id + '_open', '#cfe3d8', '#f2fbf5');
+    if (sc.options.length) {
+      sc.options.forEach((o, k) => {
+        html += '<button data-opt="' + k + '" style="width:100%;text-align:right;border:2px solid #d8c9a6;background:#fff;' +
+          'border-radius:16px;padding:11px 12px;margin:6px 0;cursor:pointer;font-weight:800;color:#2e3a59;font-size:14.5px;line-height:1.55">' +
+          o.say + famV('fs_' + sc.id + '_o' + (k + 1)) + '</button>';
+      });
+      html += '<div data-role="fam-res"></div>';
+    } else {
+      html += '<div style="color:#6b7a99;font-weight:800;font-size:13px;text-align:center;margin-top:8px">موقف من البيت — اتكلم مع حد كبير عليه.</div>';
+    }
+    html += '<button data-act="fam-back" style="margin-top:10px;width:100%;border:0;border-radius:999px;padding:11px;' +
+      'font-size:15px;font-weight:800;background:#efe7d3;color:#2e3a59;cursor:pointer">رجوع للحكايات</button>';
+    famBody.innerHTML = html;
+  };
+  const famChoose = (k) => {
+    const sc = FAMILY_ALL[famOpenScene]; if (!sc || !sc.options[k]) return;
+    const o = sc.options[k];
+    const kind = o.tone === 'kind';
+    const rep = kind ? (sc.reply.kind || '') : (sc.reply.unkind || '');
+    const box = famBody.querySelector('[data-role="fam-res"]');
+    if (!box) return;
+    /* بعد الاختيار: نعلّم اللي اختاره ونقفل التاني */
+    famBody.querySelectorAll('[data-opt]').forEach((btn) => {
+      const chosen = btn.getAttribute('data-opt') === String(k);
+      btn.disabled = true;
+      btn.style.opacity = chosen ? '1' : '.5';
+      btn.style.borderColor = chosen ? (kind ? '#9fd0b2' : '#e0a08f') : '#e6dcc4';
+      btn.style.background = chosen ? (kind ? '#f2fbf5' : '#fff6f2') : '#fff';
+    });
+    box.innerHTML =
+      '<div style="display:flex;gap:6px;align-items:flex-start;margin:8px 0">' +
+      '<div style="flex:1;background:#fffdf6;border:2px solid #e6dcc4;border-radius:16px;padding:10px 12px;' +
+      'color:#2e3a59;font-weight:800;font-size:14px;line-height:1.6">' + o.then + '</div>' +
+      famV('fs_' + sc.id + '_t' + (k + 1)) + '</div>' +
+      (rep ? '<div style="display:flex;gap:6px;align-items:flex-start;margin:8px 0">' +
+        '<div style="flex:1;background:#eef6ff;border:2px solid #b9d4ee;border-radius:16px;padding:10px 12px;' +
+        'color:#1f3a5e;font-weight:800;font-size:14px;line-height:1.6">' + rep + '</div>' +
+        famV('fs_' + sc.id + '_r' + (kind ? 'k' : 'u')) + '</div>' : '') +
+      (!kind && sc.repair && sc.repair.say
+        ? '<button data-fix="1" style="width:100%;text-align:right;border:2px solid #9fd0b2;background:#f2fbf5;' +
+          'border-radius:16px;padding:11px 12px;margin:8px 0;cursor:pointer;font-weight:900;color:#1f5136;font-size:14.5px">' +
+          sc.repair.say + famV('fs_' + sc.id + '_rs') + '</button><div data-role="fam-fix"></div>'
+        : '');
+    playVoice(sc.id.indexOf('cs_') === 0 ? 'cs_' + sc.id.slice(3) : 'fs_' + sc.id + '_t' + (k + 1));
+  };
+  const famFix = () => {
+    const sc = FAMILY_ALL[famOpenScene]; if (!sc || !sc.repair) return;
+    const box = famBody.querySelector('[data-role="fam-fix"]'); if (!box) return;
+    box.innerHTML = '<div style="display:flex;gap:6px;align-items:flex-start;margin:8px 0">' +
+      '<div style="flex:1;background:#f2fbf5;border:2px solid #9fd0b2;border-radius:16px;padding:10px 12px;' +
+      'color:#1f5136;font-weight:900;font-size:14px;line-height:1.6">' + (sc.repair.reply || '') + '</div>' +
+      famV('fs_' + sc.id + '_rr') + '</div>';
+    playVoice('fs_' + sc.id + '_rr');
+  };
+  const famRefreshKeys = () => {
+    Promise.all([packKeys('fs'), packKeys('cs')]).then(([a, b]) => {
+      famKeys = new Set([...a, ...b]);
+      if (famEl.style.display === 'flex' && !famOpenScene) famList();
+    }).catch(() => {});
+  };
+  famRefreshKeys();
+  const openFamily = () => { famEl.style.display = 'flex'; famOpenScene = null; famList(); };
+  ui.querySelector('[data-act="family"]').onclick = openFamily;
+  ui.querySelector('[data-act="fam-close"]').onclick = () => { famEl.style.display = 'none'; };
+  famBody.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-scene]');
+    if (b) { famScene(parseInt(b.getAttribute('data-scene'), 10)); return; }
+    const o = e.target.closest('[data-opt]');
+    if (o) { famChoose(parseInt(o.getAttribute('data-opt'), 10)); return; }
+    if (e.target.closest('[data-fix]')) { famFix(); return; }
+    if (e.target.closest('[data-act="fam-back"]')) { famList(); }
+  });
+  attachVoices(famBody);
 
   /* ---- خبط على الباب + زائر بيطلب لله ---- */
   const doorEl = ui.querySelector('[data-role="door"]');

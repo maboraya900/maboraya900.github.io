@@ -9,7 +9,9 @@
    واحد متولّد أو متغيّر هنا.
    ===================================================================== */
 
-const PACK_OF = { info: 'info', reading: 'reading', core: 'core', cons: 'cons', sits: 'sits', env: 'env', adhan: 'adhan', arkan_a: 'arkan_a', arkan_b: 'arkan_b', quiz: 'quiz', sadaqah: 'sadaqah', shop: 'shop', door: 'door' };
+const PACK_OF = { info: 'info', reading: 'reading', core: 'core', cons: 'cons', sits: 'sits', env: 'env', adhan: 'adhan', arkan_a: 'arkan_a', arkan_b: 'arkan_b', quiz: 'quiz', sadaqah: 'sadaqah', shop: 'shop', door: 'door', fs: 'fs', cs: 'cs' };
+/* مشاهد العائلة: أي مفتاح fs_/cs_ بيروح لباكه من غير ما نعدّده هنا */
+const packOfKey = (key) => (key && key.indexOf('fs_') === 0 ? 'fs' : key && key.indexOf('cs_') === 0 ? 'cs' : KEYS[key]);
 
 /* كل مفتاح وباكه — مأخوذ من ملفات الصوت نفسها */
 const KEYS = {
@@ -462,7 +464,16 @@ const isMuted = () => {
 };
 const notify = () => subs.forEach((f) => { try { f(curKey); } catch (e) {} });
 
-export function hasVoice(key) { return !!(key && KEYS[key]); }
+export function hasVoice(key) { return !!(key && (KEYS[key] || key.indexOf('fs_') === 0 || key.indexOf('cs_') === 0)); }
+/* هل الباك موجود على السيرفر؟ (عشان ما نعرضش زرار صوت فاضي) */
+const packOk = new Map();
+export async function packAvailable(pack) {
+  if (packOk.has(pack)) return packOk.get(pack);
+  try {
+    const res = await fetch(new URL('./audio/' + pack + '.json', import.meta.url).href, { method: 'GET' });
+    const ok = res.ok; packOk.set(pack, ok); return ok;
+  } catch (e) { packOk.set(pack, false); return false; }
+}
 export function currentKey() { return curKey; }
 export function onChange(fn) { subs.add(fn); return () => subs.delete(fn); }
 
@@ -474,7 +485,7 @@ export function stopVoice() {
 }
 
 async function load(key) {
-  const pack = PACK_OF[KEYS[key]];
+  const pack = PACK_OF[packOfKey(key)];
   if (!pack) throw new Error('no pack');
   let data = packs.get(pack);
   if (!data) {
@@ -520,6 +531,19 @@ export function toggleVoice(key) {
 export function voiceButton(key, label) {
   if (!hasVoice(key)) return '';
   return '<button class="vbtn" data-voice="' + key + '" title="' + (label || 'اسمع') + '" aria-label="' + (label || 'اسمع') + '">🔊</button>';
+}
+
+/* مفاتيح الباك اللي على السيرفر فعلًا — عشان ما نعرضش زرار صوت مالوش ملف */
+const packKeysCache = new Map();
+export async function packKeys(pack) {
+  if (packKeysCache.has(pack)) return packKeysCache.get(pack);
+  try {
+    const res = await fetch(new URL('./audio/' + pack + '.json', import.meta.url).href);
+    if (!res.ok) { packKeysCache.set(pack, new Set()); return new Set(); }
+    const data = await res.json();
+    const set = new Set(Object.keys(data || {}));
+    packKeysCache.set(pack, set); return set;
+  } catch (e) { packKeysCache.set(pack, new Set()); return new Set(); }
 }
 
 /* ربط الزر الواحد بكل الكروت اللي جوه الشيت + تزامن الحالة */
