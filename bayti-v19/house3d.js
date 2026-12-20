@@ -17,6 +17,7 @@
    - أماكن الكاميرا لكل أوضة في قسم «أماكن الكاميرا».
    - كل أوضة ليها دالة لوحدها: buildLiving / buildKitchen / ... إلخ.
    ===================================================================== */
+import { getLearn, getSave, DOMAINS, DOMAIN_AR, levelOf, badgesOf, onChange as progressOnChange, addXP, addCoins, coins, totalXP } from './progress.js';
 import * as THREE from './3d/three.module.min.js';
 import { GLTFLoader } from './3d/GLTFLoader.js';
 import { createPrayerRoomUI } from './prayerRoom.js';
@@ -2409,7 +2410,7 @@ export const ROOMS = [
   { id: 'living',  label: '🛋️ أوضة القعدة',  pos: [-8.55, 3.35, 2.6], look: [-6.2, 1.05, 1.5], lookLand: [-5.92, 1.0, .13], fpLook: [-8.2, 1.2, -2.4], kid: [-6.9, .24, 2.1] },
   { id: 'dining',  label: '🍽️ السفرة',       pos: [-1.5, 3.4, 2.4], look: [1.0, .9, -2.0], fpLook: [1.0, 1.0, -4.0], kid: [-.6, .26, 1.2] },
   { id: 'kitchen', label: '🍳 المطبخ',        pos: [3.85, 3.45, 2.75], look: [7.7, .9, -3.9], fpLook: [6.8, 1.2, -3.8], kid: [5.6, .26, -.6] },
-  { id: 'laundry', label: '🧺 الغسيل والمخزن', pos: [9.3, 1.55, 2.7], look: [10.0, .85, -1.4], fpLook: [10.0, .8, -2.2], fpPitch: -.14, kid: [9.7, .24, -1.3] },
+  { id: 'laundry', label: '🧺 الغسيل والمخزن', pos: [9.3, 1.55, 2.7], look: [10.0, .85, -1.4], fpLook: [10.0, .8, -2.2], fpPitch: -.14, kid: [9.24, .24, -.14] },
   { id: 'stairs',  label: '🪜 السلّم',        pos: [9.85, 2.05, 6.5], look: [9.85, 3.05, -3.4], fpLook: [9.85, 3.4, -5.5], kid: [9.85, 2.32, .6] },
   { id: 'bedroom', label: '🛏️ أوضة يوسف',    pos: [-10.13, 8.0, 6.71], look: [-8.55, 5.67, 1.58], kid: [-8.7, 4.42, 1.7] },
   { id: 'balcony', label: '🌿 بلكونة يوسف',   pos: [-13.5, 7.6, 15.5], look: [-8.4, 5.4, 7.6], fpLook: [-8.4, 4.8, 18], fpPitch: -.24, kid: [-8.05, 4.48, 7.9] },
@@ -2755,6 +2756,53 @@ export async function initHouse3D(container, opts = {}) {
   const mapCellStyle = (done, active) => 'border:2px solid ' + (active ? '#ffc23c' : '#e8dcc2') +
     ';border-radius:16px;padding:9px 5px;font-size:14.5px;font-weight:800;cursor:pointer;text-align:center;' +
     'background:' + (active ? '#fff5dc' : '#fff') + ';color:#2e3a59;box-shadow:0 3px 10px rgba(0,0,0,.08)';
+  /* ---- سجل الشيتات (registry): أي موديول يركّب شيت في أي أوضة ---- */
+  const SHEETS = new Map();          // roomId -> { open, close, isOpen, camera }
+  const STORAGE_KEYS = ['bayti.save', 'bayti.learning'];
+  const chipHTML = (room, done) => '<span style="display:block">' + room.label + '</span>' +
+    '<span style="display:block;margin-top:3px;font-size:11px;font-weight:800;color:' +
+    (done ? '#1d7a4d' : '#9a8a6a') + '">' + (done ? '✅ خلصت' : '⏳ لسه') + '</span>';
+  function refreshChips() {
+    for (const r of ROOMS) {
+      const c = chips[r.id];
+      if (!c) continue;
+      const done = DONE_ROOMS.has(r.id);
+      c.innerHTML = chipHTML(r, done);
+      c.style.cssText = mapCellStyle(done, r.id === state.room);
+    }
+  }
+  const openSheetId = () => {
+    for (const [rid, reg2] of SHEETS) { try { if (reg2.isOpen && reg2.isOpen()) return rid; } catch (e) {} }
+    return null;
+  };
+  function registerSheet(def) {
+    if (!def || !def.roomId) throw new Error('registerSheet: roomId مطلوب');
+    const roomId = def.roomId;
+    const entry = { open: def.open || (() => {}), close: def.close || (() => {}),
+      isOpen: def.isOpen || (() => false), camera: def.camera || null };
+    SHEETS.set(roomId, entry);
+    DONE_ROOMS.add(roomId);
+    refreshChips();
+    return () => unregisterSheet(roomId);
+  }
+  function unregisterSheet(roomId) {
+    const reg2 = SHEETS.get(roomId);
+    if (reg2 && reg2.isOpen && reg2.isOpen()) { try { reg2.close(); } catch (e) {} }
+    SHEETS.delete(roomId);
+    DONE_ROOMS.delete(roomId);
+    refreshChips();
+  }
+  /* الإطار العام: لو الشيت المسجّل له كاميرا نستخدمها، وإلا CONTENT_CAM ثم ROOMS */
+  function frameContent(roomId, on) {
+    const reg2 = SHEETS.get(roomId);
+    const cam = reg2 && reg2.camera;
+    if (on && cam && !fp.on && state.room === roomId) {
+      roomFov = cam.fov || 0;
+      camTo(cam.pos, cam.look, .9, cam.fov || 0);
+      return;
+    }
+    frameRoomContent(roomId, on);
+  }
   const nightBtn = ui.querySelector('[data-act="night"]');
   ui.querySelector('[data-act="back"]').onclick = () => { if (opts.onBack) opts.onBack(); };
   nightBtn.onclick = () => setNight(!state.night, true);
@@ -2768,9 +2816,24 @@ export async function initHouse3D(container, opts = {}) {
   };
   /* ---- العملات ---- */
   const coinsEl = ui.querySelector('[data-role="coincount"]');
-  const readCoins = () => { try { return parseInt(localStorage.getItem('bayti.coins') || '0', 10) || 0; } catch (e) { return 0; } };
-  coinsEl.textContent = readCoins();
+  /* العملات من نفس مفتاح اللعبة الحية (bayti.save.coins) — ومعاها ترحيل من المفتاح القديم */
+  const readCoins = () => {
+    try {
+      const s = JSON.parse(localStorage.getItem('bayti.save') || 'null');
+      if (s && typeof s.coins === 'number') return s.coins;
+      return parseInt(localStorage.getItem('bayti.coins') || '0', 10) || 0;
+    } catch (e) { return 0; }
+  };
+  const paintCoins = () => { coinsEl.textContent = readCoins(); };
+  paintCoins();
+  progressOnChange(paintCoins);
   ui.querySelector('[data-act="coins"]').onclick = () => toast('🪙 ' + readCoins() + ' عملة');
+  /* لوحة التقدّم: xp كل مجال + مستواه + شاراته */
+  window.__baytiProfile = () => {
+    const l = getLearn();
+    return DOMAINS.map(d => ({ domain: d, ar: DOMAIN_AR[d], xp: l.xp[d] || 0,
+      level: levelOf(l.xp[d] || 0), badges: badgesOf(l.xp[d] || 0) }));
+  };
   const qualityBtn = ui.querySelector('[data-act="quality"]');
   const QLABEL = { fast: '⚡ سريع', balanced: '⚖️ متوازن', high: '✨ عالي' };
   qualityBtn.textContent = QLABEL[qualityMode];
@@ -3035,6 +3098,7 @@ export async function initHouse3D(container, opts = {}) {
   /* السفرة: قيم (QUESTIONS.values بالنص) */
   const diningRoom = createFactsRoomUI(container, {
     qa: (typeof window !== 'undefined' && Array.isArray(window.VALUES_QA)) ? window.VALUES_QA : [],
+    domain: 'values',
     title: 'قيم',
     onOpen: () => { ui.classList.add('fr-open'); frameRoomContent('dining', true); },
     onClose: () => { ui.classList.remove('fr-open'); frameRoomContent('dining', false); },
@@ -3042,7 +3106,7 @@ export async function initHouse3D(container, opts = {}) {
   /* أوضة ماما وبابا: ضمير (CONS_TEXT بالنص) */
   const parentsRoom = createFactsRoomUI(container, {
     data: (typeof window !== 'undefined' && window.CONS_TEXT)
-      ? Object.keys(window.CONS_TEXT).map(k => ({ text: window.CONS_TEXT[k] })) : [],
+      ? Object.keys(window.CONS_TEXT).map(k => ({ id: k, text: window.CONS_TEXT[k] })) : [],
     title: 'ضمير',
     onOpen: () => { ui.classList.add('fr-open'); frameRoomContent('parents', true); },
     onClose: () => { ui.classList.remove('fr-open'); frameRoomContent('parents', false); },
@@ -3050,6 +3114,7 @@ export async function initHouse3D(container, opts = {}) {
   /* أوضة الضيوف: بيئة (QUESTIONS.env بالنص) */
   const guestRoomUI = createFactsRoomUI(container, {
     qa: (typeof window !== 'undefined' && Array.isArray(window.ENV_QA)) ? window.ENV_QA : [],
+    domain: 'env',
     title: 'بيئة',
     onOpen: () => { ui.classList.add('fr-open'); frameRoomContent('guestRoom', true); },
     onClose: () => { ui.classList.remove('fr-open'); frameRoomContent('guestRoom', false); },
@@ -3106,7 +3171,13 @@ export async function initHouse3D(container, opts = {}) {
       if (!inR && ui4.isOpen()) ui4.close();
       if (inR && !fp.on) ui4.open();
     }
-    for (const r of ROOMS) if (chips[r.id]) chips[r.id].style.cssText = mapCellStyle(DONE_ROOMS.has(r.id), r.id === room.id);
+    /* أي شيت مسجّل عن طريق registry بيتفتح/يتقفل من هنا لوحده */
+    for (const [rid, reg2] of SHEETS) {
+      const inR = (room.id === rid);
+      if (!inR && reg2.isOpen && reg2.isOpen()) { try { reg2.close(); } catch (e) {} }
+      if (inR && !fp.on && reg2.open) { try { reg2.open(); } catch (e) {} }
+    }
+    refreshChips();
     kidTarget.set(...room.kid);
     if (animate) {
       // لو يوسف واقف في مكان يدوي، يمشي الأول لأقرب نقطة تنقّل في نفس الدور
@@ -3396,9 +3467,7 @@ export async function initHouse3D(container, opts = {}) {
   for (const room of ROOMS) {
     const b = document.createElement('button');
     const done = DONE_ROOMS.has(room.id);
-    b.innerHTML = '<span style="display:block">' + room.label + '</span>' +
-      '<span style="display:block;margin-top:3px;font-size:11px;font-weight:800;color:' +
-      (done ? '#1d7a4d' : '#9a8a6a') + '">' + (done ? '✅ خلصت' : '⏳ لسه') + '</span>';
+    b.innerHTML = chipHTML(room, done);
     b.style.cssText = mapCellStyle(done, false);
     b.onclick = () => { mapEl.style.display = 'none'; goRoom(room.id, true); };
     mapGrid.appendChild(b); chips[room.id] = b;
@@ -4079,7 +4148,19 @@ export async function initHouse3D(container, opts = {}) {
       renderer.dispose(); container.innerHTML = '';
     },
   };
+  api.registerSheet = registerSheet;
+  api.unregisterSheet = unregisterSheet;
+  api.frameContent = frameContent;
+  api.debug = () => ({
+    rooms: ROOMS.map(r => r.id),
+    registered: [...SHEETS.keys()],
+    doneRooms: [...DONE_ROOMS],
+    openSheet: openSheetId(),
+    storageKeys: STORAGE_KEYS.slice(),
+    room: state.room, fp: fp.on, muted,
+  });
   window.__house3d = api;
+  window.BAYTI3D = api;
   window.__houseStats = () => api.state(); // قياس أداء فعلي: رسمات/مثلثات/FPS
   window.__houseCharacters = charDefs; // سجلّ الشخصيات (جاهز لشخصيات محمود)
   return api;

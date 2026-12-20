@@ -14,6 +14,7 @@
    ===================================================================== */
 
 import { voiceButton, attachVoices, stopVoice } from './voice.js';
+import { markReading } from './progress.js';
 
 const NAVY = '#22304f';
 
@@ -169,6 +170,8 @@ export function createLianRoomUI(host, opts = {}) {
   }
 
   root.addEventListener('click', (e) => {
+    const vb = e.target.closest('[data-voice]');
+    if (vb) { const k = vb.getAttribute('data-voice'); if (k) markReading(k); return; }
     const close = e.target.closest('[data-a="close"]');
     if (close) { api.close(); return; }
     const tab = e.target.closest('[data-tab]');

@@ -11,6 +11,7 @@
    ===================================================================== */
 
 import { voiceButton, attachVoices, stopVoice } from './voice.js';
+import { markSit } from './progress.js';
 
 const NAVY = '#22304f';
 
@@ -94,16 +95,16 @@ export function createAnasRoomUI(host, opts = {}) {
       const opts = isOpen ? `<span class="as-opts">${(s.opts || []).map((o, k) => {
         let cls = 'as-opt';
         if (picked === k) cls += o.good ? ' ok' : ' bad';
-        return `<span class="${cls}">${esc(o.t)}</span>`;
+        return `<span class="${cls}">${esc(o.t)}${voiceButton(s.id + '_opt' + (k + 1), 'اسمع الاختيار')}</span>`;
       }).join('')}</span>` : '';
       let react = '';
       if (isOpen && picked != null) {
         const o = s.opts[picked];
-        react = `<span class="as-react${o.good ? '' : ' bad'}">${o.good ? '✓ ' : '✗ '}${esc(o.react)}</span>`
-          + (s.why ? `<span class="as-why">${esc(s.why)}</span>` : '');
+        react = `<span class="as-react${o.good ? '' : ' bad'}">${o.good ? '✓ ' : '✗ '}${esc(o.react)}${voiceButton(s.id + '_react' + (picked + 1), 'اسمع الرد')}</span>`
+          + (s.why ? `<span class="as-why">${esc(s.why)}${voiceButton(s.id + '_why', 'اسمع ليه')}</span>` : '');
       }
       return `<div class="as-card" data-s="${i}">
-        <span class="as-sc"><span class="n">${i + 1}</span><span class="as-tx">${esc(s.scene)}</span></span>
+        <span class="as-sc"><span class="n">${i + 1}</span><span class="as-tx">${esc(s.scene)}</span>${voiceButton(s.id + '_scene', 'اسمع الموقف')}</span>
         ${opts}${react}
       </div>`;
     }).join('');
@@ -111,6 +112,7 @@ export function createAnasRoomUI(host, opts = {}) {
 
   root.addEventListener('click', (e) => {
     if (e.target.closest('[data-a="close"]')) { api.close(); return; }
+    if (e.target.closest('[data-voice]')) return;   // زرار الصوت مش بيفتح الكارت
     const card = e.target.closest('[data-s]');
     if (!card) return;
     const i = +card.getAttribute('data-s');
@@ -118,6 +120,8 @@ export function createAnasRoomUI(host, opts = {}) {
     if (opt) {
       const k = [...card.querySelectorAll('.as-opt')].indexOf(opt);
       S.picked[i] = k; S.opened[i] = true;
+      const sid = (DATA[i] && DATA[i].id) || ('s' + (i + 1));
+      markSit(sid);                            // أول اختيار في الموقف = مكافأة مرة واحدة
     } else {
       S.opened[i] = !S.opened[i];
     }

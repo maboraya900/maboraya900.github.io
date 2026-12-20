@@ -8,6 +8,7 @@
    الشكل بلون البيت نفسه: كحلي #22304f + كريمي #fffbf2 + دهبي #ffc23c.
    ===================================================================== */
 
+import { quranLevel, setQuranLevel } from './progress.js';
 import { PRAYER_SRC as P, WUDU_SRC as W } from './prayerRoomData.js';
 
 const NAVY = '#22304f', NAVY2 = '#2e3a59', CREAM = '#fffbf2', CREAM2 = '#f6ead3', GOLD = '#ffc23c';
@@ -353,7 +354,13 @@ export function createPrayerRoomUI(host, opts = {}) {
   /* ---- مشغّل الصوت: تحميل عند الحاجة + كاش + إيقاف ---- */
   const audioCache = new Map();   // file -> {key: dataURL}
   let audioEl = null, playingKey = null, loadingKey = null, audioError = null;
-  const canPlay = (k) => !!(k && AUDIO_FILE[k]);
+  const packFor = (k) => {
+    if (!k) return null;
+    if (AUDIO_FILE[k]) return AUDIO_FILE[k];
+    if (/^[0-9]{6}$/.test(k)) return 'quran_' + parseInt(k.slice(0, 3), 10);   // آية: سورة+آية
+    return null;
+  };
+  const canPlay = (k) => !!packFor(k);
   function stopAudio() {
     if (audioEl) { try { audioEl.pause(); } catch (e) {} audioEl = null; }
     playingKey = null; loadingKey = null;
@@ -363,7 +370,7 @@ export function createPrayerRoomUI(host, opts = {}) {
     if (playingKey === key) { stopAudio(); render(); return; }
     stopAudio();
     loadingKey = key; audioError = null; render();
-    const file = AUDIO_FILE[key];
+    const file = packFor(key);
     try {
       let pack = audioCache.get(file);
       if (!pack) {
@@ -389,8 +396,14 @@ export function createPrayerRoomUI(host, opts = {}) {
   }
 
   const PRAYER_STEPS = P.PRAYERS.map((p) => P.buildSteps(p.n, 'mamum'));
-  const SURAH_LIST = [['fatiha', P.FATIHA.name, P.FATIHA.verses]]
-    .concat(Object.keys(P.SURAHS).map((k) => [k, P.SURAHS[k].name, P.SURAHS[k].verses]));
+  /* ٢٠ سورة من نص اللعبة الحية نفسه (quranData.js)؛ ولو مش موجودة نرجع للأربعة القديمة */
+  const QD = (typeof window !== 'undefined' && window.QURAN_DATA) ? window.QURAN_DATA : null;
+  const pad3 = (n) => String(n).padStart(3, '0');
+  const SURAH_LIST = (QD && QD.surahs)
+    ? Object.keys(QD.surahs).map((id) => [id, QD.surahs[id].name,
+        QD.surahs[id].ayahs.map((t, i) => ({ k: pad3(id) + pad3(i + 1), t }))])
+    : [['fatiha', P.FATIHA.name, P.FATIHA.verses]]
+      .concat(Object.keys(P.SURAHS).map((k) => [k, P.SURAHS[k].name, P.SURAHS[k].verses]));
 
   /* ---------------- الرسم ---------------- */
   function renderList() {
@@ -457,10 +470,26 @@ export function createPrayerRoomUI(host, opts = {}) {
       <div class="pr-src">${esc(cur[1])} — النص بالتشكيل الكامل، نفس نص المصحف.</div>`;
   }
 
+  /* إخفاء الكلمات: المستوى 0 ظاهر، 1 يخفي كلمة من كل ٤، 2 نص الكلمات، 3 كلهم.
+     الدوسة على الكلمة المخفية تظهرها (لنفس الجلسة). */
+  const shown = new Set();
+  function verseBody(v) {
+    const lvl = quranLevel(v.k);
+    if (!lvl) return esc(v.t);
+    const words = String(v.t).split(' ');
+    return words.map((w, i) => {
+      const hide = lvl === 3 ? true : lvl === 2 ? (i % 2 === 0) : (i % 4 === 0);
+      if (!hide || shown.has(v.k + ':' + i)) return esc(w);
+      return `<button class="pr-word" data-word="${esc(v.k)}:${i}" aria-label="اظهر الكلمة">▁▁▁</button>`;
+    }).join(' ');
+  }
   function verseLine(v) {
     const on = canPlay(v.k);
-    return `<p>${esc(v.t)}${on ? ` <button class="pr-vplay${playingKey === v.k ? ' on' : ''}"
-      data-play="${esc(v.k)}" aria-label="اسمع الآية">${loadingKey === v.k ? '⏳' : (playingKey === v.k ? '⏸' : '▶')}</button>` : ''}</p>`;
+    const lvl = quranLevel(v.k);
+    const names = ['اظهر', 'شوية', 'نصهم', 'كلهم'];
+    return `<p>${verseBody(v)}
+      ${on ? `<button class="pr-vplay${playingKey === v.k ? ' on' : ''}" data-play="${esc(v.k)}" aria-label="اسمع الآية">${loadingKey === v.k ? '⏳' : (playingKey === v.k ? '⏸' : '▶')}</button>` : ''}
+      <button class="pr-hide${lvl ? ' on' : ''}" data-hide="${esc(v.k)}" aria-label="اخفي الكلمات">${lvl ? '🙈 ' + names[lvl] : '🙈 اخفي'}</button></p>`;
   }
 
   function soundRow(st) {
@@ -585,6 +614,10 @@ export function createPrayerRoomUI(host, opts = {}) {
     if (wi != null) { stopAudio(); S.step = +wi; S.view = 'wudu'; S.tab = 'wudu'; render(); return; }
     const pk = t.getAttribute('data-picksurah');
     if (pk) { stopAudio(); S.pick = pk; render(); return; }
+    const hb = e.target.closest('[data-hide]');
+    if (hb) { const k = hb.getAttribute('data-hide'); setQuranLevel(k, (quranLevel(k) + 1) % 4); shown.clear(); render(); return; }
+    const wb = e.target.closest('[data-word]');
+    if (wb) { shown.add(wb.getAttribute('data-word')); render(); return; }
     const su = t.getAttribute('data-surah');
     if (su) { stopAudio(); S.surah = su; S.tab = 'quran'; S.view = 'list'; render(); return; }
   });

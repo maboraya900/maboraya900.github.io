@@ -9,7 +9,8 @@
    هو الشكل والعناوين بس: «معلومات»، «اقفل».
    ===================================================================== */
 
-import { voiceButton, attachVoices, stopVoice } from './voice.js';
+import { voiceButton, attachVoices, stopVoice, playVoice } from './voice.js';
+import { markFact, markQuestion, factSeen } from './progress.js';
 
 const NAVY = '#22304f';
 
@@ -30,6 +31,10 @@ export function createFactsRoomUI(host, opts = {}) {
   root.setAttribute('dir', 'rtl');
   root.innerHTML = `
     <style>
+      .fr-card.fr-seen{border-color:#8fc9a8}
+      .fr-opt.bad{background:#fdeaea;border-color:#d98a8a;color:#a33}
+      .fr-try{display:block;margin-top:6px;font-size:12.5px;font-weight:800;color:#b3423a}
+      .fr-tick{margin-inline-start:auto;color:#1d7a4d;font-weight:900;font-size:16px}
       .fr-root{position:absolute;inset:0;z-index:30;pointer-events:none;
         font-family:system-ui,"Segoe UI",Tahoma,sans-serif;direction:rtl;display:none}
       .fr-root.fr-on{display:block}
@@ -83,39 +88,76 @@ export function createFactsRoomUI(host, opts = {}) {
 
   const body = root.querySelector('[data-role="body"]');
   const sub = root.querySelector('.fr-sub');
-  const S = { open: false, revealed: {} };
+  const S = { open: false, revealed: {}, picked: {} };
 
   function render() {
     sub.textContent = `(${QUIZ ? QUIZ.length : DATA.length})`;
     if (QUIZ) {
       body.innerHTML = QUIZ.map((q, i) => {
         const on = !!S.revealed[i];
-        const opts = (q.opts || []).map((o, k) => `
-          <span class="fr-opt${on && k === q.ok ? ' on' : ''}">${esc(o)}</span>`).join('');
+        const picked = S.picked[i];
+        const opts = (q.opts || []).map((o, k) => {
+          let cls = 'fr-opt';
+          if (on && k === q.ok) cls += ' on';
+          else if (picked === k && k !== q.ok) cls += ' bad';
+          return `
+          <span class="${cls}${picked === k ? ' picked' : ''}" data-opt="${k}">${esc(o)}</span>`;
+        }).join('');
         return `<div class="fr-card fr-q" data-q="${i}">
           <span class="n">${i + 1}</span>
           <span class="tx">
-            <span class="fr-qt">${esc(q.q)}</span>
+            <span class="fr-qt">${esc(q.q)}${opts.domain === 'env' ? voiceButton('env_q' + (i + 1), 'اسمع السؤال') : ''}</span>
             <span class="fr-opts">${opts}</span>
-            ${on && q.why ? `<span class="fr-why">${esc(q.why)}</span>` : ''}
+            ${on && q.why ? `<span class="fr-why">${esc(q.why)}${opts.domain === 'env' ? voiceButton('env_why' + (i + 1), 'اسمع ليه') : ''}</span>` : ''}
+            ${on ? '' : (picked != null ? '<span class="fr-try">مش دي — جرّب تاني 🙂</span>' : '')}
           </span>
         </div>`;
       }).join('');
       return;
     }
-    body.innerHTML = DATA.map((f, i) => `
-      <div class="fr-card">
+    body.innerHTML = DATA.map((f, i) => {
+      const done = f.id ? factSeen(f.id) : false;
+      return `
+      <div class="fr-card${done ? ' fr-seen' : ''}" data-fact="${esc(f.id || '')}">
         <span class="n">${i + 1}</span>
         <span class="tx">${esc(f.text)}</span>
         ${voiceButton(f.id, 'اسمع المعلومة')}
-      </div>`).join('');
+        ${done ? '<span class="fr-tick">✓</span>' : ''}
+      </div>`;
+    }).join('');
   }
 
   root.addEventListener('click', (e) => {
     const btn = e.target.closest('[data-a="close"]');
     if (btn) { api.close(); return; }
-    const q = e.target.closest('[data-q]');
-    if (q) { const i = +q.getAttribute('data-q'); S.revealed[i] = !S.revealed[i]; render(); }
+    if (e.target.closest('[data-voice]')) return;   // زرار الصوت مش بيكشف الإجابة
+    const qc = e.target.closest('[data-q]');
+    if (qc) {
+      const i = +qc.getAttribute('data-q');
+      const ob = e.target.closest('[data-opt]');
+      if (ob) {
+        const k = +ob.getAttribute('data-opt');
+        const item = QUIZ[i];
+        S.picked[i] = k;
+        if (k === item.ok) {
+          if (!S.revealed[i]) {                 // أول إجابة صح = مكافأة مرة واحدة
+            S.revealed[i] = true;
+            markQuestion(opts.domain || 'env');
+            if (opts.domain === 'env' && typeof playVoice === 'function') playVoice('env_why' + (i + 1));
+          }
+        }
+        render();
+        return;
+      }
+      S.revealed[i] = !S.revealed[i];          // دوسة على الكارت = كشف/قفل
+      render();
+      return;
+    }
+    const fc = e.target.closest('[data-fact]');
+    if (fc) {                                 // دوسة على كارت معلومة = xp + عملة مرة واحدة
+      const id = fc.getAttribute('data-fact');
+      if (id && markFact(id)) render();
+    }
   });
 
   const api = {

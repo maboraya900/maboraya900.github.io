@@ -82,7 +82,7 @@ export function createGardenRoomUI(host, opts = {}) {
     body.innerHTML = DATA.map((p, i) => {
       const a = p.a || {}, b = p.b || {};
       return `<div class="gd-card">
-        <span class="gd-pair"><span class="gd-w">${esc(a.n)}</span><span class="gd-sl">/</span><span class="gd-w">${esc(b.n)}</span></span>
+        <span class="gd-pair"><span class="gd-w">${esc(a.n)}${voiceButton(a.k, 'اسمع الكلمة')}</span><span class="gd-sl">/</span><span class="gd-w">${esc(b.n)}${voiceButton(b.k, 'اسمع الكلمة')}</span></span>
         ${a.act ? `<span class="gd-act"><b>${esc(a.n)}:</b> ${esc(a.act)}</span>` : ''}
         ${b.act ? `<span class="gd-act"><b>${esc(b.n)}:</b> ${esc(b.act)}</span>` : ''}
       </div>`;
