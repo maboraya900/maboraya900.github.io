@@ -2903,7 +2903,7 @@ export async function initHouse3D(container, opts = {}) {
   // (يوسف = bedroom، حروفي = play، مواقف = guest)، عشان العلامة تظهر على الخانة الصح.
   const DONE_ROOMS = new Set(['prayer', 'living', 'office', 'bedroom', 'kitchen', 'play',
     'guest', 'garden', 'balcony', 'dining', 'parents', 'guestRoom', 'playRoom',
-    'bath', 'bath2', 'laundry']);
+    'bath', 'bath2', 'laundry', 'terrace', 'parentsBalcony']);
   const chips = {};
   const mapCellStyle = (done, active) => 'border:2px solid ' + (active ? '#ffc23c' : '#e8dcc2') +
     ';border-radius:16px;padding:9px 5px;font-size:14.5px;font-weight:800;cursor:pointer;text-align:center;' +
@@ -3262,11 +3262,14 @@ export async function initHouse3D(container, opts = {}) {
   };
   ui.querySelector('[data-act="gm-close"]').onclick = () => {
     if (gm && gm.timer) { clearTimeout(gm.timer); gm.timer = null; }
+    const wasRoomGame = !!(gm && (gm.id === 'sallat_alghaseel' || gm.id === 'elle_ba3doh_eh'));
     gm = null; gmEl.style.display = 'none';
+    /* كاميرا الأوضة ترجع زي ما كانت أول ما الشيت يقفل */
+    if (wasRoomGame) { try { frameRoomContent(state.room, false); } catch (e) {} }
   };
   gmListEl.addEventListener('click', (e) => {
     const b = e.target.closest('[data-gm]');
-    if (b) gmOpen(b.getAttribute('data-gm'));
+    if (b) { gmOpen(b.getAttribute('data-gm')); gmEl.style.background = 'rgba(18,24,40,.55)'; }
   });
   gmBodyEl.addEventListener('click', (e) => {
     const b = e.target.closest('[data-k]');
@@ -3790,6 +3793,9 @@ export async function initHouse3D(container, opts = {}) {
     playRoom: { pos: [-.95, 3.6, 6.55], look: [2.9, .9, 4.5] },
     bath: { pos: [-3.7, 7.0, 2.0], look: [-2.2, 4.9, -4.6] },
     bath2: { pos: [-2.2, 6.6, 5.9], look: [-.4, 4.9, 3.4] },
+    parentsBalcony: { pos: [-9.0, 7.4, 15.2], look: [-5.6, 5.0, 9.2] },
+    laundry: { pos: [9.3, 1.55, 2.7], look: [10.0, .85, -1.4] },
+    terrace: { pos: [5.6, 8.6, 15.8], look: [-1.4, 5.7, 8.4] },
   };
   for (const k in CONTENT_CAM) { CONTENT_CAM[k].pos = scalePt(CONTENT_CAM[k].pos); CONTENT_CAM[k].look = scalePt(CONTENT_CAM[k].look); }
   /* الإطار: في أوض كان راس الولد ماليّة تلت الشاشة اللي تحت وبيغطي المحتوى.
@@ -3963,6 +3969,11 @@ export async function initHouse3D(container, opts = {}) {
   /* الحمامين: كروت النضافة (بلوك FACTS من اللعبة الحية، نصه بالحرف) */
   const bathFacts = (ids) => ((typeof window !== 'undefined' && Array.isArray(window.FACTS))
     ? window.FACTS.filter((f) => ids.indexOf(f.id) !== -1) : []);
+  /* بلكونة ماما وبابا: نفس شيت «أزواج» (TASTE) اللي على بلكونة يوسف */
+  const parentsBalconyRoom = createGardenRoomUI(container, {
+    onOpen: () => { ui.classList.add('fr-open'); frameRoomContent('parentsBalcony', true); },
+    onClose: () => { ui.classList.remove('fr-open'); frameRoomContent('parentsBalcony', false); },
+  });
   const bathRoom = createFactsRoomUI(container, {
     data: bathFacts(['inf_02', 'inf_05', 'inf_18']),
     title: 'النضافة',
@@ -4052,15 +4063,18 @@ export async function initHouse3D(container, opts = {}) {
     if (!inBalcony && balconyRoom.isOpen()) balconyRoom.close();
     if (inBalcony && !fp.on) balconyRoom.open();
     for (const [rid, ui4] of [['dining', diningRoom], ['parents', parentsRoom], ['guestRoom', guestRoomUI], ['playRoom', playRoomUI],
-      ['bath', bathRoom], ['bath2', bath2Room]]) {
+      ['bath', bathRoom], ['bath2', bath2Room], ['parentsBalcony', parentsBalconyRoom]]) {
       const inR = (room.id === rid);
       if (!inR && ui4.isOpen()) ui4.close();
       if (inR && !fp.on) ui4.open();
     }
-    /* الغسيل: لعبة «سلة الغسيل» من كتالوج اللعبة الحية — بتفتح لوحدها جوّه الأوضة */
-    if (room.id === 'laundry') {
-      if (!gm || gm.id !== 'sallat_alghaseel') gmOpen('sallat_alghaseel');
-    } else if (gm && gm.id === 'sallat_alghaseel') {
+    /* الغسيل: «سلة الغسيل» · التراس: «اللي بعده إيه» — من كتالوج اللعبة الحية،
+       بيفتحوا لوحدهم جوّه الأوضة وبيقفلوا أول ما الطفل يطلع */
+    const ROOM_GAME = { laundry: 'sallat_alghaseel', terrace: 'elle_ba3doh_eh' };
+    const wantGame = ROOM_GAME[room.id] || null;
+    if (wantGame) {
+      if (!gm || gm.id !== wantGame) { gmOpen(wantGame); gmEl.style.background = 'rgba(18,24,40,.30)'; }
+    } else if (gm && (gm.id === 'sallat_alghaseel' || gm.id === 'elle_ba3doh_eh')) {
       gmEl.style.display = 'none'; gm = null;
     }
     /* أي شيت مسجّل عن طريق registry بيتفتح/يتقفل من هنا لوحده */
