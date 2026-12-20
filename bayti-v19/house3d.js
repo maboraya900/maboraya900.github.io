@@ -26,7 +26,7 @@ import { createFactsRoomUI } from './factsRoom.js';
 import { createLianRoomUI } from './lianRoom.js';
 import { createAnasRoomUI } from './anasRoom.js';
 import { createGardenRoomUI } from './gardenRoom.js';
-import { playVoice, packKeys, voiceButton, attachVoices } from './voice.js';
+import { playVoice, voiceIndex, voiceButton, attachVoices } from './voice.js';
 import { FAMILY_ALL } from './familyData.js';
 import { CITIES as PRAYER_CITIES, PRAYERS as PRAYER_LIST, ADHAN_AT, timesFor, nextPrayer, formatTime as ptFormat, untilText } from './prayerTimes.js';
 
@@ -2801,6 +2801,7 @@ export async function initHouse3D(container, opts = {}) {
         box-shadow:0 18px 50px rgba(0,0,0,.4);max-height:88vh;overflow-y:auto">
         <div style="font-size:20px;font-weight:900;color:#2e3a59;text-align:center;margin-bottom:2px">🕌 مواقيت الصلاة</div>
         <div data-role="pt-city" style="text-align:center;font-size:13px;font-weight:800;color:#6b7a99;margin-bottom:10px"></div>
+        <div data-role="qibla" style="display:flex;flex-direction:column;align-items:center;margin:2px 0 12px"></div>
         <div data-role="pt-next" style="background:#eaf6ee;border:2px solid #9fd0b2;border-radius:18px;padding:11px 13px;
           margin-bottom:10px;text-align:center;color:#1f5136;font-weight:900;font-size:15px;line-height:1.5"></div>
         <div data-role="pt-list" style="display:flex;flex-direction:column;gap:7px"></div>
@@ -3142,14 +3143,16 @@ export async function initHouse3D(container, opts = {}) {
       famV('fs_' + sc.id + '_rr') + '</div>';
     playVoice('fs_' + sc.id + '_rr');
   };
-  const famRefreshKeys = () => {
-    Promise.all([packKeys('fs'), packKeys('cs')]).then(([a, b]) => {
-      famKeys = new Set([...a, ...b]);
-      if (famEl.style.display === 'flex' && !famOpenScene) famList();
-    }).catch(() => {});
+  /* الفهرس الصغير بيتجاب أول مرة تتفتح الحكايات بس — مش وقت فتح اللعبة */
+  const openFamily = () => {
+    famEl.style.display = 'flex'; famOpenScene = null; famList();
+    if (!famKeys.size) {
+      voiceIndex().then((idx) => {
+        famKeys = idx;
+        if (famEl.style.display === 'flex' && famOpenScene === null) famList();
+      }).catch(() => {});
+    }
   };
-  famRefreshKeys();
-  const openFamily = () => { famEl.style.display = 'flex'; famOpenScene = null; famList(); };
   ui.querySelector('[data-act="family"]').onclick = openFamily;
   ui.querySelector('[data-act="fam-close"]').onclick = () => { famEl.style.display = 'none'; };
   famBody.addEventListener('click', (e) => {
@@ -3982,8 +3985,53 @@ export async function initHouse3D(container, opts = {}) {
   const ptCityId = () => (localStorage.getItem('bayti.city') || 'sohag');
   const ptCity = () => PRAYER_CITIES.find(c => c.id === ptCityId()) || PRAYER_CITIES[0];
 
+  /* ---- بوصلة القبلة: اتجاه الكعبة من مدينة اللاعب ---- */
+  const KAABA = { lat: 21.4225, lng: 39.8262 };
+  const qiblaBearing = (lat, lng) => {
+    const d = (KAABA.lng - lng) * Math.PI / 180;
+    const p1 = lat * Math.PI / 180, p2 = KAABA.lat * Math.PI / 180;
+    const y = Math.sin(d), x = Math.cos(p1) * Math.tan(p2) - Math.sin(p1) * Math.cos(d);
+    return (Math.atan2(y, x) * 180 / Math.PI + 360) % 360;
+  };
+  const DIR8 = ['شمال', 'شمال شرق', 'شرق', 'جنوب شرق', 'جنوب', 'جنوب غرب', 'غرب', 'شمال غرب'];
+  const dirName = (deg) => DIR8[Math.round(deg / 45) % 8];
+  const renderQibla = (city) => {
+    const el = ui.querySelector('[data-role="qibla"]'); if (!el) return;
+    const deg = qiblaBearing(city.lat, city.lng);
+    const R = 96, cx = 110, cy = 110;
+    const marks = [0, 45, 90, 135, 180, 225, 270, 315].map((a) => {
+      const big = a % 90 === 0;
+      const r1 = R - (big ? 16 : 9), r2 = R - 3;
+      const x1 = cx + r1 * Math.sin(a * Math.PI / 180), y1 = cy - r1 * Math.cos(a * Math.PI / 180);
+      const x2 = cx + r2 * Math.sin(a * Math.PI / 180), y2 = cy - r2 * Math.cos(a * Math.PI / 180);
+      return '<line x1="' + x1.toFixed(1) + '" y1="' + y1.toFixed(1) + '" x2="' + x2.toFixed(1) + '" y2="' + y2.toFixed(1) +
+        '" stroke="' + (big ? '#2e3a59' : '#b9c2d4') + '" stroke-width="' + (big ? 3 : 2) + '" stroke-linecap="round"/>';
+    }).join('');
+    const lbl = [['ش', 0], ['ق', 90], ['ج', 180], ['غ', 270]].map(([t, a]) => {
+      const rr = R - 30;
+      const x = cx + rr * Math.sin(a * Math.PI / 180), y = cy - rr * Math.cos(a * Math.PI / 180) + 5;
+      return '<text x="' + x.toFixed(1) + '" y="' + y.toFixed(1) + '" text-anchor="middle" font-size="15" font-weight="900" fill="#6b7a99">' + t + '</text>';
+    }).join('');
+    el.innerHTML =
+      '<svg width="220" height="220" viewBox="0 0 220 220" style="display:block">' +
+        '<circle cx="110" cy="110" r="' + R + '" fill="#fffdf6" stroke="#e6dcc4" stroke-width="3"/>' + marks + lbl +
+        '<g transform="rotate(' + deg.toFixed(1) + ' 110 110)">' +
+          '<line x1="110" y1="110" x2="110" y2="34" stroke="#2e6f5e" stroke-width="6" stroke-linecap="round"/>' +
+          '<polygon points="110,24 104,40 116,40" fill="#2e6f5e"/>' +
+        '</g>' +
+        '<circle cx="110" cy="110" r="7" fill="#2e3a59"/>' +
+        '<text x="' + (cx + (R - 22) * Math.sin(deg * Math.PI / 180)).toFixed(1) + '" y="' +
+          (cy - (R - 22) * Math.cos(deg * Math.PI / 180) + 6).toFixed(1) + '" text-anchor="middle" font-size="18">🕋</text>' +
+      '</svg>' +
+      '<div style="font-weight:900;color:#1f5136;font-size:15px;margin-top:4px">القبلة ' +
+        '<span dir="ltr" style="direction:ltr;unicode-bidi:isolate;display:inline-block">' + Math.round(deg) + '°</span>' +
+        ' — ' + dirName(deg) + '</div>' +
+      '<div style="font-weight:800;color:#6b7a99;font-size:12px;margin-top:2px">من ' + city.name + ' · الشمال فوق في الدايرة</div>';
+  };
+
   const renderTimes = () => {
     const city = ptCity();
+    renderQibla(city);
     const now = new Date();
     const t = timesFor(now, city);
     const nx = nextPrayer(now, city);
