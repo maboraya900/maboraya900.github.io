@@ -3208,6 +3208,14 @@ export async function initHouse3D(container, opts = {}) {
     if (need > 1) { gm.st.right = right; gm.st.need = need; }
     gmRender(); gmArm();
   };
+  /* إعادة اللعب من الأول: النجوم ترجع صفر (مش بتكمل على اللي قبلها) */
+  const gmRestart = () => {
+    if (!gm) return;
+    if (gm.timer) { clearTimeout(gm.timer); gm.timer = null; }
+    gm.st = gm.engine.make();
+    gmRender(); gmArm();
+    if (gm.engine.say) playVoice(gm.engine.say);
+  };
   const gmOpen = (id) => {
     const g = GAME_CATALOG.find((x) => x.id === id);
     if (!g) return;
@@ -3232,7 +3240,7 @@ export async function initHouse3D(container, opts = {}) {
     const b = e.target.closest('[data-k]');
     if (!b || !gm) return;
     const k = b.getAttribute('data-k');
-    if (k === 'again') { gmRound(); return; }
+    if (k === 'again') { gmRestart(); return; }
     const r = gm.engine.tap(gm.st, k) || {};
     if (r.play) setTimeout(() => { if (gm) playVoice(r.play); }, r.delay || 0);
     else if (r.ok) playVoice('m_correct');
@@ -4903,7 +4911,7 @@ export async function initHouse3D(container, opts = {}) {
 
   const api = {
     goRoom, setNight, setFP, prayerRoom,
-    _test: { THREE, placeCharacter, visitor: visitorG, family: anim.family, applyQualityMode, collides, groundY, moveWithCollision, fp, kid, camera, renderer, scene, COLLIDERS, doors, setDoor, nearDoor: () => nearDoor, interactives: anim.interactives, triggerInteractive, groups, applyCulling, camTo, PRAYER_CONTENT_CAM, storiesRoom, factsRoom, lianRoom, anasRoom, gardenRoom, balconyRoom, diningRoom, parentsRoom, guestRoomUI, playRoomUI },
+    _test: { THREE, placeCharacter, visitor: visitorG, family: anim.family, applyQualityMode, collides, groundY, moveWithCollision, fp, kid, camera, renderer, scene, COLLIDERS, doors, setDoor, nearDoor: () => nearDoor, interactives: anim.interactives, triggerInteractive, groups, applyCulling, camTo, PRAYER_CONTENT_CAM, storiesRoom, factsRoom, lianRoom, anasRoom, gardenRoom, balconyRoom, diningRoom, parentsRoom, guestRoomUI, playRoomUI, gameState: () => gm },
     pause() { state.running = false; },
     resume() { if (!state.running) { state.running = true; clock.getDelta(); tick(); } },
     state: () => ({ room: state.room, night: state.night, nightMix, fp: fp.on, pathLeft: kidPath.length,
