@@ -2903,7 +2903,7 @@ export async function initHouse3D(container, opts = {}) {
   // (يوسف = bedroom، حروفي = play، مواقف = guest)، عشان العلامة تظهر على الخانة الصح.
   const DONE_ROOMS = new Set(['prayer', 'living', 'office', 'bedroom', 'kitchen', 'play',
     'guest', 'garden', 'balcony', 'dining', 'parents', 'guestRoom', 'playRoom',
-    'bath', 'bath2', 'laundry', 'terrace', 'parentsBalcony']);
+    'bath', 'bath2', 'laundry', 'terrace', 'parentsBalcony', 'roof', 'pool', 'outside', 'stairs']);
   const chips = {};
   const mapCellStyle = (done, active) => 'border:2px solid ' + (active ? '#ffc23c' : '#e8dcc2') +
     ';border-radius:16px;padding:9px 5px;font-size:14.5px;font-weight:800;cursor:pointer;text-align:center;' +
@@ -3796,6 +3796,10 @@ export async function initHouse3D(container, opts = {}) {
     parentsBalcony: { pos: [-9.0, 7.4, 15.2], look: [-5.6, 5.0, 9.2] },
     laundry: { pos: [9.3, 1.55, 2.7], look: [10.0, .85, -1.4] },
     terrace: { pos: [5.6, 8.6, 15.8], look: [-1.4, 5.7, 8.4] },
+    roof: { pos: [7.5, 10.5, 18.5], look: [1.6, 5.9, 8.4] },
+    pool: { pos: [24.8, 6.0, 27.6], look: [14.6, -.2, 14.4] },
+    outside: { pos: [17.5, 7.4, 28.5], look: [-1.2, 3.9, 4] },
+    stairs: { pos: [9.85, 2.05, 6.5], look: [9.85, 3.05, -3.4] },
   };
   for (const k in CONTENT_CAM) { CONTENT_CAM[k].pos = scalePt(CONTENT_CAM[k].pos); CONTENT_CAM[k].look = scalePt(CONTENT_CAM[k].look); }
   /* الإطار: في أوض كان راس الولد ماليّة تلت الشاشة اللي تحت وبيغطي المحتوى.
@@ -3969,6 +3973,29 @@ export async function initHouse3D(container, opts = {}) {
   /* الحمامين: كروت النضافة (بلوك FACTS من اللعبة الحية، نصه بالحرف) */
   const bathFacts = (ids) => ((typeof window !== 'undefined' && Array.isArray(window.FACTS))
     ? window.FACTS.filter((f) => ids.indexOf(f.id) !== -1) : []);
+  /* السطح · البيسين · برّه البيت · السلّم: من بلوكات اللعبة الحية (FACTS / ENV_QA) بالمعنى */
+  const envQs = (picks) => ((typeof window !== 'undefined' && Array.isArray(window.ENV_QA))
+    ? picks.map((i) => window.ENV_QA[i]).filter(Boolean) : []);
+  const roofRoom = createFactsRoomUI(container, {
+    data: bathFacts(['inf_07', 'inf_03']), title: 'السما',
+    onOpen: () => { ui.classList.add('fr-open'); frameRoomContent('roof', true); },
+    onClose: () => { ui.classList.remove('fr-open'); frameRoomContent('roof', false); },
+  });
+  const poolRoom = createFactsRoomUI(container, {
+    data: bathFacts(['inf_01', 'inf_18']), title: 'المية',
+    onOpen: () => { ui.classList.add('fr-open'); frameRoomContent('pool', true); },
+    onClose: () => { ui.classList.remove('fr-open'); frameRoomContent('pool', false); },
+  });
+  const outsideRoom = createFactsRoomUI(container, {
+    data: bathFacts(['inf_20', 'inf_08', 'inf_09', 'inf_10']), title: 'برّه البيت',
+    onOpen: () => { ui.classList.add('fr-open'); frameRoomContent('outside', true); },
+    onClose: () => { ui.classList.remove('fr-open'); frameRoomContent('outside', false); },
+  });
+  const stairsRoom = createFactsRoomUI(container, {
+    qa: envQs([8, 5]), domain: 'env', title: 'في البيت',
+    onOpen: () => { ui.classList.add('fr-open'); frameRoomContent('stairs', true); },
+    onClose: () => { ui.classList.remove('fr-open'); frameRoomContent('stairs', false); },
+  });
   /* بلكونة ماما وبابا: نفس شيت «أزواج» (TASTE) اللي على بلكونة يوسف */
   const parentsBalconyRoom = createGardenRoomUI(container, {
     onOpen: () => { ui.classList.add('fr-open'); frameRoomContent('parentsBalcony', true); },
@@ -4063,7 +4090,8 @@ export async function initHouse3D(container, opts = {}) {
     if (!inBalcony && balconyRoom.isOpen()) balconyRoom.close();
     if (inBalcony && !fp.on) balconyRoom.open();
     for (const [rid, ui4] of [['dining', diningRoom], ['parents', parentsRoom], ['guestRoom', guestRoomUI], ['playRoom', playRoomUI],
-      ['bath', bathRoom], ['bath2', bath2Room], ['parentsBalcony', parentsBalconyRoom]]) {
+      ['bath', bathRoom], ['bath2', bath2Room], ['parentsBalcony', parentsBalconyRoom],
+      ['roof', roofRoom], ['pool', poolRoom], ['outside', outsideRoom], ['stairs', stairsRoom]]) {
       const inR = (room.id === rid);
       if (!inR && ui4.isOpen()) ui4.close();
       if (inR && !fp.on) ui4.open();
