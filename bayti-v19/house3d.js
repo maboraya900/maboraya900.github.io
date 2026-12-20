@@ -29,6 +29,7 @@ import { createGardenRoomUI } from './gardenRoom.js';
 import { playVoice, voiceIndex, voiceButton, attachVoices } from './voice.js';
 import { FAMILY_ALL } from './familyData.js';
 import { mathState, pickOp, makeQuestion, questionVoice, arN } from './mathGame.js';
+import { GAME_CATALOG, ENGINES as GAME_ENGINES, engineOf as gameEngine, arNum as gmAr } from './games.js';
 import { CITIES as PRAYER_CITIES, PRAYERS as PRAYER_LIST, ADHAN_AT, timesFor, nextPrayer, formatTime as ptFormat, untilText } from './prayerTimes.js';
 
 /* ============================ 1) الإعدادات والألوان ============================ */
@@ -2802,6 +2803,16 @@ export async function initHouse3D(container, opts = {}) {
           font-size:16px;font-weight:800;background:#2e3a59;color:#fff;cursor:pointer">إغلاق</button>
       </div>
     </div>
+    <div data-role="games" style="position:absolute;inset:0;z-index:45;display:none;align-items:center;justify-content:center;
+      background:rgba(18,24,40,.55);backdrop-filter:blur(3px)">
+      <div style="background:rgba(255,251,242,.97);border-radius:24px;padding:16px;width:min(92vw,430px);
+        box-shadow:0 18px 50px rgba(0,0,0,.4);max-height:88vh;overflow-y:auto;text-align:center">
+        <div data-role="gm-title" style="font-size:20px;font-weight:900;color:#2e3a59">🎮 لعبة</div>
+        <div data-role="gm-body" style="margin-top:10px"></div>
+        <button data-act="gm-close" style="margin-top:12px;width:100%;border:0;border-radius:999px;padding:12px;
+          font-size:16px;font-weight:800;background:#2e3a59;color:#fff;cursor:pointer">إغلاق</button>
+      </div>
+    </div>
     <div data-role="sadaqah" style="position:absolute;inset:0;z-index:41;display:none;align-items:center;justify-content:center;
       background:rgba(18,24,40,.55);backdrop-filter:blur(3px)">
       <div style="background:rgba(255,251,242,.97);border-radius:24px;padding:16px;width:min(92vw,420px);
@@ -2836,6 +2847,8 @@ export async function initHouse3D(container, opts = {}) {
         box-shadow:0 18px 50px rgba(0,0,0,.4);max-height:88vh;overflow-y:auto">
         <div style="font-size:21px;font-weight:900;color:#2e3a59;text-align:center;margin-bottom:12px">🏠 اختار أوضة</div>
         <div data-role="mapgrid" style="display:grid;grid-template-columns:1fr 1fr;gap:10px"></div>
+        <div style="font-size:15px;font-weight:900;color:#2e3a59;margin:16px 0 8px;text-align:center">🎮 ألعاب صغيرة</div>
+        <div data-role="gm-list" style="display:grid;grid-template-columns:1fr 1fr;gap:8px"></div>
         <button data-act="closemap" style="margin-top:14px;width:100%;border:0;border-radius:999px;padding:12px;
           font-size:16px;font-weight:800;background:#2e3a59;color:#fff;cursor:pointer">إغلاق</button>
       </div>
@@ -3169,6 +3182,75 @@ export async function initHouse3D(container, opts = {}) {
   mthOptsEl.addEventListener('click', (e) => {
     const b = e.target.closest('[data-mopt]');
     if (b) mthTap(parseInt(b.getAttribute('data-mopt'), 10));
+  });
+
+  /* ---- الألعاب الصغيرة: نفس ألعاب اللعبة الحية بالحرف (٩ ألعاب) ---- */
+  const gmEl = ui.querySelector('[data-role="games"]');
+  const gmTitleEl = ui.querySelector('[data-role="gm-title"]');
+  const gmBodyEl = ui.querySelector('[data-role="gm-body"]');
+  const gmListEl = ui.querySelector('[data-role="gm-list"]');
+  let gm = null;
+  gmListEl.innerHTML = GAME_CATALOG.map((g) =>
+    '<button data-gm="' + g.id + '" style="border:2px solid #e8dcc2;border-radius:16px;padding:9px 6px;' +
+    'background:#fff;cursor:pointer;font-family:inherit;font-weight:900;color:#2e3a59;font-size:13.5px;' +
+    'display:flex;flex-direction:column;align-items:center;gap:2px;box-shadow:0 3px 10px rgba(0,0,0,.08)">' +
+    g.name + '<span style="font-size:11px;font-weight:800;color:#9a8a6a">' + g.room + '</span></button>').join('');
+  const gmRender = () => { if (gm) gmBodyEl.innerHTML = gm.engine.view(gm.st); };
+  const gmArm = () => {
+    if (!gm) return;
+    if (gm.timer) { clearTimeout(gm.timer); gm.timer = null; }
+    if (gm.engine.afterOpen) gm.timer = gm.engine.afterOpen(gm.st, () => { if (gm) gmRender(); });
+  };
+  const gmRound = () => {
+    if (!gm) return;
+    const right = gm.st.right || 0, need = gm.st.need || 0;
+    gm.st = gm.engine.make();
+    if (need > 1) { gm.st.right = right; gm.st.need = need; }
+    gmRender(); gmArm();
+  };
+  const gmOpen = (id) => {
+    const g = GAME_CATALOG.find((x) => x.id === id);
+    if (!g) return;
+    if (g.engine === 'maths') { gmEl.style.display = 'none'; openMath(); return; }
+    const eng = GAME_ENGINES[g.engine];
+    if (!eng) return;
+    gm = { id: g.id, engine: eng, st: eng.make(), timer: null };
+    gmTitleEl.textContent = '🎮 ' + g.name;
+    gmRender(); gmArm();
+    gmEl.style.display = 'flex';
+    if (eng.say) playVoice(eng.say);
+  };
+  ui.querySelector('[data-act="gm-close"]').onclick = () => {
+    if (gm && gm.timer) { clearTimeout(gm.timer); gm.timer = null; }
+    gm = null; gmEl.style.display = 'none';
+  };
+  gmListEl.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-gm]');
+    if (b) gmOpen(b.getAttribute('data-gm'));
+  });
+  gmBodyEl.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-k]');
+    if (!b || !gm) return;
+    const k = b.getAttribute('data-k');
+    if (k === 'again') { gmRound(); return; }
+    const r = gm.engine.tap(gm.st, k) || {};
+    if (r.play) setTimeout(() => { if (gm) playVoice(r.play); }, r.delay || 0);
+    else if (r.ok) playVoice('m_correct');
+    else if (r.wrong) playVoice('m_retry');
+    if (r.render) gmRender();
+    if (r.win) {
+      addCoins(2);
+      gmBodyEl.insertAdjacentHTML('afterbegin',
+        '<div style="background:#e7f7ea;border:3px solid #7ed47c;border-radius:18px;padding:12px;' +
+        'font-weight:900;color:#1f5136;margin-bottom:10px">خلصتها! 🌟 +٢ عملة' +
+        '<button data-k="again" style="display:block;margin:8px auto 0;border:0;border-radius:999px;' +
+        'padding:9px 18px;font-size:14px;font-weight:900;background:#2e6f5e;color:#fff;cursor:pointer;' +
+        'font-family:inherit">العب تاني</button></div>');
+      playVoice('bravo');
+    } else if (r.next) {
+      setTimeout(() => { if (gm) gmRound(); }, 900);
+    }
+    if (r.then) setTimeout(() => { if (gm) { r.then(); gmRender(); } }, 900);
   });
 
   /* ---- حكايات العيلة: 35 مشهد (بدون المشاهد الدينية لحد ما تتوافق) ---- */

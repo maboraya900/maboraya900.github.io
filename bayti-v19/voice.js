@@ -9,7 +9,7 @@
    واحد متولّد أو متغيّر هنا.
    ===================================================================== */
 
-const PACK_OF = { info: 'info', reading: 'reading', core: 'core', cons: 'cons', sits: 'sits', env: 'env', adhan: 'adhan', arkan_a: 'arkan_a', arkan_b: 'arkan_b', quiz: 'quiz', sadaqah: 'sadaqah', shop: 'shop', door: 'door', fs: 'fs', cs: 'cs', math: 'math' };
+const PACK_OF = { info: 'info', reading: 'reading', core: 'core', cons: 'cons', sits: 'sits', env: 'env', adhan: 'adhan', arkan_a: 'arkan_a', arkan_b: 'arkan_b', quiz: 'quiz', sadaqah: 'sadaqah', shop: 'shop', door: 'door', fs: 'fs', cs: 'cs', math: 'math', games: 'games', sounds: 'sounds' };
 /* مشاهد العائلة: أي مفتاح fs_/cs_ بيروح لباكه من غير ما نعدّده هنا */
 /* مشاهد العيلة: كل مشهد ليه باكه — fs_f01_salad_mama_open → audio/fs_f01_salad_mama.json
    ومفاتيح cs في باك واحد audio/cs.json */
@@ -25,6 +25,11 @@ const packOfKey = (key) => {
 const KEYS = {
   m_count: 'math', m_howmany: 'math', m_add: 'math', m_sub: 'math', m_mul: 'math',
   m_div: 'math', m_correct: 'math', m_retry: 'math',
+  /* أصوات الألعاب الصغيرة: نفس مفاتيح اللعبة الحية (group house/sounds) */
+  game_pairs: 'games', game_match: 'games', game_count: 'games', game_sort: 'games',
+  game_place: 'games', game_bubbles: 'games',
+  s_cat: 'sounds', s_dog: 'sounds', s_rooster: 'sounds', s_duck: 'sounds',
+  s_sheep: 'sounds', s_cow: 'sounds',
   sh_open: 'shop',
   sh_ok: 'shop',
   sh_no: 'shop',
