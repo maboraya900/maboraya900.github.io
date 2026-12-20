@@ -2058,6 +2058,7 @@ function fitCharacterModel(o, def, parent, outer) {
   o.traverse(m => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; } });
   return o;
 }
+let visitorG = null;          // الزائر برّه الباب
 function buildCharacter(root, def, parentScale = { x: 1, y: 1, z: 1 }, outerScale = 1) {
   const g = buildYoussef(root, def);
   if (def.type === 'sprite' && def.src) {
@@ -2581,6 +2582,16 @@ export async function initHouse3D(container, opts = {}) {
   const kidOuter = .74 * SY;
   const kid = buildCharacter(world, { ...heroDef, bird: true }, { x: 1, y: 1, z: 1 }, kidOuter);
   world.remove(kid); scene.add(kid); kid.scale.setScalar(kidOuter);
+  /* ---- الزائر اللي بيخبط على الباب: نسخة من يوسف واقفة برّه الباب ---- */
+  try {
+    visitorG = kid.clone(true);
+    visitorG.traverse((o) => { if (o.isMesh && o.material) o.material = o.material.clone(); });
+    scene.add(visitorG);
+    const vx = 1.7, vz = 12.6;
+    visitorG.position.set(vx, .29, vz);   // مستوى أرضية البيت — الزائر واقف على الأرض برّه
+    visitorG.rotation.y = Math.PI;
+    visitorG.visible = false;
+  } catch (e) { visitorG = null; try { console.warn('visitor build failed', e && e.message); } catch (e2) {} }
   for (const l of [...roomLights, poolLight]) l.position.set(l.position.x * SX, l.position.y * SY, l.position.z * SZ);
   for (const d of (anim.doors || [])) {
     d.pos = scalePt(d.pos);
@@ -2697,6 +2708,8 @@ export async function initHouse3D(container, opts = {}) {
         <div class="h3d-title">🏰 بيت بيتي 3D</div>
         <button data-act="map" style="background:#fff;color:#2e3a59">🗺️ الأوض</button>
         <button data-act="prayertimes" style="background:#fff;color:#2e3a59">🕌 المواقيت</button>
+        <!-- الدكان: الشكل والشراء والحفظ شغالين، بس الهدوم لسه مش بتظهر على الشخصية المرسومة. مخفي لحد ما يتظبط -->
+        <button data-act="shop" style="background:#fff;color:#2e3a59;display:none">🛍️ الدكان</button>
         <button data-act="night" style="background:#2e3a59;color:#ffe9b0">🌙 ليل</button>
         <button data-act="quality" style="background:#2e6f5e;color:#fff">⚡ سريع</button>
       </div>
@@ -2734,6 +2747,29 @@ export async function initHouse3D(container, opts = {}) {
         <div data-role="celebrate-emoji" style="font-size:40px;line-height:1">🎉</div>
         <div data-role="celebrate-title" style="font-size:20px;font-weight:900;color:#2e3a59;margin-top:6px"></div>
         <div data-role="celebrate-sub" style="font-size:14px;font-weight:800;color:#6b7a99;margin-top:4px"></div>
+      </div>
+    </div>
+    <div data-role="door" style="position:absolute;inset:0;z-index:42;display:none;align-items:center;justify-content:center;
+      background:rgba(18,24,40,.55);backdrop-filter:blur(3px)">
+      <div style="background:rgba(255,251,242,.97);border-radius:24px;padding:16px;width:min(92vw,420px);
+        box-shadow:0 18px 50px rgba(0,0,0,.4);max-height:88vh;overflow-y:auto;text-align:center">
+        <div style="font-size:20px;font-weight:900;color:#2e3a59">🚪 حد خبط على الباب</div>
+        <div data-role="door-body" style="margin-top:8px"></div>
+        <button data-act="door-help" style="margin-top:12px;width:100%;border:0;border-radius:999px;padding:13px;
+          font-size:16px;font-weight:900;background:#2e6f5e;color:#fff;cursor:pointer">أساعده</button>
+        <button data-act="door-later" style="margin-top:8px;width:100%;border:0;border-radius:999px;padding:12px;
+          font-size:16px;font-weight:800;background:#2e3a59;color:#fff;cursor:pointer">مش دلوقتي</button>
+      </div>
+    </div>
+    <div data-role="shop" style="position:absolute;inset:0;z-index:42;display:none;align-items:center;justify-content:center;
+      background:rgba(18,24,40,.55);backdrop-filter:blur(3px)">
+      <div style="background:rgba(255,251,242,.97);border-radius:24px;padding:16px;width:min(92vw,430px);
+        box-shadow:0 18px 50px rgba(0,0,0,.4);max-height:88vh;overflow-y:auto">
+        <div style="font-size:20px;font-weight:900;color:#2e3a59;text-align:center">🛍️ دكان الهدوم</div>
+        <div data-role="shop-coins" style="text-align:center;font-size:14px;font-weight:900;color:#6b7a99;margin:4px 0 10px"></div>
+        <div data-role="shop-list" style="display:flex;flex-direction:column;gap:8px"></div>
+        <button data-act="shop-close" style="margin-top:12px;width:100%;border:0;border-radius:999px;padding:12px;
+          font-size:16px;font-weight:800;background:#2e3a59;color:#fff;cursor:pointer">إغلاق</button>
       </div>
     </div>
     <div data-role="sadaqah" style="position:absolute;inset:0;z-index:41;display:none;align-items:center;justify-content:center;
@@ -2867,6 +2903,178 @@ export async function initHouse3D(container, opts = {}) {
   const paintCoins = () => { coinsEl.textContent = readCoins(); };
   paintCoins();
   progressOnChange(paintCoins);
+  /* ---- دكان الهدوم: شراء بالعملات + الهدوم تظهر على يوسف وبتتحفظ ---- */
+  const SHOP_ITEMS = [
+    { id: 'shirt_green', name: 'قميص أخضر', price: 3, kind: 'shirt', color: '#3f8f6b', icon: '👕' },
+    { id: 'shirt_blue', name: 'قميص أزرق', price: 3, kind: 'shirt', color: '#3b6ea5', icon: '👕' },
+    { id: 'shirt_yellow', name: 'قميص أصفر', price: 5, kind: 'shirt', color: '#e2b33c', icon: '👕' },
+    { id: 'shoes_brown', name: 'جزمة بني', price: 2, kind: 'shoes', color: '#6b4a2f', icon: '👟' },
+    { id: 'cap_red', name: 'كاب أحمر', price: 4, kind: 'cap', color: '#c0392b', icon: '🧢' }
+  ];
+  const kidOf = () => (window.__house3d && window.__house3d._test && window.__house3d._test.kid) || null;
+  let shopParts = null;
+  const findParts = () => {
+    if (shopParts) return shopParts;
+    const kid = kidOf(); if (!kid) return null;
+    const shirt = [], shoes = []; let head = null;
+    kid.traverse((o) => {
+      if (!o.isMesh || !o.material || !o.material.color) return;
+      const hex = '#' + o.material.color.getHexString();
+      if (hex === '#f2704d') shirt.push(o);
+      if (hex === '#e4572e') shoes.push(o);
+      if (o.geometry && o.geometry.type === 'SphereGeometry') {
+        o.geometry.computeBoundingBox();
+        const bb = o.geometry.boundingBox, w = bb.max.x - bb.min.x;
+        if (w > .8 && (!head || o.position.y > head.position.y)) head = o;
+      }
+    });
+    shopParts = { shirt, shoes, head };
+    return shopParts;
+  };
+  const outfitOf = () => (getSave().outfit || {});
+  /* الهدوم بتتطبق على يوسف: ألوان القطع معروفة من بناء الشخصية نفسها
+     (قميص #f2704d، جزمة #e4572e) — مبنلمسش لون الجسم ولا الشعر */
+  const SHIRT_BASE = '#f2704d', SHOE_BASE = '#e4572e';
+  const applyOutfit = () => {
+    const t = window.__house3d && window.__house3d._test; if (!t || !t.kid) return;
+    const kid = t.kid, o = outfitOf();
+    let head = null, headR = 0;
+    kid.traverse((m) => {
+      if (!m.isMesh || !m.material || !m.material.color) return;
+      if (!m.userData.__base) m.userData.__base = '#' + m.material.color.getHexString();
+      const base = m.userData.__base;
+      if (o.shirt && base === SHIRT_BASE) m.material.color.set(o.shirt);
+      else if (o.shoes && base === SHOE_BASE) m.material.color.set(o.shoes);
+      if (m.geometry && m.geometry.type === 'SphereGeometry') {
+        m.geometry.computeBoundingBox();
+        const bb = m.geometry.boundingBox;
+        const r = Math.max(bb.max.x - bb.min.x, bb.max.z - bb.min.z) / 2;
+        if (r > .3 && r < .6 && r > headR && base === '#f2b98a') { headR = r; head = m; }
+      }
+    });
+    if (o.cap && head && !head.userData.__cap) {
+      const bb = head.geometry.boundingBox;
+      const r = Math.max(bb.max.x - bb.min.x, bb.max.z - bb.min.z) / 2;
+      const mat = new THREE.MeshLambertMaterial({ color: o.cap });
+      const cap = new THREE.Mesh(new THREE.CylinderGeometry(r * 1.02, r * 1.02, r * .5, 18), mat);
+      cap.position.set(0, r * .78, 0);
+      const brim = new THREE.Mesh(new THREE.BoxGeometry(r * 1.7, r * .12, r * .95), mat);
+      brim.position.set(0, r * .55, r * .82);
+      head.add(cap); head.add(brim);
+      head.userData.__cap = true;
+    }
+  };
+  const shopEl = ui.querySelector('[data-role="shop"]');
+  const shopList = ui.querySelector('[data-role="shop-list"]');
+  const shopCoins = ui.querySelector('[data-role="shop-coins"]');
+  const renderShop = () => {
+    const o = outfitOf();
+    shopCoins.textContent = 'معاك 🪙 ' + coins() + ' عملة';
+    shopList.innerHTML = SHOP_ITEMS.map((it) => {
+      const owned = (it.kind === 'shirt' && o.shirt === it.color) || (it.kind === 'shoes' && o.shoes === it.color) || (it.kind === 'cap' && o.cap === it.color);
+      const can = coins() >= it.price;
+      return '<button data-buy="' + it.id + '" style="display:flex;align-items:center;gap:9px;border-radius:16px;padding:10px 12px;' +
+        'background:' + (owned ? '#eaf6ee' : '#fff') + ';border:2px solid ' + (owned ? '#9fd0b2' : '#eadfc6') + ';cursor:pointer;font-family:inherit;text-align:right">' +
+        '<span style="font-size:20px">' + it.icon + '</span>' +
+        '<span style="flex:1;font-weight:900;color:#2e3a59;font-size:15px">' + it.name + '</span>' +
+        (owned ? '<span style="font-weight:900;color:#2e6f5e;font-size:13px">عليك ✅</span>'
+               : '<span style="font-weight:900;color:' + (can ? '#1f5136' : '#b3423a') + ';font-size:14px">🪙 ' + it.price + '</span>') +
+        '</button>';
+    }).join('');
+  };
+  ui.querySelector('[data-act="shop"]').onclick = () => { shopEl.style.display = 'flex'; renderShop(); playVoice('sh_open'); };
+  ui.querySelector('[data-act="shop-close"]').onclick = () => { shopEl.style.display = 'none'; };
+  shopList.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-buy]'); if (!b) return;
+    const it = SHOP_ITEMS.find((x) => x.id === b.getAttribute('data-buy')); if (!it) return;
+    if (coins() < it.price) { playVoice('sh_no'); return; }
+    const sv = getSave();
+    sv.outfit = sv.outfit || {};
+    sv.outfit[it.kind] = it.color;
+    try { localStorage.setItem('bayti.save', JSON.stringify(sv)); } catch (e2) {}
+    addCoins(-it.price);
+    addXP('values', 1);
+    shopParts = null;
+    applyOutfit();
+    refreshChips();
+    renderShop();
+    playVoice('sh_ok');
+  });
+  /* البيت بيخلص تجهيز بعد الشيت، فبنستنى __house3d يبقى موجود قبل ما نلبّس */
+  let outfitTries = 0;
+  const applyWhenReady = () => {
+    if (!(window.__house3d && window.__house3d._test)) { if (++outfitTries < 60) setTimeout(applyWhenReady, 250); return; }
+    applyOutfit();
+  };
+  applyWhenReady();
+
+  /* ---- خبط على الباب + زائر بيطلب لله ---- */
+  const doorEl = ui.querySelector('[data-role="door"]');
+  const doorBody = ui.querySelector('[data-role="door-body"]');
+  const doorHelp = ui.querySelector('[data-act="door-help"]');
+  const doorLater = ui.querySelector('[data-act="door-later"]');
+  const DOOR_NEED = 2;
+  let doorOpen = false;
+  const renderDoor = () => {
+    const helped = !!getSave().doorHelpedToday && getSave().doorDay === new Date().toDateString();
+    doorBody.innerHTML =
+      '<div style="font-size:44px;margin:2px 0 6px">🚶</div>' +
+      '<div style="font-weight:900;color:#2e3a59;font-size:16px">واقف برّه الباب</div>' +
+      '<div style="margin-top:8px;background:#fff6df;border:2px solid #ffc23c;border-radius:16px;padding:11px;' +
+      'color:#7a5b12;font-weight:900;font-size:14.5px;line-height:1.7">«السلام عليكم ورحمة الله»<br>' +
+      '<span style="color:#2e6f5e">يوسف: «وعليكم السلام ورحمة الله»</span><br>«محتاج أكل، تقدر تساعدني؟»</div>' +
+      '<div style="margin-top:8px;color:#6b7a99;font-weight:800;font-size:13.5px">محتاج ' + DOOR_NEED + ' عملة · معاك 🪙 ' + coins() + '</div>';
+    doorHelp.style.display = helped ? 'none' : 'block';
+    doorHelp.disabled = coins() < DOOR_NEED;
+    doorHelp.style.opacity = coins() < DOOR_NEED ? .5 : 1;
+  };
+  const knock = () => {
+    if (doorOpen) return;
+    if (['prayer', 'sadaqah', 'shop', 'celebrate'].some((r) => {
+      const el = ui.querySelector('[data-role="' + r + '"]');
+      return el && getComputedStyle(el).display !== 'none';
+    })) return;
+    if (visitorG) visitorG.visible = true;
+    playVoice('dz_knock');
+    toast('🚪 حد خبط على الباب');
+    setTimeout(() => {
+      const g = window.__house3d && window.__house3d.goRoom;
+      if (g) { try { g('outside', false); } catch (e) {} }
+      setTimeout(() => {
+        doorEl.style.display = 'flex'; doorOpen = true; renderDoor();
+        playVoice('dz_hi');
+        setTimeout(() => playVoice('dz_reply'), 2600);
+        setTimeout(() => playVoice('dz_ask'), 5200);
+      }, 700);
+    }, 900);
+  };
+  ui.querySelector('[data-act="door-help"]').onclick = () => {
+    if (coins() < DOOR_NEED) return;
+    addCoins(-DOOR_NEED);
+    const sv = getSave();
+    sv.hearts = (sv.hearts || 0) + 1;
+    sv.helps = (sv.helps || []).concat([{ day: sdDay(), who: 'زائر على الباب', need: DOOR_NEED }]);
+    sv.doorHelpedToday = true; sv.doorDay = new Date().toDateString();
+    try { localStorage.setItem('bayti.save', JSON.stringify(sv)); } catch (e) {}
+    addXP('values', 2);
+    refreshChips();
+    doorBody.innerHTML = '<div style="font-size:44px;margin:2px 0 6px">🤲</div>' +
+      '<div style="background:#eaf6ee;border:2px solid #9fd0b2;border-radius:16px;padding:12px;' +
+      'color:#1f5136;font-weight:900;font-size:14.5px;line-height:1.7">برافو، ساعدته! ربنا بيحب اللي بيساعد.' +
+      '<div style="margin-top:8px;font-size:13px;font-weight:800;color:#3d6b52">«والله في عون العبد ما كان العبد في عون أخيه» — مسلم ٢٦٩٩</div></div>';
+    doorHelp.style.display = 'none';
+    playVoice('sd_02');
+    setTimeout(() => { doorEl.style.display = 'none'; doorOpen = false; if (visitorG) visitorG.visible = false; }, 1600);
+  };
+  ui.querySelector('[data-act="door-later"]').onclick = () => {
+    playVoice('sd_05');
+    doorEl.style.display = 'none'; doorOpen = false;
+    if (visitorG) visitorG.visible = false;
+  };
+  setTimeout(knock, 45000);
+  setInterval(() => { if (Math.random() < .5) knock(); }, 240000);
+  try { window.__knock = knock; } catch (e) {}
+
   /* ---- الاحتفالات: الإنجازات الكبيرة بس، ثانيتين ومش بتقفل اللعب ---- */
   const celEl = ui.querySelector('[data-role="celebrate"]');
   const celCard = ui.querySelector('[data-role="celebrate-card"]');
@@ -4296,7 +4504,7 @@ export async function initHouse3D(container, opts = {}) {
 
   const api = {
     goRoom, setNight, setFP, prayerRoom,
-    _test: { THREE, placeCharacter, family: anim.family, applyQualityMode, collides, groundY, moveWithCollision, fp, kid, camera, renderer, scene, COLLIDERS, doors, setDoor, nearDoor: () => nearDoor, interactives: anim.interactives, triggerInteractive, groups, applyCulling, camTo, PRAYER_CONTENT_CAM, storiesRoom, factsRoom, lianRoom, anasRoom, gardenRoom, balconyRoom, diningRoom, parentsRoom, guestRoomUI, playRoomUI },
+    _test: { THREE, placeCharacter, visitor: visitorG, family: anim.family, applyQualityMode, collides, groundY, moveWithCollision, fp, kid, camera, renderer, scene, COLLIDERS, doors, setDoor, nearDoor: () => nearDoor, interactives: anim.interactives, triggerInteractive, groups, applyCulling, camTo, PRAYER_CONTENT_CAM, storiesRoom, factsRoom, lianRoom, anasRoom, gardenRoom, balconyRoom, diningRoom, parentsRoom, guestRoomUI, playRoomUI },
     pause() { state.running = false; },
     resume() { if (!state.running) { state.running = true; clock.getDelta(); tick(); } },
     state: () => ({ room: state.room, night: state.night, nightMix, fp: fp.on, pathLeft: kidPath.length,

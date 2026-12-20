@@ -9,10 +9,17 @@
    واحد متولّد أو متغيّر هنا.
    ===================================================================== */
 
-const PACK_OF = { info: 'info', reading: 'reading', core: 'core', cons: 'cons', sits: 'sits', env: 'env', adhan: 'adhan', arkan_a: 'arkan_a', arkan_b: 'arkan_b', quiz: 'quiz', sadaqah: 'sadaqah' };
+const PACK_OF = { info: 'info', reading: 'reading', core: 'core', cons: 'cons', sits: 'sits', env: 'env', adhan: 'adhan', arkan_a: 'arkan_a', arkan_b: 'arkan_b', quiz: 'quiz', sadaqah: 'sadaqah', shop: 'shop', door: 'door' };
 
 /* كل مفتاح وباكه — مأخوذ من ملفات الصوت نفسها */
 const KEYS = {
+  sh_open: 'shop',
+  sh_ok: 'shop',
+  sh_no: 'shop',
+  dz_knock: 'door',
+  dz_hi: 'door',
+  dz_ask: 'door',
+  dz_reply: 'door',
   sd_01: 'sadaqah',
   sd_02: 'sadaqah',
   sd_03: 'sadaqah',
