@@ -3084,9 +3084,10 @@ export async function initHouse3D(container, opts = {}) {
     const head = '<div style="font-weight:900;color:#2e3a59;font-size:17px;text-align:center">' + sc.title + '</div>' +
       (sc.who ? '<div style="text-align:center;color:#6b7a99;font-weight:800;font-size:13px;margin-bottom:6px">' + sc.who + ' · ' + (sc.topic || '') + '</div>' : '');
     const bubble = (txt, key, col, bg) =>
-      '<div style="display:flex;gap:6px;align-items:flex-start;margin:8px 0">' +
-      '<div style="flex:1;background:' + bg + ';border:2px solid ' + col + ';border-radius:16px;padding:10px 12px;' +
-      'color:#2e3a59;font-weight:800;font-size:14.5px;line-height:1.6">' + txt + '</div>' + famV(key) + '</div>';
+      '<div style="background:' + bg + ';border:2px solid ' + col + ';border-radius:16px;padding:10px 12px;' +
+      'margin:8px 0;display:flex;gap:8px;align-items:flex-start">' +
+      '<div style="flex:1;min-width:0;color:#2e3a59;font-weight:800;font-size:14.5px;line-height:1.6">' + txt + '</div>' +
+      famV(key) + '</div>';
     let html = head;
     html += bubble(sc.open, sc.id.indexOf('cs_') === 0 ? 'cs_' + sc.id.slice(3) : 'fs_' + sc.id + '_open', '#cfe3d8', '#f2fbf5');
     if (sc.options.length) {
@@ -3119,13 +3120,13 @@ export async function initHouse3D(container, opts = {}) {
       btn.style.background = chosen ? (kind ? '#f2fbf5' : '#fff6f2') : '#fff';
     });
     box.innerHTML =
-      '<div style="display:flex;gap:6px;align-items:flex-start;margin:8px 0">' +
-      '<div style="flex:1;background:#fffdf6;border:2px solid #e6dcc4;border-radius:16px;padding:10px 12px;' +
-      'color:#2e3a59;font-weight:800;font-size:14px;line-height:1.6">' + o.then + '</div>' +
+      '<div style="background:#fffdf6;border:2px solid #e6dcc4;border-radius:16px;padding:10px 12px;margin:8px 0;' +
+      'display:flex;gap:8px;align-items:flex-start">' +
+      '<div style="flex:1;min-width:0;color:#2e3a59;font-weight:800;font-size:14px;line-height:1.6">' + o.then + '</div>' +
       famV('fs_' + sc.id + '_t' + (k + 1)) + '</div>' +
-      (rep ? '<div style="display:flex;gap:6px;align-items:flex-start;margin:8px 0">' +
-        '<div style="flex:1;background:#eef6ff;border:2px solid #b9d4ee;border-radius:16px;padding:10px 12px;' +
-        'color:#1f3a5e;font-weight:800;font-size:14px;line-height:1.6">' + rep + '</div>' +
+      (rep ? '<div style="background:#eef6ff;border:2px solid #b9d4ee;border-radius:16px;padding:10px 12px;margin:8px 0;' +
+        'display:flex;gap:8px;align-items:flex-start">' +
+        '<div style="flex:1;min-width:0;color:#1f3a5e;font-weight:800;font-size:14px;line-height:1.6">' + rep + '</div>' +
         famV('fs_' + sc.id + '_r' + (kind ? 'k' : 'u')) + '</div>' : '') +
       (!kind && sc.repair && sc.repair.say
         ? '<button data-fix="1" style="width:100%;text-align:right;border:2px solid #9fd0b2;background:#f2fbf5;' +
@@ -3137,9 +3138,9 @@ export async function initHouse3D(container, opts = {}) {
   const famFix = () => {
     const sc = FAMILY_ALL[famOpenScene]; if (!sc || !sc.repair) return;
     const box = famBody.querySelector('[data-role="fam-fix"]'); if (!box) return;
-    box.innerHTML = '<div style="display:flex;gap:6px;align-items:flex-start;margin:8px 0">' +
-      '<div style="flex:1;background:#f2fbf5;border:2px solid #9fd0b2;border-radius:16px;padding:10px 12px;' +
-      'color:#1f5136;font-weight:900;font-size:14px;line-height:1.6">' + (sc.repair.reply || '') + '</div>' +
+    box.innerHTML = '<div style="background:#f2fbf5;border:2px solid #9fd0b2;border-radius:16px;padding:10px 12px;' +
+      'margin:8px 0;display:flex;gap:8px;align-items:flex-start">' +
+      '<div style="flex:1;min-width:0;color:#1f5136;font-weight:900;font-size:14px;line-height:1.6">' + (sc.repair.reply || '') + '</div>' +
       famV('fs_' + sc.id + '_rr') + '</div>';
     playVoice('fs_' + sc.id + '_rr');
   };
@@ -3149,7 +3150,9 @@ export async function initHouse3D(container, opts = {}) {
     if (!famKeys.size) {
       voiceIndex().then((idx) => {
         famKeys = idx;
-        if (famEl.style.display === 'flex' && famOpenScene === null) famList();
+        if (famEl.style.display !== 'flex') return;
+        /* لو المستخدم فتح مشهد قبل ما الفهرس يوصل، بنعيد رسم اللي هو فاتحه */
+        if (famOpenScene === null) famList(); else famScene(famOpenScene);
       }).catch(() => {});
     }
   };
