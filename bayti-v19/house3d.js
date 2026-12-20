@@ -353,6 +353,7 @@ function model(parent, name, x, y, z, ry = 0, scale = 2.55, opts = {}) {
   o.position.set(-c.x, -box.min.y, -c.z);
   const wrap = new THREE.Group(); wrap.add(o); wrap.scale.setScalar(scale * .88); // براح حوالين كل قطعة
   g.add(wrap);
+  g.userData.furniture = true;   // علامة إن دي قطعة عفش (لتسوية القطع على الأرض)
   o.traverse(m => { if (m.isMesh) { m.castShadow = opts.cast !== false; m.receiveShadow = true; } });
   g.userData.modelSize = size.multiplyScalar(scale * .88);
   if (opts.act) registerInteractive(g, opts);
@@ -2069,6 +2070,87 @@ function buildSky(root, anim) {
 /* دمج الأجزاء الثابتة: آلاف القطع الصغيرة بتتجمع حسب الخامة في عدد قليل
    من الشبكات، فالرسم يبقى خفيف على الموبايل من غير ما الشكل يتغير.
    الأجزاء المتحركة (يوسف، المياه، النار، السحاب، المرجيحة) بتفضل لوحدها. */
+/* تسوية العفش: أي قطعة موديل قاعدة فوق الأرض بشوية بتتنزّل لحد ما تلمس
+   أول سطح تحتها. بتشتغل على مجموعة القطعة كلها (مش ميش ميش) عشان القطعة
+   ما تتفكش. الأبواب واللوحات الحيطة مش مربوطة بـ model() فمش بتتأثر. */
+function settleFurniture(world) {
+  const isDesc = (o, root) => { let c = o; while (c) { if (c === root) return true; c = c.parent; } return false; };
+  world.updateMatrixWorld(true);
+  const list = [];
+  world.traverse(o => { if (o.userData && o.userData.furniture) list.push(o); });
+  const meshes = [];
+  world.traverse(o => { if (o.isMesh && o.visible && o.geometry) meshes.push(o); });
+  const ray = new THREE.Raycaster(), box = new THREE.Box3(), sc = new THREE.Vector3();
+  let moved = 0;
+  for (let pass = 0; pass < 3; pass++) {
+  const wallDist = (g, box) => {
+    const cy = (box.min.y + box.max.y) / 2;
+    const ox = (box.min.x + box.max.x) / 2, oz = (box.min.z + box.max.z) / 2;
+    let best = 99;
+    for (const d of [[1,0,0],[-1,0,0],[0,0,1],[0,0,-1]]) {
+      ray.set(new THREE.Vector3(ox, cy, oz), new THREE.Vector3(...d)); ray.far = 1.2;
+      const h = ray.intersectObjects(meshes, true).filter(h => h.object.visible && !isDesc(h.object, g));
+      if (h.length) best = Math.min(best, h[0].distance);
+    }
+    return best;
+  };
+
+  for (const g of list) {
+    box.setFromObject(g);
+    if (!isFinite(box.min.y)) continue;
+    const cx = (box.min.x + box.max.x) / 2, cz = (box.min.z + box.max.z) / 2;
+    if ((box.max.x - box.min.x) * (box.max.z - box.min.z) > 30) continue;
+    ray.set(new THREE.Vector3(cx, box.min.y - 0.002, cz), new THREE.Vector3(0, -1, 0));
+    ray.far = 2.0;
+    const hits = ray.intersectObjects(meshes, true).filter(h => h.object.visible && !isDesc(h.object, g));
+    if (!hits.length) continue;
+    const gap = box.min.y - hits[0].point.y;
+    if (gap > 0.03 && gap < 0.65) {
+      g.parent.getWorldScale(sc);
+      g.position.y -= gap / (sc.y || 1);
+      moved++;
+    } else if (gap >= 0.65 && gap < 1.6 && (gap < 0.8 || wallDist(g, box) > 0.9)) {
+      // قطعة عالية بس مش على حيطة: دي طايرة في الفراغ — ننزّلها
+      g.parent.getWorldScale(sc);
+      g.position.y -= gap / (sc.y || 1);
+      moved++;
+    }
+  }
+  world.updateMatrixWorld(true);
+  }
+  if (moved) world.updateMatrixWorld(true);
+  if (typeof window !== 'undefined') window.__settled = moved;
+  return moved;
+}
+/* جرد العفش: لكل قطعة عفش، الفرق بين أقل نقطة فيها وأول سطح تحتها.
+   بيتنفّذ مرة واحدة وقت البناء قبل الدمج، والنتيجة على window.__inventory. */
+function inventoryFurniture(world, groups) {
+  const isDesc = (o, root) => { let c = o; while (c) { if (c === root) return true; c = c.parent; } return false; };
+  const groupOf = new Map();
+  for (const [n, g] of Object.entries(groups || {})) if (g) groupOf.set(g, n);
+  const roomOf = (o) => { let c = o; while (c) { if (groupOf.has(c)) return groupOf.get(c); c = c.parent; } return '?'; };
+  world.updateMatrixWorld(true);
+  const list = [];
+  world.traverse(o => { if (o.userData && o.userData.furniture) list.push(o); });
+  const meshes = [];
+  world.traverse(o => { if (o.isMesh && o.visible && o.geometry) meshes.push(o); });
+  const ray = new THREE.Raycaster(), box = new THREE.Box3();
+  const by = {};
+  for (const g of list) {
+    box.setFromObject(g);
+    if (!isFinite(box.min.y)) continue;
+    const cx = (box.min.x + box.max.x) / 2, cz = (box.min.z + box.max.z) / 2;
+    ray.set(new THREE.Vector3(cx, box.min.y + 0.03, cz), new THREE.Vector3(0, -1, 0));
+    ray.far = 2.4;
+    const hits = ray.intersectObjects(meshes, true).filter(h => h.object.visible && !isDesc(h.object, g));
+    const gap = hits.length ? box.min.y - hits[0].point.y : null;
+    const room = roomOf(g);
+    by[room] = by[room] || { pieces: 0, floating: 0, worst: 0 };
+    by[room].pieces++;
+    if (gap === null || gap > 0.03) { by[room].floating++; if (gap) { by[room].worst = Math.max(by[room].worst, +gap.toFixed(2)); (by[room].list = by[room].list || []).push([+gap.toFixed(2), +cx.toFixed(1), +cz.toFixed(1), +box.min.y.toFixed(2)]); } }
+  }
+  return by;
+}
 function mergeStatic(world, anim, kid, groups) {
   const dynamic = new Set();
   const mark = (o) => { if (o) o.traverse ? o.traverse(c => dynamic.add(c)) : dynamic.add(o); };
@@ -2356,6 +2438,8 @@ export async function initHouse3D(container, opts = {}) {
     d.pos = scalePt(d.pos);
     if (d.box) d.box = [d.box[0] * SX, d.box[1] * SZ, d.box[2] * SX, d.box[3] * SZ, d.box[4] * SY, d.box[5] * SY];
   }
+  settleFurniture(world);                  // كل قطعة عفش على أرضها
+  if (typeof window !== 'undefined') window.__inventory = inventoryFurniture(world, groups);
   mergeStatic(world, anim, kid, groups);  // تجميع الثابت حسب الأوضة لتخفيف الرسم
   /* إخفاء مجموعات الأوض البعيدة عن الأوضة الحالية (room culling) */
   const ROOM_GROUPS = {
@@ -2405,6 +2489,22 @@ export async function initHouse3D(container, opts = {}) {
     for (const f of anim.family) f.g.visible = f.rooms.includes(roomId);
     for (const b of anim.butterflies || []) b.g.visible = show.has('garden');
     if (typeof markDayNightDirty === 'function') markDayNightDirty();
+  }
+  /* ---- هوك وضع الشخصيات: يحط أي شخصية في أي مكان في العالم بإحداثيات العالم
+     الحقيقية، ويحوّلها لإحداثيات الأب اللي الشخصية متربطة بيه، ويثبّت ارتفاعها
+     عشان حركة التمايل ما ترجّعهاش لمكانه الأصلي. ---- */
+  function placeCharacter(id, wx, wy, wz, ry, rooms) {
+    const f = anim.family.find(f => f.id === id);
+    if (!f || !f.g) return null;
+    f.g.parent.updateWorldMatrix(true, false);
+    const inv = new THREE.Matrix4().copy(f.g.parent.matrixWorld).invert();
+    const v = new THREE.Vector3(wx, wy, wz).applyMatrix4(inv);
+    f.g.position.copy(v);
+    f.baseY = v.y;
+    if (ry != null) f.g.rotation.y = ry;
+    if (rooms) f.rooms = rooms;
+    f.g.visible = true;
+    return { id: f.id, local: [+v.x.toFixed(2), +v.y.toFixed(2), +v.z.toFixed(2)] };
   }
   const kidTarget = new THREE.Vector3(-.8 * SX, -.7 * SY, 16.5 * SZ);
   /* ---- واجهة التحكم ---- */
@@ -3531,7 +3631,7 @@ export async function initHouse3D(container, opts = {}) {
 
   const api = {
     goRoom, setNight, setFP, prayerRoom,
-    _test: { THREE, family: anim.family, applyQualityMode, collides, groundY, moveWithCollision, fp, kid, camera, renderer, scene, COLLIDERS, doors, setDoor, nearDoor: () => nearDoor, interactives: anim.interactives, triggerInteractive, groups, applyCulling, camTo, PRAYER_CONTENT_CAM },
+    _test: { THREE, placeCharacter, family: anim.family, applyQualityMode, collides, groundY, moveWithCollision, fp, kid, camera, renderer, scene, COLLIDERS, doors, setDoor, nearDoor: () => nearDoor, interactives: anim.interactives, triggerInteractive, groups, applyCulling, camTo, PRAYER_CONTENT_CAM },
     pause() { state.running = false; },
     resume() { if (!state.running) { state.running = true; clock.getDelta(); tick(); } },
     state: () => ({ room: state.room, night: state.night, nightMix, fp: fp.on, pathLeft: kidPath.length,
