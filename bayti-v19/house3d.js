@@ -2708,8 +2708,7 @@ export async function initHouse3D(container, opts = {}) {
         <div class="h3d-title">🏰 بيت بيتي 3D</div>
         <button data-act="map" style="background:#fff;color:#2e3a59">🗺️ الأوض</button>
         <button data-act="prayertimes" style="background:#fff;color:#2e3a59">🕌 المواقيت</button>
-        <!-- الدكان: الشكل والشراء والحفظ شغالين، بس الهدوم لسه مش بتظهر على الشخصية المرسومة. مخفي لحد ما يتظبط -->
-        <button data-act="shop" style="background:#fff;color:#2e3a59;display:none">🛍️ الدكان</button>
+        <button data-act="shop" style="background:#fff;color:#2e3a59">🛍️ الدكان</button>
         <button data-act="night" style="background:#2e3a59;color:#ffe9b0">🌙 ليل</button>
         <button data-act="quality" style="background:#2e6f5e;color:#fff">⚡ سريع</button>
       </div>
@@ -2908,7 +2907,6 @@ export async function initHouse3D(container, opts = {}) {
     { id: 'shirt_green', name: 'قميص أخضر', price: 3, kind: 'shirt', color: '#3f8f6b', icon: '👕' },
     { id: 'shirt_blue', name: 'قميص أزرق', price: 3, kind: 'shirt', color: '#3b6ea5', icon: '👕' },
     { id: 'shirt_yellow', name: 'قميص أصفر', price: 5, kind: 'shirt', color: '#e2b33c', icon: '👕' },
-    { id: 'shoes_brown', name: 'جزمة بني', price: 2, kind: 'shoes', color: '#6b4a2f', icon: '👟' },
     { id: 'cap_red', name: 'كاب أحمر', price: 4, kind: 'cap', color: '#c0392b', icon: '🧢' }
   ];
   const kidOf = () => (window.__house3d && window.__house3d._test && window.__house3d._test.kid) || null;
@@ -2932,37 +2930,74 @@ export async function initHouse3D(container, opts = {}) {
     return shopParts;
   };
   const outfitOf = () => (getSave().outfit || {});
-  /* الهدوم بتتطبق على يوسف: ألوان القطع معروفة من بناء الشخصية نفسها
-     (قميص #f2704d، جزمة #e4572e) — مبنلمسش لون الجسم ولا الشعر */
-  const SHIRT_BASE = '#f2704d', SHOE_BASE = '#e4572e';
+  /* الهدوم بتتركّب فوق قطع الجسم نفسها: بناخد مقاس القطعة الأصلية بالظبط
+     (القميص = أكبر أسطوانة، الراس = أكبر كورة) وبنبني عليها قطعة أكبر شوية */
+  let outfitMeshes = null;
+  const clearOutfitMeshes = () => {
+    if (!outfitMeshes) return;
+    outfitMeshes.forEach((m) => {
+      try {
+        if (m.userData && m.userData.__origMat) { m.material = m.userData.__origMat; delete m.userData.__origMat; }
+        else if (m.parent) m.parent.remove(m);
+      } catch (e) {}
+    });
+    outfitMeshes = null;
+  };
   const applyOutfit = () => {
     const t = window.__house3d && window.__house3d._test; if (!t || !t.kid) return;
     const kid = t.kid, o = outfitOf();
-    let head = null, headR = 0;
+    clearOutfitMeshes();
+    if (!o.shirt && !o.cap && !o.shoes) return;
+    let yMin = 1e9, yMax = -1e9;
+    kid.traverse((m) => { if (!m.isMesh) return; yMin = Math.min(yMin, m.position.y); yMax = Math.max(yMax, m.position.y); });
+    const H = Math.max(.001, yMax - yMin);
+    let torso = null, torsoVol = 0, head = null, headR = 0;
     kid.traverse((m) => {
-      if (!m.isMesh || !m.material || !m.material.color) return;
-      if (!m.userData.__base) m.userData.__base = '#' + m.material.color.getHexString();
-      const base = m.userData.__base;
-      if (o.shirt && base === SHIRT_BASE) m.material.color.set(o.shirt);
-      else if (o.shoes && base === SHOE_BASE) m.material.color.set(o.shoes);
-      if (m.geometry && m.geometry.type === 'SphereGeometry') {
-        m.geometry.computeBoundingBox();
-        const bb = m.geometry.boundingBox;
-        const r = Math.max(bb.max.x - bb.min.x, bb.max.z - bb.min.z) / 2;
-        if (r > .3 && r < .6 && r > headR && base === '#f2b98a') { headR = r; head = m; }
+      if (!m.isMesh || !m.geometry) return;
+      const g = m.geometry, pr = g.parameters || {};
+      const rel = (m.position.y - yMin) / H;
+      if (g.type === 'CylinderGeometry' && pr.height && rel > .40 && rel < .68) {
+        const v = ((pr.radiusTop || 0) + (pr.radiusBottom || 0)) * pr.height;
+        if (v > torsoVol) { torsoVol = v; torso = m; }
       }
+      if (g.type === 'SphereGeometry' && pr.radius && pr.radius > headR && pr.radius < .7 && rel > .7) { headR = pr.radius; head = m; }
     });
-    if (o.cap && head && !head.userData.__cap) {
-      const bb = head.geometry.boundingBox;
-      const r = Math.max(bb.max.x - bb.min.x, bb.max.z - bb.min.z) / 2;
-      const mat = new THREE.MeshLambertMaterial({ color: o.cap });
-      const cap = new THREE.Mesh(new THREE.CylinderGeometry(r * 1.02, r * 1.02, r * .5, 18), mat);
-      cap.position.set(0, r * .78, 0);
-      const brim = new THREE.Mesh(new THREE.BoxGeometry(r * 1.7, r * .12, r * .95), mat);
-      brim.position.set(0, r * .55, r * .82);
-      head.add(cap); head.add(brim);
-      head.userData.__cap = true;
+    const made = [];
+    if (o.shirt) {
+      /* بنلوّن قميص الشخصية نفسه — نفس الشكل والقصّة، مفيش مجسم زيادة */
+      kid.traverse((m) => {
+        if (!m.isMesh || !m.material || !m.material.color) return;
+        const hx = '#' + m.material.color.getHexString();
+        if (hx !== '#f2704d' && hx !== '#d97a4e') return;   /* الإجرائي + موديل boy.glb */
+        if (!m.userData.__origMat) m.userData.__origMat = m.material;
+        const nm = m.material.clone(); nm.color.set(o.shirt); m.material = nm;
+        made.push(m);
+      });
     }
+    if (o.cap && head) {
+      const r = head.geometry.parameters.radius;
+      const mat = new THREE.MeshLambertMaterial({ color: o.cap });
+      const cap = new THREE.Mesh(new THREE.CylinderGeometry(r * .72, r * 1.02, r * .62, 20), mat);
+      cap.position.copy(head.position);
+      cap.position.y += r * .95;
+      cap.scale.copy(head.scale);
+      head.parent.add(cap);
+      made.push(cap);
+    }
+    if (o.shoes) {
+      kid.traverse((m) => {
+        if (!m.isMesh || !m.geometry) return;
+        const pr = m.geometry.parameters || {};
+        if (m.geometry.type !== 'BoxGeometry' || pr.height == null || pr.height > .25) return;
+        if (m.position.y > .8) return;
+        const sh = new THREE.Mesh(new THREE.BoxGeometry(pr.width * 1.12, pr.height * 1.6, pr.depth * 1.12),
+          new THREE.MeshLambertMaterial({ color: o.shoes }));
+        sh.position.copy(m.position); sh.position.y += pr.height * .35;
+        sh.scale.copy(m.scale);
+        m.parent.add(sh); made.push(sh);
+      });
+    }
+    outfitMeshes = made;
   };
   const shopEl = ui.querySelector('[data-role="shop"]');
   const shopList = ui.querySelector('[data-role="shop-list"]');
@@ -3003,8 +3038,11 @@ export async function initHouse3D(container, opts = {}) {
   /* البيت بيخلص تجهيز بعد الشيت، فبنستنى __house3d يبقى موجود قبل ما نلبّس */
   let outfitTries = 0;
   const applyWhenReady = () => {
-    if (!(window.__house3d && window.__house3d._test)) { if (++outfitTries < 60) setTimeout(applyWhenReady, 250); return; }
+    const tt = window.__house3d && window.__house3d._test;
+    if (!tt || !tt.kid) { if (++outfitTries < 120) setTimeout(applyWhenReady, 250); return; }
     applyOutfit();
+    /* البيت بيعيد بناء المجسمات أول ثواني التحميل، فبنعيد التلبيس لحد 10 ثواني */
+    if (++outfitTries < 40) setTimeout(applyWhenReady, 250);
   };
   applyWhenReady();
 
