@@ -9,6 +9,8 @@
    هو الشكل والعناوين بس: «معلومات»، «اقفل».
    ===================================================================== */
 
+import { voiceButton, attachVoices, stopVoice } from './voice.js';
+
 const NAVY = '#22304f';
 
 const esc = (t) => String(t == null ? '' : t)
@@ -77,6 +79,7 @@ export function createFactsRoomUI(host, opts = {}) {
       <div class="fr-foot"><button data-a="close">اقفل</button></div>
     </div>`;
   host.appendChild(root);
+  attachVoices(root);   // زر الصوت في كل كارت
 
   const body = root.querySelector('[data-role="body"]');
   const sub = root.querySelector('.fr-sub');
@@ -104,6 +107,7 @@ export function createFactsRoomUI(host, opts = {}) {
       <div class="fr-card">
         <span class="n">${i + 1}</span>
         <span class="tx">${esc(f.text)}</span>
+        ${voiceButton(f.id, 'اسمع المعلومة')}
       </div>`).join('');
   }
 
@@ -123,7 +127,7 @@ export function createFactsRoomUI(host, opts = {}) {
       render();
       if (opts.onOpen) opts.onOpen();
     },
-    close() {
+    close() { stopVoice();
       S.open = false;
       root.classList.remove('fr-on');
       if (opts.onClose) opts.onClose();

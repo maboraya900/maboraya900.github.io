@@ -13,6 +13,8 @@
    «التمرين»، و«اقفل».
    ===================================================================== */
 
+import { voiceButton, attachVoices, stopVoice } from './voice.js';
+
 const NAVY = '#22304f';
 
 const esc = (t) => String(t == null ? '' : t)
@@ -108,6 +110,7 @@ export function createLianRoomUI(host, opts = {}) {
       <div class="lr-foot"><button data-a="close">اقفل</button></div>
     </div>`;
   host.appendChild(root);
+  attachVoices(root);   // زر الصوت في كل كارت
 
   const tabsEl = root.querySelector('[data-role="tabs"]');
   const body = root.querySelector('[data-role="body"]');
@@ -132,17 +135,18 @@ export function createLianRoomUI(host, opts = {}) {
         <div class="lr-card">
           <span class="lr-big">${esc(L.ch)}</span>
           <span class="tx"><span class="lr-name">${esc(L.name)}</span><span class="lr-arrow">←</span>${esc(L.word)}</span>
+          ${voiceButton(L.k, 'اسمع الحرف')}
         </div>`).join('');
       return;
     }
     if (S.tab === 'words') {
       body.innerHTML = WORDS.map((w, i) => `
-        <div class="lr-card"><span class="n">${i + 1}</span><span class="tx">${esc(w.t)}</span></div>`).join('');
+        <div class="lr-card"><span class="n">${i + 1}</span><span class="tx">${esc(w.t)}</span>${voiceButton(w.k, 'اسمع الكلمة')}</div>`).join('');
       return;
     }
     if (S.tab === 'sentences') {
       body.innerHTML = SENTS.map((s, i) => `
-        <div class="lr-card"><span class="n">${i + 1}</span><span class="tx">${esc(s.t)}</span></div>`).join('');
+        <div class="lr-card"><span class="n">${i + 1}</span><span class="tx">${esc(s.t)}</span>${voiceButton(s.k, 'اسمع الجملة')}</div>`).join('');
       return;
     }
     body.innerHTML = QUIZ.map((q, i) => {
@@ -190,7 +194,7 @@ export function createLianRoomUI(host, opts = {}) {
       render();
       if (opts.onOpen) opts.onOpen();
     },
-    close() {
+    close() { stopVoice();
       S.open = false;
       root.classList.remove('lr-on');
       if (opts.onClose) opts.onClose();

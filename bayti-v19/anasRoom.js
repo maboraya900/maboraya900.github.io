@@ -10,6 +10,8 @@
    ✓ / ✗. مفيش جملة واحدة مكتوبة من عندي.
    ===================================================================== */
 
+import { voiceButton, attachVoices, stopVoice } from './voice.js';
+
 const NAVY = '#22304f';
 
 const esc = (t) => String(t == null ? '' : t)
@@ -78,6 +80,7 @@ export function createAnasRoomUI(host, opts = {}) {
       <div class="as-foot"><button data-a="close">اقفل</button></div>
     </div>`;
   host.appendChild(root);
+  attachVoices(root);   // زر الصوت جاهز لأي كارت له مفتاح
 
   const body = root.querySelector('[data-role="body"]');
   const sub = root.querySelector('.as-sub');
@@ -130,7 +133,7 @@ export function createAnasRoomUI(host, opts = {}) {
       render();
       if (opts.onOpen) opts.onOpen();
     },
-    close() {
+    close() { stopVoice();
       S.open = false;
       root.classList.remove('as-on');
       if (opts.onClose) opts.onClose();
