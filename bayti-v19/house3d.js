@@ -2647,17 +2647,19 @@ export async function initHouse3D(container, opts = {}) {
   CUR_ANIM = anim;
   const world = G(scene, 0, 0, 0); world.scale.set(SX, SY, SZ);
   const groups = {};
-  groups.sky = buildSky(world, anim);
-  groups.garden = buildGarden(world, anim);
-  groups.shell = buildShell(world, anim);
-  groups.living = buildLiving(world, anim);
-  groups.kitchen = buildKitchenDining(world, anim);
-  groups.bedroom = buildBedroom(world, anim);
-  groups.bath = buildBathroom(world, anim);
-  groups.office = buildOffice(world, anim);
-  groups.guestUp = buildGuest(world, anim);
-  groups.terrace = buildTerrace(world, anim);
-  Object.assign(groups, buildExtraRooms(world, anim));
+  const DEFERRED = [];
+  MK('b_sky_0'); groups.sky = buildSky(world, anim); MK('b_sky_1');
+  MK('b_garden_0'); groups.garden = buildGarden(world, anim); MK('b_garden_1');
+  MK('b_shell_0'); groups.shell = buildShell(world, anim); MK('b_shell_1');
+  MK('b_living_0'); groups.living = G(world, 0, 0, 0); DEFERRED.push(['living', () => buildLiving(world, anim)]); MK('b_living_1');
+  MK('b_kitchen_0'); groups.kitchen = G(world, 0, 0, 0); DEFERRED.push(['kitchen', () => buildKitchenDining(world, anim)]); MK('b_kitchen_1');
+  MK('b_bedroom_0'); groups.bedroom = G(world, 0, 0, 0); DEFERRED.push(['bedroom', () => buildBedroom(world, anim)]); MK('b_bedroom_1');
+  MK('b_bath_0'); groups.bath = G(world, 0, 0, 0); DEFERRED.push(['bath', () => buildBathroom(world, anim)]); MK('b_bath_1');
+  MK('b_office_0'); groups.office = G(world, 0, 0, 0); DEFERRED.push(['office', () => buildOffice(world, anim)]); MK('b_office_1');
+  MK('b_guest_0'); groups.guestUp = G(world, 0, 0, 0); DEFERRED.push(['guestUp', () => buildGuest(world, anim)]); MK('b_guest_1');
+  MK('b_terrace_0'); groups.terrace = G(world, 0, 0, 0); DEFERRED.push(['terrace', () => buildTerrace(world, anim)]); MK('b_terrace_1');
+  MK('b_extra_0'); for (const nm of ['guestRoom','playRoom','anasLayan','playUp','groundRooms','laundry','stairs']) groups[nm] = G(world, 0, 0, 0);
+  DEFERRED.push(['__extra', () => { const g = buildExtraRooms(world, anim); for (const k in g) { if (groups[k]) world.remove(groups[k]); groups[k] = g[k]; } return null; }]); MK('b_extra_1');
   buildButterflies(world, anim);
   // العيلة من سجلّ الشخصيات CHARACTERS (جاهز لشخصيات محمود اللي هيبعتها)
   const charDefs = (opts.characters || CHARACTERS);
@@ -2686,7 +2688,7 @@ export async function initHouse3D(container, opts = {}) {
     d.pos = scalePt(d.pos);
     if (d.box) d.box = [d.box[0] * SX, d.box[1] * SZ, d.box[2] * SX, d.box[3] * SZ, d.box[4] * SY, d.box[5] * SY];
   }
-  settleFurniture(world);                  // كل قطعة عفش على أرضها
+  MK('settle_0'); settleFurniture(world); MK('settle_1');
   if (typeof window !== 'undefined') window.__inventory = inventoryFurniture(world, groups);
   MK('worldBuilt');
   mergeStatic(world, anim, kid, groups);  // تجميع الثابت حسب الأوضة لتخفيف الرسم
@@ -3085,7 +3087,16 @@ export async function initHouse3D(container, opts = {}) {
     frameRoomContent(roomId, on);
   }
   const nightBtn = ui.querySelector('[data-act="night"]');
-  ui.querySelector('[data-act="back"]').onclick = () => { if (opts.onBack) opts.onBack(); };
+  ui.querySelector('[data-act="back"]').onclick = () => {
+    /* جوّه أي أوضة: «ارجع» بيطلّعه برّه البيت (مخرج ظاهر دايمًا على الشاشة).
+       وهو برّه البيت: بيرجع بيتي. */
+    const st = (typeof window !== 'undefined' && window.__house3d && window.__house3d.state) ? window.__house3d.state() : null;
+    if (st && st.room && st.room !== 'outside' && typeof window.__house3d.goRoom === 'function') {
+      window.__house3d.goRoom('outside');
+      return;
+    }
+    if (opts.onBack) opts.onBack();
+  };
   nightBtn.onclick = () => setNight(!state.night, true);
   /* ---- الصوت: كتم/تشغيل ---- */
   const soundBtn = ui.querySelector('[data-act="sound"]');
@@ -5055,6 +5066,7 @@ export async function initHouse3D(container, opts = {}) {
 
   for (const b of COLLIDERS) { b.x1 *= SX; b.x2 *= SX; b.z1 *= SZ; b.z2 *= SZ; b.y0 *= SY; b.y1 *= SY; }
   const doors = anim.doors || [];
+  if (typeof clearDoorways === 'function') { try { clearDoorways(); } catch (e) { console.warn('doorways', e && e.message); } }
   let nearDoor = null;
   const doorPrompt = ui.querySelector('[data-role="doorprompt"]');
   const doorLabel = ui.querySelector('[data-role="doorlabel"]');
@@ -5070,12 +5082,11 @@ export async function initHouse3D(container, opts = {}) {
     for (const d of doors) if (d.box) out.push([d.box[0], d.box[4], d.box[1], d.box[2], d.box[5], d.box[3]]);
     world.traverse(o => {
       if (!o.isMesh || !o.geometry) return;
-      let f = false, c = o;
-      while (c) { if (c.userData && c.userData.furniture) { f = true; break; } c = c.parent; }
-      if (!f) return;
       o.geometry.computeBoundingBox();
       const bb = o.geometry.boundingBox.clone().applyMatrix4(o.matrixWorld);
       if (bb.max.y - bb.min.y < .45) return;              // سجاد وأرضيات مش عوائق
+      // القطع المدمجة (أوضة كاملة) كبيرة جدًا ومغطّاة بحوائط COLLIDERS — ما نضيفهاش
+      if (bb.max.x - bb.min.x > 3.5 || bb.max.z - bb.min.z > 3.5) return;
       out.push([bb.min.x, bb.min.y, bb.min.z, bb.max.x, bb.max.y, bb.max.z]);
     });
     camBoxes = out;
@@ -5083,6 +5094,34 @@ export async function initHouse3D(container, opts = {}) {
   }
   // ارتفاع بطن السلّم فوق أي نقطة (السلّم نفسه بيغطي الغسيل تحته)
   const stairSoffitY = z => (z < 5.65 && z > -4.55) ? .2 + ((5.6 - z) / .72 + 1) * .28 : Infinity;
+  /* أي حيطة بتعدّي على باب بنشيل منها قد الباب بالظبط، عشان الطفل يقدر يطلع
+     وينزل من الأوض. الباب نفسه هو اللي بيمنع لما يبقى مقفول. */
+  function clearDoorways() {
+    let fixed = 0;
+    for (const d of (anim.doors || doors)) {   // anim.doors بيكبر بعد البناء المؤجّل
+      if (!d.box) continue;
+      const PAD = .22;   // الباب نفسه ضيّق، فبنوسّع الفتحة شوية عشان الطفل يعدّي
+      let [x1, z1, x2, z2, y0, y1] = d.box;
+      x1 -= PAD; x2 += PAD; z1 -= PAD; z2 += PAD;
+      const keep = [];
+      for (const b of COLLIDERS) {
+        const ox = Math.min(b.x2, x2) - Math.max(b.x1, x1);
+        const oz = Math.min(b.z2, z2) - Math.max(b.z1, z1);
+        const oy = Math.min(b.y1, y1) - Math.max(b.y0, y0);
+        if (ox <= 0 || oz <= 0 || oy <= 0) { keep.push(b); continue; }
+        fixed++;
+        if (ox >= oz) {
+          if (b.x1 < x1 - .01) keep.push({ ...b, x2: x1 });
+          if (b.x2 > x2 + .01) keep.push({ ...b, x1: x2 });
+        } else {
+          if (b.z1 < z1 - .01) keep.push({ ...b, z2: z1 });
+          if (b.z2 > z2 + .01) keep.push({ ...b, z1: z2 });
+        }
+      }
+      COLLIDERS.length = 0; COLLIDERS.push(...keep);
+    }
+    if (typeof window !== 'undefined') window.__doorwaysFixed = fixed;
+  }
   function collides(x, z, feetY) {
     const headY = feetY + 1.32;
     // ممنوع الدخول تحت السلّم لو السقف أوطى من طول الطفل (كانت الكاميرا بتخش في درجات السلّم)
@@ -5262,6 +5301,23 @@ export async function initHouse3D(container, opts = {}) {
   requestAnimationFrame(() => requestAnimationFrame(() => {
     if (typeof window !== 'undefined') { window.__housePlayable = true; MK('playable'); }
     startDeferredLoads();
+    /* الأوض بتتبني واحدة واحدة بعد ما البيت يبقى قابل للعب — مش قبل كده */
+    (function stepRooms(i) {
+      if (i >= DEFERRED.length) {
+        try { clearDoorways(); } catch (e) {}
+        try { settleFurniture(world); } catch (e) {}
+        try { mergeStatic(world, anim, kid, groups); } catch (e) {}
+        try { applyCulling(state.room || 'outside'); } catch (e) {}
+        if (typeof window !== 'undefined') { window.__roomsBuilt = true; MK('roomsBuilt'); }
+        return;
+      }
+      const [nm, fn] = DEFERRED[i];
+      try {
+        const g = fn();
+        if (g) { if (groups[nm]) world.remove(groups[nm]); groups[nm] = g; }
+      } catch (e) { try { console.warn('[bayty] room build failed', nm, e && e.message); } catch (e2) {} }
+      requestAnimationFrame(() => setTimeout(() => stepRooms(i + 1), 0));
+    })(0);
   }));
   // سقف 60 إطار: شاشات 120Hz كانت بترسم ضعف الشغل وتسخّن الموبايل على الفاضي
   const maxFps = +(new URLSearchParams(location.search).get('fps') || opts.maxFps || 60);
@@ -5447,15 +5503,26 @@ export async function initHouse3D(container, opts = {}) {
       }
       let cx = kid.position.x + Math.sin(fp.yaw) * back;
       let cz = kid.position.z + Math.cos(fp.yaw) * back;
-      // تصادم الكاميرا: ما تعديش جوه حيطة ولا موبيليا
+      // تصادم الكاميرا: ما تعديش جوه حيطة ولا موبيليا ولا عمود نور
       if (!camBoxes && loadedModels.size) buildCamBoxes();
+      if (!camBoxes) { try { buildCamBoxes(); } catch (e) {} }
       if (camBoxes) {
-        const pad = .14, hy = eyeY;
-        for (let it = 0; it < 8; it++) {
-          const hit = camBoxes.some(b => cx > b[0] - pad && cx < b[3] + pad && cz > b[2] - pad && cz < b[5] + pad &&
-            hy > b[1] - pad && hy < b[4] + pad);
-          if (!hit) break;
-          cx += (kid.position.x - cx) * .35; cz += (kid.position.z - cz) * .35;
+        const pad = .18, hy = eyeY;
+        for (let it = 0; it < 6; it++) {
+          let moved = false;
+          for (const b of camBoxes) {
+            if (!(cx > b[0] - pad && cx < b[3] + pad && cz > b[2] - pad && cz < b[5] + pad &&
+                  hy > b[1] - pad && hy < b[4] + pad)) continue;
+            // اطلع برّه الصندوق من أقرب جنب (مش ناحية يوسف — يمكن يكون هو نفسه تحته)
+            const mx = (b[0] + b[3]) / 2, mz = (b[2] + b[5]) / 2;
+            let dx = cx - mx, dz = cz - mz;
+            let len = Math.hypot(dx, dz);
+            if (len < .001) { dx = 0; dz = 1; len = 1; }
+            const need = Math.max(b[3] - b[0], b[5] - b[2]) / 2 + pad + .02;
+            cx = mx + (dx / len) * need; cz = mz + (dz / len) * need;
+            moved = true;
+          }
+          if (!moved) break;
         }
       }
       // حد أدنى للارتفاع: الكاميرا ما تنزلش للأرض أبدًا
