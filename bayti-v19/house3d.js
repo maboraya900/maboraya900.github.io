@@ -811,9 +811,9 @@ function procDeskSet(parent, x, y, z, ry) {
 
 /* أثاث Kenney بأسلوب واحد في كل الأوض — نفس أسماء الدوال القديمة،
    فكل أوضة بتتفرش بالموديلات تلقائيًا والإجرائي احتياطي بس. */
-function sofa(parent, x, y, z, ry, w = 3.4, mat = M.cream) {
+function sofa(parent, x, y, z, ry, w = 3.4, mat = M.cream, opts = {}) {
   return furn(parent, 'loungeSofa', x, y, z, ry, Math.min(3.35, w * .94 / .98),
-    () => procSofa(parent, x, y, z, ry, w, mat));
+    () => procSofa(parent, x, y, z, ry, w, mat), opts);
 }
 function armchair(parent, x, y, z, ry, mat = M.greenFab) {
   return furn(parent, 'loungeChair', x, y, z, ry, 2.7,
@@ -1577,7 +1577,7 @@ function buildTerrace(root, anim) {
   B(g, M.woodDark, 6.7, .18, .2, 0, 2.62, -1.25);
   B(g, M.woodDark, 6.7, .18, .2, 0, 2.62, 1.25);
   // كراسي وترابيزة وزرع
-  sofa(g, -1.9, 0, .55, Math.PI, 2.6, M.cream);
+  sofa(g, -1.9, 0, .55, Math.PI, 2.6, M.cream, { act: 'terrace', label: 'التراس 🌙' });
   coffeeTable(g, -1.9, 0, -.55, 0);
   armchair(g, .6, 0, .6, Math.PI - .5, M.greenFab);
   plant(g, -3.0, 0, -1.1, .7); plant(g, 3.0, 0, -1.1, .7, 0x33526b);
@@ -2005,6 +2005,7 @@ function buildGarden(root, anim) {
       () => { SPH(g, M.leaf, .7, bx, -.25, bz, { sy: .78, seg: 12 }); });
   // نافورة صغيرة جنب الحمام
   const fountain = G(g, -9.5, -.7, 17.5);
+  registerInteractive(fountain, { act: 'gardenq', label: 'الجنينة 🌳' });
   CYL(fountain, M.stone, 1.85, 2.05, .75, 0, .38, 0, { seg: 24 });
   CYL(fountain, M.stoneDark, 1.95, 1.95, .18, 0, .8, 0, { seg: 24 });
   const fWater = CYL(fountain, M.water, 1.68, 1.68, .08, 0, .93, 0, { seg: 24, cast: false });
@@ -4130,6 +4131,16 @@ export async function initHouse3D(container, opts = {}) {
     onOpen: () => { ui.classList.add('fr-open'); frameRoomContent('outside', true); },
     onClose: () => { ui.classList.remove('fr-open'); frameRoomContent('outside', false); },
   });
+  const terraceRoom = createFactsRoomUI(container, {
+    data: bathFacts(['inf_06']), qa: envQs([6]), title: 'التراس',
+    onOpen: () => { ui.classList.add('fr-open'); frameRoomContent('terrace', true); },
+    onClose: () => { ui.classList.remove('fr-open'); frameRoomContent('terrace', false); },
+  });
+  const gardenQ = createFactsRoomUI(container, {
+    qa: envQs([0]), title: 'الجنينة',
+    onOpen: () => { ui.classList.add('fr-open'); frameRoomContent('garden', true); },
+    onClose: () => { ui.classList.remove('fr-open'); frameRoomContent('garden', false); },
+  });
   const stairsRoom = createFactsRoomUI(container, {
     qa: envQs([8, 5]), domain: 'env', title: 'في البيت',
     onOpen: () => { ui.classList.add('fr-open'); frameRoomContent('stairs', true); },
@@ -4421,6 +4432,10 @@ export async function initHouse3D(container, opts = {}) {
         item.on = false;
         if (typeof anasRoom !== 'undefined' && anasRoom) anasRoom.open();
         break;
+      case 'gardenq':
+        item.on = false;
+        if (typeof gardenQ !== 'undefined' && gardenQ) gardenQ.open();
+        break;
       case 'garden':
         item.on = false;
         if (typeof gardenRoom !== 'undefined' && gardenRoom) gardenRoom.open();
@@ -4444,6 +4459,10 @@ export async function initHouse3D(container, opts = {}) {
       case 'outside':
         item.on = false;
         if (typeof outsideRoom !== 'undefined' && outsideRoom) outsideRoom.open();
+        break;
+      case 'terrace':
+        item.on = false;
+        if (typeof terraceRoom !== 'undefined' && terraceRoom) terraceRoom.open();
         break;
       case 'stairs':
         item.on = false;
@@ -4538,10 +4557,10 @@ export async function initHouse3D(container, opts = {}) {
     {
       // في الأوض الخارجية: بس عناصر الأوضة نفسها هي اللي تتلمس،
       // عشان الدوس على جنينة أو شجرة في كادر «برّه البيت» ما يفتحش شيت مش بتاعها.
-      const ROOM_ACT = { pool: 'pool', outside: 'outside', garden: 'garden', balcony: 'balcony', parentsBalcony: 'water' };
+      const ROOM_ACT = { pool: ['pool'], outside: ['outside'], garden: ['garden', 'gardenq'], balcony: ['balcony'], parentsBalcony: ['water'], terrace: ['terrace'] };
       const extAct = exterior.includes(state.room) ? (ROOM_ACT[state.room] || null) : null;
       const targets = (anim.interactives || []).filter(it => {
-        if (exterior.includes(state.room) && (!extAct || it.act !== extAct)) return false;
+        if (exterior.includes(state.room) && (!extAct || extAct.indexOf(it.act) === -1)) return false;
         let o = it.group, vis = true;
         while (o) { if (!o.visible) { vis = false; break; } o = o.parent; }
         return vis;
