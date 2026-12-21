@@ -2691,7 +2691,7 @@ export async function initHouse3D(container, opts = {}) {
   MK('settle_0'); settleFurniture(world); MK('settle_1');
   if (typeof window !== 'undefined') window.__inventory = inventoryFurniture(world, groups);
   MK('worldBuilt');
-  mergeStatic(world, anim, kid, groups);  // تجميع الثابت حسب الأوضة لتخفيف الرسم
+  /* الدمج بيأخد 0.7 ثانية — بنعمله بعد أول إطار مش قبله */
   MK('merged');
   if (typeof window !== 'undefined') window.__remerge = () => REMERGE();
   REMERGE = () => {
@@ -3030,6 +3030,7 @@ export async function initHouse3D(container, opts = {}) {
     </div>
     </div>`;
   container.appendChild(ui);
+  MK('uiAttached');
   // الأوض اللي محتواها خلص فعلاً — الأسماء دي هي أسماء الأوض في ROOMS نفسها
   // (يوسف = bedroom، حروفي = play، مواقف = guest)، عشان العلامة تظهر على الخانة الصح.
   const DONE_ROOMS = new Set(['prayer', 'living', 'office', 'bedroom', 'kitchen', 'play',
@@ -5300,7 +5301,15 @@ export async function initHouse3D(container, opts = {}) {
      في الخلفية — البيت بيبقى قابل للعب قبلها. */
   requestAnimationFrame(() => requestAnimationFrame(() => {
     if (typeof window !== 'undefined') { window.__housePlayable = true; MK('playable'); }
+    /* الصورة الثابتة بتفضل ظاهرة لحد أول إطار حقيقي، وبعدها البيت بيدخل مكانها بهدوء */
+    try {
+      container.style.opacity = '1';
+      const stillEl = document.getElementById('still');
+      if (stillEl) setTimeout(() => { stillEl.style.transition = 'opacity .35s ease'; stillEl.style.opacity = '0';
+        setTimeout(() => { stillEl.style.display = 'none'; }, 420); }, 120);
+    } catch (e) {}
     startDeferredLoads();
+    try { mergeStatic(world, anim, kid, groups); } catch (e) {}
     /* الأوض بتتبني واحدة واحدة بعد ما البيت يبقى قابل للعب — مش قبل كده */
     (function stepRooms(i) {
       if (i >= DEFERRED.length) {
@@ -5598,6 +5607,7 @@ export async function initHouse3D(container, opts = {}) {
       }
       if (best !== state.room) { state.room = best; applyCulling(best); }
     }
+    if (frameNo === 0) MK('frame0');
     if ((frameNo++ % 60) === 0 && shadowsOn) renderer.shadowMap.needsUpdate = true;
     renderer.render(scene, camera);
   }
