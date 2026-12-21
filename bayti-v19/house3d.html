@@ -33,7 +33,7 @@
   try {
     const { initHouse3D } = await import('./house3d.js');
     initHouse3D(document.getElementById('house3d'), {
-      onBack: () => { location.href = '../index.html'; },
+      onBack: () => { location.href = '../bayti2d.html'; },
     });
   } catch (e) { console.error(e);
     document.getElementById('house3d').innerHTML =
