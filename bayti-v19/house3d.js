@@ -2373,8 +2373,16 @@ function mergeStatic(world, anim, kid, groups) {
     // برّه البيت (جنينة/سما/تراس/هيكل) بنلم كل حاجة في قطعة واحدة لكل خامة،
     // لأنها كلها بتظهر مع بعض. جوّه البيت بنسيب التقسيم لكل أوضة عشان الإخفاء.
     const OUT = { garden: 'ext', sky: 'ext', terrace: 'ext', shell: 'shell' };
-    const key = (OUT[gname] || gname) + '|' + o.material.uuid + '|' + cell;
-    if (!byKey.has(key)) byKey.set(key, { grp, gname, mat: o.material, items: [] });
+    const mm = o.material;
+    /* خامة "بسيطة": لون بس من غير خرائط ولا شفافية. دي بنحوّل لونها لـ vertex color
+       فكل القطع اللي في نفس الأوضة تترسم بنداء واحد بدل عشرات. الشكل زي ما هو. */
+    const simple = !mm.map && !mm.emissiveMap && !mm.alphaMap && !mm.envMap && !mm.transparent &&
+      mm.opacity === 1 && !mm.alphaTest && !mm.wireframe && mm.visible !== false && mm.isMaterial;
+    const key = simple
+      ? (OUT[gname] || gname) + '|VC|' + mm.type + '|' + mm.side + '|' + (mm.flatShading ? 1 : 0) +
+        '|' + (mm.roughness ?? '') + '|' + (mm.metalness ?? '') + '|' + (mm.toneMapped ? 1 : 0) + '|' + cell
+      : (OUT[gname] || gname) + '|' + mm.uuid + '|' + cell;
+    if (!byKey.has(key)) byKey.set(key, { grp, gname, mat: mm, items: [], vc: simple });
     byKey.get(key).items.push(o);
   });
   const outBuckets = {};
@@ -2384,7 +2392,21 @@ function mergeStatic(world, anim, kid, groups) {
   world.updateMatrixWorld(true);
   const outInv = { ext: new THREE.Matrix4().copy(outBuckets.ext.matrixWorld).invert(),
                    shell: new THREE.Matrix4().copy(outBuckets.shell.matrixWorld).invert() };
-  for (const { grp, gname, mat, items } of byKey.values()) {
+  const vcMats = new Map();
+  const vcMatFor = (m) => {
+    const k = [m.type, m.side, m.flatShading ? 1 : 0, m.roughness ?? '', m.metalness ?? '', m.toneMapped ? 1 : 0].join('|');
+    let x = vcMats.get(k);
+    if (!x) {
+      x = m.clone();
+      x.color = new THREE.Color(1, 1, 1);
+      x.vertexColors = true;
+      x.transparent = false; x.opacity = 1;
+      x.needsUpdate = true;
+      vcMats.set(k, x);
+    }
+    return x;
+  };
+  for (const { grp, gname, mat, items, vc } of byKey.values()) {
     const isOut = (gname === 'garden' || gname === 'sky' || gname === 'terrace' || gname === 'shell');
     if (items.length < 2 && !isOut) continue;
     const bk = (gname === 'shell') ? 'shell' : (isOut ? 'ext' : null);
@@ -2398,13 +2420,15 @@ function mergeStatic(world, anim, kid, groups) {
       }
       vCount += geo.attributes.position.count;
       iCount += geo.index ? geo.index.count : geo.attributes.position.count;
-      return { geo, matrix: new THREE.Matrix4().multiplyMatrices(grpInv, o.matrixWorld) };
+      return { geo, matrix: new THREE.Matrix4().multiplyMatrices(grpInv, o.matrixWorld),
+               color: vc && o.material && o.material.color ? o.material.color : null };
     });
     const pos = new Float32Array(vCount * 3), nor = new Float32Array(vCount * 3),
-          uv = new Float32Array(vCount * 2), idx = new Uint32Array(iCount);
+          uv = new Float32Array(vCount * 2), idx = new Uint32Array(iCount),
+          col = vc ? new Float32Array(vCount * 3) : null;
     let vOff = 0, iOff = 0;
     const v = new THREE.Vector3(), nm = new THREE.Matrix3();
-    for (const { geo, matrix } of geos) {
+    for (const { geo, matrix, color } of geos) {
       nm.getNormalMatrix(matrix);
       const pp = geo.attributes.position, nn = geo.attributes.normal, uu = geo.attributes.uv;
       for (let i = 0; i < pp.count; i++) {
@@ -2413,6 +2437,11 @@ function mergeStatic(world, anim, kid, groups) {
         v.fromBufferAttribute(nn, i).applyMatrix3(nm).normalize();
         nor.set([v.x, v.y, v.z], (vOff + i) * 3);
         uv.set([uu.getX(i), uu.getY(i)], (vOff + i) * 2);
+        if (col) {
+          const cr = color ? color.r : 1, cg = color ? color.g : 1, cb = color ? color.b : 1;
+          const ci = (vOff + i) * 3;
+          col[ci] = cr; col[ci + 1] = cg; col[ci + 2] = cb;
+        }
       }
       if (geo.index) for (let i = 0; i < geo.index.count; i++) idx[iOff + i] = geo.index.getX(i) + vOff;
       else for (let i = 0; i < pp.count; i++) idx[iOff + i] = i + vOff;
@@ -2423,12 +2452,14 @@ function mergeStatic(world, anim, kid, groups) {
     merged.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     merged.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
     merged.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    if (col) merged.setAttribute('color', new THREE.BufferAttribute(col, 3));
     merged.setIndex(new THREE.BufferAttribute(idx, 1));
     merged.computeBoundingSphere();
-    const mesh = new THREE.Mesh(merged, mat);
+    const useMat = vc ? vcMatFor(mat) : mat;
+    const mesh = new THREE.Mesh(merged, useMat);
     // ظلال للهيكل والجنينة والتراس بس — الأثاث الداخلي من غير ظل (أداء)
     mesh.castShadow = ['shell', 'garden', 'terrace'].includes(gname) &&
-      !mat.transparent && items.some(o => o.castShadow);
+      !useMat.transparent && items.some(o => o.castShadow);
     mesh.receiveShadow = true;
     (bk ? outBuckets[bk] : grp).add(mesh);
     items.forEach(o => o.parent && o.parent.remove(o));
