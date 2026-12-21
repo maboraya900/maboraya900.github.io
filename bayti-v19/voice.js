@@ -9,7 +9,7 @@
    واحد متولّد أو متغيّر هنا.
    ===================================================================== */
 
-const PACK_OF = { fam: 'fam', info: 'info', reading: 'reading', core: 'core', cons: 'cons', sits: 'sits', env: 'env', adhan: 'adhan', arkan_a: 'arkan_a', arkan_b: 'arkan_b', quiz: 'quiz', sadaqah: 'sadaqah', shop: 'shop', door: 'door', fs: 'fs', cs: 'cs', math: 'math', games: 'games', sounds: 'sounds', acts: 'acts' };
+const PACK_OF = { fam: 'fam', obj: 'obj', info: 'info', reading: 'reading', core: 'core', cons: 'cons', sits: 'sits', env: 'env', adhan: 'adhan', arkan_a: 'arkan_a', arkan_b: 'arkan_b', quiz: 'quiz', sadaqah: 'sadaqah', shop: 'shop', door: 'door', fs: 'fs', cs: 'cs', math: 'math', games: 'games', sounds: 'sounds', acts: 'acts' };
 /* مشاهد العائلة: أي مفتاح fs_/cs_ بيروح لباكه من غير ما نعدّده هنا */
 /* مشاهد العيلة: كل مشهد ليه باكه — fs_f01_salad_mama_open → audio/fs_f01_salad_mama.json
    ومفاتيح cs في باك واحد audio/cs.json */
@@ -24,6 +24,8 @@ const packOfKey = (key) => {
 /* كل مفتاح وباكه — مأخوذ من ملفات الصوت نفسها */
 const KEYS = {
   fam_mother_1: 'fam', fam_father_1: 'fam', fam_sister_1: 'fam', fam_anas_1: 'fam', fam_salam: 'fam',
+  /* أسماء الحاجات: كل مفتاح ليه كليب في audio/obj.json */
+  obj_ball: 'obj', obj_bathtub: 'obj', obj_bed: 'obj', obj_bookshelf: 'obj', obj_chair: 'obj', obj_desk: 'obj', obj_door: 'obj', obj_dryer: 'obj', obj_fountain: 'obj', obj_fridge: 'obj', obj_fruitbowl: 'obj', obj_kitchensink: 'obj', obj_lamp: 'obj', obj_lounger: 'obj', obj_piano: 'obj', obj_pot: 'obj', obj_quranshelf: 'obj', obj_shower: 'obj', obj_sink: 'obj', obj_sofa: 'obj', obj_stove: 'obj', obj_table: 'obj', obj_terrace: 'obj', obj_toilet: 'obj', obj_tree: 'obj', obj_tv: 'obj', obj_wardrobe: 'obj', obj_washer: 'obj', obj_wudubasin: 'obj',
   m_count: 'math', m_howmany: 'math', m_add: 'math', m_sub: 'math', m_mul: 'math',
   m_div: 'math', m_correct: 'math', m_retry: 'math',
   /* أصوات الألعاب الصغيرة: نفس مفاتيح اللعبة الحية (group house/sounds) */

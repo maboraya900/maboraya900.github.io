@@ -26,7 +26,7 @@ import { createFactsRoomUI } from './factsRoom.js';
 import { createLianRoomUI } from './lianRoom.js';
 import { createAnasRoomUI } from './anasRoom.js';
 import { createGardenRoomUI } from './gardenRoom.js';
-import { playVoice, voiceIndex, voiceButton, attachVoices } from './voice.js';
+import { playVoice, voiceIndex, voiceButton, attachVoices, hasVoice } from './voice.js';
 import { FAMILY_ALL } from './familyData.js';
 import { clone as skelClone } from './fam-skel.js';
 import { loadRigData, attachRig, tickRigs, play as rigPlay } from './fam-rig.js';
@@ -475,7 +475,7 @@ function furn(parent, name, x, y, z, ry, scale, fallback, opts = {}) {
 function registerInteractive(g, opts) {
   if (!CUR_ANIM) return;
   CUR_ANIM.interactives = CUR_ANIM.interactives || [];
-  const item = { group: g, act: opts.act, label: opts.label || '', on: false };
+  const item = { group: g, act: opts.act, label: opts.label || '', on: false, obj: opts.obj || '' };
   const size = g.userData.modelSize || new THREE.Vector3(1, 1, 1);
   if (opts.act === 'fridge') {
     item.doors = [];
@@ -1499,7 +1499,7 @@ function buildBathroom(root, anim) {
   { const lip = new THREE.Mesh(new THREE.TorusGeometry(1.03, .07, 12, 46), M.white);
     lip.rotation.x = Math.PI / 2; lip.scale.set(1.42, 1, .8); lip.position.y = .82; tub.add(lip); }
   { const foot = CYL(tub, M.chrome, .06, .06, .18, 1.15, .12, 0); foot.scale.set(1, 1, 1); }
-  registerInteractive(tub, { act: 'wash', label: 'اغسل إيديك 🧼' });
+  registerInteractive(tub, { act: 'wash', label: 'اغسل إيديك 🧼', obj: 'bathtub' });
   /* سطح المية جوّه البانيو بدل القرص الطاير فوقه + حرف كروم لامع */
   const tubWater = B(tub, M.water, 1.92, .03, .92, 0, .74, 0, { cast: false });
   anim.waters.push(tubWater);
@@ -1519,7 +1519,7 @@ function buildBathroom(root, anim) {
   for (const dx of [-.8, .8]) {
     furn(g, 'bathroomSinkSquare', -1.75 + dx, .06, -6.2, 0, 2.1,
       () => { B(g, M.woodDark, 1.1, .9, .75, -1.75 + dx, .5, -6.2); },
-      dx < 0 ? { act: 'wudu', label: 'اتوضّى 💧' } : { act: 'wash', label: 'اغسل إيديك 🚰' });
+      dx < 0 ? { act: 'wudu', label: 'اتوضّى 💧' } : { act: 'wash', label: 'اغسل إيديك 🚰', obj: 'sink' });
     /* المراية أصغر بكتير وبعيد عن الشباك (كانت حلقتين نحاس كبار فوق الشباك) */
     const mir = framedMirror(g, -3.72, 1.95 + (dx < 0 ? .18 : 0), -6.1 + (dx < 0 ? 0 : .9), .15, { rz: Math.PI / 2 });
     mir.castShadow = false;
@@ -1705,7 +1705,7 @@ function buildExtraRooms(root, anim) {
   // حمام تاني (جنوب الحمام الرئيسي): دش موجود + حوض وتواليت ومراية
   furn(g, 'bathroomSinkSquare', -.15, .06, 6.2, Math.PI, 2.1,
     () => { B(g, M.woodDark, 1.1, .9, .7, -.15, .5, 6.2); },
-    { act: 'wash', label: 'اغسل إيديك 🚰' });
+    { act: 'wash', label: 'اغسل إيديك 🚰', obj: 'sink' });
   framedMirror(g, -.15, 2.05, 6.62, .32, { rx: Math.PI / 2 });
   furn(g, 'toilet', -3.45, .06, 3.65, Math.PI / 2, 2.55,
     () => { B(g, M.white, .62, .85, .3, -3.45, .75, 3.23); },
@@ -1836,10 +1836,10 @@ function buildExtraRooms(root, anim) {
   B(l, M.marble, 1.65, .07, 7.2, 9.85, .2, -.5);
   furn(l, 'washer', 10.05, .24, -1.5, -Math.PI / 2, 2.6,
     () => { B(l, M.white, 1.0, 1.25, 1.0, 10.05, .86, -1.5); },
-    { act: 'washer', label: 'الغسالة 🫧' });
+    { act: 'washer', label: 'الغسالة 🫧', obj: 'washer' });
   furn(l, 'dryer', 10.05, .24, -0.3, -Math.PI / 2, 2.6,
     () => { B(l, M.white, 1.0, 1.25, 1.0, 10.05, .86, -0.3); },
-    { act: 'washer', label: 'المجفف 🌬️' });
+    { act: 'washer', label: 'المجفف 🌬️', obj: 'dryer' });
   // كاونتر خشب فوقهم عليه فوط مطوية مرتبة وسلة صغيرة
   B(l, M.wood, 1.15, .07, 2.9, 10.05, 1.52, -0.9);
   for (let i = 0; i < 3; i++)
@@ -4938,16 +4938,92 @@ export async function initHouse3D(container, opts = {}) {
       toastEl.style.transform = 'translateX(-50%) scale(.9)';
     }, 1900);
   }
+  /* ---- اسم كل حاجة في البيت: الطفل يدوس عليها تقول اسمها ----
+     obj: مفتاح الصوت (obj_*) ولو الملف الصوتي مش موجود بننطقها بصوت الجهاز العربي.
+     الاسم لازم يكون اسم الحاجة نفسها، مش اسم الفعل اللي بتعمله. */
+  const OBJ_NAMES = {
+    tv:        { key: 'obj_tv',         name: 'التليفزيون',  line: 'التليفزيون. يلا نتفرج على التليفزيون.' },
+    lamp:      { key: 'obj_lamp',       name: 'اللمبة',      line: 'اللمبة. اللمبة بتنوّر.' },
+    stove:     { key: 'obj_stove',      name: 'البوتاجاز',   line: 'البوتاجاز. البوتاجاز سخن، خلي بالك.' },
+    fridge:    { key: 'obj_fridge',     name: 'التلاجة',     line: 'التلاجة. التلاجة فيها أكل.' },
+    dishes:    { key: 'obj_kitchensink',name: 'حوض المطبخ',  line: 'حوض المطبخ. هنا بنغسل المواعين.' },
+    sink:      { key: 'obj_sink',       name: 'الحوض',       line: 'الحوض. بنغسل إيدينا في الحوض.' },
+    bathtub:   { key: 'obj_bathtub',    name: 'البانيو',     line: 'البانيو. البانيو فيه مية.' },
+    toilet:    { key: 'obj_toilet',     name: 'التواليت',    line: 'التواليت.' },
+    shower:    { key: 'obj_shower',     name: 'الدش',        line: 'الدش. بنستحمى تحت الدش.' },
+    washer:    { key: 'obj_washer',     name: 'الغسالة',     line: 'الغسالة. الغسالة بتغسل الغسيل.' },
+    dryer:     { key: 'obj_dryer',      name: 'المجفف',      line: 'المجفف.' },
+    wardrobe:  { key: 'obj_wardrobe',   name: 'الدولاب',     line: 'الدولاب. الدولاب فيه هدومنا.' },
+    bed:       { key: 'obj_bed',        name: 'السرير',      line: 'السرير. السرير بننام عليه.' },
+    desk:      { key: 'obj_desk',       name: 'المكتب',      line: 'المكتب. المكتب للكتابة.' },
+    table:     { key: 'obj_table',      name: 'الترابيزة',   line: 'الترابيزة. الترابيزة بنحط عليها الأكل.' },
+    chair:     { key: 'obj_chair',      name: 'الكرسي',      line: 'الكرسي. الكرسي بنقعد عليه.' },
+    sofa:      { key: 'obj_sofa',       name: 'الكنبة',      line: 'الكنبة. الكنبة بنقعد عليها.' },
+    bookshelf: { key: 'obj_bookshelf',  name: 'رف الكتب',    line: 'رف الكتب.' },
+    quranshelf:{ key: 'obj_quranshelf', name: 'رف المصاحف',  line: 'رف المصاحف.' },
+    piano:     { key: 'obj_piano',      name: 'البيانو',     line: 'البيانو.' },
+    fruitbowl: { key: 'obj_fruitbowl',  name: 'طبق الفاكهة', line: 'طبق الفاكهة.' },
+    ball:      { key: 'obj_ball',       name: 'الكورة',      line: 'الكورة.' },
+    tree:      { key: 'obj_tree',       name: 'الشجرة',      line: 'الشجرة.' },
+    pot:       { key: 'obj_pot',        name: 'الأصيص',      line: 'الأصيص.' },
+    fountain:  { key: 'obj_fountain',   name: 'النافورة',    line: 'النافورة.' },
+    lounger:   { key: 'obj_lounger',    name: 'كرسي الاسترخاء', line: 'كرسي الاسترخاء.' },
+    terrace:   { key: 'obj_terrace',    name: 'التراس',      line: 'التراس.' },
+    wudubasin: { key: 'obj_wudubasin',  name: 'حوض الوضوء',  line: 'حوض الوضوء.' },
+    door:      { key: 'obj_door',       name: 'الباب',       line: 'الباب.' },
+  };
+  /* الفعل → اسم الحاجة. الأنشطة اللي على نفس الحاجة بتاخد نفس الاسم. */
+  const OBJ_BY_ACT = {
+    tv: 'tv', lamp: 'lamp', stove: 'stove', fridge: 'fridge', dishes: 'dishes',
+    toilet: 'toilet', shower: 'shower', washer: 'washer', wardrobe: 'wardrobe',
+    yusuf: 'bed', parents: 'bed', lian: 'desk', kitchenqa: 'table', dining: 'table',
+    guestroom: 'table', playroom: 'table', rest: 'sofa', stories: 'bookshelf',
+    facts: 'bookshelf', anas: 'bookshelf', quran: 'quranshelf', piano: 'piano',
+    eat: 'fruitbowl', tidy: 'ball', garden: 'tree', water: 'pot', balcony: 'pot',
+    gardenq: 'fountain', pool: 'lounger', terrace: 'terrace', stairs: 'lamp',
+    wudu: 'wudubasin',
+  };
+  /* اسم الحاجة: مقطع مسجّل لو موجود، وإلا صوت الجهاز */
+  function sayObjectName(item) {
+    let spec = null;
+    const explicit = item.obj && OBJ_NAMES[item.obj];
+    if (explicit) spec = explicit;
+    else {
+      const k = OBJ_BY_ACT[item.act];
+      if (k) spec = OBJ_NAMES[k];
+    }
+    if (!spec) return null;
+    /* صوت مسجّل بس. مفيش صوت جهاز آلي: لو الكليب مش موجود الحاجة بتفضل ساكتة. */
+    try { if (hasVoice(spec.key)) playVoice(spec.key); } catch (e) {}
+    return spec;
+  }
+  /* لمعة سريعة حوالين الحاجة اللي اتلمست: الطفل يشوف بعينه هو داس على إيه */
+  function flashObject(g) {
+    try {
+      const bb = new THREE.Box3().setFromObject(g);
+      if (!isFinite(bb.min.x) || !isFinite(bb.max.x)) return;
+      const size = bb.getSize(new THREE.Vector3());
+      const c = bb.getCenter(new THREE.Vector3());
+      flash.position.copy(c);
+      flash.scale.set(Math.max(.25, size.x * 1.06), Math.max(.25, size.y * 1.06), Math.max(.25, size.z * 1.06));
+      flash.visible = true; flash.material.opacity = .30;
+      flashUntil = performance.now() + 700;
+    } catch (e) {}
+  }
   function triggerInteractive(item) {
     item.on = !item.on;
     const g = item.group;
+    flashObject(g);
     // نطّة صغيرة مبهجة لأي عنصر يتداس
     const baseScale = g.scale.x;
     tween(anim, .45, k => {
       const b = Math.sin(k * Math.PI);
       g.scale.set(baseScale * (1 + b * .05), baseScale * (1 - b * .07), baseScale * (1 + b * .05));
     }, () => g.scale.setScalar(baseScale));
-    if (item.label && item.act !== 'family') toast(item.label);
+    /* الطفل داس على حاجة: اسمها الأول، وبعدها الفعل بتاعها زي ما هو */
+    const objSpec = (item.act !== 'family') ? sayObjectName(item) : null;
+    if (objSpec) toast(objSpec.name);
+    else if (item.label && item.act !== 'family') toast(item.label);
     switch (item.act) {
       case 'wardrobe': {
         openWardrobe();
@@ -5229,8 +5305,8 @@ export async function initHouse3D(container, opts = {}) {
     h.scale.set(SX, SY, SZ);
   }
   const flash = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1),
-    new THREE.MeshBasicMaterial({ color: 0xffc23c, transparent: true, opacity: 0, depthWrite: false }));
-  flash.visible = false;
+    new THREE.MeshBasicMaterial({ color: 0xffc23c, transparent: true, opacity: 0, depthWrite: false, depthTest: false }));
+  flash.visible = false; flash.renderOrder = 999;   // يبان فوق أي حاجة: الطفل لازم يشوف إيه اللي داس عليه
   scene.add(flash); let flashUntil = 0;
   const raycaster = new THREE.Raycaster();
   let tapStart = null;
