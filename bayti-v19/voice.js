@@ -9,7 +9,7 @@
    واحد متولّد أو متغيّر هنا.
    ===================================================================== */
 
-const PACK_OF = { info: 'info', reading: 'reading', core: 'core', cons: 'cons', sits: 'sits', env: 'env', adhan: 'adhan', arkan_a: 'arkan_a', arkan_b: 'arkan_b', quiz: 'quiz', sadaqah: 'sadaqah', shop: 'shop', door: 'door', fs: 'fs', cs: 'cs', math: 'math', games: 'games', sounds: 'sounds', acts: 'acts' };
+const PACK_OF = { fam: 'fam', info: 'info', reading: 'reading', core: 'core', cons: 'cons', sits: 'sits', env: 'env', adhan: 'adhan', arkan_a: 'arkan_a', arkan_b: 'arkan_b', quiz: 'quiz', sadaqah: 'sadaqah', shop: 'shop', door: 'door', fs: 'fs', cs: 'cs', math: 'math', games: 'games', sounds: 'sounds', acts: 'acts' };
 /* مشاهد العائلة: أي مفتاح fs_/cs_ بيروح لباكه من غير ما نعدّده هنا */
 /* مشاهد العيلة: كل مشهد ليه باكه — fs_f01_salad_mama_open → audio/fs_f01_salad_mama.json
    ومفاتيح cs في باك واحد audio/cs.json */
@@ -23,6 +23,7 @@ const packOfKey = (key) => {
 
 /* كل مفتاح وباكه — مأخوذ من ملفات الصوت نفسها */
 const KEYS = {
+  fam_mother_1: 'fam', fam_father_1: 'fam', fam_sister_1: 'fam', fam_anas_1: 'fam', fam_salam: 'fam',
   m_count: 'math', m_howmany: 'math', m_add: 'math', m_sub: 'math', m_mul: 'math',
   m_div: 'math', m_correct: 'math', m_retry: 'math',
   /* أصوات الألعاب الصغيرة: نفس مفاتيح اللعبة الحية (group house/sounds) */
