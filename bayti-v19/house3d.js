@@ -4981,6 +4981,22 @@ export async function initHouse3D(container, opts = {}) {
                 }, i * 2100));
                 setTimeout(() => { window.__famBusy = false; }, order.length * 2100 + 400);
                 if (typeof window !== 'undefined') window.__famTalk = (window.__famTalk || 0) + 1;
+                /* المكافأة ما تروحش في الحوار: نفس عملات السلام بالظبط، من غير توست تاني
+                   (كان الحوار بيخرج قبل بلوك السلام فالعملات ما كانتش بتزيد لو حد واقف جنبه) */
+                try {
+                  const svD = getSave(); const dayD = new Date().toDateString();
+                  svD.famDay = svD.famDay || {};
+                  if (fthis.id !== 'rabbit' && svD.famDay[fthis.id] !== dayD) {
+                    svD.famDay[fthis.id] = dayD;
+                    putSave(svD);
+                    addCoins(2); addXP('values', 1); bumpMood(6); refreshChips();
+                    const ALLD = ['mother', 'father', 'sister', 'grandpa', 'grandma'];
+                    if (ALLD.every(k => svD.famDay[k] === dayD)) {
+                      addCoins(5); addXP('values', 3); bumpMood(10);
+                      putSave(svD); refreshChips();
+                    }
+                  }
+                } catch (e) {}
                 break;
               }
             }
