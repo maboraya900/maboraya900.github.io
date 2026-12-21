@@ -2111,6 +2111,7 @@ function buildCharacter(root, def, parentScale = { x: 1, y: 1, z: 1 }, outerScal
           g.userData.rig = attachRig(o, { sex: (def.id === 'mother' || def.id === 'sister') ? 'female' : 'male', clip: 'idle' });
         } catch (e) { if (typeof window !== 'undefined') window.__rigErr = String(e && e.message || e); }
       }
+      if (def.id !== 'boy') { g.userData.familyId = def.id; g.userData.familyName = def.name; }
       if (typeof window !== 'undefined') { (window.__mountLog = window.__mountLog || []).push({ id: def.id, rigged, famRig: !!window.__famRig, got: !!(g.userData && g.userData.rig) }); }
       // العصفور الأصفر بيفضل ظاهر مع الموديل: الموديل بيخفي الأجزاء الإجرائية كلها
       // فكان العصفور بيختفي أول ما boy.glb يتحمّل. بنستثنيه من الإخفاء.
@@ -4250,6 +4251,13 @@ export async function initHouse3D(container, opts = {}) {
   function tickFamily(dt) {
     for (const f of anim.family) {
       const g = f.g; if (!g) continue;
+      /* أول ما الشخصية تتركّب: نسجّلها كعنصر يتداس (سلام/مساعدة) */
+      if (!f.tap && g.userData && g.userData.isModel && g.userData.familyId) {
+        f.tap = true;
+        try { registerInteractive(g, { act: 'family', label: g.userData.familyName || '' }); } catch (e) {}
+        try { if (window.__house3d && window.__house3d._test) window.__house3d._test.interactives = (CUR_ANIM && CUR_ANIM.interactives) || anim.interactives; } catch (e) {}
+        if (typeof window !== 'undefined') window.__famTap = (window.__famTap || 0) + 1;
+      }
       if (!f.path || !f.path.length) {
         f.wait = (f.wait || 0) - dt;
         if (f.wait > 0) { famRig(f, 'idle'); continue; }
@@ -4591,8 +4599,47 @@ export async function initHouse3D(container, opts = {}) {
       const b = Math.sin(k * Math.PI);
       g.scale.set(baseScale * (1 + b * .05), baseScale * (1 - b * .07), baseScale * (1 + b * .05));
     }, () => g.scale.setScalar(baseScale));
-    if (item.label) toast(item.label);
+    if (item.label && item.act !== 'family') toast(item.label);
     switch (item.act) {
+      case 'family': {
+        const g2 = item.group;
+        const nm = (g2.userData && g2.userData.familyName) || 'العيلة';
+        const fid = (g2.userData && g2.userData.familyId) || 'fam';
+        const sv = getSave();
+        const day = new Date().toDateString();
+        sv.famDay = sv.famDay || {};
+        const already = sv.famDay[fid] === day;
+        const lines = {
+          mother: ['ماما: تعالى ساعدني أرتّب السفرة 🍽️', 'ماما: إيدك في إيدي، إحنا فريق 🤝', 'ماما: بحبك يا حبيبي ❤️'],
+          father: ['بابا: تعالى نصلّح حاجة في البيت 🛠️', 'بابا: إنت راجل البيت 🤍', 'بابا: خلّينا نتمشى في الجنينة 🌳'],
+          sister: ['ليان: تعالى نلعب سوا 🎀', 'ليان: خُد اللعبة دي 💛'],
+          grandpa: ['الجد: اقعد جنبي أحكيلك حكاية 📖'],
+          grandma: ['الجدة: خُد حتة حلوى 🍬'],
+        };
+        const pool = lines[fid] || [nm + ': أهلاً بيك 👋'];
+        toast(pool[Math.floor(Math.random() * pool.length)]);
+        if (!already) {
+          sv.famDay[fid] = day;
+          putSave(sv);
+          addCoins(2);
+          addXP('values', 1);
+          bumpMood(6);
+          refreshChips();
+          setTimeout(() => toast('ساعدت ' + nm + ' 🤝 +2 عملة'), 1800);
+          /* لو سلّم على العيلة كلها في نفس اليوم: مكافأة التعاون */
+          const ALL = ['mother', 'father', 'sister', 'grandpa', 'grandma'];
+          if (ALL.every(k => sv.famDay[k] === day)) {
+            addCoins(5);
+            addXP('values', 3);
+            bumpMood(10);
+            putSave(sv);
+            refreshChips();
+            setTimeout(() => toast('سلّمت على العيلة كلها 🤍 +5 عملة و+3 قيم'), 3600);
+          }
+        }
+        famRig({ g: g2 }, 'idle');
+        break;
+      }
       case 'fridge':
         if (!item.doors || !item.doors.length) {   // الموديل بيوصل بعد التسجيل — نجمع الأبواب دلوقتي
           const cands = [];
