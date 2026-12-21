@@ -2837,6 +2837,7 @@ export async function initHouse3D(container, opts = {}) {
         <button data-act="shop" style="background:#fff;color:#2e3a59"><span class="e">🛍️</span><span class="t">الدكان</span></button>
         <button data-act="family" style="background:#fff;color:#2e3a59"><span class="e">📖</span><span class="t">الحكايات</span></button>
         <button data-act="math" style="background:#fff;color:#2e3a59"><span class="e">🔢</span><span class="t">الحساب</span></button>
+        <button data-act="games" style="background:#fff;color:#2e3a59"><span class="e">🎮</span><span class="t">الألعاب</span></button>
         <button data-act="night" style="background:#2e3a59;color:#ffe9b0"><span class="e">🌙</span><span class="t">ليل</span></button>
         <button data-act="quality" style="background:#2e6f5e;color:#fff"><span class="e">⚡</span><span class="t">سريع</span></button>
       </div>
@@ -3252,6 +3253,34 @@ export async function initHouse3D(container, opts = {}) {
     }).join('');
   };
   ui.querySelector('[data-act="shop"]').onclick = () => { shopEl.style.display = 'flex'; renderShop(); playVoice('sh_open'); };
+  /* الألعاب: زرار ظاهر في الشريط — قبل كده الكتالوج كان موجود بس مفيش طريقة توصله */
+  const gamesBtn = ui.querySelector('[data-act="games"]');
+  if (gamesBtn) gamesBtn.onclick = () => {
+    const ge = ui.querySelector('[data-role="games"]');
+    if (!ge) return;
+    gm = null;
+    const body = ui.querySelector('[data-role="gm-body"]');
+    const title = ui.querySelector('[data-role="gm-title"]');
+    if (title) title.textContent = '🎮 الألعاب';
+    if (body) {
+      body.innerHTML = '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">' +
+        GAME_CATALOG.map((g) => '<button data-gm="' + g.id + '" style="border:2px solid #e8dcc2;border-radius:16px;padding:10px 6px;' +
+          'background:#fff;cursor:pointer;font-family:inherit;font-weight:900;color:#2e3a59;font-size:13.5px;' +
+          'display:flex;flex-direction:column;align-items:center;gap:2px;box-shadow:0 3px 10px rgba(0,0,0,.08)">' +
+          g.name + '<span style="font-size:11px;font-weight:800;color:#9a8a6a">' + g.room + '</span></button>').join('') +
+        '</div>';
+      /* الضغط على لعبة في الشبكة يفتحها (كانت الأزرار من غير مستمع فمكانت بتعمل حاجة) */
+      body.onclick = (ev) => {
+        const b = ev.target.closest('[data-gm]');
+        if (!b) return;
+        gmOpen(b.getAttribute('data-gm'));
+        ge.style.background = 'rgba(18,24,40,.55)';
+      };
+    }
+    ge.style.display = 'flex';
+    ge.style.background = 'rgba(18,24,40,.55)';
+    try { tone(760, .1, 'triangle'); } catch (e) {}
+  };
   ui.querySelector('[data-act="shop-close"]').onclick = () => { shopEl.style.display = 'none'; };
   shopList.addEventListener('click', (e) => {
     const b = e.target.closest('[data-buy]'); if (!b) return;
