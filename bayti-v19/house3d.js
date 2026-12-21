@@ -2485,7 +2485,7 @@ export async function initHouse3D(container, opts = {}) {
   // شاشة تحميل بسيطة لحد ما موديلات Kenney تجهز (أو 9 ثواني بالكتير)
   container.innerHTML = '<div style="position:absolute;inset:0;display:flex;align-items:center;' +
     'justify-content:center;font-weight:900;color:#2e3a59;font-size:21px;background:#9fd4f2;' +
-    'font-family:system-ui">🏰 بنجهّز البيت…</div>';
+    'font-family:system-ui">🏰 بنجهّز بليه…</div>';
   /* جولة الأداء: مفيش انتظار للموديلات على المسار الحرج.
      البيت بيتبني فورًا بالبدائل الإجرائية، والموديلات بتوصل في الخلفية. */
   // توسعة الجولة 12: البيت والأرض أوسع بكتير (1.52× أفقيًا و1.2× ارتفاعًا)
@@ -2746,7 +2746,7 @@ export async function initHouse3D(container, opts = {}) {
     </style>
     <div class="h3d-top">
       <div class="h3d-row">
-        <div class="h3d-title">🏰 بيت بيتي 3D</div>
+        <div class="h3d-title">🏰 بليه</div>
         <button data-act="map" style="background:#fff;color:#2e3a59"><span class="e">🗺️</span><span class="t">الأوض</span></button>
         <button data-act="prayertimes" style="background:#fff;color:#2e3a59"><span class="e">🕌</span><span class="t">المواقيت</span></button>
         <button data-act="shop" style="background:#fff;color:#2e3a59"><span class="e">🛍️</span><span class="t">الدكان</span></button>
@@ -2755,7 +2755,7 @@ export async function initHouse3D(container, opts = {}) {
         <button data-act="night" style="background:#2e3a59;color:#ffe9b0"><span class="e">🌙</span><span class="t">ليل</span></button>
         <button data-act="quality" style="background:#2e6f5e;color:#fff"><span class="e">⚡</span><span class="t">سريع</span></button>
       </div>
-      <div data-role="hint" class="h3d-hint">دوس على أوضة… أو على أي حاجة جوّه ✨</div>
+      <div data-role="hint" class="h3d-hint">بليه · دوس على أوضة… أو على أي حاجة جوّه ✨</div>
     </div>
     <div data-role="doorprompt" style="position:absolute;right:12px;bottom:92px;z-index:10;
       box-sizing:border-box;max-width:calc(100vw - 192px);display:none;align-items:center;justify-content:center;flex-wrap:wrap;gap:8px;
@@ -2921,7 +2921,7 @@ export async function initHouse3D(container, opts = {}) {
       background:rgba(18,24,40,.55);backdrop-filter:blur(3px)">
       <div data-role="mapsheet" style="background:rgba(255,251,242,.97);border-radius:24px;padding:18px;width:min(92vw,430px);
         box-shadow:0 18px 50px rgba(0,0,0,.4);max-height:88vh;overflow-y:auto">
-        <div style="font-size:21px;font-weight:900;color:#2e3a59;text-align:center;margin-bottom:12px">🏠 اختار أوضة</div>
+        <div style="font-size:21px;font-weight:900;color:#2e3a59;text-align:center;margin-bottom:12px">🏰 بليه — اختار أوضة</div>
         <div data-role="mapgrid" style="display:grid;grid-template-columns:1fr 1fr;gap:10px"></div>
         <button data-act="who" style="margin-top:14px;width:100%;border:2px solid #d8e2f0;border-radius:16px;padding:9px 10px;
           background:#f4f8ff;cursor:pointer;font-family:inherit;font-weight:900;color:#2e3a59;font-size:14px">
@@ -4700,8 +4700,8 @@ export async function initHouse3D(container, opts = {}) {
     camera.fov = baseFov() + (fp.on ? 5 : 0); camera.near = .05; camera.updateProjectionMatrix();
     kid.visible = !fp.on;
     hintEl.textContent = fp.on
-      ? 'إنت يوسف 👀 امشِ بالدايرة · ودوس على الحاجات حواليك'
-      : 'دوس على أوضة… أو على أي حاجة جوّه ✨';
+      ? 'بليه · إنت يوسف 👀 امشِ بالدايرة · ودوس على الحاجات حواليك'
+      : 'بليه · دوس على أوضة… أو على أي حاجة جوّه ✨';
     if (fp.on) {
       state.tween = null;
       const _r = ROOMS.find(r => r.id === state.room) || ROOMS[0];
