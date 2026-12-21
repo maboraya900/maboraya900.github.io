@@ -1,0 +1,1764 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>بيتي 3D — البيت</title>
+<style>
+  html,body{margin:0;height:100%;background:#0e1a2e;overflow:hidden;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;touch-action:none;overscroll-behavior:none;-webkit-text-size-adjust:100%}
+  #c{display:block;width:100vw;height:100vh;touch-action:none;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+  #hint{position:fixed;left:50%;transform:translateX(-50%);bottom:18px;background:rgba(20,32,52,.78);color:#fff;
+        padding:9px 16px;border-radius:14px;font-size:13px;white-space:nowrap;z-index:4}
+  #bar{position:fixed;top:0;left:0;right:0;padding:12px 16px;display:none;align-items:center;gap:10px;
+       background:linear-gradient(180deg,rgba(14,26,46,.92),rgba(14,26,46,0));z-index:6;pointer-events:none}
+  #bar.on{display:flex}
+  #barName{color:#FFD54F;font-size:19px;font-weight:700;text-shadow:0 2px 6px rgba(0,0,0,.5)}
+  #back{position:fixed;left:50%;transform:translateX(-50%);bottom:22px;display:none;z-index:7;
+        background:#FFD54F;color:#20304A;border:0;border-radius:16px;padding:14px 30px;
+        font-size:17px;font-weight:700;font-family:inherit;box-shadow:0 6px 18px rgba(0,0,0,.35)}
+  #back.on{display:block}
+  #back:active{transform:translateX(-50%) scale(.96)}
+  /* ====== كارت الوضوء ====== */
+  #wcard{position:fixed;left:10px;right:10px;bottom:84px;display:none;z-index:8;
+        background:rgba(16,28,46,.95);border:2px solid rgba(255,213,79,.55);border-radius:18px;
+        padding:12px 14px 12px;color:#fff;box-shadow:0 10px 30px rgba(0,0,0,.5)}
+  #wcard.on{display:block}
+  #wtop{display:flex;align-items:center;gap:8px;margin-bottom:4px}
+  #wcount{font-size:14px;color:#9fb6d6}
+  #wkind{font-size:13px;font-weight:700;padding:2px 9px;border-radius:10px;background:#243b5e;color:#cfe0f7}
+  #wkind.fard{background:#8e2f2f;color:#ffdede}
+  #wkind.sunnah{background:#1f5a44;color:#d9ffe9}
+  #wname{font-size:25px;font-weight:800;color:#FFD54F;line-height:1.25;margin-bottom:3px}
+  #whow{font-size:18px;line-height:1.6;font-weight:600}
+  #wq{font-size:19px;color:#ffe9a8;line-height:1.75;margin-top:5px;font-weight:700}
+  #wtaps{font-size:16px;color:#9fe0a8;margin-top:5px;min-height:19px;font-weight:700}
+  #wdone{display:none;margin-top:9px;background:#FFD54F;color:#20304A;border:0;border-radius:14px;
+         padding:12px 22px;font-size:18px;font-weight:800;font-family:inherit;width:100%}
+  #wdone.on{display:block}
+  #walkBtn{position:fixed;left:50%;transform:translateX(-50%);bottom:22px;z-index:7;display:none;
+    background:#7BE495;color:#123;border:0;border-radius:16px;padding:14px 30px;font-size:17px;font-weight:800;
+    font-family:inherit;box-shadow:0 6px 18px rgba(0,0,0,.35)}
+  #walkBtn.on{display:block}
+  #walkExit{position:fixed;left:50%;transform:translateX(-50%);bottom:22px;z-index:9;display:none;
+    background:#FFD54F;color:#20304A;border:0;border-radius:16px;padding:13px 26px;font-size:16px;font-weight:800;
+    font-family:inherit;box-shadow:0 6px 18px rgba(0,0,0,.35)}
+  #walkExit.on{display:block}
+  #walkHint{position:fixed;left:50%;transform:translateX(-50%);top:56px;z-index:9;display:none;
+    background:rgba(20,32,52,.86);color:#fff;padding:9px 16px;border-radius:14px;font-size:14px;white-space:nowrap}
+  #walkHint.on{display:block}
+  #orbitBtn{position:fixed;bottom:22px;right:12px;z-index:9;display:none;
+    background:rgba(20,32,52,.9);color:#FFD54F;border:1px solid rgba(255,213,79,.55);
+    border-radius:16px;padding:13px 18px;font-size:16px;font-weight:800;font-family:inherit;
+    box-shadow:0 6px 18px rgba(0,0,0,.35)}
+  #orbitBtn.on{background:#FFD54F;color:#20304A}
+  #orbitBtn.show{display:block}
+  #sndBtn{position:fixed;top:10px;left:10px;z-index:11;background:rgba(20,32,52,.82);color:#fff;border:1px solid rgba(255,255,255,.25);
+    border-radius:14px;padding:8px 12px;font-size:15px;font-weight:700;font-family:inherit;display:flex;align-items:center;gap:6px}
+  #sndBtn.off{opacity:.55}
+  #wfoot{display:none;font-size:15px;line-height:1.6;color:#cfe0f7;margin-top:8px}
+  #wfoot.on{display:block}
+  #wlink{display:none;margin-top:8px;background:#243b5e;color:#ffe9a8;border:1px solid rgba(255,213,79,.5);
+         border-radius:12px;padding:11px 18px;font-size:16px;font-weight:700;font-family:inherit;width:100%}
+  #wlink.on{display:block}
+  #wrep{font-size:17px;color:#ffd9a0;font-weight:700;margin-top:2px}
+  #wqual{display:none;font-size:16px;line-height:1.6;color:#9fe0a8;font-weight:700;margin-top:6px;
+         border-right:3px solid #7BE495;padding-right:8px}
+  #wqual.on{display:block}
+  #wafter{display:none;font-size:19px;line-height:1.9;color:#ffe9a8;font-weight:700;margin-top:8px}
+  #wafter.on{display:block}
+</style>
+<script>
+window.__fatal=function(msg){try{var d=document.getElementById('fatal');if(!d){d=document.createElement('div');d.id='fatal';d.style.cssText='position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:24px;background:#0e1a2e;color:#fff;font-family:system-ui,sans-serif;text-align:center;z-index:99999;line-height:1.7';document.body.appendChild(d);}d.innerHTML='<div><div style="font-size:20px;font-weight:700;margin-bottom:10px">اللعبة محتاجة تحديث</div><div style="font-size:15px;opacity:.9">الصفحة مش قادرة تشغّل الرسم ثلاثي الأبعاد على الجهاز ده.<br>جرّب تحديث الصفحة، ولو ما اشتغلتش ابعت الرسالة دي:</div><div style="margin-top:12px;font-size:12px;opacity:.75;word-break:break-word">'+String(msg||'').slice(0,220)+'</div></div>';}catch(e){}};
+window.addEventListener('error',function(e){window.__fatal((e.message||'')+' @'+(e.filename||'').split('/').pop()+':'+(e.lineno||''));});
+// منع الزوم بالصوابع على الموبايل — الزوم بيلخبط مكان الدوسة
+['gesturestart','gesturechange','gestureend'].forEach(function(t){
+  document.addEventListener(t,function(e){e.preventDefault();},{passive:false});
+});
+document.addEventListener('dblclick',function(e){e.preventDefault();},{passive:false});
+window.addEventListener('unhandledrejection',function(e){window.__fatal('promise: '+((e.reason&&(e.reason.message||e.reason))||''));});
+// لو الصفحة ما اشتغلتش في ١٢ ثانية، الطفل لازم يشوف رسالة مش شاشة فاضية
+window.__booted=false;
+setTimeout(function(){
+  if (window.__booted || (window.__p3d && window.__p3d.ready)) return;
+  window.__fatal('الصفحة اتأخرت في التشغيل على الجهاز ده. جرّب تحديث الصفحة أو افتحها على متصفح أحدث.');
+},12000);
+</script>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hint">دوس على أي أوضة عشان تدخلها</div>
+<div id="bar"><span id="barName"></span></div>
+<button id="back">رجوع للبيت</button>
+<button id="orbitBtn">لف البيت</button>
+<button id="walkBtn">امشي في البيت</button>
+<button id="walkExit">وقف المشي</button>
+<div id="walkHint">دوس على الأرض وهو هيمشي</div>
+<button id="sndBtn"><span id="sndIco">🔊</span><span>الصوت</span></button>
+<div id="wcard">
+  <div id="wtop"><span id="wcount"></span><span id="wkind"></span></div>
+  <div id="wname"></div>
+  <div id="whow"></div>
+  <div id="wq"></div>
+  <div id="wtaps"></div>
+  <div id="wrep"></div>
+  <div id="wqual"></div>
+  <div id="wafter"></div>
+  <div id="wfoot"></div>
+  <button id="wlink"></button>
+  <button id="wdone">تمام</button>
+</div>
+<script src="wudu-audio.js"></script>
+<script type="importmap">{"imports":{"three":"./three.module.min.js"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import './rooms.js';
+import './rooms-extra.js';
+import './wudu-steps.js';
+import { GLTFLoader } from './GLTFLoader.js';
+import { clone as skelClone } from './SkeletonUtils.js';
+import { MeshoptDecoder } from './meshopt_decoder.module.js';
+import { createChildMotion } from './child-motion.js?v=17';
+try{ const t=document.createElement('canvas'); if(!(t.getContext('webgl2')||t.getContext('webgl'))) throw new Error('no webgl'); }catch(e){ window.__fatal('webgl unavailable'); throw e; }
+
+const canvas = document.getElementById('c');
+const renderer = new THREE.WebGLRenderer({canvas, antialias:true, powerPreference:'high-performance'});
+canvas.addEventListener('webglcontextlost', e=>{e.preventDefault(); window.__fatal('webgl context lost');}, false);
+canvas.addEventListener('webglcontextrestored', ()=>location.reload(), false);
+renderer.setPixelRatio(Math.min(devicePixelRatio||1, 1.5));
+renderer.shadowMap.enabled = true;
+
+const scene = new THREE.Scene();
+const shellG = new THREE.Group(); scene.add(shellG);   // البيت نفسه: حيطان وبلاطات وسطح
+const landG  = new THREE.Group(); scene.add(landG);    // الأرضية والحشيش
+const roomGs = {};                                     // كل أوضة لوحدها
+const roomOnly = [];                                   // حيطان بتظهر بس وانت جوّا الأوضة
+let ADD = shellG;
+scene.background = new THREE.Color(0x9fd4ef);
+scene.fog = new THREE.Fog(0x9fd4ef, 60, 130);
+
+const camera = new THREE.PerspectiveCamera(46, 1, 0.1, 140);
+const mat = (c,r=.9,m=0)=>new THREE.MeshStandardMaterial({color:c, roughness:r, metalness:m});
+function cyl(r1,r2,h,color,x,y,z,parent,seg){
+  const g=new THREE.Mesh(new THREE.CylinderGeometry(r1,r2,h,seg||12), mat(color,.9));
+  g.position.set(x,y,z); g.castShadow=true; g.receiveShadow=true; ADD.add(g); return g;
+}
+function sph(r,color,x,y,z,parent){
+  const g=new THREE.Mesh(new THREE.SphereGeometry(r,14,10), mat(color,.9));
+  g.position.set(x,y,z); g.castShadow=true; g.receiveShadow=true; ADD.add(g); return g;
+}
+function box(w,h,d,color,x,y,z,rough){
+  const g=new THREE.Mesh(new THREE.BoxGeometry(w,h,d), mat(color, rough==null?.9:rough));
+  g.position.set(x,y,z); g.castShadow=true; g.receiveShadow=true; ADD.add(g); return g;
+}
+
+// ====== مقاسات البيت ======
+const DATA = window.ALL_ROOMS_DATA || {};
+const dim = (k, fb) => (DATA[k] ? {w:DATA[k].w, d:DATA[k].d} : fb);
+const R = {
+  entry: dim('entry',{w:4.0,d:3.6}), bath: dim('bath',{w:4.2,d:3.6}),
+  kitchen: dim('kitchen',{w:4.6,d:4.0}), dining: dim('dining',{w:4.4,d:4.0}),
+  living: dim('living',{w:4.4,d:3.8}), kids: dim('kids',{w:4.2,d:3.8}),
+  parents: dim('parents',{w:4.6,d:4.2}),
+  guests: dim('guests',{w:4.2,d:3.8}), study: dim('study',{w:4.2,d:3.6}),
+  prayer: dim('prayer',{w:4.0,d:3.6}),
+  roof: dim('roof',{w:4.6,d:4.2}), garden: dim('garden',{w:4.6,d:4.2})
+};
+const FLOOR_H = 3.2;      // ارتفاع الدور
+const SLAB = 0.24;        // سمك البلاطة
+const WALL = 0.22;        // سمك الحيطة
+const GW = 9.0;           // عرض البيت
+const GD = 8.0;           // عمق البيت
+const Y = [0, FLOOR_H+SLAB, 2*(FLOOR_H+SLAB)];   // منسوب أرضية كل دور
+const ROOF = Y[2] + FLOOR_H + SLAB;              // منسوب سطح الدور التالت
+const ROOF_BACK = 3.0;                            // عمق الجزء المسقوف من السطح
+
+// ====== البلاطات ======
+for (let i=0;i<3;i++) box(GW, SLAB, GD, 0xE8DCC8, 0, Y[i]-SLAB/2, 0, .95);
+box(GW+0.2, SLAB, GD+0.2, 0xE8DCC8, 0, ROOF-SLAB/2, 0, .95);
+
+// ====== حيطان كل دور ======
+const wallC = 0xF6E7D2;
+function extWall(w,h,d,x,y,z,color){ return box(w,h,d,color||0xF3E2CE,x,y,z,.95); }
+const GAPS = [[-3.7,-0.78],[0.78,3.7]];   // فتحتين في كل واجهة، والباب بينهم في الأرضي
+function storeyWalls(i, withDoor){
+  const y0 = Y[i], cy = y0 + FLOOR_H/2, fz = GD/2;
+  extWall(GW, FLOOR_H, WALL, 0, cy, -GD/2);                 // ورا
+  extWall(WALL, FLOOR_H, GD, -GW/2, cy, 0);                 // شمال
+  extWall(WALL, FLOOR_H, GD,  GW/2, cy, 0);                 // يمين
+  // واجهة قدام: قطع بين الفتحات
+  const cuts = [[-GW/2, GAPS[0][0]], [GAPS[0][1], GAPS[1][0]], [GAPS[1][1], GW/2]];
+  for (const c of cuts){
+    const w = c[1]-c[0];
+    if (w <= 0.01) continue;
+    if (withDoor && c[0] === GAPS[0][1]) continue;          // مكان الباب
+    extWall(w, FLOOR_H, WALL, (c[0]+c[1])/2, cy, fz);
+  }
+  // كمرة فوق كل فتحة
+  for (const g of GAPS) box(g[1]-g[0], 0.45, WALL, wallC, (g[0]+g[1])/2, y0+FLOOR_H-0.225, fz, .95);
+  // شبابيك على الحيطة اليمين
+  box(0.10, 1.0, 1.3, 0xBFE4EC, GW/2 + 0.02, y0+1.75, -1.6, .35);
+  box(0.10, 1.0, 1.3, 0xBFE4EC, GW/2 + 0.02, y0+1.75,  1.7, .35);
+}
+storeyWalls(0, true);
+storeyWalls(1, false);
+storeyWalls(2, false);
+
+// ====== باب البيت في نص الواجهة ======
+box(1.46, 2.34, 0.10, 0xC9A87C, 0, 1.17, GD/2 + 0.02, .85);
+box(1.30, 2.20, 0.12, 0x8A5A34, 0, 1.10, GD/2 + 0.06, .8);
+box(1.30, 0.10, 0.14, 0xE0C49A, 0, 2.32, GD/2 + 0.07, .8);
+sph(0.055, 0xE8C878, 0.42, 1.05, GD/2 + 0.15, scene);
+box(0.80, 0.05, 0.30, 0xBFE4EC, 0, 1.74, GD/2 + 0.09, .35);
+box(2.20, 0.10, 0.55, 0xD9C6A8, 0, 0.05, GD/2 + 0.42, .9);
+box(2.60, 0.08, 0.90, 0xCFBFA6, 0, 0.02, GD/2 + 1.05, .9);
+
+// ====== بلكونة صغيرة فوق الباب ======
+box(2.4, 0.16, 1.0, 0xE8DCC8, 0, Y[1]-0.08, GD/2 + 0.5, .95);
+box(2.4, 0.06, 0.06, 0xE0B491, 0, Y[1]+0.86, GD/2 + 1.0, .9);
+for (let i=0;i<7;i++) box(0.05, 0.82, 0.05, 0xE0B491, -1.05 + i*0.35, Y[1]+0.43, GD/2 + 1.0, .9);
+
+// ====== السطح: تراس قدام بسور، وجملون على الجزء اللي ورا ======
+const tz0 = -GD/2 + ROOF_BACK;        // أول التراس
+extWall(GW+0.2, 0.9, 0.16, 0, ROOF+0.45, GD/2+0.1);                 // سور قدام
+extWall(0.16, 0.9, GD/2 - tz0 + 0.1, -GW/2-0.1, ROOF+0.45, (tz0+GD/2)/2);
+extWall(0.16, 0.9, GD/2 - tz0 + 0.1,  GW/2+0.1, ROOF+0.45, (tz0+GD/2)/2);
+// جملون على الجزء اللي ورا، والريشة على عرض البيت
+const rHalfD = ROOF_BACK/2 + 0.3, rRh = 1.45, rZC = -GD/2 + ROOF_BACK/2;
+const rShape = new THREE.Shape();
+rShape.moveTo(-rHalfD, 0); rShape.lineTo(rHalfD, 0); rShape.lineTo(0, rRh); rShape.closePath();
+const rGeo = new THREE.ExtrudeGeometry(rShape, {depth: GW + 0.6, bevelEnabled:false});
+rGeo.translate(0, 0, -(GW+0.6)/2); rGeo.rotateY(-Math.PI/2);
+const rMesh = new THREE.Mesh(rGeo, mat(0xC0603C, .92));
+rMesh.position.set(0, ROOF, rZC); rMesh.castShadow = true; rMesh.receiveShadow = true; shellG.add(rMesh);
+function rGablePlate(x){
+  const w2 = rHalfD - 0.18, h2 = rRh * 0.86;
+  const s = new THREE.Shape();
+  s.moveTo(-w2, 0.04); s.lineTo(w2, 0.04); s.lineTo(0, h2); s.closePath();
+  const geo = new THREE.ExtrudeGeometry(s, {depth:0.22, bevelEnabled:false});
+  geo.translate(0,0,-0.11); geo.rotateY(-Math.PI/2);
+  const g = new THREE.Mesh(geo, mat(0xF3E2CE,.95));
+  g.position.set(x, ROOF, rZC); g.castShadow = true; shellG.add(g);
+}
+rGablePlate(GW/2 + 0.24); rGablePlate(-GW/2 - 0.24);
+
+// ====== الحوش قدام البيت ======
+const GZ = GD/2 + R.garden.d/2;
+box(R.garden.w+0.6, 0.06, R.garden.d+0.4, 0x7ED47C, 0, -0.05, GZ, .95);
+const gx = R.garden.w/2, gz0 = GD/2, gz1 = GD/2 + R.garden.d;
+box(0.10, 0.75, R.garden.d, 0xD9C6A8, -gx, 0.37, GZ, .9);
+box(0.10, 0.75, R.garden.d, 0xD9C6A8,  gx, 0.37, GZ, .9);
+box(R.garden.w, 0.75, 0.10, 0xD9C6A8, 0, 0.37, gz1, .9);
+box(R.garden.w, 0.55, 0.10, 0xD9C6A8, 0, 0.28, gz0 + 0.06, .9);
+box(1.5, 1.05, 0.10, 0xB98A5A, 0, 0.52, gz1 - 0.02, .85);
+box(0.22, 1.25, 0.22, 0xC9A87C, -0.85, 0.62, gz1, .9);
+box(0.22, 1.25, 0.22, 0xC9A87C,  0.85, 0.62, gz1, .9);
+
+// ====== مكان كل أوضة: (الدور، الصف، الناحية) ======
+const F = (i, w, d, side, row) => ({
+  x: side === 'l' ? -GW/2 + w/2 : side === 'r' ? GW/2 - w/2 : 0,
+  z: row === 'f' ? GD/2 - d/2 : row === 'b' ? -GD/2 + d/2 : 0,
+  y: Y[i]
+});
+const PLACED = [
+  {k:'bath',    ...F(0, R.bath.w,    R.bath.d,    'l','f')},
+  {k:'kitchen', ...F(0, R.kitchen.w, R.kitchen.d, 'r','f')},
+  {k:'entry',   ...F(0, R.entry.w,   R.entry.d,   'l','b')},
+  {k:'dining',  ...F(0, R.dining.w,  R.dining.d,  'r','b')},
+  {k:'living',  ...F(1, R.living.w,  R.living.d,  'l','f')},
+  {k:'kids',    ...F(1, R.kids.w,    R.kids.d,    'r','f')},
+  {k:'parents', ...F(1, R.parents.w, R.parents.d, 'c','b')},
+  {k:'guests',  ...F(2, R.guests.w,  R.guests.d,  'l','f')},
+  {k:'study',   ...F(2, R.study.w,   R.study.d,   'r','f')},
+  {k:'prayer',  ...F(2, R.prayer.w,  R.prayer.d,  'c','b')},
+  {k:'garden',  x:0, y:0, z:GZ},
+  {k:'roof',    x:0, y:ROOF, z:(tz0 + GD/2)/2}
+];
+
+// ====== كل أوضة ليها جروبها، وأرضيتها وضوها ======
+for (const p of PLACED){ roomGs[p.k] = new THREE.Group(); scene.add(roomGs[p.k]); }
+for (const p of PLACED){
+  const d = DATA[p.k] || {}, r = R[p.k];
+  const c = (d.palette && d.palette.floor) || 0xE6BE95;
+  ADD = roomGs[p.k];
+  box(r.w - 0.1, 0.06, r.d - 0.1, c, p.x, p.y + 0.03, p.z, .95);
+  // حيطين بيدخلوا مع الأوضة بس، عشان تبان أوضة وانت جوّاها
+  if (p.k !== 'garden' && p.k !== 'roof'){
+    const wc = (d.palette && d.palette.wall) || 0xF3E2CE;
+    const bw = box(r.w, FLOOR_H, WALL, wc, p.x, p.y + FLOOR_H/2, p.z - r.d/2 + WALL/2, .95);
+    const sw = box(WALL, FLOOR_H, r.d, wc, p.x - r.w/2 + WALL/2, p.y + FLOOR_H/2, p.z, .95);
+    bw.userData.onlyRoom = true; sw.userData.onlyRoom = true;
+    roomOnly.push(bw, sw);
+  }
+  if (p.k === 'garden'){ ADD = shellG; continue; }
+  const pl = new THREE.PointLight((d.pendant && d.pendant.light) || 0xFFE9C8, 2.0, 9, 2);
+  pl.position.set(p.x, p.y + 2.05, p.z); roomGs[p.k].add(pl);
+  ADD = shellG;
+}
+for (const o of roomOnly) o.visible = false;
+
+// ====== حواجز بين الأوض ======
+function part(w, d, x, y, z){ extWall(w, FLOOR_H, d, x, y + FLOOR_H/2, z); }
+part(WALL, GD/2 - 0.9, -0.3, Y[0], -GD/4 - 0.45);          // بين الحمام والمطبخ، وسايبين الباب
+part(WALL, GD, -0.1, Y[1], 0);                              // بين القعدة وأوضة يوسف
+part(WALL, GD, -0.3, Y[2], 0);                              // بين الضيوف والمكتب
+
+// ====== فرش الأوض من rooms.js ======
+const _mc = new Map();
+function fmat(c, r){
+  const k = c + '|' + r;
+  let m = _mc.get(k);
+  if (!m){ m = new THREE.MeshStandardMaterial({color:c, roughness:(r==null?0.9:r)}); _mc.set(k, m); }
+  return m;
+}
+// الحوش في rooms.js فيه بوّابته على حيطه الشمال، والحوش هنا سوره وبوّابته من البيت نفسه
+const SKIP = { garden: f => f.at[0] <= -1.9 && (f.at[1] + ((f.s && f.s[1]) || 0)/2) > 0.85 };
+// لافتات الأفعال اللي محتاجة تتزحزح عن الجسم أو عن الحيطة
+const LABEL_OFF = { 'bath:wash': [-0.62, 0.72, 0.10] };
+function buildRoom(key, cx, cy, cz){
+  const d = DATA[key];
+  if (!d || !d.fixtures) return null;
+  const g = new THREE.Group(); g.position.set(cx, cy, cz); ADD.add(g);
+  const sky = !!d.openSky;
+  for (const f of d.fixtures){
+    if (SKIP[key] && SKIP[key](f)) continue;
+    let m = null;
+    if (f.p === 'box') m = new THREE.Mesh(new THREE.BoxGeometry(f.s[0], f.s[1], f.s[2]), fmat(f.c, f.r));
+    else if (f.p === 'cyl') m = new THREE.Mesh(new THREE.CylinderGeometry(f.s[0], f.s[1], f.s[2], f.seg || 12), fmat(f.c, f.r));
+    else if (f.p === 'sph') m = new THREE.Mesh(new THREE.SphereGeometry(f.s[0], 14, 10), fmat(f.c, f.r));
+    if (!m) continue;
+    m.position.set(f.at[0], f.at[1], f.at[2]);
+    m.castShadow = true; m.receiveShadow = true;
+    g.add(m);
+  }
+  for (const name in (d.actions || {})){
+    const A = d.actions[name];
+    if (A.tagAt && A.tagSize){
+      const t = new THREE.Mesh(new THREE.BoxGeometry(A.tagSize[0], A.tagSize[1], A.tagSize[2]), fmat(A.tagColor || 0xEAF6FB, 0.8));
+      t.position.set(A.tagAt[0], A.tagAt[1], A.tagAt[2]);
+      t.castShadow = true; t.receiveShadow = true; g.add(t);
+    }
+    if (A.label && A.tagAt){
+      const lb = makeLabel(A.label, 0.62);
+      const lo = LABEL_OFF[key + ':' + name] || [0, 0.34, 0.06];
+      lb.position.set(A.tagAt[0] + lo[0], A.tagAt[1] + lo[1], A.tagAt[2] + lo[2]);
+      lb.userData.isActionLabel = true; lb.userData.baseScale = 1;
+      g.add(lb);
+    }
+  }
+  if (d.pendant){
+    const p = d.pendant;
+    if (sky){
+      // فتحة سما: مفيش سقف يتعلّق منه، فالنور من عمود لمبة
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.05,0.07,1.5,10), fmat(0x6B5B4A,.9));
+      post.position.set(p.at[0] + 1.4, 0.75, p.at[2] + 1.2); post.castShadow = true; g.add(post);
+      const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.17,12,10), fmat(0xFFF3DA,.6));
+      lamp.position.set(p.at[0] + 1.4, 1.58, p.at[2] + 1.2); g.add(lamp);
+      const pl2 = new THREE.PointLight(p.light || 0xFFEFD8, 1.5, 7, 2);
+      pl2.position.set(p.at[0] + 1.4, 1.75, p.at[2] + 1.2); g.add(pl2);
+    } else {
+      const cord = new THREE.Mesh(new THREE.CylinderGeometry(0.02,0.02,0.5,8), fmat(0xC9A87C,.9));
+      cord.position.set(p.at[0], p.at[1] + 0.35, p.at[2]); g.add(cord);
+      const sh = new THREE.Mesh(new THREE.CylinderGeometry(0.22,0.14,0.20,16,1,true), fmat(p.color || 0xFFF3DA, .9));
+      sh.position.set(p.at[0], p.at[1], p.at[2]); g.add(sh);
+      const pl = new THREE.PointLight(p.light || 0xFFEFD8, 1.2, 5.5, 2);
+      pl.position.set(p.at[0], p.at[1] - 0.25, p.at[2]); g.add(pl);
+    }
+  }
+  return g;
+}
+for (const p of PLACED){ ADD = roomGs[p.k]; buildRoom(p.k, p.x, p.y, p.z); ADD = shellG; }
+
+// ====== يوسف، واقف في أوضته ======
+// ====== الطفل الحقيقي: موديل CC0 من Innerscene (Leo) + هيكل عضم اتعمل له ======
+// كل مفصل هنا Object3D مؤقت بيتحوّل لعظمة حقيقية أول ما الموديل يخلص تحميل
+function buildKid(x, y, z, ry){
+  const kid = new THREE.Group(); kid.position.set(x, y, z); kid.rotation.order = 'YXZ'; kid.rotation.y = ry || 0; ADD.add(kid);
+  const mk = (nm) => { const o = new THREE.Object3D(); o.name = nm; return o; };
+  const arms = {}, legs = {};
+  for (const sx of [-1, 1]){
+    const key = (sx < 0) ? 'R' : 'L';          // +X = شمال الطفل، -X = يمينه
+    const arm = mk(key + '_arm'), elbow = mk(key + '_elbow'), hand = mk(key + '_hand');
+    kid.add(arm); arm.add(elbow); elbow.add(hand);
+    const thumb = mk(key + '_thumb'), thumb2 = mk(key + '_thumb2');
+    hand.add(thumb); thumb.add(thumb2);
+    arms[key] = {arm, elbow, hand, palm: hand, fingers: [], finger2: [], thumb, thumb2, sx};
+    const hip = mk(key + '_hip'), knee = mk(key + '_knee'), foot = mk(key + '_foot');
+    kid.add(hip); hip.add(knee); knee.add(foot);
+    legs[key] = {hip, knee, foot};
+  }
+  kid.userData.arms = arms; kid.userData.legs = legs;
+  kid.userData.rest = () => {};
+  kid.userData.ready = false;
+  return kid;
+}
+const kidsSpot = PLACED.find(p => p.k === 'kids');
+if (kidsSpot){ ADD = roomGs.kids; buildKid(kidsSpot.x + 0.35, kidsSpot.y, kidsSpot.z + 1.15, 0.25); ADD = shellG; }
+
+// ====== اللافتات ======
+function makeLabel(text, w){
+  const cv = document.createElement('canvas'); cv.width = 512; cv.height = 128;
+  const ctx = cv.getContext('2d');
+  const rr = 34, W2 = 512, H2 = 128;
+  ctx.beginPath();
+  ctx.moveTo(rr,4); ctx.lineTo(W2-rr,4); ctx.quadraticCurveTo(W2-4,4,W2-4,rr);
+  ctx.lineTo(W2-4,H2-rr); ctx.quadraticCurveTo(W2-4,H2-4,W2-rr,H2-4);
+  ctx.lineTo(rr,H2-4); ctx.quadraticCurveTo(4,H2-4,4,H2-rr);
+  ctx.lineTo(4,rr); ctx.quadraticCurveTo(4,4,rr,4); ctx.closePath();
+  ctx.fillStyle = 'rgba(22,34,54,0.88)'; ctx.fill();
+  ctx.strokeStyle = 'rgba(255,213,79,0.85)'; ctx.lineWidth = 6; ctx.stroke();
+  ctx.font = '700 62px "Noto Sans Arabic","Segoe UI",system-ui,sans-serif';
+  ctx.fillStyle = '#FFD54F'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText(text, W2/2, H2/2 + 4);
+  const tex = new THREE.CanvasTexture(cv);
+  tex.anisotropy = 4; tex.needsUpdate = true;
+  return new THREE.Mesh(new THREE.PlaneGeometry(w, w*128/512),
+    new THREE.MeshBasicMaterial({map:tex, transparent:true, depthWrite:false}));
+}
+const roomLabels = [];                 // لافتات الأوض — هي كمان مكان دوس
+function label(text, x, y, z, w, roomKey){
+  const m = makeLabel(text, w); m.position.set(x, y, z);
+  if (roomKey){
+    m.material.depthTest = false; m.renderOrder = 30;
+    m.userData.roomKey = roomKey;
+    roomLabels.push(m);
+  }
+  ADD.add(m); return m;
+}
+label('الحمام',        -2.24, Y[0]+FLOOR_H-0.22, GD/2+0.13, 1.5, 'bath');
+label('المطبخ',         2.24, Y[0]+FLOOR_H-0.22, GD/2+0.13, 1.7, 'kitchen');
+label('أوضة القعدة',   -2.24, Y[1]+FLOOR_H-0.22, GD/2+0.13, 2.0, 'living');
+label('أوضة يوسف',      2.24, Y[1]+FLOOR_H-0.22, GD/2+0.13, 2.0, 'kids');
+label('أوضة الضيوف',   -2.24, Y[2]+FLOOR_H-0.22, GD/2+0.13, 2.0, 'guests');
+label('المكتب',         2.24, Y[2]+FLOOR_H-0.22, GD/2+0.13, 1.6, 'study');
+label('السطح',          0,    ROOF+0.78,         GD/2+0.22, 1.7, 'roof');
+label('الحوش',          0,    0.95,              GZ + 3.2,  1.6, 'garden');
+// لافتات الأوض اللي جوّه على حيطانها
+const P = k => PLACED.find(p => p.k === k);
+function innerLabel(k, w){
+  const p = P(k); if (!p) return;
+  ADD = roomGs[k];
+  label(DATA[k] ? DATA[k].name : k, p.x, p.y + 2.55, p.z - R[k].d/2 + 0.14, w, k);
+  ADD = shellG;
+}
+innerLabel('entry', 1.7); innerLabel('dining', 1.7); innerLabel('parents', 1.9); innerLabel('prayer', 1.8);
+
+// ====== الأرض والضوء ======
+ADD = landG;
+const grass = new THREE.Mesh(new THREE.PlaneGeometry(40,40), mat(0x8FD08A,.98));
+grass.rotation.x = -Math.PI/2; grass.position.y = -0.28; grass.receiveShadow = true; landG.add(grass);
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(70,70), mat(0xBFA98A,.98));
+ground.rotation.x = -Math.PI/2; ground.position.y = -0.32; ground.receiveShadow = true; landG.add(ground);
+
+scene.add(new THREE.HemisphereLight(0xFFF2E0, 0xE8CBA8, 1.0));
+const sun = new THREE.DirectionalLight(0xFFEFD2, 2.1);
+sun.position.set(11, 18, 12); sun.castShadow = true;
+sun.shadow.mapSize.set(2048,2048);
+sun.shadow.camera.left=-16; sun.shadow.camera.right=16; sun.shadow.camera.top=18; sun.shadow.camera.bottom=-14;
+sun.shadow.camera.far = 60; sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.02;
+scene.add(sun); scene.add(sun.target);
+// ضوء تعبئة بارد شوية من الناحية التانية عشان الظل ما يبقاش أسود
+const fill = new THREE.DirectionalLight(0xCFE6FF, 0.55);
+fill.position.set(-14, 10, -10); scene.add(fill);
+// ضوء ناعم جوّه الكادر على وش الطفل وقت الوضوء (بيتشغّل مع خطوات الوضوء بس)
+const kidFill = new THREE.PointLight(0xFFF6EC, 0, 9, 2);
+kidFill.position.set(0.10, 0.10, 0.55);
+camera.add(kidFill); scene.add(camera);
+// تركيز الظل: واسع للبيت، ضيّق وحادّ جوه الأوضة
+const SUN_DIR = new THREE.Vector3(11, 18, 12).normalize();
+function shadowFocus(cx, cy, cz, r){
+  sun.target.position.set(cx, cy, cz); sun.target.updateMatrixWorld();
+  sun.position.copy(sun.target.position).addScaledVector(SUN_DIR, r*3.2);
+  const c = sun.shadow.camera;
+  c.left = -r; c.right = r; c.top = r; c.bottom = -r; c.near = 0.5; c.far = r*8;
+  c.updateProjectionMatrix();
+}
+shadowFocus(0, 5, 1, 16);
+
+// ====== كاميرا: البيت كله، وكاميرا تانية جوّه كل أوضة ======
+const HOUSE = {yaw:Math.PI*0.10, pitch:0.30, dist:29, tx:0, ty:5.6, tz:1.0};
+const cam = Object.assign({}, HOUSE);
+function apply(){
+  const cy = Math.cos(cam.pitch);
+  camera.position.set(
+    cam.tx + Math.sin(cam.yaw)*cam.dist*cy,
+    cam.ty + Math.sin(cam.pitch)*cam.dist,
+    cam.tz + Math.cos(cam.yaw)*cam.dist*cy
+  );
+  camera.lookAt(cam.tx, cam.ty, cam.tz);
+}
+function resize(){
+  const w = innerWidth, h = innerHeight;
+  renderer.setSize(w, h, false);
+  camera.aspect = w/h; camera.updateProjectionMatrix(); apply();
+}
+addEventListener('resize', resize); resize();
+
+// زوم الأوضة: الكاميرا تطلع برّه الأوضة وتتطلّع عليها من فوق، والأوضة تملّي العرض
+function roomTarget(k){
+  const p = PLACED.find(q => q.k === k), r = R[k];
+  const yaw = Math.PI * 0.17, pitch = 0.66;
+  const halfW = (r.w/2)*Math.abs(Math.cos(yaw)) + (r.d/2)*Math.abs(Math.sin(yaw));
+  const hfov = 2*Math.atan(Math.tan(camera.fov*Math.PI/360) * (innerWidth/innerHeight));
+  const dist = halfW / Math.tan(hfov/2) / 1.02;
+  return {yaw, pitch, dist, tx:p.x, ty:p.y + 1.15, tz:p.z};
+}
+
+// ====== التنقل: من البيت للاوضة وبالعكس، بحركة مش بقطع ======
+const st = {mode:'house', tween:null};
+const barEl = document.getElementById('bar'), barName = document.getElementById('barName');
+const backEl = document.getElementById('back'), hintEl = document.getElementById('hint');
+function tweenTo(to, dur, onMid, onDone){
+  st.tween = {from:Object.assign({}, cam), to, t0:performance.now(), dur, onMid, onDone, fired:false};
+}
+function stepTween(){
+  const tw = st.tween; if (!tw) return;
+  const u = Math.min(1, (performance.now() - tw.t0) / tw.dur);
+  const e = u < 0.5 ? 2*u*u : 1 - Math.pow(-2*u + 2, 2)/2;
+  for (const k in tw.to) cam[k] = tw.from[k] + (tw.to[k] - tw.from[k])*e;
+  apply();
+  if (!tw.fired && u > 0.45){ tw.fired = true; if (tw.onMid) tw.onMid(); }
+  if (u >= 1){ st.tween = null; if (tw.onMid && !tw.fired) tw.onMid(); if (tw.onDone) tw.onDone(); }
+}
+function showRoom(k){
+  shellG.visible = false;
+  for (const key in roomGs) roomGs[key].visible = (key === k);
+  for (const o of roomOnly) o.visible = true;
+  // علامات الأفعال تكبر وانت جوّه الأوضة عشان تتقرا
+  for (const key in roomGs) roomGs[key].traverse(o => {
+    if (o.userData && o.userData.isActionLabel) o.scale.setScalar(key === k ? 1.85 : 1);
+  });
+  hintEl.style.display = 'none';
+  barName.textContent = (DATA[k] && DATA[k].name) || k;
+  barEl.classList.add('on'); backEl.classList.add('on');
+  walkBtn.classList.remove('on');
+  const pr = PLACED.find(q => q.k === k), rr = R[k];
+  if (pr) shadowFocus(pr.x, pr.y + 1.2, pr.z, Math.max(rr.w, rr.d) * 0.8);
+}
+function showHouse(){
+  shellG.visible = true;
+  for (const key in roomGs) roomGs[key].visible = true;
+  for (const o of roomOnly) o.visible = false;
+  for (const key in roomGs) roomGs[key].traverse(o => {
+    if (o.userData && o.userData.isActionLabel) o.scale.setScalar(1);
+  });
+  hintEl.style.display = '';
+  barEl.classList.remove('on'); backEl.classList.remove('on');
+  if (!WK.on) walkBtn.classList.add('on');
+  shadowFocus(0, 5, 1, 16);
+}
+function enterRoom(k){
+  if (st.mode !== 'house') return;
+  st.mode = 'room';
+  tweenTo(roomTarget(k), 900, () => showRoom(k), () => { if (k === 'bath') wuduStart(); });
+}
+function exitRoom(){
+  const _ob2=document.getElementById('orbitBtn'); if(_ob2){ _ob2.classList.remove('show'); _ob2.textContent='لف البيت'; _ob2.classList.remove('on'); }
+  if(typeof ORB!=='undefined') ORB.on=false;
+  if (st.mode !== 'room') return;
+  wuduStop();
+  st.mode = 'house';
+  showHouse();
+  tweenTo(HOUSE, 850);
+}
+
+// ====== الوضوء: يوسف على الحنفية، والخطوات واحدة واحدة ======
+// النصوص كلها في wudu-steps.js — مفيش ولا كلمة دينية مكتوبة هنا
+const WSTEPS = window.BAYTI_WUDU || [];
+const WTARGET = WSTEPS.map(s => s.target);
+const WTITLE = window.BAYTI_WUDU_TITLE || 'خطوات الوضوء';
+const wcardEl = document.getElementById('wcard'), wcountEl = document.getElementById('wcount'),
+      wkindEl = document.getElementById('wkind'), wnameEl = document.getElementById('wname'),
+      whowEl = document.getElementById('whow'), wqEl = document.getElementById('wq'),
+      wtapsEl = document.getElementById('wtaps'), wdoneEl = document.getElementById('wdone'),
+      wrepEl = document.getElementById('wrep'), wfootEl = document.getElementById('wfoot'),
+      wqualEl = document.getElementById('wqual'), wafterEl = document.getElementById('wafter'),
+      wlinkEl = document.getElementById('wlink');
+function toAr(n){ return String(n).replace(/[0-9]/g, d => '٠١٢٣٤٥٦٧٨٩'[+d]); }
+
+// ====== الصوت: مقطع لكل خطوة، ومفيش تراكب ======
+const sndBtn = document.getElementById('sndBtn'), sndIco = document.getElementById('sndIco');
+const AU = { on: true, cur: null };
+try { AU.on = localStorage.getItem('bayti_sound') !== '0'; } catch(e){}
+function sndPaint(){ sndIco.textContent = AU.on ? '🔊' : '🔇'; sndBtn.classList.toggle('off', !AU.on); }
+sndPaint();
+sndBtn.addEventListener('click', () => {
+  AU.on = !AU.on;
+  try { localStorage.setItem('bayti_sound', AU.on ? '1' : '0'); } catch(e){}
+  if (!AU.on) auStop();
+  sndPaint();
+});
+function auStop(){
+  try { if (AU.cur){ AU.cur.pause(); AU.cur.currentTime = 0; } } catch(e){}
+  AU.cur = null;
+}
+function auPlay(key, onEnd){
+  try {
+    auStop();
+    if (!AU.on) return;
+    const src = (window.BAYTI_AUDIO || {})[key];
+    if (!src) return;
+    const a = new Audio(src);
+    AU.cur = a;
+    if (onEnd) a.addEventListener('ended', onEnd);
+    const p = a.play();
+    if (p && p.catch) p.catch(() => {});     // لو المتصفح رفض، الخطوة تكمل بصمت
+  } catch(e){}
+}
+
+let kidB = null, KID0 = null;
+const partHit = {};
+(function buildBathKid(){
+  const br = roomGs.bath; if (!br) return;
+  const bp = PLACED.find(q => q.k === 'bath') || {x:0,y:0,z:0};
+  const BX = bp.x, BY = bp.y, BZ = bp.z;
+  ADD = br;
+  kidB = buildKid(BX + 0.21, BY, BZ + 0.55, 1.5708);
+  kidB.rotation.y = Math.PI/2;   // واقف جانب الحوض الجزيرة، وشه للكاميرا
+  KID0 = {x: kidB.position.x, y: kidB.position.y, z: kidB.position.z};
+  // بيت البيت بيتقفل هنا مرة واحدة: مش من أول فريم، عشان الوش ما يبقاش قرعة
+  window.__home0 = {x: kidB.position.x, z: kidB.position.z, ry: Math.PI/2};
+  // حوض جزيرة في وسط الحمام — كاونتر مجوّف بصنبور متصل، والمية بتنزل على الإيد جواه
+  const sinkMat = new THREE.MeshStandardMaterial({color:0xF2F0EC, roughness:0.72});
+  const bowlMat = new THREE.MeshStandardMaterial({color:0xE8EDF0, roughness:0.35});
+  const sinkG = new THREE.Group();
+  // الكاونتر: وش قدامي بيدّي إحساس كاونتر مش بلوك
+  const counter = new THREE.Mesh(new THREE.BoxGeometry(0.52,0.80,0.90), sinkMat);
+  counter.position.set(BX + 0.60, BY + 0.40, BZ + 0.55); counter.castShadow = counter.receiveShadow = true; sinkG.add(counter);
+  const counterFront = new THREE.Mesh(new THREE.BoxGeometry(0.03,0.62,0.86),
+    new THREE.MeshStandardMaterial({color:0xE2DED6, roughness:0.8}));
+  counterFront.position.set(BX + 0.34, BY + 0.44, BZ + 0.55); sinkG.add(counterFront);
+  // الحوض مجوّف: تجويف غامق + حافة حواليه
+  const bowl = new THREE.Mesh(new THREE.BoxGeometry(0.40,0.14,0.60), bowlMat);
+  bowl.position.set(BX + 0.55, BY + 0.72, BZ + 0.55); bowl.receiveShadow = true; sinkG.add(bowl);
+  // الحافة إطار مش طبق: أربع شرائح حوالين الفتحة عشان الحوض يبان مجوّف
+  const rimT = new THREE.Group();
+  const rimSide = new THREE.BoxGeometry(0.46,0.03,0.05), rimEnd = new THREE.BoxGeometry(0.05,0.03,0.56);
+  for (const dz of [-0.305, 0.305]){ const m = new THREE.Mesh(rimSide, sinkMat); m.position.set(BX + 0.55, BY + 0.80, BZ + 0.55 + dz); rimT.add(m); }
+  for (const dx of [-0.205, 0.205]){ const m = new THREE.Mesh(rimEnd, sinkMat); m.position.set(BX + 0.55 + dx, BY + 0.80, BZ + 0.55); rimT.add(m); }
+  sinkG.add(rimT);
+  const hole = new THREE.Mesh(new THREE.BoxGeometry(0.36,0.05,0.56),
+    new THREE.MeshStandardMaterial({color:0x9FB0BA, roughness:0.25, metalness:0.05}));
+  hole.position.set(BX + 0.55, BY + 0.785, BZ + 0.55); sinkG.add(hole);
+  // بلاعة في قاع الحوض
+  const drainMat = new THREE.MeshStandardMaterial({color:0x8D979D, roughness:0.35, metalness:0.5});
+  const bowlDrain = new THREE.Mesh(new THREE.CylinderGeometry(0.035,0.035,0.010,14), drainMat);
+  bowlDrain.position.set(BX + 0.55, BY + 0.760, BZ + 0.55); sinkG.add(bowlDrain);
+  // الصنبور: قاعدة على حرف الحوض + جسم طالع + كوع + ماسورة نازلة على نص الحوض
+  const tapMat = new THREE.MeshStandardMaterial({color:0xC6D0D6, roughness:0.28, metalness:0.6});
+  const tapBase = new THREE.Mesh(new THREE.CylinderGeometry(0.030,0.034,0.045,14), tapMat);
+  tapBase.position.set(BX + 0.70, BY + 0.825, BZ + 0.55); tapBase.castShadow = true; sinkG.add(tapBase);
+  const tapRiser = new THREE.Mesh(new THREE.CylinderGeometry(0.011,0.011,0.24,12), tapMat);
+  tapRiser.position.set(BX + 0.70, BY + 0.955, BZ + 0.55); tapRiser.castShadow = true; sinkG.add(tapRiser);
+  const tapElbow = new THREE.Mesh(new THREE.SphereGeometry(0.014, 12, 10), tapMat);
+  tapElbow.position.set(BX + 0.70, BY + 1.075, BZ + 0.55); sinkG.add(tapElbow);
+  const tapArm = new THREE.Mesh(new THREE.CylinderGeometry(0.010,0.010,0.24,12), tapMat);
+  tapArm.rotation.z = Math.PI/2; tapArm.position.set(BX + 0.58, BY + 1.075, BZ + 0.55); tapArm.castShadow = true; sinkG.add(tapArm);
+  const tapDown = new THREE.Mesh(new THREE.CylinderGeometry(0.009,0.011,0.055,12), tapMat);
+  tapDown.position.set(BX + 0.46, BY + 1.048, BZ + 0.55); tapDown.castShadow = true; sinkG.add(tapDown);
+  const tapSpout = new THREE.Object3D();
+  tapSpout.position.set(BX + 0.46, BY + 1.018, BZ + 0.55); sinkG.add(tapSpout);
+  window.__tapSpoutObj = tapDown;   // مخرج الصنبور المرئي نفسه: بيتحرك مع مجموعة الحوض
+  // أرضية مبلولة حوالين قاعدة الحوض
+  const wetMat = new THREE.MeshStandardMaterial({color:0xC9D8DE, roughness:0.18, metalness:0.05, transparent:true, opacity:0.26});
+  const wet = new THREE.Mesh(new THREE.CircleGeometry(0.40, 26), wetMat);
+  wet.rotation.x = -Math.PI/2; wet.position.set(BX + 0.55, BY + 0.006, BZ + 0.55); sinkG.add(wet);
+  br.add(sinkG);
+  sinkG.position.x = -0.06;   // الحوض اتحرك ٦ سم ناحيته بدل ما نمدّ دراعه
+  window.__tapSpout = new THREE.Vector3(BX + 0.40, BY + 1.018, BZ + 0.55);   // مخرج الصنبور بعد ما المجموعة اتزحزحت ٦ سم
+  // كوز صغير في الإيد اليمين، بيتنزل منه مية على القدم في خطوة الرجلين
+  const jugMat = new THREE.MeshStandardMaterial({color:0xA9C0D2, roughness:0.55, metalness:0});
+  const jugG = new THREE.Group();
+  const jugBody = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.034, 0.070, 14), jugMat);
+  jugBody.castShadow = true; jugG.add(jugBody);
+  const jugNeck = new THREE.Mesh(new THREE.CylinderGeometry(0.013, 0.019, 0.032, 12), jugMat);
+  jugNeck.position.set(0, 0.048, 0.014); jugNeck.rotation.x = 0.55; jugG.add(jugNeck);
+  const jugSpout = new THREE.Object3D(); jugSpout.position.set(0, 0.062, 0.040); jugG.add(jugSpout);
+  jugG.position.set(0, -0.085, 0.045); jugG.rotation.x = 1.85; jugG.scale.setScalar(1.45); jugG.visible = false;
+  kidB.userData.arms.R.hand.add(jugG);
+  kidB.userData.jug = jugG; kidB.userData.jugSpout = jugSpout;
+  ADD = shellG;
+  const defs = {
+    water:[[BX+0.60,BY+0.95,BZ+0.55,0.22]],
+    chest:[[0,0.80,0.06,0.20]],
+    hands:[[-0.26,0.64,0.05,0.12],[0.26,0.64,0.05,0.12]],
+    mouth:[[0,0.945,0.10,0.055]],
+    nose: [[0,0.975,0.10,0.050]],
+    face: [[0,0.990,0.08,0.115]],
+    arms: [[-0.135,0.86,0.02,0.09],[0.135,0.86,0.02,0.09]],
+    head: [[0.000,1.070,0.020,0.135]],
+    ears: [[-0.072,0.995,0.000,0.055],[0.072,0.995,0.000,0.055]],
+    feet: [[-0.10,0.05,0.06,0.11],[0.10,0.05,0.06,0.11]]
+  };
+  const hm = new THREE.MeshBasicMaterial({transparent:true, opacity:0, depthWrite:false});
+  for (const key in defs){
+    partHit[key] = [];
+    for (const d of defs[key]){
+      const m = new THREE.Mesh(new THREE.SphereGeometry(d[3], 8, 6), hm);
+      m.position.set(d[0], d[1], d[2]);
+      m.userData.wpart = key;
+      (key === 'water' ? br : kidB).add(m);
+      partHit[key].push(m);
+    }
+  }
+  // مكان دوس الكفين يتحرك مع الإيد نفسها
+  if (partHit.hands && kidB.userData.arms){
+    const A = kidB.userData.arms;
+    partHit.hands[0].position.set(0, -0.045, 0); A.L.hand.add(partHit.hands[0]);
+    partHit.hands[1].position.set(0, -0.045, 0); A.R.hand.add(partHit.hands[1]);
+    // الحلقة بتقعد على الساعد نفسه مش في الهوا
+    partHit.arms[0].position.set(0, -0.103, 0); A.L.elbow.add(partHit.arms[0]);
+    partHit.arms[1].position.set(0, -0.103, 0); A.R.elbow.add(partHit.arms[1]);
+  }
+  // وحلقة الرجلين على القدم نفسها
+  if (partHit.feet && kidB.userData.legs){
+    const LG = kidB.userData.legs;
+    partHit.feet[0].position.set(0, 0, 0.045); LG.L.foot.add(partHit.feet[0]);
+    partHit.feet[1].position.set(0, 0, 0.045); LG.R.foot.add(partHit.feet[1]);
+  }
+})();
+
+const ringMat = new THREE.MeshBasicMaterial({color:0xFFD54F, transparent:true, opacity:.30, side:THREE.DoubleSide, depthTest:false, blending:THREE.AdditiveBlending});
+// ====== المية: قطرات بتنزل من العضو اللي بيتغسل (الغسل بس، مش المسح) ======
+const DROPS = 110;
+const dropPos = new Float32Array(DROPS*3);
+const dropSpd = new Float32Array(DROPS);
+const dropOff = [];
+for (let i=0;i<DROPS;i++){ dropPos[i*3+1] = -999; dropSpd[i] = 1.0 + Math.random()*1.1;
+  dropOff.push([(Math.random()-0.5)*0.036, Math.random()*0.045, (Math.random()-0.5)*0.036]); }
+function dropTexture(){
+  const cv = document.createElement('canvas'); cv.width = 16; cv.height = 48;
+  const c2 = cv.getContext('2d');
+  const g = c2.createLinearGradient(0,0,0,48);
+  g.addColorStop(0,'rgba(220,242,255,0)'); g.addColorStop(0.45,'rgba(226,244,255,0.85)'); g.addColorStop(1,'rgba(200,232,255,0)');
+  c2.fillStyle = g; c2.fillRect(5,0,6,48);
+  const t = new THREE.CanvasTexture(cv); t.needsUpdate = true; return t;
+}
+const dropGeo = new THREE.BufferGeometry();
+dropGeo.setAttribute('position', new THREE.BufferAttribute(dropPos, 3));
+const dropMat = new THREE.PointsMaterial({color:0xD6F2FF, size:0.024, map:dropTexture(), transparent:true, opacity:0.42, depthWrite:false, blending:THREE.AdditiveBlending});
+const drops = new THREE.Points(dropGeo, dropMat); drops.visible = false; drops.frustumCulled = false; scene.add(drops);
+function streamTexture(){
+  const cv = document.createElement('canvas'); cv.width = 8; cv.height = 128;
+  const c2 = cv.getContext('2d');
+  const g = c2.createLinearGradient(0,0,0,128);
+  g.addColorStop(0,'rgba(228,246,255,0.15)');
+  g.addColorStop(0.18,'rgba(226,244,255,0.75)');
+  g.addColorStop(0.75,'rgba(214,238,255,0.55)');
+  g.addColorStop(1,'rgba(210,236,255,0)');
+  c2.fillStyle = g; c2.fillRect(0,0,8,128);
+  const t = new THREE.CanvasTexture(cv); t.needsUpdate = true; return t;
+}
+const streamMat = new THREE.MeshBasicMaterial({color:0xFFFFFF, map:streamTexture(), transparent:true, opacity:0.60, depthWrite:false, side:THREE.DoubleSide});
+const stream = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.0045, 1, 12, 1, true), streamMat);
+stream.visible = false; stream.frustumCulled = false; scene.add(stream);
+// حرف غامق حوالين العمود عشان المية تبان على الحيطة الفاتحة
+const streamEdge = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.007, 1, 14, 1, true),
+  new THREE.MeshBasicMaterial({color:0x9DB8C8, transparent:true, opacity:0.28, depthWrite:false, side:THREE.DoubleSide}));
+streamEdge.visible = false; streamEdge.frustumCulled = false; scene.add(streamEdge);
+const splash = new THREE.Mesh(new THREE.RingGeometry(0.022, 0.055, 22),
+  new THREE.MeshBasicMaterial({color:0xEAF6FF, transparent:true, opacity:0.55, depthWrite:false, side:THREE.DoubleSide}));
+splash.rotation.x = -Math.PI/2; splash.visible = false; scene.add(splash);
+// ===== خيط المية اللي من الكوز: قطرات صغيرة بتهبط مش أسطوانة =====
+const DRIPN = 24;
+const drip = new THREE.Group(); drip.visible = false; drip.frustumCulled = false; scene.add(drip);
+for (let i = 0; i < DRIPN; i++){
+  const m = new THREE.Mesh(new THREE.SphereGeometry(1, 8, 6),
+    new THREE.MeshBasicMaterial({color:0xE8F6FF, transparent:true, opacity:0.92, depthWrite:false}));
+  m.userData.ph = i / DRIPN;
+  m.userData.jx = (Math.random() - 0.5) * 0.010;
+  m.userData.jz = (Math.random() - 0.5) * 0.010;
+  m.userData.r = 0.005 + Math.random() * 0.0045;
+  m.userData.sp = 0.8 + Math.random() * 0.6;
+  drip.add(m);
+}
+// قطرات الوش والساعد — صغيرة ومنفصلة، مش كتلة
+const DRIP2N = 16;
+const drips2 = new THREE.Group(); drips2.visible = false; drips2.frustumCulled = false; scene.add(drips2);
+for (let i = 0; i < DRIP2N; i++){
+  const m = new THREE.Mesh(new THREE.SphereGeometry(1, 8, 6),
+    new THREE.MeshBasicMaterial({color:0xEAF7FF, transparent:true, opacity:0.8, depthWrite:false}));
+  m.userData.ph = i / DRIP2N;
+  m.userData.jx = (Math.random() - 0.5) * 0.022;
+  m.userData.jz = (Math.random() - 0.5) * 0.020;
+  m.userData.r = 0.004 + Math.random() * 0.0035;
+  m.userData.sp = 0.7 + Math.random() * 0.7;
+  drips2.add(m);
+}
+// سطح المية جوّ فوهة الكوز
+const spoutWater = new THREE.Mesh(new THREE.CircleGeometry(0.019, 18),
+  new THREE.MeshBasicMaterial({color:0xCFE9FA, transparent:true, opacity:0.8, depthWrite:false, side:THREE.DoubleSide}));
+spoutWater.rotation.x = -Math.PI/2; spoutWater.visible = false; scene.add(spoutWater);
+const palmPool = new THREE.Mesh(new THREE.SphereGeometry(0.050, 16, 12),
+  new THREE.MeshBasicMaterial({color:0xBFE3F5, transparent:true, opacity:0.55, depthWrite:false}));
+palmPool.scale.set(1, 0.42, 1); palmPool.visible = false; palmPool.frustumCulled = false; scene.add(palmPool);
+const sheen = new THREE.Mesh(new THREE.SphereGeometry(0.075, 16, 12),
+  new THREE.MeshBasicMaterial({color:0xD8EFFB, transparent:true, opacity:0.22, depthWrite:false}));
+sheen.scale.set(0.45, 0.14, 0.45); sheen.visible = false; sheen.frustumCulled = false; scene.add(sheen);
+const sheenGlint = new THREE.Mesh(new THREE.SphereGeometry(0.016, 12, 10),
+  new THREE.MeshBasicMaterial({color:0xFFFFFF, transparent:true, opacity:0.92, depthWrite:false}));
+sheenGlint.visible = false; sheenGlint.frustumCulled = false; scene.add(sheenGlint);
+let waterThread = true, waterPool = false, waterSheen = false, waterVertical = false;
+const waterBase = new THREE.Vector3(); let waterOn = false; let waterSrc = null; let waterFloorY = 0.02; let waterDropFloorY = 0.02; let waterCap = 0.16; let waterTop = null;   // مصدر الخيط بالظبط (فوهة الصنبور) — الخيط بيبدأ منه مش من الهوا
+function waterStart(v){ waterBase.copy(v); waterOn = true; drops.visible = true; stream.visible = true; streamEdge.visible = true; splash.visible = true;
+  for (let i=0;i<DROPS;i++){ dropPos[i*3] = v.x + dropOff[i][0]; dropPos[i*3+1] = v.y + dropOff[i][1] + Math.random()*0.22; dropPos[i*3+2] = v.z + dropOff[i][2]; }
+  dropGeo.attributes.position.needsUpdate = true; }
+function waterStop(){ waterOn = false; waterTop = null; waterThread = true; waterPool = false; waterSheen = false; waterVertical = false; palmPool.visible = false; sheen.visible = false; sheenGlint.visible = false; drops.visible = false; stream.visible = false; streamEdge.visible = false; splash.visible = false; waterSrc = null; }
+function waterStep(dt){
+  if (!waterOn) return;
+  if (waterSrc){ waterSrc(waterBase); waterBase.y += 0.06; }   // المية تفضل مع الإيد وهي بتتحرك
+  // خطوة الرجلين: المية تنزل على القدم نفسها، والقدم بتتحرك مع الوضع
+  if (MOTION && MOTION.step === 'feet' && MOTION.bones && MOTION.bones['Bip01_R_Foot']){
+    const fv = MOTION.bones['Bip01_R_Foot'].getWorldPosition(new THREE.Vector3());
+    waterFloorY = fv.y + 0.035; waterDropFloorY = 0.02;
+  }
+  for (let i=0;i<DROPS;i++){
+    dropPos[i*3+1] -= dropSpd[i]*dt;
+    const floorY = waterDropFloorY;
+    if (dropPos[i*3+1] < floorY){
+      dropPos[i*3] = waterBase.x + dropOff[i][0];
+      dropPos[i*3+1] = waterBase.y + dropOff[i][1];
+      dropPos[i*3+2] = waterBase.z + dropOff[i][2];
+    }
+  }
+  dropGeo.attributes.position.needsUpdate = true;
+  // الخيط بينزل من صنبور الكوز على العضو — عمود مايل من المصدر لسطح العضو، مش عمود واقف
+  // المصدر: فوهة الصنبور لو الخطوة محدداها، وإلا فوهة الكوز (خطوة القدم)، وإلا فوق العضو ٤ سم
+  const sTopV = waterTop ? waterTop.clone() : new THREE.Vector3(waterBase.x, waterBase.y + 0.04, waterBase.z);
+  if (!waterTop){
+    const sp = (kidB && kidB.userData && kidB.userData.jugSpout) ? kidB.userData.jugSpout.getWorldPosition(new THREE.Vector3()) : null;
+    if (sp && sp.y > waterFloorY + 0.02 && sp.distanceTo(waterBase) < 1.2) sTopV.copy(sp);
+  }
+  const sBotV = new THREE.Vector3(waterBase.x, waterFloorY, waterBase.z);
+  if (waterVertical){ sTopV.x = sBotV.x; sTopV.z = sBotV.z; }   // خطوة القدم: المية تنزل عمودي على القدم
+  // المية الملمومة في الكف اللي على الوش — الكف نفسه، مش نص المسافة بين الإيدين
+  // مية الوش والساعد: قطرات صغيرة منفصلة + لمعة رقيقة على الجلد. مفيش كتلة صلبة.
+  const HR = (MOTION && MOTION.HANDS && MOTION.HANDS.R) ? MOTION.HANDS.R : null;
+  const hp2 = (HR && HR.hand) ? HR.hand.getWorldPosition(new THREE.Vector3()) : null;
+  const tt2 = performance.now() / 1000;
+  palmPool.visible = false; sheenGlint.visible = false;
+  drips2.visible = !!(hp2 && (waterPool || waterSheen));
+  if (hp2 && waterPool){
+    // قطرات بتنزل من كفه على وشه
+    const spR = (MOTION && MOTION.specs) ? MOTION.specs.filter(sp => sp.side === 'R')[0] : null;
+    const tipR = (spR && spR.tip && spR.tip.at) ? spR.tip.at : null;
+    const c0 = tipR ? hp2.clone().lerp(tipR, 0.45) : hp2.clone();   // وسط الكف
+    // القطرات تنزل من الكف على الوش نفسه: من نقطة الوش +٥ سم لتحتها −٩ سم
+    let fpt = c0.clone();
+    const hb = (MOTION && MOTION.bones && MOTION.bones['Bip01_Head']) ? MOTION.bones['Bip01_Head'].getWorldPosition(new THREE.Vector3()) : null;
+    if (hb && kidB){ const qq = kidB.getWorldQuaternion(new THREE.Quaternion());
+      fpt = hb.clone().add(new THREE.Vector3(0,1,0).multiplyScalar(0.055)).add(new THREE.Vector3(0,0,1).applyQuaternion(qq).multiplyScalar(0.055)); }
+    drips2.children.forEach((m) => {
+      const ph = (m.userData.ph + tt2 * 0.22 * m.userData.sp) % 1;
+      const y = fpt.y + 0.05 - ph * 0.14;
+      m.position.set(fpt.x + m.userData.jx * (0.35 + ph * 1.2), y, fpt.z + m.userData.jz * (0.35 + ph * 0.9) + 0.006);
+      m.scale.setScalar(m.userData.r * (0.65 + 0.55 * ph));
+    });
+  } else if (hp2 && waterSheen){
+    // قطرات على الساعد من الرسغ للمرفق + لمعة رقيقة
+    const anc = (MOTION && MOTION.ANCHOR) ? MOTION.ANCHOR : null;
+    drips2.children.forEach((m) => {
+      const ph = (m.userData.ph + tt2 * 0.10 * m.userData.sp) % 1;
+      let pp = null;
+      if (anc && anc.forearm) { try { pp = anc.forearm('R', 0.12 + ph * 0.8); } catch(e){ pp = null; } }
+      if (!pp) pp = hp2.clone();
+      m.position.set(pp.x + m.userData.jx, pp.y + m.userData.jz * 0.6, pp.z + m.userData.jz);
+      m.scale.setScalar(m.userData.r * (0.75 + 0.45 * Math.sin(ph * Math.PI)));
+    });
+    if (anc && anc.forearm){
+      try { sheen.position.copy(anc.forearm('R', 0.5)); sheen.visible = true; } catch(e){ sheen.visible = false; }
+    }
+  } else { sheen.visible = false; }
+  // خطوة القدم: الكوز نفسه يتزح فوق القدم كل فريم، والمية تنزل منه عمودي عليها
+  if (waterVertical && kidB && kidB.userData && kidB.userData.jug && kidB.userData.jugSpout && partHit.feet){
+    const jug = kidB.userData.jug, sp = kidB.userData.jugSpout;
+    const sw = sp.getWorldPosition(new THREE.Vector3());
+    const jw = jug.getWorldPosition(new THREE.Vector3());
+    const fw2 = partHit.feet[0].getWorldPosition(new THREE.Vector3());
+    // نفس مسكة الإيد، بس فوهة الكوز تتحرك للمحور اللي فوق القدم — حركة صغيرة مش نقل الكوز
+    const off = sw.clone().sub(jw);
+    const want = new THREE.Vector3(fw2.x, sw.y, fw2.z).sub(off);
+    if (jug.parent) jug.position.copy(jug.parent.worldToLocal(want));
+  }
+  stream.visible = waterThread; streamEdge.visible = waterThread; splash.visible = waterThread;
+  // خطوة الكوز: مفيش أسطوانة خالص — قطرات بتهبط من الفوهة على القدم
+  const useDrip = waterVertical && waterOn;
+  if (useDrip){
+    stream.visible = false; streamEdge.visible = false; drip.visible = true; spoutWater.visible = true;
+    const topY = waterBase.y, botY = waterFloorY, len = Math.max(0.05, topY - botY);
+    const tt = performance.now() / 1000;
+    drip.children.forEach((m, i) => {
+      const ph = (m.userData.ph + tt * 1.35 * m.userData.sp) % 1;
+      const y = topY - ph * len;
+      m.position.set(waterBase.x + m.userData.jx * (0.4 + ph), y, waterBase.z + m.userData.jz * (0.4 + ph));
+      const taper = 0.55 + 0.75 * ph;                       // القطرات تكبر شوية وهي نازلة
+      m.scale.set(m.userData.r * taper, m.userData.r * taper * 1.7, m.userData.r * taper);
+    });
+    spoutWater.position.set(waterBase.x, topY + 0.002, waterBase.z);
+    splash.scale.setScalar(1.35 + Math.sin(performance.now() * 0.018) * 0.22);
+  } else { drip.visible = false; spoutWater.visible = false; }
+  // الخيط بيتحرك — من غير حركة العين مش شايفاه مية
+  if (streamMat.map){ streamMat.map.wrapT = THREE.RepeatWrapping; streamMat.map.repeat.y = 3; streamMat.map.offset.y -= dt * 2.2; }
+  const sDir = sTopV.clone().sub(sBotV); const sLen = Math.max(0.02, sDir.length());
+  const sQ = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0), sDir.clone().normalize());
+  stream.position.copy(sBotV).add(sDir.clone().multiplyScalar(0.5));
+  stream.quaternion.copy(sQ); stream.scale.set(1, sLen, 1);
+  streamEdge.position.copy(stream.position); streamEdge.quaternion.copy(sQ); streamEdge.scale.copy(stream.scale);
+  splash.position.set(waterBase.x, waterFloorY + 0.004, waterBase.z);
+  splash.scale.setScalar(0.9 + Math.sin(performance.now()*0.012)*0.18);
+}
+
+// ====== الحركة: كليب حقيقي أساس + IK على الذراع + أوضاع لمس (child-motion.js) ======
+let MOTION = null;
+function applyPose(name){
+  if (!MOTION) return;
+  // الوضع بيقول شكله (إيد قدام الصدر)، والأوضة هي اللي تحط الحوض تحت الإيد
+  // (بنجرّب من غير تمرير نقطة الحنفية: التمرير كان بيقصّر الدراع جوه الجسم)
+  try { MOTION.setStep(name || 'rest'); window.__wuduErr = null; }
+  catch(e){ window.__wuduErr = (e && (e.stack || e.message)) || String(e); }
+}
+function poseStep(dt){ if (MOTION) MOTION.update(dt); }
+
+const ring = new THREE.Mesh(new THREE.RingGeometry(.006,.013,26), ringMat);
+ring.renderOrder = 999; ring.visible = false; scene.add(ring);
+
+// ====== شاشة ضبط مؤقتة (?dbg=1): كورة حمرا عند مكان الإيد المطلوب، وخضرا عند مكانها الحقيقي ======
+const DBG = /[?&]dbg=1/.test(location.search);
+const HANDTGT = {     // لكل خطوة: مكان مركز الكف المطلوب في إحداثيات الطفل (للعرض بس)
+  face: {R:[0.053,1.322,0.136]},
+  head: {R:[0.007,1.542,0.010]},
+  ears: {L:[-0.247,1.387,0.000], R:[0.243,1.378,0.000]},
+  arms: {R:[0.008,1.128,0.319]},
+  feet: {L:[-0.084,0.623,0.026], R:[-0.002,0.643,0.030]}
+};
+const dbgR = [], dbgG = [];
+if (DBG){
+  const mr = new THREE.MeshBasicMaterial({color:0xFF3B30, depthTest:false, transparent:true, opacity:.92});
+  const mg = new THREE.MeshBasicMaterial({color:0x22D36B, depthTest:false, transparent:true, opacity:.92});
+  for (let i = 0; i < 2; i++){
+    const a = new THREE.Mesh(new THREE.SphereGeometry(0.017, 10, 8), mr); a.visible = false; a.renderOrder = 998; scene.add(a); dbgR.push(a);
+    const b = new THREE.Mesh(new THREE.SphereGeometry(0.017, 10, 8), mg); b.visible = false; b.renderOrder = 998; scene.add(b); dbgG.push(b);
+  }
+}
+function dbgUpdate(){
+  if (!DBG) return;
+  const A = kidB && kidB.userData.arms;
+  const t = (W.on && A) ? (HANDTGT[WTARGET[W.i]] || null) : null;
+  for (let i = 0; i < 2; i++){
+    const side = i === 0 ? 'L' : 'R';
+    const tg = t && t[side];
+    if (tg && A){
+      const v = new THREE.Vector3(tg[0], tg[1], tg[2]); kidB.localToWorld(v);
+      dbgR[i].position.copy(v); dbgR[i].visible = true;
+      const g = new THREE.Vector3(); A[side].palm.getWorldPosition(g);
+      dbgG[i].position.copy(g); dbgG[i].visible = true;
+    } else { dbgR[i].visible = false; dbgG[i].visible = false; }
+  }
+}
+const W = {on:false, i:0, taps:0, lock:false};
+
+function wuduNeed(){ const s = WSTEPS[W.i]; return Math.max(1, (s && s.taps) || 1); }
+function wuduPlaceRing(){
+  const key = WTARGET[W.i];
+  if (!key || !partHit[key]) { ring.visible = false; return; }
+  const v = new THREE.Vector3();
+  if (key === 'face' && partHit.face && partHit.face[0]) {   // خطوة الوجه: الحلقة على الوش نفسه
+    partHit.face[0].getWorldPosition(v);
+  }
+  else if (key === 'hands' && window.__tapSpout) v.copy(window.__tapSpout);   // الحلقة على الصنبور: مكان ما الطفل بيدوس يفتح المية
+  else if (key === 'feet' && MOTION && MOTION.bones && MOTION.bones['Bip01_R_Foot']) {   // الحلقة على القدم المرفوعة نفسها
+    MOTION.bones['Bip01_R_Foot'].getWorldPosition(v); v.y += 0.035;
+  }
+  else {   // باقي الخطوات: حلقة صغيرة على الإيد الشغالة — مش على الوش
+    const hw = (MOTION && MOTION.handsWorld) ? MOTION.handsWorld() : null;
+    let p = (hw && hw.R) || (hw && hw.L) || null;
+    if (hw && hw.L && hw.R && hw.L.distanceTo(hw.R) < 0.12) p = hw.L.clone().add(hw.R).multiplyScalar(0.5);
+    if (!p && partHit[key] && partHit[key][0]) p = partHit[key][0].getWorldPosition(new THREE.Vector3());
+    if (!p) { ring.visible = false; return; }
+    v.copy(p);
+  }
+  ring.position.copy(v); ring.visible = true;
+}
+function wuduShow(){
+  const s = WSTEPS[W.i]; if (!s) return;
+  wcountEl.textContent = WTITLE + ' · خطوة ' + toAr(W.i+1) + ' من ' + toAr(WSTEPS.length);
+  const kd = s.badge || '';
+  wkindEl.textContent = kd; wkindEl.className = (kd==='فرض') ? 'fard' : (kd==='سنة') ? 'sunnah' : '';
+  wkindEl.style.display = kd ? '' : 'none';
+  wnameEl.textContent = s.name || '';
+  wrepEl.textContent = s.rep || '';
+  whowEl.textContent = s.howto || '';
+  wqEl.style.display = 'none';
+  setTimeout(() => { if (W.on) tweenTo(wuduTarget(), 420); }, 700);
+  if (s.qual){ wqualEl.textContent = s.qual; wqualEl.classList.add('on'); }
+  else { wqualEl.textContent = ''; wqualEl.classList.remove('on'); }
+  wafterEl.classList.remove('on');
+  wfootEl.classList.remove('on'); wlinkEl.classList.remove('on');
+  const need = wuduNeed();
+  wtapsEl.textContent = need > 1 ? ('دوس ' + toAr(need) + ' مرات — ' + toAr(W.taps) + ' من ' + toAr(need)) : '';
+  wdoneEl.classList.remove('on');
+  wuduPlaceRing();
+  // الوضع: الدراعات تروح للعضو. والغسل: مية بتنزل. المسح: مفيش مية
+  const tkey = WTARGET[W.i];
+  // الودنين: نقطة اللمس الحقيقية بتيجي من الأوضة للموديول
+  if (MOTION && MOTION.setStepArgs && MOTION.bones && MOTION.bones['Bip01_Head']){
+    // الودن بتتحسب من عظمة الراس نفسها: يمين الراس × نص عرض الراس
+    const hb = MOTION.bones['Bip01_Head'];
+    if (kidB) kidB.updateMatrixWorld(true);
+    const hp = hb.getWorldPosition(new THREE.Vector3());
+    const hq = hb.getWorldQuaternion(new THREE.Quaternion());
+    // محاور عظمة الراس مش متحاذية مع العالم (قستها: +Y المحلي طلع في -Y العالم)، فبنستخدم محاور العالم
+    const ry2 = (kidB && typeof kidB.rotation.y === 'number') ? kidB.rotation.y : Math.PI/2;
+    const rx = new THREE.Vector3(Math.cos(ry2), 0, -Math.sin(ry2));   // يمين الطفل في العالم
+    const uy = new THREE.Vector3(0, 1, 0);
+    const halfW = 0.068;
+    // الودن مش عند أصل عظمة الراس: أعلى منه بـ٠٫٢٩ (مقاس من الكادر: الودن y 1.256، أصل العظمة 0.97)
+    const earUp = 0.29;
+    const earOf = (sgn) => hp.clone().add(rx.clone().multiplyScalar(sgn*halfW)).add(uy.clone().multiplyScalar(earUp));
+    const eR = earOf(1), eL = earOf(-1);
+    MOTION.setStepArgs('ears', { ears:[{ side:'R', p:{x:eR.x,y:eR.y,z:eR.z} }, { side:'L', p:{x:eL.x,y:eL.y,z:eL.z} }] });
+    window.__earDbg = { head:[+hp.x.toFixed(2),+hp.y.toFixed(2),+hp.z.toFixed(2)], R:[+eR.x.toFixed(2),+eR.y.toFixed(2),+eR.z.toFixed(2)], L:[+eL.x.toFixed(2),+eL.y.toFixed(2),+eL.z.toFixed(2)], hit: partHit.ears ? partHit.ears[0].getWorldPosition(new THREE.Vector3()).toArray().map(v=>+v.toFixed(2)) : null };
+  }
+  applyPose(tkey || 'rest');
+  // خطوة الرجلين: يلف ١٨٠ درجة عشان وشه يبقى ناحية الأرض المفتوحة والكاميرا تشوفه — الحوض وراه
+  if (kidB) kidB.rotation.y = (tkey === 'feet') ? (Math.PI/2 + Math.PI) : Math.PI/2;
+  if (kidB && kidB.userData.jug) kidB.userData.jug.visible = (tkey === 'feet');
+  const isMasah = (tkey === 'head' || tkey === 'ears');
+  if (!isMasah && tkey && partHit[tkey]){
+    const wv = new THREE.Vector3();
+    const partMesh = partHit[tkey][0];
+    waterTop = null;
+    const tapP = () => { const o = window.__tapSpoutObj; if (!o) return null; const v = new THREE.Vector3(); o.getWorldPosition(v); return v; };
+    if (tkey === 'feet' && kidB && kidB.userData.jugSpout){
+      const js = kidB.userData.jugSpout;
+      waterSrc = (out) => {
+        js.getWorldPosition(out);
+        const fw = new THREE.Vector3(); partHit.feet[0].getWorldPosition(fw);
+        out.x = fw.x; out.z = fw.z;      // المية تنزل من الكوز على القدم بالظبط
+        waterFloorY = fw.y;              // وتقف عند سطح القدم
+      };
+      waterThread = true; waterVertical = true;
+    } else if (tkey === 'arms' && MOTION && MOTION.ANCHOR){
+      // خطوة الساعد: الخيط من فوهة الصنبور لحد نص الساعد بالظبط
+      waterSrc = (out) => {
+        const fp = MOTION.ANCHOR.forearm('R', 0.55);
+        out.copy(fp);
+        waterFloorY = fp.y;
+      };
+      waterThread = false; waterSheen = true; waterTop = null;
+    } else if (tkey === 'face'){
+      // خطوة الوجه: مفيش خيط — مية ملمومة في الكف المقبّبة وقطرات على الوش
+      waterSrc = (out) => {
+        const fp = partMesh.getWorldPosition(new THREE.Vector3());
+        out.copy(fp);
+        waterFloorY = fp.y;
+      };
+      waterThread = false; waterPool = true; waterTop = null;
+    } else if (tkey === 'hands' && MOTION && MOTION.handsWorld){
+      // خطوة الكفين: الخيط من فوهة الصنبور لحد الكفوف بالظبط
+      waterSrc = (out) => {
+        const hw = MOTION.handsWorld();
+        if (!hw || !hw.mid) return;
+        out.copy(hw.mid);
+        waterFloorY = hw.mid.y;
+      };
+      waterThread = true; waterTop = tapP();
+    } else {
+      waterSrc = (out) => { partMesh.getWorldPosition(out); };
+    }
+    waterSrc(wv); wv.y += 0.06;            // مكان المية الأول، وبعده أرضية المية
+    if (tkey === 'feet' && kidB && KID0){
+      tweenTo(wuduTarget(5), 520);
+    }
+    if (tkey === 'feet'){
+      const fv = new THREE.Vector3(); partHit.feet[0].getWorldPosition(fv);
+      waterFloorY = fv.y;            // المية تنزل من الكوز لحد القدم نفسها
+      waterCap = 0.55;
+      waterDropFloorY = 0.02;        // وبعد كده القطرات تكمّل لحد الأرض
+    } else {
+      waterFloorY = (tkey === 'hands') ? 0.42 : (tkey === 'face' ? Math.max(0.02, wv.y - 0.06) : Math.max(0.02, wv.y - 0.10));
+      waterCap = (tkey === 'hands') ? 0.45 : 0.16; waterDropFloorY = waterFloorY;
+    }
+
+    waterStart(wv);
+  } else { waterSrc = null; waterStop(); }
+  auPlay('s' + (W.i + 1));
+}
+// الكاميرا مش أرقام متحكم فيها: العضو الشغّال + الجسم + الكارت، والباقي بيتحسب
+// المدى الرأسي المطلوب حوالين العضو (متر، من الريج: الطفل طوله ١.٢٠)
+const CAM_FRAME = {
+  hands:{up:0.26, down:0.16},   // الإيد في الحوض والصنّور فوقهم
+  face: {up:0.12, down:0.34},
+  arms: {up:0.40, down:0.16},
+  head: {up:0.12, down:0.46},
+  ears: {up:0.12, down:0.46},
+  feet: {up:0.90, down:0.04}    // الجسم كله من القدم لفوق الراس — ممنوع جسم من غير راس
+};
+const CAM_PAD = 0.08;           // هامش حوالين المحتوى، نسبة من المساحة الحرة
+const CAM_YAW_OFF = -0.06;      // إزاحة صغيرة قدام وشه
+const PART_BAND = 0.62;         // العضو الشغّال يقعد على ٦٢٪ من الشريط الفاضي فوق الكارت
+function freeFrac(){            // نسبة الشاشة اللي فوق الكارت — من الكارت نفسه مش رقم
+  const cardTop = (wcardEl && wcardEl.classList.contains('on')) ? wcardEl.getBoundingClientRect().top : innerHeight;
+  return Math.max(0.40, Math.min(1, cardTop / innerHeight));
+}
+function partPoint(key){
+  if ((key === 'hands' || key === 'arms') && MOTION && MOTION.handsWorld){
+    const hw = MOTION.handsWorld();
+    if (hw && hw.mid) return hw.mid.clone();
+    if (hw && hw.R) return hw.R.clone();
+  }
+  if (partHit[key] && partHit[key][0]) return partHit[key][0].getWorldPosition(new THREE.Vector3());
+  return null;
+}
+function wuduTarget(i){
+  const p = PLACED.find(q => q.k === 'bath');
+  const k = (i === undefined) ? W.i : i;
+  const key = WTARGET[k];
+  const P = partPoint(key) || new THREE.Vector3(
+    (KID0 ? KID0.x : p.x + 0.21), (KID0 ? KID0.y : p.y) + 0.85, (KID0 ? KID0.z : p.z + 0.55));
+  const F = CAM_FRAME[key] || {up:0.45, down:0.15};
+  let topY = P.y + F.up, botY = P.y - F.down;
+  let ax = P.x, az = P.z, halfW = 0.24;
+  const ry = (kidB && typeof kidB.rotation.y === 'number') ? kidB.rotation.y : Math.PI/2;
+  const yaw = ry + CAM_YAW_OFF;
+  // حدود الجسم من عضمه نفسه (مش من هندسة الميش — الميش المستنسخ بيرجّع وضع التحميل مش الوضع الحالي)
+  if (kidB && MOTION && MOTION.bones){
+    kidB.updateMatrixWorld(true);
+    const tmp = new THREE.Vector3(); const pts = [];
+    let x0=1e9,x1=-1e9,z0=1e9,z1=-1e9,y0=1e9,y1=-1e9;
+    for (const bn in MOTION.bones){
+      const b = MOTION.bones[bn]; if (!b) continue;
+      b.getWorldPosition(tmp); pts.push(tmp.clone());
+      if (tmp.x<x0) x0=tmp.x; if (tmp.x>x1) x1=tmp.x;
+      if (tmp.y<y0) y0=tmp.y; if (tmp.y>y1) y1=tmp.y;
+      if (tmp.z<z0) z0=tmp.z; if (tmp.z>z1) z1=tmp.z;
+    }
+    if (pts.length > 4 && isFinite(x0) && (x1-x0) < 2.5 && (y1-y0) < 2.5){
+      topY = Math.min(topY, y1 + 0.10);   // مش بنطلع فوق راسه
+      botY = Math.max(botY, y0 - 0.05);   // ومش بننزل تحت رجليه
+      ax = (x0 + x1)/2; az = (z0 + z1)/2; // أفقيًا: نص الجسم عشان محدش يتقطع
+      // العرض على شاشة الكاميرا: المسافة على محور يمين الكاميرا، مش على محور العالم
+      const cy2 = Math.cos(yaw), sy2 = Math.sin(yaw);
+      let hw = 0;
+      for (const q of pts){
+        const r = (q.x - ax)*cy2 - (q.z - az)*sy2;
+        if (Math.abs(r) > hw) hw = Math.abs(r);
+      }
+      halfW = hw + 0.06;
+    }
+  }
+  const H = Math.max(0.22, topY - botY);
+  const tanH = Math.tan(camera.fov * Math.PI / 360);
+  const aspect = camera.aspect || (innerWidth / innerHeight);
+  const free = freeFrac();
+  const sPart = Math.min(0.86, Math.max(0.34, PART_BAND * free));   // مكان العضو في الكادر
+  const A = Math.max(0.14, (topY + 0.08) - P.y);                    // اللي فوق العضو
+  const B = Math.max(0.03, P.y - (botY - 0.04));                    // اللي تحته
+  const viewNeed = Math.max(A / sPart, B / (1 - sPart), H / (free * (1 - 2*CAM_PAD)));
+  const distV = viewNeed / (2 * tanH);
+  const distH = (2 * halfW) / ((1 - 2*CAM_PAD) * 2 * tanH * aspect);
+  let dist = Math.max(distV, distH, 0.55);
+  // الكاميرا تفضل جوه الحمام: لو طلعت ورا الحيطة، نقرّبها لحد ما ترجع جوه
+  {
+    const bp = PLACED.find(q => q.k === 'bath');
+    if (bp && R && R.bath){
+      const hw = (R.bath.w/2) - 0.35, hd = (R.bath.d/2) - 0.35;
+      const cyw = Math.cos(0.10);
+      let found = 0;
+      for (let dd = dist; dd >= 0.55; dd -= 0.05){
+        const px = ax + Math.sin(yaw)*dd*cyw, pz = az + Math.cos(yaw)*dd*cyw;
+        if (px > bp.x - hw && px < bp.x + hw && pz > bp.z - hd && pz < bp.z + hd){ found = dd; break; }
+      }
+      if (found) dist = found;
+    }
+  }
+  // التصويب على العضو مش على نص الجسم
+  const viewH = 2 * dist * tanH;
+  let ty = P.y - (1 - 2*sPart) * viewH / 2;
+  if (key === 'feet'){
+    // الرجلين: الجسم كله في الشريط الفاضي، وقدمه فوق الكارت بنسبة ٨٨٪ من الشريط
+    const sBotF = Math.min(0.90, 0.88 * free);
+    ty = botY + (2 * sBotF - 1) * viewH / 2;
+  }
+  const headCap = (topY + 0.08) - viewH * 0.47;      // لو ينفع الراس تفضل في الكادر
+  if (ty < headCap && key !== 'feet') ty = headCap;
+  return { yaw: yaw, pitch: 0.10, dist,
+    tx: ax, ty: ty, tz: az };
+}
+// أمان: لو العضو لمس الكارت أو طلع فوق الحد، نرفع/ننزّل الكادر
+function wuduFit(){
+  const key = WTARGET[W.i];
+  const P = key ? partPoint(key) : null;
+  if (!P) return;
+  camera.updateMatrixWorld();
+  const v = P.clone().project(camera);
+  const sy = (-v.y*0.5 + 0.5) * innerHeight;
+  const cardTop = (wcardEl && wcardEl.classList.contains('on')) ? wcardEl.getBoundingClientRect().top : innerHeight;
+  const bottom = cardTop * (1 - CAM_PAD), top = cardTop * CAM_PAD;
+  let dy = 0;
+  if (sy > bottom) dy = sy - bottom;
+  else if (sy < top) dy = sy - top;
+  if (Math.abs(dy) < 6) return;
+  const world = (dy / innerHeight) * 2 * Math.tan(camera.fov*Math.PI/360) * cam.dist;
+  const to = Object.assign({}, cam); to.ty = cam.ty - world;
+  tweenTo(to, 300);
+}
+function wuduStart(){
+  const _ob=document.getElementById('orbitBtn'); if(_ob) _ob.classList.add('show');
+  if (!WSTEPS.length || !kidB) return;
+  W.on = true; W.i = 0; W.taps = 0; W.lock = false;
+  if (roomGs.bath) roomGs.bath.traverse(o => { if (o.userData && o.userData.isActionLabel) o.visible = false; });
+  wcardEl.classList.add('on');
+  kidFill.intensity = 8.5;
+  wuduShow();
+  tweenTo(wuduTarget(), 750, null, () => { wuduFit(); });
+}
+function wuduStop(){
+  W.on = false; W.lock = false; ring.visible = false; kidFill.intensity = 0;
+  if (kidB && kidB.userData.jug) kidB.userData.jug.visible = false;
+  applyPose('rest');
+  waterStop(); auStop();
+  if (roomGs.bath) roomGs.bath.traverse(o => { if (o.userData && o.userData.isActionLabel) o.visible = true; });
+  wcardEl.classList.remove('on'); wdoneEl.classList.remove('on');
+}
+function wuduNudge(){ ringMat.color.setHex(0xFF6B6B); setTimeout(()=>ringMat.color.setHex(0xFFD54F), 260); }
+function wuduTapAt(cx, cy){
+  if (!W.on || W.lock) return false;
+  const key = WTARGET[W.i];
+  if (!key || !partHit[key]) return false;
+  const r = canvas.getBoundingClientRect();
+  ray.setFromCamera(new THREE.Vector2(((cx-r.left)/r.width)*2-1, -((cy-r.top)/r.height)*2+1), camera);
+  if (!ray.intersectObjects(partHit[key], false).length){ wuduNudge(); return false; }
+  W.taps++;
+  if (MOTION) MOTION.vars.tap = W.taps;
+  const need = wuduNeed();
+  if (W.taps >= need){
+    W.lock = true; wtapsEl.textContent = 'تم ✓';
+    ringMat.color.setHex(0x7BE495);
+    setTimeout(()=>{
+      ringMat.color.setHex(0xFFD54F);
+      W.i++; W.taps = 0; W.lock = false;
+      if (W.i >= WSTEPS.length) wuduDone(); else { wuduShow(); tweenTo(wuduTarget(), 650); setTimeout(wuduFit, 40); }
+    }, 520);
+  } else {
+    wtapsEl.textContent = 'دوس ' + toAr(need) + ' مرات — ' + toAr(W.taps) + ' من ' + toAr(need);
+    ring.scale.setScalar(1.35); setTimeout(()=>ring.scale.setScalar(1), 140);
+  }
+  return true;
+}
+function wuduDone(){
+  W.lock = false;
+  wcountEl.textContent = WTITLE;
+  wnameEl.textContent = 'تمام!';
+  wrepEl.textContent = '';
+  whowEl.textContent = 'خلصت خطوات الوضوء الستة.';
+  wtapsEl.textContent = ''; wkindEl.style.display = 'none';
+  wqualEl.classList.remove('on');
+  wafterEl.textContent = window.BAYTI_WUDU_AFTER || '';
+  wafterEl.classList.toggle('on', !!window.BAYTI_WUDU_AFTER);
+  wfootEl.textContent = window.BAYTI_WUDU_FOOT || '';
+  wfootEl.classList.add('on');
+  wlinkEl.textContent = window.BAYTI_WUDU_LINK || 'درس الوضوء كامل';
+  wlinkEl.classList.add('on');
+  ring.visible = false;
+  waterStop(); applyPose('rest');
+  wdoneEl.classList.add('on');
+  auPlay('done', () => auPlay('dhikr'));
+}
+wlinkEl.addEventListener('click', () => { location.href = '../wudu.html'; });
+wdoneEl.addEventListener('click', () => { wuduStop(); tweenTo(roomTarget('bath'), 700); });
+
+// ====== المشي: الطفل ماشي على أرض الدور الأرضي والكاميرا وراه ======
+const walkG = new THREE.Group(); scene.add(walkG);
+let walkKid = null;
+(function(){ const A = ADD; ADD = walkG; walkKid = buildKid(0, 0, 3.3, Math.PI); ADD = A; walkKid.visible = false; })();
+
+// ====== الطفل الحقيقي: Microsoft Rocketbox Male_Child_01 (MIT) + كليبات حقيقية (MIT) ======
+// ====== مقاس ولون يوسف: ١.١٥ م وأخضر في كل المشاهد (مش مشاهد العرض بس) ======
+function kidLook(){
+  const k = kidB, model = k && k.userData.model;
+  if (!model) return;
+  const P = new URLSearchParams(location.search);
+  const wantH = parseFloat(P.get('kidh') || '1.15');
+  if (wantH > 0.01){
+    model.updateMatrixWorld(true);
+    const b = new THREE.Box3().setFromObject(model);
+    const h = b.max.y - b.min.y;
+    if (h > 0.01){ model.scale.multiplyScalar(wantH / h); model.updateMatrixWorld(true); }
+    window.__kidH = wantH;
+  }
+  if (window.__kidTintPx > 0) return;
+  const raw = String(P.get('kidshirt') || '#2f7f4f');
+  let n = 0;
+  try {
+    const target = new THREE.Color(raw.startsWith('0x') ? '#' + raw.slice(2) : raw);
+    const seen = new Set();
+    k.traverse(o => {
+      if (!o.isMesh || !o.material) return;
+      const ms = Array.isArray(o.material) ? o.material : [o.material];
+      ms.forEach(m => {
+        if (!m.map || !m.map.image || m.name !== 'cm001_body' || seen.has(m.uuid)) return;
+        seen.add(m.uuid);
+        const img = m.map.image;
+        const cv = document.createElement('canvas');
+        cv.width = img.width || img.videoWidth || 0; cv.height = img.height || img.videoHeight || 0;
+        if (!cv.width || !cv.height) return;
+        const cx = cv.getContext('2d'); cx.drawImage(img, 0, 0);
+        const d = cx.getImageData(0, 0, cv.width, cv.height);
+        for (let i = 0; i < d.data.length; i += 4){
+          const r = d.data[i]/255, g = d.data[i+1]/255, bb = d.data[i+2]/255;
+          const mx = Math.max(r,g,bb), mn = Math.min(r,g,bb);
+          const sat = mx > 0 ? (mx-mn)/mx : 0;
+          if (sat > 0.35 && bb >= mx*0.97 && mx > 0.15){
+            d.data[i] = Math.round(target.r*255);
+            d.data[i+1] = Math.round(target.g*255);
+            d.data[i+2] = Math.round(target.b*255);
+            n++;
+          }
+        }
+        cx.putImageData(d, 0, 0);
+        const nt = new THREE.CanvasTexture(cv);
+        nt.flipY = m.map.flipY; nt.colorSpace = m.map.colorSpace; nt.needsUpdate = true;
+        m.map = nt; m.color.set(0xffffff); m.needsUpdate = true;
+      });
+    });
+  } catch(e){ n = -1; }
+  window.__kidTintPx = n;
+}
+let BOYSRC = null, CLIPSET = null;
+const HITSPEC = [];
+function bindKid(kid){
+  if (!kid || !BOYSRC || !CLIPSET) return false;
+  const model = skelClone(BOYSRC);
+  model.traverse(o => { if (o.isMesh || o.isSkinnedMesh){ o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false; } });
+  kid.add(model);
+  kid.userData.model = model;
+  const bn = (n) => model.getObjectByName(n);
+  const A = {}, L = {};
+  for (const sd of ['L','R']){
+    const S = sd === 'L' ? 'Bip01_L_' : 'Bip01_R_';
+    A[sd] = { arm: bn(S+'UpperArm'), elbow: bn(S+'Forearm'), hand: bn(S+'Hand'), palm: bn(S+'Hand'),
+      fingers: [0,1,2,3,4].map(i => bn(S+'Finger'+i)).filter(Boolean),
+      finger2: [1,2,3,4].map(i => bn(S+'Finger'+i+'1')).filter(Boolean),
+      thumb: bn(S+'Finger0'), thumb2: bn(S+'Finger01'), sx: sd === 'L' ? 1 : -1 };
+    L[sd] = { hip: bn(S+'Thigh'), knee: bn(S+'Calf'), foot: bn(S+'Foot') };
+  }
+  kid.userData.arms = A; kid.userData.legs = L;
+  kid.userData.bones = { spine: bn('Bip01_Spine1'), chest: bn('Bip01_Spine2'), neck: bn('Bip01_Neck'), head: bn('Bip01_Head') };
+  // الكوز يتعمل على إيد الموديل الحقيقي (الكوز القديم كان على الجسم القديم)
+  kid.userData.jug = null; kid.userData.jugSpout = null;
+  if (kid.userData.arms && kid.userData.arms.R && kid.userData.arms.R.hand){
+    const jm = new THREE.MeshStandardMaterial({color:0xA9C0D2, roughness:0.55, metalness:0});
+    const jg = new THREE.Group();
+    const jb = new THREE.Mesh(new THREE.CylinderGeometry(0.030, 0.036, 0.075, 14), jm); jb.castShadow = true; jg.add(jb);
+    const jn = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.020, 0.034, 12), jm);
+    jn.position.set(0, 0.050, 0.015); jn.rotation.x = 0.55; jg.add(jn);
+    const js = new THREE.Object3D(); js.position.set(0, 0.066, 0.042); jg.add(js);
+    jg.position.set(0, -0.02, 0.02); jg.rotation.x = 1.85; jg.scale.setScalar(1.45); jg.visible = false;
+    kid.userData.arms.R.hand.add(jg); kid.userData.jug = jg; kid.userData.jugSpout = js;
+  }
+  kid.userData.ready = true;
+  MOTION = createChildMotion(THREE, { kid, model, clips: CLIPSET });
+  window.__motion = MOTION;
+  // الكرسي الصغير: الأوضة هي اللي بتقول للوحدة فين القدم تترفع عليه
+  placeHits();
+  return true;
+}
+function placeHits(){
+  if (!MOTION || !kidB) return;
+  const A = MOTION.ANCHOR, B = MOTION.bones;
+  const head = B['Bip01_Head'];
+  const put = (key, bone, wp) => {
+    const list = partHit[key]; if (!list || !list.length || !bone) return;
+    const p = bone.worldToLocal(wp.clone());
+    list[0].position.copy(p); bone.add(list[0]);
+  };
+  put('face', head, (() => {
+    const wp = A.face();
+    const hc = head.getWorldPosition(new THREE.Vector3());
+    if (wp.distanceTo(hc) > 0.09){                     // الـraycast فشل → نقطة على سطح الوش نفسه
+      const qq = kidB.getWorldQuaternion(new THREE.Quaternion());
+      const fw = new THREE.Vector3(0,0,1).applyQuaternion(qq);
+      return hc.clone().add(fw.multiplyScalar(0.070)).add(new THREE.Vector3(0, 0.055, 0));
+    }
+    return wp;
+  })());
+  put('head', head, A.crown());
+  put('ears', head, A.ear('L'));
+  if (partHit.ears && partHit.ears[1]) { const p = head.worldToLocal(A.ear('R').clone()); partHit.ears[1].position.copy(p); head.add(partHit.ears[1]); }
+  put('arms', MOTION.HANDS.L.fore, A.forearm('L', 0.6));
+  if (partHit.arms && partHit.arms[1]) { const p = MOTION.HANDS.R.fore.worldToLocal(A.forearm('R', 0.6).clone()); partHit.arms[1].position.copy(p); MOTION.HANDS.R.fore.add(partHit.arms[1]); }
+  put('feet', MOTION.bones['Bip01_R_Foot'], A.foot('R'));
+  if (partHit.feet && partHit.feet[1]) { const p = MOTION.bones['Bip01_L_Foot'].worldToLocal(A.foot('L').clone()); partHit.feet[1].position.copy(p); MOTION.bones['Bip01_L_Foot'].add(partHit.feet[1]); }
+  const hL = MOTION.HANDS.L.hand, hR = MOTION.HANDS.R.hand;
+  if (partHit.hands){ const p1 = hL.worldToLocal(hL.getWorldPosition(new THREE.Vector3()).clone()); partHit.hands[0].position.set(0,0,0); hL.add(partHit.hands[0]);
+    partHit.hands[1].position.set(0,0,0); hR.add(partHit.hands[1]); }
+}
+const loadGLBBin = (url) => new Promise((res, rej) => {          // ملف glb ثنائي مباشر (بدون base64)
+  fetch(url).then(r => { if(!r.ok) throw new Error('bin '+r.status); return r.arrayBuffer(); })
+    .then(buf => new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parse(buf, '', res, rej)).catch(rej);
+});
+const loadGLB = (url) => new Promise((res, rej) => {
+  fetch(url.replace(/\.glb$/, '.glb.b64')).then(r => { if(!r.ok) throw new Error('b64 '+r.status); return r.text(); }).then(t => {
+    const bin = atob(t.trim()), u8 = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+    new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parse(u8.buffer, '', res, rej);
+  }).catch(rej);
+});
+// الطفل حافي القدمين: النموذج جاي على ٥ أجزاء (سقف المحرر ٢٦٢ كيلو للصقة الواحدة)
+const loadGLBParts = (base, n) => new Promise((res, rej) => {
+  Promise.all(Array.from({length:n}, (_,i) => fetch(base + '.part' + (i+1) + '.b64?v=3').then(r => {
+    if (!r.ok) throw new Error('part ' + (i+1) + ' ' + r.status); return r.text();
+  }))).then(parts => {
+    const t = parts.map(s => s.trim()).join('');
+    const bin = atob(t), u8 = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+    new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parse(u8.buffer, '', res, rej);
+  }).catch(rej);
+});
+window.__boySource = 'barefoot';
+Promise.all([ loadGLBParts('./child-body-barefoot', 5).catch(e => { window.__boySource = 'old: ' + e.message; return loadGLB('./rocketbox-boy.glb'); }), loadGLBBin('./rocketbox-clips-male.trim.glb') ]).then(([a, b]) => {
+  BOYSRC = a.scene; CLIPSET = b.animations || [];
+  window.__boySrc = BOYSRC;
+  // محور النموذج الجديد أعلى من القدمين بـ١.٠٦٨ م — ننزّله لأرضية النموذج القديم
+  bindKid(kidB);
+  kidLook();
+  applyPose('rest');
+  // تصحيح الأرضية مرة واحدة بس: نقيس القدم بعد أول فريم وننزّل النموذج للفرق (حارس عشان ما يتطبّقش مرتين)
+  if (window.__boySource === 'barefoot'){
+    const fixOnce = () => {
+      if (window.__floorFixed) return;
+      try { kidLook(); } catch(e){}
+      // في وضع العيلة الأرض على ٣.٤٤ مش على صفر — family-real.js هو اللي بيحطّه على الأرض
+      if (window.__famReady){ window.__floorDrop = 0; window.__floorFixed = true; return; }
+      const fb = kidB.getObjectByName('Bip01_L_Foot') || kidB.getObjectByName('Bip01_R_Foot');
+      if (!fb) return;
+      kidB.updateMatrixWorld(true);
+      const f = new THREE.Vector3(); fb.getWorldPosition(f);
+      const drop = f.y - 0.128;   // 0.128 = الهدف اللي بعد ما كليب التنفس يستقر (اتقاس على الأرض)
+      if (Math.abs(drop) > 0.02){
+        let node = fb; while (node.parent && node.name !== 'Scene') node = node.parent;
+        if (node && node.name === 'Scene' && node.parent){ node.position.y -= drop; kidB.updateMatrixWorld(true); }
+        window.__floorDrop = +drop.toFixed(3);
+      } else { window.__floorDrop = 0; }
+      window.__floorFixed = true;
+    };
+    requestAnimationFrame(() => requestAnimationFrame(fixOnce));
+  }
+  window.__clips = CLIPSET.map(c => c.name);
+  window.__boyReady = true;
+}).catch(e => { window.__boyErr = String((e && e.message) || e); });
+
+const WK = {on:false, moving:false, tx:0, tz:3.3, ry:Math.PI};
+const walkBtn = document.getElementById('walkBtn'), walkExit = document.getElementById('walkExit'),
+      walkHint = document.getElementById('walkHint');
+const glow = new THREE.Mesh(new THREE.RingGeometry(0.20, 0.32, 24),
+  new THREE.MeshBasicMaterial({color:0xFFD54F, transparent:true, opacity:.9, side:THREE.DoubleSide}));
+glow.rotation.x = -Math.PI/2; glow.position.y = 0.02; glow.visible = false; scene.add(glow);
+const groundPlane = new THREE.Plane(new THREE.Vector3(0,1,0), 0);
+const BATH = {x0:-4.5, x1:-0.30, z0:0.40, z1:4.00};
+function clampWalk(x, z){
+  x = Math.max(-GW/2+0.35, Math.min(GW/2-0.35, x));
+  z = Math.max(-GD/2+0.35, Math.min(GD/2-0.35, z));
+  if (z < -0.90 && Math.abs(x + 0.30) < 0.20) x = (walkKid.position.x < -0.30) ? -0.52 : -0.08;
+  return [x, z];
+}
+function walkStart(){
+  if (WK.on) return;
+  WK.on = true; WK.moving = false; WK.ry = Math.PI;
+  walkKid.visible = true; walkKid.position.set(0, 0, 3.3); walkKid.rotation.y = Math.PI;
+  glow.visible = false;
+  hintEl.style.display = 'none'; barEl.classList.remove('on'); backEl.classList.remove('on');
+  walkBtn.classList.remove('on'); walkExit.classList.add('on'); walkHint.classList.add('on');
+  setTimeout(() => walkHint.classList.remove('on'), 3500);
+}
+function walkStop(){
+  WK.on = false; WK.moving = false; glow.visible = false;
+  walkKid.visible = false;
+  walkExit.classList.remove('on'); walkHint.classList.remove('on');
+  hintEl.style.display = ''; walkBtn.classList.add('on');
+  tweenTo(HOUSE, 700);
+}
+function walkCamera(){
+  const kx = walkKid.position.x, kz = walkKid.position.z, ky = walkKid.position.y;
+  const dx = Math.sin(WK.ry), dz = Math.cos(WK.ry);
+  camera.position.set(kx - dx*3.0, ky + 1.85, kz - dz*3.0);
+  camera.lookAt(kx + dx*1.4, ky + 1.05, kz + dz*1.4);
+}
+function walkTap(cx, cy){
+  ray.setFromCamera(screenToNDC(cx, cy), camera);
+  const hit = new THREE.Vector3();
+  if (!ray.ray.intersectPlane(groundPlane, hit)) return;
+  const c = clampWalk(hit.x, hit.z);
+  WK.tx = c[0]; WK.tz = c[1]; WK.moving = true;
+  glow.position.set(WK.tx, 0.02, WK.tz); glow.visible = true;
+}
+function walkArrive(){
+  glow.visible = false;
+  if (walkKid.position.x > BATH.x0 && walkKid.position.x < BATH.x1 &&
+      walkKid.position.z > BATH.z0 && walkKid.position.z < BATH.z1){
+    walkStop();
+    st.mode = 'room';
+    showRoom('bath');
+    tweenTo(roomTarget('bath'), 850, null, () => { wuduStart(); });
+  }
+}
+walkBtn.addEventListener('click', walkStart);
+walkExit.addEventListener('click', walkStop);
+walkBtn.classList.add('on');
+
+// ====== دوس على أوضة ======
+const hitMat = new THREE.MeshBasicMaterial({colorWrite:false, depthWrite:false});
+const hitBoxes = [];
+for (const p of PLACED){
+  const r = R[p.k];
+  const h = (p.k === 'garden') ? 1.4 : FLOOR_H;
+  const m = new THREE.Mesh(new THREE.BoxGeometry(r.w, h, r.d), hitMat);
+  m.position.set(p.x, p.y + h/2, p.z);
+  m.userData.key = p.k;
+  scene.add(m); hitBoxes.push(m);
+}
+const ray = new THREE.Raycaster();
+function screenToNDC(x, y){
+  const r = canvas.getBoundingClientRect();
+  return new THREE.Vector2(((x - r.left)/r.width)*2 - 1, -((y - r.top)/r.height)*2 + 1);
+}
+let lastPointerTap = 0;
+function tapAt(x, y){
+  if (W.on){ wuduTapAt(x, y); return; }
+  if (WK.on){ walkTap(x, y); return; }
+  if (st.mode !== 'house' || st.tween) return;
+  const k = resolveTap(x, y);
+  if (k) enterRoom(k);
+}
+function resolveTap(x, y){
+  // ١) لو الإصبع على لافتة أوضة، اللافتة تكسب — مهما كان اللي قدامها
+  camera.updateMatrixWorld();
+  let bestKey = null, bestD = 1e9;
+  const v = new THREE.Vector3(), wp = new THREE.Vector3();
+  const pxPerUnitK = innerHeight / (2*Math.tan(camera.fov*Math.PI/360));
+  for (const lb of roomLabels){
+    if (!lb.visible) continue;
+    lb.getWorldPosition(wp); v.copy(wp).project(camera);
+    if (v.z > 1) continue;
+    const sx = (v.x*0.5 + 0.5)*innerWidth, sy = (-v.y*0.5 + 0.5)*innerHeight;
+    const dist = camera.position.distanceTo(wp);
+    const ppu = pxPerUnitK / Math.max(0.5, dist);
+    const hw = (lb.geometry.parameters.width  * ppu) / 2 + 20;
+    const hh = (lb.geometry.parameters.height * ppu) / 2 + 16;
+    if (Math.abs(sx - x) < hw && Math.abs(sy - y) < hh){
+      const d = Math.hypot(sx - x, sy - y);
+      if (d < bestD){ bestD = d; bestKey = lb.userData.roomKey; }
+    }
+  }
+  if (bestKey) return bestKey;
+  // ٢) غير كده، اللي الشعاع خبطه
+  ray.setFromCamera(screenToNDC(x, y), camera);
+  const hits = ray.intersectObjects(hitBoxes, false);
+  return hits.length ? hits[0].object.userData.key : null;
+}
+// المسار الأساسي: pointer events (بتشتغل باللمس والماوس)
+let downAt = null;
+
+// ====== لفّة ٣٦٠: دوسة تشغّل الدوران، والسحب بيثبّته في أي زاوية ======
+const orbitBtn = document.getElementById('orbitBtn');
+const ORB = {on:false, speed:1.0, drag:null};
+function orbitSet(on){
+  ORB.on = on;
+  orbitBtn.classList.toggle('on', on);
+  orbitBtn.textContent = on ? 'وقّف اللف' : 'لف البيت';
+}
+orbitBtn.addEventListener('click', e => { e.stopPropagation(); orbitSet(!ORB.on); });
+canvas.addEventListener('pointerdown', e => {
+  if (!ORB.on) return;
+  ORB.drag = {x:e.clientX, yaw:cam.yaw};
+}, {passive:true});
+canvas.addEventListener('pointermove', e => {
+  if (!ORB.on || !ORB.drag) return;
+  const dx = e.clientX - ORB.drag.x;
+  cam.yaw = ORB.drag.yaw - dx*0.012;
+  apply();
+}, {passive:true});
+canvas.addEventListener('pointerup', () => { ORB.drag = null; }, {passive:true});
+canvas.addEventListener('pointercancel', () => { ORB.drag = null; }, {passive:true});
+canvas.addEventListener('pointerdown', e => { downAt = {x:e.clientX, y:e.clientY}; }, {passive:true});
+canvas.addEventListener('pointerup', e => {
+  if (!downAt) return;
+  const moved = Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y);
+  downAt = null;
+  if (moved > 24) return;
+  lastPointerTap = Date.now();
+  tapAt(e.clientX, e.clientY);
+}, {passive:true});
+canvas.addEventListener('pointercancel', () => { downAt = null; }, {passive:true});
+// مسار احتياطي لللمس لو المتصفح مابعتش pointer events
+let tDown = null;
+canvas.addEventListener('touchstart', e => {
+  const t0 = e.changedTouches && e.changedTouches[0];
+  tDown = t0 ? {x:t0.clientX, y:t0.clientY} : null;
+}, {passive:true});
+canvas.addEventListener('touchmove', e => {
+  const t0 = e.changedTouches && e.changedTouches[0];
+  if (tDown && t0 && Math.hypot(t0.clientX - tDown.x, t0.clientY - tDown.y) > 24) tDown = null;
+}, {passive:true});
+canvas.addEventListener('touchend', e => {
+  const t0 = e.changedTouches && e.changedTouches[0];
+  if (!t0) return;
+  const moved = tDown ? Math.hypot(t0.clientX - tDown.x, t0.clientY - tDown.y) : 0;
+  tDown = null;
+  if (moved > 24) return;
+  if (Date.now() - lastPointerTap < 600) return;   // نفس الدوسة وصلت من مسارين
+  tapAt(t0.clientX, t0.clientY);
+}, {passive:true});
+backEl.addEventListener('click', exitRoom);
+addEventListener('keydown', e => { if (e.key === 'Escape') exitRoom(); });
+
+// كل حاجة ترمي ظل وتستقبل ظل — ماعدا صناديق الدوس والتوهج
+scene.traverse(o => {
+  if (!o.isMesh) return;
+  const m = o.material;
+  if (m && m.colorWrite === false) return;         // صناديق اللمس
+  if (o === glow || o === ring) return;
+  o.castShadow = true; o.receiveShadow = true;
+});
+window.__booted = true;
+let t = 0;
+let lastFrame = performance.now();
+function tick(){
+  const nowMs = performance.now();
+  const dt = Math.min(0.06, (nowMs - lastFrame)/1000); lastFrame = nowMs;
+  t += dt;
+  stepTween();
+  if (ORB.on && !ORB.drag && !st.tween){ cam.yaw += ORB.speed*dt; apply(); }
+  if (WK.on){
+    if (WK.moving){
+      const dx = WK.tx - walkKid.position.x, dz = WK.tz - walkKid.position.z;
+      const d = Math.hypot(dx, dz);
+      if (d < 0.09){ WK.moving = false; walkArrive(); }
+      else {
+        const step = Math.min(d, 1.7*dt);
+        const c = clampWalk(walkKid.position.x + dx/d*step, walkKid.position.z + dz/d*step);
+        walkKid.position.x = c[0]; walkKid.position.z = c[1];
+        WK.ry = Math.atan2(dx, dz); walkKid.rotation.y = WK.ry;
+        walkKid.position.y = Math.abs(Math.sin(t*8))*0.035;
+      }
+    } else { walkKid.position.y = 0; }
+    walkCamera();
+  }
+  if (MOTION && kidB){
+    const H0 = window.__home0 || {x:kidB.position.x, z:kidB.position.z, ry:Math.PI/2};
+    if (MOTION.step === 'feet'){
+      kidB.position.x = H0.x + 0.63; kidB.position.z = H0.z + 1.02;
+      kidB.rotation.y = H0.ry - 0.96;
+    } else {
+      kidB.position.x = H0.x; kidB.position.z = H0.z; kidB.rotation.y = H0.ry;
+    }
+  }
+  waterStep(dt); poseStep(dt);
+  if (W.on && ring.visible) wuduPlaceRing();   // الحلقة تتبع العضو وهو بيتحرك
+  dbgUpdate();
+  apply();   // مالك واحد للكاميرا: كل فريم يتظبط من cam وبس
+  if (ring.visible){ const k = 1 + Math.sin(t*4.2)*0.16; ring.scale.set(k,k,k); ring.quaternion.copy(camera.quaternion); } renderer.render(scene, camera); if(!window.__p3d) window.__p3d={ready:true}; requestAnimationFrame(tick); }
+requestAnimationFrame(tick);
+
+// ===== تشغيل سريع للتصوير والمراجعة: ?shot=1..6 و ?cam=close =====
+(function scanMode(){
+  if (!/[?&]scan=1/.test(location.search)) return;
+  const go = () => {
+    if (!window.__boyReady || !MOTION){ setTimeout(go, 150); return; }
+    const out = [];
+    const bn = (n) => MOTION.bones[n];
+    const sh = bn('Bip01_R_UpperArm'), pel = bn('Bip01_Pelvis'), ft = bn('Bip01_R_Foot'), hd = bn('Bip01_Head');
+    for (const clip of ['sit_down_chair','sit_down_table','sit_chair_idle']){
+      for (let t = 0.2; t <= 2.8; t += 0.2){
+        MOTION.setBase(clip, t, true, 0.01);
+        MOTION.mixer.update(0.001); kidB.updateMatrixWorld(true);
+        const p = pel.getWorldPosition(new THREE.Vector3());
+        const s2 = sh.getWorldPosition(new THREE.Vector3());
+        const f = ft.getWorldPosition(new THREE.Vector3());
+        out.push(clip.slice(0,4) + '@' + t.toFixed(1) + ' pel' + p.y.toFixed(2) + ' sho' + s2.y.toFixed(2) + ' ft' + f.y.toFixed(2) + ' d' + s2.distanceTo(f).toFixed(2));
+      }
+    }
+    document.title = 'SCAN ' + out.join(' | ');
+  };
+  setTimeout(go, 250);
+})();
+
+(function shotMode(){
+  const m = /[?&]shot=(\d+)/.exec(location.search);
+  if (!m) return;
+  const idx = Math.max(1, Math.min(6, +m[1])) - 1;
+  const close = /[?&]cam=close/.test(location.search);
+  const go = () => {
+    if (!window.__boyReady || !MOTION){ setTimeout(go, 150); return; }
+    st.tween = null; st.mode = 'room'; showRoom('bath'); wuduStart();
+    W.i = idx; W.taps = 0; W.lock = false; wuduShow();
+    const iv = setInterval(() => {
+      st.tween = null; st.mode = 'room';
+      if (!roomGs.bath || !roomGs.bath.visible) showRoom('bath');
+      // الكاميرا تتتحسب كل تكة من الوضع اللي استقر، مش مرة واحدة قبل ما البوز يستقر
+      if (!close) Object.assign(cam, wuduTarget());
+    }, 300);
+    setTimeout(() => clearInterval(iv), 60000);
+    setInterval(() => { try { document.title = 'M ' + JSON.stringify(MOTION.measure()) + ' step=' + MOTION.step + ' base=' + MOTION.base; } catch(e){ document.title = 'MERR ' + e.message; } }, 350);
+    const base = wuduTarget();
+    if (close){
+      setTimeout(() => {
+        const sp = (MOTION.specs && MOTION.specs[0]) || null;
+        const p = sp && sp.probe ? sp.probe.p.clone() : new THREE.Vector3();
+        const F = new THREE.Vector3(0,0,1).applyQuaternion(kidB.getWorldQuaternion(new THREE.Quaternion()));
+        const R = new THREE.Vector3(-1,0,0).applyQuaternion(kidB.getWorldQuaternion(new THREE.Quaternion()));
+        const eye = p.clone().add(F.clone().multiplyScalar(0.30)).add(R.clone().multiplyScalar(sp && sp.side === 'R' ? 0.14 : -0.14)).add(new THREE.Vector3(0,0.04,0));
+        const d = eye.clone().sub(p); const dist = d.length();
+        cam.tx = p.x; cam.ty = p.y; cam.tz = p.z;
+        cam.yaw = Math.atan2(d.x, d.z); cam.pitch = Math.asin(d.y / dist); cam.dist = dist;
+        apply();
+      }, 700);
+    } else { Object.assign(cam, base); apply(); }
+  };
+  setTimeout(go, 1500);
+})();
+
+window.__house = {cam, apply, camera, WK,
+  wdbg:{
+    ringPx:()=>{ if(!ring.visible) return 'absent'; const v=ring.getWorldPosition(new THREE.Vector3()); const s2=v.clone().project(camera); return {px:[Math.round((s2.x*0.5+0.5)*innerWidth), Math.round((-s2.y*0.5+0.5)*innerHeight)], w:[+v.x.toFixed(3),+v.y.toFixed(3),+v.z.toFixed(3)], sc:+ring.scale.x.toFixed(2)}; },
+    jugPx:()=>{ const j=kidB&&kidB.userData.jug; if(!j) return 'nojug'; const v=j.getWorldPosition(new THREE.Vector3()); const s2=v.clone().project(camera); return {vis:j.visible, y:+v.y.toFixed(2), px:[Math.round((s2.x*0.5+0.5)*innerWidth), Math.round((-s2.y*0.5+0.5)*innerHeight)]}; },
+    water:()=>({on:waterOn, thread:waterThread, pool:waterPool, sheen:waterSheen, stream:stream.visible, edge:streamEdge.visible, splash:splash.visible, drops:drops.visible, base:[+waterBase.x.toFixed(2),+waterBase.y.toFixed(2),+waterBase.z.toFixed(2)], cap:+waterCap.toFixed(2), floor:+waterFloorY.toFixed(2), sLen:+stream.scale.y.toFixed(2)}),
+    err:()=>window.__wuduErr||null,
+    cam:()=>({d:+cam.dist.toFixed(2), ty:+cam.ty.toFixed(2), yaw:+cam.yaw.toFixed(2), tx:+cam.tx.toFixed(2), tz:+cam.tz.toFixed(2)}),
+    step:()=>(MOTION?MOTION.step:null),
+    specs:()=>(MOTION&&MOTION.specs?MOTION.specs.map(sp=>({side:sp.side, target:[+sp.target.x.toFixed(3),+sp.target.y.toFixed(3),+sp.target.z.toFixed(3)], tip: sp.tip&&sp.tip.at?[+sp.tip.at.x.toFixed(3),+sp.tip.at.y.toFixed(3),+sp.tip.at.z.toFixed(3)]:null})):null),
+    palms:()=>{ if(!MOTION||!MOTION.HANDS) return null; const o={}; for(const sd of ['L','R']){ const h=MOTION.HANDS[sd]; if(h&&h.hand){ const v=h.hand.getWorldPosition(new THREE.Vector3()); o[sd]=[+v.x.toFixed(3),+v.y.toFixed(3),+v.z.toFixed(3)]; } } return o; },
+    spout:()=>{ const o=window.__tapSpoutObj; if(!o) return 'nospout'; const v=new THREE.Vector3(); o.getWorldPosition(v); return [+v.x.toFixed(3),+v.y.toFixed(3),+v.z.toFixed(3)]; },
+    thread:()=>{ if(!stream.visible) return 'absent'; const up=new THREE.Vector3(0,1,0).applyQuaternion(stream.quaternion).multiplyScalar(stream.scale.y*0.5); const a=stream.position.clone().sub(up), b=stream.position.clone().add(up); return {from:[+a.x.toFixed(3),+a.y.toFixed(3),+a.z.toFixed(3)], to:[+b.x.toFixed(3),+b.y.toFixed(3),+b.z.toFixed(3)], len:+stream.scale.y.toFixed(3)}; },
+    jugSpoutPx:()=>{ const s2=kidB&&kidB.userData&&kidB.userData.jugSpout; if(!s2) return 'nospout'; const v=s2.getWorldPosition(new THREE.Vector3()); const p=v.clone().project(camera); return {w:[+v.x.toFixed(3),+v.y.toFixed(3),+v.z.toFixed(3)], px:[Math.round((p.x*0.5+0.5)*innerWidth), Math.round((-p.y*0.5+0.5)*innerHeight)]}; },
+    handR:()=>{ const h=MOTION&&MOTION.HANDS&&MOTION.HANDS.R&&MOTION.HANDS.R.hand; if(!h) return 'nohand'; const v=h.getWorldPosition(new THREE.Vector3()); return [+v.x.toFixed(3),+v.y.toFixed(3),+v.z.toFixed(3)]; },
+    poolPx:()=>{ if(!palmPool.visible) return 'absent'; const v=palmPool.getWorldPosition(new THREE.Vector3()); const q=v.clone().project(camera); return {w:[+v.x.toFixed(3),+v.y.toFixed(3),+v.z.toFixed(3)], px:[Math.round((q.x*0.5+0.5)*innerWidth), Math.round((-q.y*0.5+0.5)*innerHeight)]}; },
+    part:()=>{ const k=WTARGET[W.i]; const v=partPoint(k); return v?[+v.x.toFixed(3),+v.y.toFixed(3),+v.z.toFixed(3)]:'none'; },
+    card:()=>{ const w=wcardEl; if(!w) return null; const r=w.getBoundingClientRect(); return {top:Math.round(r.top), on:w.classList.contains('on'), idx:(w.textContent||'').replace(/\s+/g,' ').trim().slice(0,90)}; }
+  }, walkKid:()=>walkKid, walk:{start:walkStart, stop:walkStop, tap:walkTap}, R, GW, GD, Y, ROOF, PLACED, DATA, enterRoom, exitRoom, roomTarget, st,
+  resolveTap, roomLabels,
+  labelScreen:()=>roomLabels.map(lb=>{const v=new THREE.Vector3();lb.getWorldPosition(v);v.project(camera);return [lb.userData.roomKey,(v.x*0.5+0.5)*innerWidth,(-v.y*0.5+0.5)*innerHeight];}),
+  pick:(cx,cy)=>{ray.setFromCamera(screenToNDC(cx,cy), camera); const h=ray.intersectObjects(hitBoxes,false); return h.length?h[0].object.userData.key:null;},
+  screenOf:(x,y,z)=>{const v=new THREE.Vector3(x,y,z).project(camera); return [(v.x*0.5+0.5)*innerWidth, (-v.y*0.5+0.5)*innerHeight];},
+  arms:()=>kidB&&kidB.userData.arms,
+  kid0:()=>KID0, poseT:()=>poseTarget,
+  dbg:{on:DBG, tgt:HANDTGT, update:dbgUpdate,
+    palmPos:(s)=>{const a=kidB.userData.arms[s]; const v=new THREE.Vector3(); a.palm.getWorldPosition(v); kidB.worldToLocal(v); return [+v.x.toFixed(4),+v.y.toFixed(4),+v.z.toFixed(4)];},
+    palmN:(s)=>{const a=kidB.userData.arms[s]; const q=a.palm.getWorldQuaternion(new THREE.Quaternion()); const qi=kidB.getWorldQuaternion(new THREE.Quaternion()).invert(); q.premultiply(qi); const v=new THREE.Vector3(0,0,1).applyQuaternion(q); return [+v.x.toFixed(3),+v.y.toFixed(3),+v.z.toFixed(3)];},
+    partPos:(k,i)=>{const m=partHit[k][i||0]; const v=new THREE.Vector3(); m.getWorldPosition(v); kidB.worldToLocal(v); return [+v.x.toFixed(4),+v.y.toFixed(4),+v.z.toFixed(4)];},
+    legPos:(s)=>{const g=kidB.userData.legs[s].foot; const v=new THREE.Vector3(); g.getWorldPosition(v); kidB.worldToLocal(v); return [+v.x.toFixed(4),+v.y.toFixed(4),+v.z.toFixed(4)];}},
+  setPose:(n)=>{applyPose(n);},
+  handPos:()=>{ if(!kidB||!kidB.userData.arms) return null; const a=kidB.userData.arms; const l=new THREE.Vector3(),r=new THREE.Vector3(); a.L.hand.getWorldPosition(l); a.R.hand.getWorldPosition(r); kidB.worldToLocal(l); kidB.worldToLocal(r); return {L:[+l.x.toFixed(2),+l.y.toFixed(2),+l.z.toFixed(2)], R:[+r.x.toFixed(2),+r.y.toFixed(2),+r.z.toFixed(2)]}; },
+  pose:(n)=>{ applyPose(n); }, kidB:()=>kidB, camera, scene, THREE, camObj:cam, applyCam:apply,
+  wudu:{W, WSTEPS, WTARGET, start:wuduStart, stop:wuduStop, tap:wuduTapAt, need:wuduNeed, show:wuduShow, done:wuduDone,
+        fit:wuduFit,
+        targetPos:(k)=>{const v=new THREE.Vector3(); (partHit[k]&&partHit[k][0]||ring).getWorldPosition(v); return v.toArray();},
+        screen:(k)=>{const v=new THREE.Vector3(); (partHit[k]&&partHit[k][0]||ring).getWorldPosition(v); v.project(camera);
+          return [ (v.x*0.5+0.5)*innerWidth, (-v.y*0.5+0.5)*innerHeight ]; }}};
+</script>
+<div id="licCredit" style="position:fixed;left:10px;bottom:8px;font:11px/1.4 system-ui,sans-serif;color:#9aa4b2;background:rgba(0,0,0,.38);padding:3px 8px;border-radius:6px;z-index:50">
+<a href="./LICENSES.md" target="_blank" rel="noopener" style="color:#9aa4b2;text-decoration:underline">&#1575;&#1604;&#1591;&#1601;&#1604; &#1608;&#1575;&#1604;&#1581;&#1585;&#1603;&#1575;&#1578;: Microsoft Rocketbox &#8212; MIT</a>
+</div>
+<script type="module" src="./family-real.js?v=1"></script>
+</body>
+</html>
