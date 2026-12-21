@@ -1493,8 +1493,8 @@ function buildBathroom(root, anim) {
   for (const dx of [-.8, .8]) {
     furn(g, 'bathroomSinkSquare', -1.75 + dx, .06, -6.2, 0, 2.1,
       () => { B(g, M.woodDark, 1.1, .9, .75, -1.75 + dx, .5, -6.2); },
-      dx < 0 ? { act: 'wash', label: 'اغسل إيديك 🚰' } : undefined);
-    const mir = CYL(g, M.mirror, .52, .52, .06, -1.75 + dx, 2.15, -6.62, { rx: Math.PI / 2, seg: 28 });
+      dx < 0 ? { act: 'wudu', label: 'اتوضّى 💧' } : { act: 'wash', label: 'اغسل إيديك 🚰' });
+    const mir = framedMirror(g, -1.75 + dx, 2.15, -6.62, .34, { rx: Math.PI / 2 });
     mir.castShadow = false;
     const frame = new THREE.Mesh(new THREE.TorusGeometry(.54, .045, 10, 36), M.gold);
     frame.position.set(-1.75 + dx, 2.15, -6.5); g.add(frame);
@@ -1619,7 +1619,7 @@ function buildExtraRooms(root, anim) {
   if (parentsBed) registerInteractive(parentsBed, { act: 'parents', label: 'ضمير 💛' });
   nightstand(g, -6.95, .02, -5.15); nightstand(g, -4.55, .02, -5.15);
   B(g, M.wood, 1.7, .85, .55, -4.55, .45, -1.1); // تسريحة
-  CYL(g, M.mirror, .42, .42, .05, -4.55, 1.55, -1.32, { rx: Math.PI / 2, seg: 24 });
+  framedMirror(g, -4.55, 1.55, -1.32, .3, { rx: Math.PI / 2 });
   chair(g, -4.55, .02, -.35, Math.PI, M.cream);
   painting(g, -5.75, 2.65, -6.58, 0, 1.9, 1.2, 330);
   chandelier(g, -5.75, 3.35, -.4, .8);
@@ -1645,7 +1645,7 @@ function buildExtraRooms(root, anim) {
   furn(g, 'bathroomSinkSquare', -.15, .06, 6.2, Math.PI, 2.1,
     () => { B(g, M.woodDark, 1.1, .9, .7, -.15, .5, 6.2); },
     { act: 'wash', label: 'اغسل إيديك 🚰' });
-  CYL(g, M.mirror, .48, .48, .06, -.15, 2.05, 6.62, { rx: Math.PI / 2, seg: 26 });
+  framedMirror(g, -.15, 2.05, 6.62, .32, { rx: Math.PI / 2 });
   furn(g, 'toilet', -3.45, .06, 3.65, Math.PI / 2, 2.55,
     () => { B(g, M.white, .62, .85, .3, -3.45, .75, 3.23); },
     { act: 'toilet', label: 'التواليت 🚽' });
@@ -1715,7 +1715,7 @@ function buildExtraRooms(root, anim) {
   CYL(g, M.white, .3, .23, .18, .92, .92, 5.95, { seg: 20 });
   CYL(g, M.gold, .035, .035, .42, .68, 1.12, 5.95);
   CYL(g, M.gold, .03, .03, .34, .82, 1.3, 5.95, { rz: Math.PI / 2 });
-  CYL(g, M.mirror, .4, .4, .05, .62, 1.95, 5.95, { rz: Math.PI / 2, seg: 24 });
+  framedMirror(g, .62, 1.95, 5.95, .3, { rz: Math.PI / 2 });
   B(g, cachedTex('fabmat'+'#ffffff', () => cheapMat({ map: fabricTexture('#ffffff'), roughness: 1 })), .08, .72, .5, .62, 1.45, 5.15);
   // سبحة وكرسي مصحف
   for (let i = 0; i < 18; i++) {
@@ -1739,7 +1739,7 @@ function buildExtraRooms(root, anim) {
     layanDesk.userData.modelSize = new THREE.Vector3(1.5, .82, .55);
     registerInteractive(layanDesk, { act: 'lian', label: 'حروفي 🔤' });
   }
-  CYL(g, M.mirror, .42, .42, .05, 10.18, 1.5, 5.55, { rz: Math.PI / 2, seg: 24 });
+  framedMirror(g, 10.18, 1.5, 5.55, .3, { rz: Math.PI / 2 });
   chair(g, 9.15, .02, 5.55, -Math.PI / 2, colorMat(0xe26a8a, .85));
   for (let i = 0; i < 5; i++)
     SPH(g, colorMat([0xe26a8a, 0xf2c14e, 0x9b7bb8][i % 3], .7), .17, 6.0 + i * .38, .2, 6.15, { sy: 1.25 });
@@ -2108,6 +2108,8 @@ function buildCharacter(root, def, parentScale = { x: 1, y: 1, z: 1 }, outerScal
       const o = rigged ? skelClone(src) : src.clone(true);
       fitCharacterModel(o, def, parentScale, outerScale);
       g.add(o);
+      g.userData.modelObj = o;
+      g.userData.rigSex = (def.id === 'mother' || def.id === 'sister') ? 'female' : 'male';
       if (rigged) {
         try {
           g.userData.rig = attachRig(o, { sex: (def.id === 'mother' || def.id === 'sister') ? 'female' : 'male', clip: 'idle' });
@@ -2130,6 +2132,16 @@ function buildCharacter(root, def, parentScale = { x: 1, y: 1, z: 1 }, outerScal
   return g;
 }
 
+/* مراية بإطار: القرص الرمادي الكبير من غير إطار كان بيقرأ «جليتش» على البعد
+   (شكوى محمود). بنصغّر القطر وبنحط وراه إطار نحاسي عشان تتقرأ مراية. */
+function framedMirror(g, x, y, z, r, rot) {
+  const back = CYL(g, M.brass, r + .09, r + .09, .04, x, y, z, Object.assign({ seg: 26 }, rot));
+  const glass = CYL(g, M.mirror, r, r, .05, x, y, z, Object.assign({ seg: 26 }, rot));
+  const off = rot && rot.rx ? [0, 0, -.045] : [-.045, 0, 0];
+  back.position.x += off[0]; back.position.z += off[2];
+  glass.position.x += off[0]; glass.position.z += off[2];
+  return glass;
+}
 /* ============================ يوسف والسما ============================ */
 function buildYoussef(root, opts = {}) {
   const g = G(root, opts.x ?? -6.2, opts.y ?? .24, opts.z ?? 2.9, opts.ry ?? .5);
@@ -2529,16 +2541,34 @@ export const ROOMS = [
   { id: 'garden',  label: '🌳 الجنينة',       pos: [-1.5, 3.8, 25.5], look: [-9.5, .6, 15], fpLook: [-2, 2.2, 9], fpPitch: -.1, kid: [-7.0, -.7, 16.8] },
 ];
 
+/* الكليبات بقت صغيرة (idle+walk بس) وبتوصل بعد الموديلات — فبنربط أي موديل
+   سبق وتركّب من غير عظام أول ما الكليبات تجهز. */
+function attachPendingRigs() {
+  let n = 0;
+  for (const f of anim.family) {
+    const g = f.g;
+    if (!g || !g.userData || !g.userData.isModel || g.userData.rig || !g.userData.modelObj) continue;
+    try {
+      const rig = attachRig(g.userData.modelObj, { sex: g.userData.rigSex || 'male', clip: 'idle' });
+      if (rig) { g.userData.rig = rig; n++; }
+    } catch (e) {}
+  }
+  if (typeof window !== 'undefined') window.__lateRigs = (window.__lateRigs || 0) + n;
+  return n;
+}
 /* بعد ما البيت يبقى قابل للعب: نبدأ نحمّل الموديلات والشخصيات في الخلفية */
 function startDeferredLoads() {
+  const famDone = [];
   for (const { def, mount } of CHAR_QUEUE.splice(0)) {
     const loader = new GLTFLoader();
     try { if (typeof MeshoptDecoder !== 'undefined') loader.setMeshoptDecoder(MeshoptDecoder); } catch (e) {}
-    loader.load(def.src, (gltf) => { charModels.set(def.id, gltf.scene); mount(gltf.scene); },
-      undefined, (e) => { if (typeof window !== 'undefined') (window.__charErr = window.__charErr || []).push(def.id + ':' + String(e && e.message || e).slice(0, 60)); });
+    famDone.push(new Promise((res) => loader.load(def.src, (gltf) => { charModels.set(def.id, gltf.scene); mount(gltf.scene); res(); },
+      undefined, (e) => { if (typeof window !== 'undefined') (window.__charErr = window.__charErr || []).push(def.id + ':' + String(e && e.message || e).slice(0, 60)); res(); })));
   }
   if (typeof window !== 'undefined') window.__modelsStarted = true;
-  preloadModels().then(() => {
+  /* ماما وبابا الأول (أول اتنين في القائمة)، والعفش يستنى لما يتركّبوا —
+     كانوا بيتنافسوا على نفس النت فالموديلات كانت بتوصل متأخرة. */
+  Promise.all(famDone.slice(0, 2)).then(() => preloadModels()).then(() => {
     swapAllPending();
     if (REMERGE) REMERGE();
     try { const sv1 = getSave(); if (sv1 && sv1.outfit) { collectShirtMats(); applyShirtColor(OUTFITS[sv1.outfit % OUTFITS.length][1]); } } catch (e) {}
@@ -2833,10 +2863,16 @@ export async function initHouse3D(container, opts = {}) {
     <div class="h3d-top" style="z-index:70">
       <div class="h3d-row">
         <div class="h3d-title">🏰 بليه</div>
-        <button data-act="map" style="background:#fff;color:#2e3a59"><span class="e">🗺️</span><span class="t">الأوض</span></button>
-        <button data-act="prayertimes" style="background:#fff;color:#2e3a59"><span class="e">🕌</span><span class="t">المواقيت</span></button>
-        <button data-act="shop" style="background:#fff;color:#2e3a59"><span class="e">🛍️</span><span class="t">الدكان</span></button>
+        <button data-act="prayerbar" style="background:#fff;color:#2e3a59"><span class="e">🕌</span><span class="t">الصلاة</span></button>
+        <button data-act="wudubar" style="background:#fff;color:#2e3a59"><span class="e">💧</span><span class="t">الوضوء</span></button>
+        <button data-act="quranbar" style="background:#fff;color:#2e3a59"><span class="e">📗</span><span class="t">القرآن</span></button>
         <button data-act="family" style="background:#fff;color:#2e3a59"><span class="e">📖</span><span class="t">الحكايات</span></button>
+        <button data-act="shop" style="background:#fff;color:#2e3a59"><span class="e">🛍️</span><span class="t">الدكان</span></button>
+        <button data-act="sadaqahbar" style="background:#fff;color:#2e3a59"><span class="e">🤲</span><span class="t">الصدقة</span></button>
+      </div>
+      <div class="h3d-row">
+        <button data-act="map" style="background:#fff;color:#2e3a59"><span class="e">🗺️</span><span class="t">الأوض</span></button>
+        <button data-act="prayertimes" style="background:#fff;color:#2e3a59"><span class="e">⏰</span><span class="t">المواقيت</span></button>
         <button data-act="math" style="background:#fff;color:#2e3a59"><span class="e">🔢</span><span class="t">الحساب</span></button>
         <button data-act="games" style="background:#fff;color:#2e3a59"><span class="e">🎮</span><span class="t">الألعاب</span></button>
         <button data-act="night" style="background:#2e3a59;color:#ffe9b0"><span class="e">🌙</span><span class="t">ليل</span></button>
@@ -4024,6 +4060,7 @@ export async function initHouse3D(container, opts = {}) {
     }
   };
   ui.querySelector('[data-act="coins"]').onclick = openSadaqah;
+  ui.querySelector('[data-act="sadaqahbar"]').onclick = openSadaqah;
   /* ---- العصفورة: دليل الطفل جوّه بليه، نفس دورها في بيتي ---- */
   const birdTalkEl = ui.querySelector('[data-role="birdtalk"]');
   let birdTalkT = 0;
@@ -4420,6 +4457,10 @@ export async function initHouse3D(container, opts = {}) {
     onClose: () => { ui.classList.remove('pr-open'); framePrayerContent(false); },
   });
   ui.querySelector('[data-act="roomcontent"]').onclick = () => { missionTick('pray'); prayerRoom.open('prayer'); };
+  /* الصلاة والوضوء والقرآن من الشريط العلوي — من أي مكان في البيت */
+  ui.querySelector('[data-act="prayerbar"]').onclick = () => { missionTick('pray'); prayerRoom.open('prayer'); };
+  ui.querySelector('[data-act="wudubar"]').onclick = () => { missionTick('wudu'); prayerRoom.open('wudu'); };
+  ui.querySelector('[data-act="quranbar"]').onclick = () => { prayerRoom.open('quran'); };
   /* أوضة القعدة: حكايات الأنبيا جوّه الأوضة — نفس نمط أوضة الصلاة.
      النص من storiesData.js (المعتمد، منقول حرفيًا). */
   const factsRoom = createFactsRoomUI(container, {
@@ -4889,7 +4930,14 @@ export async function initHouse3D(container, opts = {}) {
         [523, 659, 784, 1047].forEach((f, i) => tone(f, .5, 'triangle', .14, i * .16));
         break;
       case 'quran':
+        item.on = false;
         tone(659, .4, 'sine', .12); tone(880, .55, 'sine', .12, .18);
+        if (typeof prayerRoom !== 'undefined' && prayerRoom) prayerRoom.open('quran');
+        break;
+      case 'wudu':
+        item.on = false;
+        tone(600, .3, 'sine', .1);
+        if (typeof prayerRoom !== 'undefined' && prayerRoom) prayerRoom.open('wudu');
         break;
       default: tone(700, .15, 'triangle', .1);
     }
@@ -5496,6 +5544,17 @@ export async function initHouse3D(container, opts = {}) {
   function adaptQuality(dt) {
     if (adaptWarmup > 0) { adaptWarmup -= dt; return; }
     fpsAcc += dt; fpsN++; fpsTime += dt;
+    /* أول ٣ ثواني: لو الإطار بطيء من الأول، ننزل بالجودة فورًا بدل ما نستنى ٦ نوافذ */
+    if (!earlyChecked && elapsed > 3) {
+      earlyChecked = true;
+      if (fpsEma && fpsEma < 32) {
+        qualityLevel = 3;
+        if (pixelRatio > PR_HARD + .01) setPixelRatio2(PR_HARD);
+        if (sun.castShadow) { sun.castShadow = false; renderer.shadowMap.enabled = false; }
+        try { markDayNightDirty(); } catch (e) {}
+        if (typeof window !== 'undefined') window.__earlyQuality = Math.round(fpsEma);
+      }
+    }
     if (fpsTime < .5) return;
     const avgFps = fpsN / Math.max(fpsAcc, .001);
     if (avgFps < 43) {
@@ -5541,31 +5600,49 @@ export async function initHouse3D(container, opts = {}) {
         setTimeout(() => { stillEl.style.display = 'none'; }, 420); }, 120);
     } catch (e) {}
     /* كليبات العيلة الأول، وبعدها الموديلات — عشان الشخصيات تتركّب بعظامها صح */
-    Promise.resolve()
-      .then(() => loadRigData().catch(() => false))
+    /* ماما وأهل البيت يبدأوا ينزلوا فورًا بالتوازي مع كليبات الحركة
+       (قبل كده كانوا مستنيين ~1.9 ميجا كليبات، وده اللي كان بيخلي البيت
+       يبان من غير عيلة دقيقة كاملة على 4G بطيء). */
+    try { startDeferredLoads(); } catch (e) {}
+    loadRigData()
+      .catch(() => false)
       .then((ok) => { if (typeof window !== 'undefined') window.__famRig = !!ok; })
-      .then(() => { try { startDeferredLoads(); } catch (e) {} });
+      .then(() => { try { attachPendingRigs(); } catch (e) {} });
     try { mergeStatic(world, anim, kid, groups); } catch (e) {}
-    /* الأوض بتتبني واحدة واحدة بعد ما البيت يبقى قابل للعب — مش قبل كده */
-    (function stepRooms(i) {
-      if (i >= DEFERRED.length) {
-        try { clearDoorways(); } catch (e) {}
-        try { settleFurniture(world); } catch (e) {}
-        try { mergeStatic(world, anim, kid, groups); } catch (e) {}
-        try { applyCulling(state.room || 'outside'); } catch (e) {}
-        if (typeof window !== 'undefined') { window.__roomsBuilt = true; MK('roomsBuilt'); }
-        return;
-      }
-      const [nm, fn] = DEFERRED[i];
-      try {
-        const g = fn();
-        if (g) { if (groups[nm]) world.remove(groups[nm]); groups[nm] = g; }
-      } catch (e) { try { console.warn('[bayty] room build failed', nm, e && e.message); } catch (e2) {} }
-      requestAnimationFrame(() => setTimeout(() => stepRooms(i + 1), 0));
-    })(0);
+    /* الأوض بتتبني في وقت الفراغ، والأوضة اللي الطفل فيها بتبنى الأول.
+       قبل كده كانت أوضة كل فريم، فالفريمات كانت بتقع ~٤٦ ثانية على موبايل
+       بطيء — ده كان التهنيج اللي محمود شافه. */
+    const roomQueue = DEFERRED.slice();
+    const finishRooms = () => {
+      try { clearDoorways(); } catch (e) {}
+      try { settleFurniture(world); } catch (e) {}
+      try { mergeStatic(world, anim, kid, groups); } catch (e) {}
+      try { applyCulling(state.room || 'outside'); } catch (e) {}
+      if (typeof window !== 'undefined') { window.__roomsBuilt = true; MK('roomsBuilt'); }
+    };
+    const buildRoomNow = (nm) => {
+      const i = roomQueue.findIndex(([n]) => n === nm);
+      if (i < 0) return false;
+      const [, fn] = roomQueue.splice(i, 1)[0];
+      try { const g = fn(); if (g) { if (groups[nm]) world.remove(groups[nm]); groups[nm] = g; } } catch (e) {}
+      return true;
+    };
+    if (typeof window !== 'undefined') window.__buildRoomNow = buildRoomNow;
+    const idleStep = (deadline) => {
+      if (!roomQueue.length) { finishRooms(); return; }
+      if (state.room && state.room !== 'outside') buildRoomNow(state.room);
+      else buildRoomNow('garden');
+      if (roomQueue.length) buildRoomNow(roomQueue[0][0]);
+      if (!roomQueue.length) { finishRooms(); return; }
+      if (window.requestIdleCallback) window.requestIdleCallback(idleStep, { timeout: 700 });
+      else setTimeout(idleStep, 90);
+    };
+    if (window.requestIdleCallback) window.requestIdleCallback(idleStep, { timeout: 700 });
+    else setTimeout(idleStep, 90);
   }));
   // سقف 60 إطار: شاشات 120Hz كانت بترسم ضعف الشغل وتسخّن الموبايل على الفاضي
   const maxFps = +(new URLSearchParams(location.search).get('fps') || opts.maxFps || 60);
+  let earlyChecked = false;
   function tick() {
     if (!state.running) return;
     requestAnimationFrame(tick);
