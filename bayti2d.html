@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- build 1219-1840-buddy-voice -->
+<!-- build 1219-1905-balia-tap -->
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
@@ -8312,7 +8312,13 @@ function drawHUD(){
   fillRR(blx-3.5, bly+3, 7, 10, 2, '#8A5A34');
   ctx.restore();
   txt('بليه', blx-30, bly+1, 17, 700, '#8A5A34', 'right');
-  addBtn('balia', blx-26, bly-26, 52, 52, function(){ goBalia(); });
+  // منطقة دوس «بليه»: الأيقونة + كلمة «بليه» + هامش حواليها. الزرار القديم
+  // كان 52×52 منطقي بس (28×28 بكسل على موبايل 390) وملزوق في حرف الشاشة
+  // من فوق، فالصباع كانت بتنزل على الكلمة أو جنب الأيقونة والدوسة تضيع.
+  var blab = 'بليه', blw2 = measure(blab, 17, 700);
+  var blHitL = Math.max(4, blx-30-blw2-12);
+  var blHitR = blx+26;   // مش بيمتد ناحية زرار الأذان اللي جنبه
+  addBtn('balia', blHitL, 0, blHitR-blHitL, bly+34, function(){ goBalia(); });
   var defs=[['food','أكل','#FF8A65'],['mood','مزاج','#FF7BA9'],['energy','طاقة','#FFC23C'],
             ['clean','نظافة','#4FC3F7'],['bath','حمام','#9575CD']];
   var bw=(W-40-4*8)/5;
@@ -8627,7 +8633,7 @@ function toLogical(e){
   var r=cv.getBoundingClientRect();
   return { x:(e.clientX-r.left)/r.width*W, y:(e.clientY-r.top)/r.height*H };
 }
-var activeBtn=null;
+var activeBtn=null, activeBtnBox=null;
 // سحب قائمة القرآن: من غيرها الآيات اللي تحت الشاشة مالهاش وصول
 var QDRAG = null;
 function qScrollMax(){ var bottom = QS.listBottom || 0; return Math.max(0, bottom - H + 16); }
@@ -8638,7 +8644,7 @@ function onDown(e){
   if (S.screen==='quran' && p.y > (QS.listTop||0)){ QDRAG = {y:p.y, s:QS.scroll, moved:0}; }
   if (typeof adhanOn === 'function' && adhanOn() && !(b && b.id==='adhan')) adhanStop();
   if (b){
-    activeBtn=b.id;
+    activeBtn=b.id; activeBtnBox={x:b.x,y:b.y,w:b.w,h:b.h};
     if (b.id==='arrow_left') input.left=true;
     else if (b.id==='arrow_right') input.right=true;
     else if (b.id==='action'){
@@ -8679,6 +8685,14 @@ function onUp(e){
   if (S.screen==='drawroom' && S.sheet && S.sheet.cur){ if (typeof drawPointerUp === 'function') drawPointerUp(); return; }
   if (activeBtn){
     var b=hitBtn(p.x,p.y);
+    // الصباع ممكن تتحرك شوية بره الزرار الصغير وانت بتدوس: الدوسة تتحسب
+    // لو النزول كان على الزرار والرفع قريب منه (26 بكسل منطقي حواليه).
+    if ((!b || b.id!==activeBtn) && activeBtnBox){
+      var SB=activeBtnBox, SL=26;
+      if (p.x>=SB.x-SL && p.x<=SB.x+SB.w+SL && p.y>=SB.y-SL && p.y<=SB.y+SB.h+SL){
+        for (var bi=BTNS.length-1;bi>=0;bi--){ if (BTNS[bi].id===activeBtn){ b=BTNS[bi]; break; } }
+      }
+    }
     if (b && b.id===activeBtn && b.onTap) b.onTap();
     if (activeBtn==='arrow_left') input.left=false;
     if (activeBtn==='arrow_right') input.right=false;
