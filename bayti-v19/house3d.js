@@ -1800,10 +1800,12 @@ function buildGarden(root, anim) {
   ground.rotation.x = -Math.PI / 2; ground.position.y = -.72;
   ground.receiveShadow = true; g.add(ground);
   // ممر حجر من البوابة للباب
+  const pathG = G(g, 0, 0, 0);
   for (let i = 0; i < 13; i++) {
-    const slab = CYL(g, M.stone, .56, .62, .11, Math.sin(i * 1.7) * .22, -.64, 11.15 + i * 1.18, { seg: 9 });
+    const slab = CYL(pathG, M.stone, .56, .62, .11, Math.sin(i * 1.7) * .22, -.64, 11.15 + i * 1.18, { seg: 9 });
     slab.scale.z = .8;
   }
+  registerInteractive(pathG, { act: 'outside', label: 'برّه البيت 🏡' });
   // ممر للحمام السباحة
   for (let i = 0; i < 7; i++)
     B(g, M.stone, 1.5, .13, 1.05, 4.6 + i * 1.75, -.63, 12.6 + Math.sin(i) * .3, { ry: rnd(-.08, .08) });
@@ -1953,7 +1955,7 @@ function buildGarden(root, anim) {
   };
   // الكراسي على الحافة البعيدة (شمال) وشها للمياه والكاميرا — مش سدّة المشهد
   loungerAt(-3.1, -4.55, 0, true);
-  loungerAt(-.9, -4.55, 0, false);
+  registerInteractive(loungerAt(-.9, -4.55, 0, false), { act: 'pool', label: 'المية 💧' });
   loungerAt(1.3, -4.55, 0, true);
   // ترابيزة جانبية بمشروبات بين الكراسي
   CYL(pool, M.woodDark, .3, .24, .5, -.0, -.05, -4.55, { seg: 14 });
@@ -1969,6 +1971,7 @@ function buildGarden(root, anim) {
   CONE(umb, cheapMat({ map: stripeTex, roughness: .9, side: THREE.DoubleSide }),
     1.25, .48, 0, 2.62, 0, { seg: 12 });
   SPH(umb, M.woodDark, .07, 0, 2.92, 0, { seg: 10 });
+
   // عوامة ملونة عائمة + كورة شاطئ
   const ring = new THREE.Mesh(new THREE.TorusGeometry(.42, .16, 12, 26),
     cheapMat({ map: stripeTex, roughness: .5 }));
@@ -4429,6 +4432,14 @@ export async function initHouse3D(container, opts = {}) {
         item.on = false;
         if (typeof parentsRoom !== 'undefined' && parentsRoom) parentsRoom.open();
         break;
+      case 'pool':
+        item.on = false;
+        if (typeof poolRoom !== 'undefined' && poolRoom) poolRoom.open();
+        break;
+      case 'outside':
+        item.on = false;
+        if (typeof outsideRoom !== 'undefined' && outsideRoom) outsideRoom.open();
+        break;
       case 'guestroom':
         item.on = false;
         if (typeof guestRoomUI !== 'undefined' && guestRoomUI) guestRoomUI.open();
@@ -4513,14 +4524,21 @@ export async function initHouse3D(container, opts = {}) {
     raycaster.setFromCamera(ndc, camera);
     // الأول: عنصر تفاعلي؟ (تلاجة/تلفزيون/لمبة/دش...) من غير ما يعدي من حيطة
     const exterior = ['outside', 'garden', 'pool', 'balcony', 'parentsBalcony', 'terrace', 'roof'];
-    if (fp.on || !exterior.includes(state.room)) {
+    // العناصر التفاعلية بقت تتلمس في الأوض الخارجية كمان (السطح/البيسين/برّه/الجنينة)،
+    // ومداها أطول لأن كاميرا الأوض دي بتبعد عن العفش.
+    {
+      // في الأوض الخارجية: بس عناصر الأوضة نفسها هي اللي تتلمس،
+      // عشان الدوس على جنينة أو شجرة في كادر «برّه البيت» ما يفتحش شيت مش بتاعها.
+      const ROOM_ACT = { pool: 'pool', outside: 'outside', garden: 'garden', balcony: 'balcony', parentsBalcony: 'water' };
+      const extAct = exterior.includes(state.room) ? (ROOM_ACT[state.room] || null) : null;
       const targets = (anim.interactives || []).filter(it => {
+        if (exterior.includes(state.room) && (!extAct || it.act !== extAct)) return false;
         let o = it.group, vis = true;
         while (o) { if (!o.visible) { vis = false; break; } o = o.parent; }
         return vis;
       }).map(it => it.group);
       const ihit = raycaster.intersectObjects(targets, true)[0];
-      if (ihit && ihit.distance < 20) {
+      if (ihit && ihit.distance < (exterior.includes(state.room) ? 80 : 20)) {
         const wallHit = raycaster.intersectObject(groups.shell, true)[0];
         if (!wallHit || ihit.distance <= wallHit.distance + .6) {
           let o = ihit.object;
@@ -4532,6 +4550,9 @@ export async function initHouse3D(container, opts = {}) {
       }
     }
     const hit = raycaster.intersectObjects(hitBoxes, false)[0];
+    // دوسة على أوضة إنت فيها أصلاً: ما تعملش goRoom تاني — كانت بتعيد فتح شيت الأوضة
+    // لما الطفل يدوس على الفاضي بعد ما يقفل الشيت.
+    if (hit && hit.object.userData.room === state.room) return;
     if (hit) {
       const id = hit.object.userData.room;
       flash.scale.copy(hit.object.geometry.parameters ? new THREE.Vector3(
