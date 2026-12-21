@@ -2684,7 +2684,7 @@ export async function initHouse3D(container, opts = {}) {
     const member = buildCharacter(world, fd, { x: SX, y: SY, z: SZ }, 1);
     member.position.set(fd.x ?? 0, fd.y ?? 0, fd.z ?? 0);
     if (fd.ry != null) member.rotation.y = fd.ry;
-    anim.family.push({ g: member, baseY: fd.y, phase: rnd(0, 6), rooms: fd.rooms, id: fd.id });
+    anim.family.push({ g: member, baseY: fd.y, phase: rnd(0, 6), rooms: fd.rooms, id: fd.id, home: [fd.x ?? 0, fd.z ?? 0] });
   }
   const heroDef = charDefs.find(c => c.hero) || { bird: true };
   const kidOuter = .74 * SY;
@@ -4301,12 +4301,73 @@ export async function initHouse3D(container, opts = {}) {
     return pts;
   }
   let kidPath = [];
-  /* ---- تنقّل العيلة: بابا وماما يمشوا في البيت ويطلعوا السلّم ---- */
-  const FAM_TOUR = ['living', 'kitchen', 'dining', 'hall', 'parents', 'bedroom', 'stairs', 'guestRoom'];
+  /* ---- تنقّل العيلة: كل واحد جوه أوضته بس ----
+     كانوا بيمشوا على مسار بيعدّي الحيطة: إحداثيات المسار محسوبة بمقاس العالم
+     المكبّر (1.52×) والشخصية جوّه الأب المكبّر، فكل هدف كان بعيد 1.52× وبيخرج
+     من الأوضة وبيعدّي الحيطة (شكوى محمود: «الاب بيعدى من الحيطه»).
+     دلوقتي: كل فرد بيتنقّل جوه دايرة حوالين مكانه الأصلي في أوضته، وكل خطوة
+     بتتحقق من نفس تصادمات يوسف — فمفيش عبور حيطة ولا عفش، ومفيش طلوع سلّم. */
+  const FAM_R = 1.35;
+  /* مسافة أمان حوالي الجسم: collides بتحسب نصف قطر يوسف الصغير، فالبابا كان
+     يقدر يلزق في الحيطة ووشّه جواها. بنختبر نقطة + أربع نقط حوالينها. */
+  const FAM_PAD = .5;
+  function famFree(x, z, feetY) {
+    if (collides(x * SX, z * SZ, feetY * SY)) return false;
+    return !collides((x + FAM_PAD) * SX, z * SZ, feetY * SY) &&
+           !collides((x - FAM_PAD) * SX, z * SZ, feetY * SY) &&
+           !collides(x * SX, (z + FAM_PAD) * SZ, feetY * SY) &&
+           !collides(x * SX, (z - FAM_PAD) * SZ, feetY * SY);
+  }
+  function famClear(x1, z1, x2, z2, feetY) {
+    const d = Math.hypot(x2 - x1, z2 - z1);
+    const n = Math.max(2, Math.ceil(d / .12));
+    for (let i = 0; i <= n; i++) {
+      const t = i / n, x = x1 + (x2 - x1) * t, z = z1 + (z2 - z1) * t;
+      if (!famFree(x, z, feetY)) return false;
+    }
+    return true;
+  }
+  /* بعض أفراد العيلة بذروا جوه حيطة/عفش (الجد مثلًا): بنزوّقهم لأقرب مكان فاضي
+     مرة واحدة عند أول تكّة، وبنخلي بيتهم هو المكان الفاضي ده. */
+  function famUnstick(f) {
+    const g = f.g, feetY = f.baseY;
+    if (!collides(g.position.x * SX, g.position.z * SZ, feetY * SY)) return false;
+    for (let r = .2; r <= 2.2; r += .2) {
+      for (let i = 0; i < 16; i++) {
+        const a = i / 16 * Math.PI * 2;
+        const tx = g.position.x + Math.cos(a) * r, tz = g.position.z + Math.sin(a) * r;
+        if (collides(tx * SX, tz * SZ, feetY * SY)) continue;
+        g.position.x = tx; g.position.z = tz;
+        f.home = [tx, tz]; f.path = [];
+        if (typeof window !== 'undefined') (window.__famUnstick = window.__famUnstick || []).push(f.id + '@' + r.toFixed(1));
+        return true;
+      }
+    }
+    return false;
+  }
+  function famWander(f) {
+    const h = f.home || [f.g.position.x, f.g.position.z];
+    const R = f.wanderR || FAM_R;
+    for (let i = 0; i < 12; i++) {
+      const a = rnd(0, Math.PI * 2), r = rnd(R * .45, R);
+      const tx = h[0] + Math.cos(a) * r, tz = h[1] + Math.sin(a) * r;
+      if (famClear(f.g.position.x, f.g.position.z, tx, tz, f.baseY)) {
+        f.path = [[tx, f.baseY, tz]];
+        return true;
+      }
+    }
+    return false;
+  }
   function famRig(f, clip) { const rig = f.g && f.g.userData && f.g.userData.rig; if (rig) { try { rigPlay(rig, clip); } catch (e) {} } }
   function tickFamily(dt) {
     for (const f of anim.family) {
       const g = f.g; if (!g) continue;
+      /* الأوض والعفش بيتبنوا بعد أول كام فريم، فبنحاول كذا مرة بدل مرة واحدة */
+      if (!f.unstuck) {
+        f.utry = (f.utry || 0) + 1;
+        if (f.utry % 10 === 0) { try { if (famUnstick(f)) f.unstuck = true; } catch (e) {} }
+        if (f.utry > 900) f.unstuck = true;
+      }
       /* أول ما الشخصية تتركّب: نسجّلها كعنصر يتداس (سلام/مساعدة) */
       if (!f.tap && g.userData && g.userData.isModel && g.userData.familyId) {
         f.tap = true;
@@ -4329,22 +4390,20 @@ export async function initHouse3D(container, opts = {}) {
       if (!f.path || !f.path.length) {
         f.wait = (f.wait || 0) - dt;
         if (f.wait > 0) { famRig(f, 'idle'); continue; }
-        const dest = FAM_TOUR[Math.floor(Math.random() * FAM_TOUR.length)];
-        f.path = routePath(f.room || 'living', dest).map((p) => p.slice());
-        f.dest = dest; f.wait = rnd(6, 14);
+        f.wait = rnd(5, 12);
+        famWander(f);
         continue;
       }
       const p = f.path[0];
-      const dx = p[0] - g.position.x, dz = p[2] - g.position.z, dy = p[1] - g.position.y;
+      const dx = p[0] - g.position.x, dz = p[2] - g.position.z;
       const d = Math.hypot(dx, dz);
-      if (d < .14 && Math.abs(dy) < .7) {
-        f.path.shift();
-        if (!f.path.length) { f.room = f.dest; }
-        continue;
-      }
+      if (d < .12) { f.path.shift(); continue; }
       const sp = (f.speed || 1) * dt * 1.6;
-      if (d > .0001) { g.position.x += (dx / d) * Math.min(sp, d); g.position.z += (dz / d) * Math.min(sp, d); }
-      g.position.y += clamp(dy, -sp, sp);
+      const nx = g.position.x + (dx / d) * Math.min(sp, d);
+      const nz = g.position.z + (dz / d) * Math.min(sp, d);
+      /* شبكة أمان أخيرة: مفيش خطوة تدخل حيطة أو عفش — ولو حصل، نلغي المسار */
+      if (famFree(nx, nz, f.baseY)) { g.position.x = nx; g.position.z = nz; }
+      else { f.path = []; f.wait = rnd(2, 5); }
       if (d > .05) g.rotation.y = Math.atan2(dx, dz);
       famRig(f, 'walk');
     }
