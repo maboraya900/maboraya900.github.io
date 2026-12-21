@@ -1335,7 +1335,7 @@ function buildLiving(root, anim) {
   const g = G(root, 0, 0, 0);
   rug(g, -6.2, .24, .4, 6.4, 4.6, '#9a5f4d', '#d9c39a', '#5a6b7a');
   fireplace(g, -10.55, .2, .4, Math.PI / 2, anim);
-  sofa(g, -5.6, .24, .4, -Math.PI / 2, 3.8);
+  sofa(g, -5.6, .24, .4, -Math.PI / 2, 3.8, M.cream, { act: 'rest', label: 'استريح شوية 🛋️' });
   armchair(g, -8.75, .24, -2.0, -Math.PI / 2 + .4);
   armchair(g, -7.6, .24, -2.3, -Math.PI / 2 + .5, M.blueFab);
   coffeeTable(g, -7.5, .24, .4, Math.PI / 2);
@@ -1393,7 +1393,8 @@ function buildKitchenDining(root, anim) {
   furn(g, 'hoodModern', 6.82, 2.35, -6.35, 0, 2.55,
     () => { B(g, M.chrome, 1.1, .9, .7, 6.82, 2.9, -6.35); });
   furn(g, 'kitchenSink', 10.15, .24, -6.18, 0, 2.55,
-    () => { B(g, cab, 1.1, 1.15, .8, 10.15, .82, -6.18); });
+    () => { B(g, cab, 1.1, 1.15, .8, 10.15, .82, -6.18); },
+    { act: 'dishes', label: 'اغسل المواعين 🍽️' });
   B(g, cabTop, 6.9, .07, .9, 7.35, 1.42, -6.18);
   // تلاجة كبيرة بتتفتح بالدوس
   furn(g, 'kitchenFridgeLarge', 10.15, .24, -4.55, 0, 2.6,
@@ -3588,6 +3589,12 @@ export async function initHouse3D(container, opts = {}) {
     eat:   { title: '🍽️ الأكل', icon: '🍎', mark: '🍽️', taps: 4, voice: 'eat',
              hint: 'دوس على الأكل ٤ مرات لحد ما تخلص', tapHint: 'خلصت الأكل 😋',
              done: 'فطار جامد', domain: 'health', coin: 1 },
+    dishes:{ title: '🍽️ غسل المواعين', icon: '🍽️', mark: '🫧', taps: 5, voice: 'wash',
+             hint: 'دوس على المواعين ٥ مرات لحد ما تنضف', tapHint: 'المواعين نضفت ✨',
+             done: 'ساعدت ماما', domain: 'values', coin: 1 },
+    rest:  { title: '🛋️ استراحة', icon: '🛋️', mark: '😌', taps: 3, voice: 'tidy',
+             hint: 'دوس ٣ مرات واستريح شوية', tapHint: 'ارتاحيت 😌',
+             done: 'استريحت شوية', domain: 'values', coin: 1 },
   };
   const actEl = ui.querySelector('[data-role="act"]');
   const actTitle = ui.querySelector('[data-role="act-title"]');
@@ -4799,7 +4806,7 @@ export async function initHouse3D(container, opts = {}) {
         item.on = false;
         if (typeof playRoomUI !== 'undefined' && playRoomUI) playRoomUI.open();
         break;
-      case 'wash': case 'water': case 'tidy': case 'eat':
+      case 'wash': case 'water': case 'tidy': case 'eat': case 'dishes': case 'rest':
         item.on = false;
         actOpen(item.act);
         break;
