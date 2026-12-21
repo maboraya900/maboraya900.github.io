@@ -2766,6 +2766,15 @@ export async function initHouse3D(container, opts = {}) {
       <button data-act="dooropen" style="border:0;border-radius:999px;padding:11px 18px;font-size:16px;font-weight:900;min-height:46px;background:#ffc23c;color:#2e3a59;cursor:pointer">افتح 🚪</button>
       <button data-act="doorclose" style="border:0;border-radius:999px;padding:11px 18px;font-size:16px;font-weight:900;min-height:46px;background:#fff;color:#2e3a59;cursor:pointer">اقفل</button>
     </div>
+    <button data-act="bird" aria-label="العصفورة" style="position:absolute;right:12px;bottom:150px;z-index:12;
+      width:56px;height:56px;border-radius:50%;border:3px solid #ffd23f;background:#fffdf3;
+      font-size:26px;line-height:1;box-shadow:0 6px 18px rgba(0,0,0,.28);cursor:pointer;
+      display:flex;align-items:center;justify-content:center">🦜</button>
+    <div data-role="birdtalk" style="position:absolute;left:50%;bottom:210px;transform:translateX(-50%) scale(.9);
+      z-index:12;max-width:88vw;background:#fffdf3;border:3px solid #ffd23f;color:#4a3a10;
+      font-weight:900;font-size:15px;line-height:1.6;border-radius:20px;padding:12px 16px;
+      box-shadow:0 10px 26px rgba(0,0,0,.28);opacity:0;pointer-events:none;transition:opacity .25s,transform .25s;
+      text-align:center"></div>
     <div data-role="toast" style="position:absolute;left:50%;bottom:150px;transform:translateX(-50%) scale(.9);
       z-index:11;background:rgba(255,194,60,.96);color:#2e3a59;font-weight:900;font-size:19px;
       border-radius:999px;padding:10px 22px;box-shadow:0 8px 24px rgba(0,0,0,.3);opacity:0;
@@ -3867,6 +3876,44 @@ export async function initHouse3D(container, opts = {}) {
     }
   };
   ui.querySelector('[data-act="coins"]').onclick = openSadaqah;
+  /* ---- العصفورة: دليل الطفل جوّه بليه، نفس دورها في بيتي ---- */
+  const birdTalkEl = ui.querySelector('[data-role="birdtalk"]');
+  let birdTalkT = 0;
+  const birdTip = () => {
+    const st = window.__house3d && window.__house3d.state ? window.__house3d.state() : { room: 'outside' };
+    const room = st.room || 'outside';
+    const sv = getSave(), c = coins();
+    const helped = !!sv.doorHelpedToday && sv.doorDay === new Date().toDateString();
+    if (c >= 3 && !helped) return 'في حد مستني مساعدة على الباب 🚪 لو معاك فلوس، ساعده — ربنا بيحب اللي بيساعد';
+    if (room === 'outside') return 'إحنا برّه البيت 🏰 دوس «الأوض» فوق واختار أوضة ندخلها';
+    if (room === 'prayer') return 'دي أوضة الصلاة 🕌 دوس «المحتوى هنا» وهتلاقي الصلاة والوضوء والقرآن';
+    if (room === 'living') return 'أوضة القعدة 🛋️ دوس على أي حاجة جوّه، وفيه حكايات على الرف';
+    if (room === 'kitchen') return 'المطبخ 🍳 ساعد ماما في السفرة، وكل حاجة بتعملها بتزيد نجومك';
+    if (room === 'bedroom') return 'أوضتك 🛏️ تقدر تنام أو تقرا أو ترتّب لعبك';
+    if (room === 'play') return 'أوضة ليان 🎀 دوس على الطرابيزة وهتلاقي الحروف والكلمات';
+    if (room === 'garden') return 'الجنينة 🌳 اسقي الزرع واتونس شوية';
+    if (c < 3) return 'معاك ' + c + ' عملة بس 🪙 اعمل حاجة في البيت واجمع فلوس، وبعدين روح الدكان';
+    return 'إنت في ' + (st.room || 'البيت') + ' — دوس على أي حاجة جوّه وشوف هي بتعمل إيه ✨';
+  };
+  const birdSay = (text) => {
+    birdTalkEl.textContent = '🦜 ' + text;
+    birdTalkEl.style.opacity = '1';
+    birdTalkEl.style.transform = 'translateX(-50%) scale(1)';
+    birdTalkT = 7;
+    try { tone(880, .09, 'sine', .06); } catch (e) {}
+  };
+  let lastAuto = 0;
+  ui.querySelector('[data-act="bird"]').onclick = () => { birdSay(birdTip()); };
+  setInterval(() => {
+    const now = Date.now();
+    if (now - lastAuto < 45000) return;
+    if (birdTalkT > 0) return;
+    if (typeof anyOverlayOpen === 'function' && anyOverlayOpen()) return;
+    lastAuto = now; birdSay(birdTip());
+  }, 15000);
+  setInterval(() => {
+    if (birdTalkT > 0) { birdTalkT -= 1; if (birdTalkT === 0) { birdTalkEl.style.opacity = '0'; birdTalkEl.style.transform = 'translateX(-50%) scale(.9)'; } }
+  }, 1000);
   ui.querySelector('[data-act="sd-close"]').onclick = () => closeSadaqah(true);
   ui.querySelector('[data-act="sd-help"]').onclick = () => {
     const p = sdPerson();
