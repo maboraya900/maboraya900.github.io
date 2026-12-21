@@ -3674,16 +3674,37 @@ export async function initHouse3D(container, opts = {}) {
   const doorHelp = ui.querySelector('[data-act="door-help"]');
   const doorLater = ui.querySelector('[data-act="door-later"]');
   const DOOR_NEED = 2;
+  /* مزاج الطفل بيتأثر بالصدقة: مساعدة تفرّحه، ورفض محتاج بيزعّله */
+  const bumpMood = (d) => {
+    const sv = getSave();
+    sv.meters = sv.meters || {};
+    sv.meters.mood = Math.max(0, Math.min(100, (sv.meters.mood == null ? 60 : sv.meters.mood) + d));
+    putSave(sv);
+  };
   let doorOpen = false;
   const renderDoor = () => {
     const helped = !!getSave().doorHelpedToday && getSave().doorDay === new Date().toDateString();
+    if (helped) {
+      // ساعد النهاردة خلاص: مفيش طلب تاني ومفيش سعر من غير زرار
+      doorBody.innerHTML =
+        '<div style="font-size:44px;margin:2px 0 6px">🤲</div>' +
+        '<div style="background:#eaf6ee;border:2px solid #9fd0b2;border-radius:16px;padding:12px;' +
+        'color:#1f5136;font-weight:900;font-size:14.5px;line-height:1.7">ساعدت اللي خبط النهاردة ✅' +
+        '<div style="margin-top:6px;font-size:13px;font-weight:800;color:#3d6b52">تقدر تساعد تاني بكرة</div></div>';
+      doorHelp.style.display = 'none';
+      doorLater.textContent = 'تمام';
+      return;
+    }
     doorBody.innerHTML =
       '<div style="font-size:44px;margin:2px 0 6px">🚶</div>' +
       '<div style="font-weight:900;color:#2e3a59;font-size:16px">واقف برّه الباب</div>' +
       '<div style="margin-top:8px;background:#fff6df;border:2px solid #ffc23c;border-radius:16px;padding:11px;' +
       'color:#7a5b12;font-weight:900;font-size:14.5px;line-height:1.7">«السلام عليكم ورحمة الله»<br>' +
       '<span style="color:#2e6f5e">يوسف: «وعليكم السلام ورحمة الله»</span><br>«محتاج أكل، تقدر تساعدني؟»</div>' +
-      '<div style="margin-top:8px;color:#6b7a99;font-weight:800;font-size:13.5px">محتاج ' + DOOR_NEED + ' عملة · معاك 🪙 ' + coins() + '</div>';
+      '<div style="margin-top:8px;color:#6b7a99;font-weight:800;font-size:13.5px">محتاج ' + DOOR_NEED + ' عملة · معاك 🪙 ' + coins() + '</div>' +
+      (coins() < DOOR_NEED
+        ? '<div style="margin-top:4px;color:#c2185b;font-weight:800;font-size:13px">لسه محتاج ' + (DOOR_NEED - coins()) + ' عملة — اعمل حاجة في البيت وارجع له</div>'
+        : '');
     doorHelp.style.display = helped ? 'none' : 'block';
     doorHelp.disabled = coins() < DOOR_NEED;
     doorHelp.style.opacity = coins() < DOOR_NEED ? .5 : 1;
@@ -3724,6 +3745,7 @@ export async function initHouse3D(container, opts = {}) {
     sv.doorHelpedToday = true; sv.doorDay = new Date().toDateString();
     putSave(sv);
     addXP('values', 2);
+    bumpMood(10);
     refreshChips();
     doorBody.innerHTML = '<div style="font-size:44px;margin:2px 0 6px">🤲</div>' +
       '<div style="background:#eaf6ee;border:2px solid #9fd0b2;border-radius:16px;padding:12px;' +
@@ -3734,12 +3756,24 @@ export async function initHouse3D(container, opts = {}) {
     setTimeout(() => { doorEl.style.display = 'none'; doorOpen = false; if (visitorG) visitorG.visible = false; }, 1600);
   };
   ui.querySelector('[data-act="door-later"]').onclick = () => {
+    const helpedToday = !!getSave().doorHelpedToday && getSave().doorDay === new Date().toDateString();
+    if (!helpedToday) bumpMood(-6);
     playVoice('sd_05');
     doorEl.style.display = 'none'; doorOpen = false;
     if (visitorG) visitorG.visible = false;
   };
-  setTimeout(knock, 45000);
-  setInterval(() => { if (Math.random() < .5) knock(); }, 240000);
+  /* الأحداث بقت على فترات: أول خبطة بعد ٣-٥ دقايق لعب، وبعدها كل ٧-١١ دقيقة.
+     مفيش حدث ورا حدث، ومفيش خبطة وهو بيلعب في حاجة (knock بيتأكد بنفسه). */
+  const EV_GAP_MIN = 3 * 60 * 1000;
+  let lastEventAt = Date.now();
+  const eventSlot = (fn) => {
+    if (Date.now() - lastEventAt < EV_GAP_MIN) return;
+    if (anyOverlayOpen()) return;
+    lastEventAt = Date.now();
+    fn();
+  };
+  const scheduleKnock = (ms) => setTimeout(() => { eventSlot(knock); scheduleKnock(7 * 60 * 1000 + Math.random() * 4 * 60 * 1000); }, ms);
+  scheduleKnock(3 * 60 * 1000 + Math.random() * 2 * 60 * 1000);
   try { window.__knock = knock; } catch (e) {}
 
   /* ---- الاحتفالات: الإنجازات الكبيرة بس، ثانيتين ومش بتقفل اللعب ---- */
@@ -3816,7 +3850,8 @@ export async function initHouse3D(container, opts = {}) {
       (done
         ? '<div style="margin-top:10px;background:#eaf6ee;border:2px solid #9fd0b2;border-radius:16px;padding:11px;' +
           'color:#1f5136;font-weight:900;font-size:14.5px;line-height:1.55">' + (SD.lines.sd_02 || '') + '</div>'
-        : '<div style="margin-top:8px;color:#6b7a99;font-weight:800;font-size:14px">محتاج ' + p.need + ' عملة · معاك 🪙 ' + c + '</div>') +
+        : '<div style="margin-top:8px;color:#6b7a99;font-weight:800;font-size:14px">محتاج ' + p.need + ' عملة · معاك 🪙 ' + c + '</div>' +
+          (c < p.need ? '<div style="margin-top:4px;color:#c2185b;font-weight:800;font-size:13px">لسه محتاج ' + (p.need - c) + ' عملة — اعمل حاجة في البيت وارجع له</div>' : '')) +
       '<div style="margin-top:10px;font-size:13px;font-weight:800;color:#3d6b52">ساعدت ' + sdHelps().length + ' مرة · 🤍 ' + (sdSave().hearts || 0) + '</div>';
     sdHelpBtn.style.display = done ? 'none' : 'block';
     sdHelpBtn.disabled = c < p.need;
@@ -3824,7 +3859,13 @@ export async function initHouse3D(container, opts = {}) {
   };
   const openSadaqah = () => { sdEl.style.display = 'flex'; renderSadaqah();
     playVoice(sdToday() ? 'sd_02' : 'sd_01'); };
-  const closeSadaqah = (skipped) => { sdEl.style.display = 'none'; if (skipped && !sdToday()) playVoice('sd_05'); };
+  const closeSadaqah = (skipped) => {
+    sdEl.style.display = 'none';
+    if (skipped && !sdToday()) {
+      try { const sv3 = getSave(); sv3.meters = sv3.meters || {}; sv3.meters.mood = Math.max(0, Math.min(100, (sv3.meters.mood == null ? 60 : sv3.meters.mood) - 6)); putSave(sv3); } catch (e) {}
+      playVoice('sd_05');
+    }
+  };
   ui.querySelector('[data-act="coins"]').onclick = openSadaqah;
   ui.querySelector('[data-act="sd-close"]').onclick = () => closeSadaqah(true);
   ui.querySelector('[data-act="sd-help"]').onclick = () => {
@@ -3836,6 +3877,7 @@ export async function initHouse3D(container, opts = {}) {
     sv.helps = (sv.helps || []).concat([{ day: sdDay(), idx: (sdDay() * 7 + 1) % (SD.people.length || 1), who: p.who, need: p.need }]);
     putSave(sv);
     addXP('values', 2);
+    try { const sv2 = getSave(); sv2.meters = sv2.meters || {}; sv2.meters.mood = Math.max(0, Math.min(100, (sv2.meters.mood == null ? 60 : sv2.meters.mood) + 10)); putSave(sv2); } catch (e) {}
     refreshChips();
     renderSadaqah();
     playVoice('sd_02');
