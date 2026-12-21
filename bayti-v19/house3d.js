@@ -4313,9 +4313,14 @@ export async function initHouse3D(container, opts = {}) {
         /* صندوق لمس شفاف: الموديل المتحرّك بعظامه ما بيتلمسش بالراي كاست،
            فبنحط صندوق على مقاسه يتحرّك معاه ويستقبل الدوسة. */
         try {
-          const tb = new THREE.Mesh(new THREE.BoxGeometry(.95, 2.3, .95),
+          /* الصندوق لازم يغطي الموديل كله: موديلات العيلة طولها ~٣.٢م،
+             فصندوق ٢.٣ كان بيسيب الراس والصدر من غير لمس (ده سبب «الراي كاست ملقاش حاجة»). */
+          const bbF = new THREE.Box3().setFromObject(g);
+          const szF = bbF.getSize(new THREE.Vector3());
+          const wF = Math.max(1.1, Math.min(2.2, szF.x)), hF = Math.max(2.3, Math.min(4.0, szF.y));
+          const tb = new THREE.Mesh(new THREE.BoxGeometry(wF, hF, wF),
             new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false }));
-          tb.position.y = 1.15; tb.name = '__tap';
+          tb.position.y = hF / 2; tb.name = '__tap';
           g.add(tb);
         } catch (e) {}
         try { registerInteractive(g, { act: 'family', label: g.userData.familyName || '' }); } catch (e) {}
@@ -4681,6 +4686,9 @@ export async function initHouse3D(container, opts = {}) {
         const day = new Date().toDateString();
         sv.famDay = sv.famDay || {};
         const already = sv.famDay[fid] === day;
+        /* الأرنب مش من الناس: بيسلّم عليه بلطف بس مش بيدّي عملات
+           (وكان بيدّي +٢ ويعتبره «فرد» في سجل اليوم) */
+        const isPet = (fid === 'rabbit');
         const lines = {
           mother: ['ماما: تعالى ساعدني أرتّب السفرة 🍽️', 'ماما: إيدك في إيدي، إحنا فريق 🤝', 'ماما: بحبك يا حبيبي ❤️'],
           father: ['بابا: تعالى نصلّح حاجة في البيت 🛠️', 'بابا: إنت راجل البيت 🤍', 'بابا: خلّينا نتمشى في الجنينة 🌳'],
@@ -4690,7 +4698,7 @@ export async function initHouse3D(container, opts = {}) {
         };
         const pool = lines[fid] || [nm + ': أهلاً بيك 👋'];
         toast(pool[Math.floor(Math.random() * pool.length)]);
-        if (!already) {
+        if (!already && !isPet) {
           sv.famDay[fid] = day;
           putSave(sv);
           addCoins(2);
@@ -4898,14 +4906,15 @@ export async function initHouse3D(container, opts = {}) {
       }).map(it => it.group);
       const ihit = raycaster.intersectObjects(targets, true)[0];
       if (ihit && ihit.distance < (exterior.includes(state.room) ? 80 : 20)) {
-        const wallHit = raycaster.intersectObject(groups.shell, true)[0];
-        if (!wallHit || ihit.distance <= wallHit.distance + .6) {
-          let o = ihit.object;
-          const item = (anim.interactives || []).find(it => {
-            let c = o; while (c) { if (c === it.group) return true; c = c.parent; } return false;
-          });
-          if (item) { triggerInteractive(item); return; }
-        }
+        let o = ihit.object;
+        const item = (anim.interactives || []).find(it => {
+          let c = o; while (c) { if (c === it.group) return true; c = c.parent; } return false;
+        });
+        /* العيلة: صندوق اللمس بتاعها بيتقاطع مع هيكل البيت (حيطة/سقف/أرضية)
+           من ناحية الكاميرا، فشرط الحيطة كان بيرمي اللمسة. بنستثني العيلة منه. */
+        const isFamily = !!(item && item.act === 'family');
+        const wallHit = isFamily ? null : raycaster.intersectObject(groups.shell, true)[0];
+        if (item && (!wallHit || ihit.distance <= wallHit.distance + .6)) { triggerInteractive(item); return; }
       }
     }
     const hit = raycaster.intersectObjects(hitBoxes, false)[0];
