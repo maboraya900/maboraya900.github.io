@@ -98,8 +98,20 @@ export function createFactsRoomUI(host, opts = {}) {
    opt_hide: أرمي الزجاج وأمشي / أخبّيه في جيبي */
 const AMBIGUOUS_OPT = { opt_wash: 1, opt_leave: 1, opt_help: 1, opt_hide: 1 };
 
+  // شيت واحد يقدر يجمع سؤال (qa) + معلومات (data) لو الاتنين اتبعتوا مع بعض.
+  const EXTRA = (QUIZ && Array.isArray(opts.data)) ? DATA : [];
+  function factCard(f, i) {
+    const done = f.id ? factSeen(f.id) : false;
+    return `
+      <div class="fr-card${done ? ' fr-seen' : ''}" data-fact="${esc(f.id || '')}">
+        <span class="n">${i + 1}</span>
+        <span class="tx">${esc(f.text)}</span>
+        ${voiceButton(f.id, 'اسمع المعلومة')}
+        ${done ? '<span class="fr-tick">✓</span>' : ''}
+      </div>`;
+  }
   function render() {
-    sub.textContent = `(${QUIZ ? QUIZ.length : DATA.length})`;
+    sub.textContent = `(${QUIZ ? QUIZ.length + EXTRA.length : DATA.length})`;
     if (QUIZ) {
       body.innerHTML = QUIZ.map((q, i) => {
         const on = !!S.revealed[i];
@@ -122,19 +134,10 @@ const AMBIGUOUS_OPT = { opt_wash: 1, opt_leave: 1, opt_help: 1, opt_hide: 1 };
             ${on ? '' : (picked != null ? '<span class="fr-try">مش دي — جرّب تاني 🙂</span>' : '')}
           </span>
         </div>`;
-      }).join('');
+      }).join('') + EXTRA.map((f, i) => factCard(f, QUIZ.length + i)).join('');
       return;
     }
-    body.innerHTML = DATA.map((f, i) => {
-      const done = f.id ? factSeen(f.id) : false;
-      return `
-      <div class="fr-card${done ? ' fr-seen' : ''}" data-fact="${esc(f.id || '')}">
-        <span class="n">${i + 1}</span>
-        <span class="tx">${esc(f.text)}</span>
-        ${voiceButton(f.id, 'اسمع المعلومة')}
-        ${done ? '<span class="fr-tick">✓</span>' : ''}
-      </div>`;
-    }).join('');
+    body.innerHTML = DATA.map((f, i) => factCard(f, i)).join('');
   }
 
   root.addEventListener('click', (e) => {
@@ -186,7 +189,7 @@ const AMBIGUOUS_OPT = { opt_wash: 1, opt_leave: 1, opt_help: 1, opt_hide: 1 };
     },
     toggle() { S.open ? api.close() : api.open(); },
     isOpen() { return S.open; },
-    state() { return { open: S.open, count: QUIZ ? QUIZ.length : DATA.length, quiz: !!QUIZ }; },
+    state() { return { open: S.open, count: QUIZ ? QUIZ.length + EXTRA.length : DATA.length, quiz: !!QUIZ }; },
     data: { DATA, QUIZ },
   };
   return api;
