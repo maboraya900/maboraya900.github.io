@@ -1430,7 +1430,8 @@ function buildBedroom(root, anim) { // أوضة يوسف
   const yBed = bed(g, -9.15, .02, -.6, Math.PI / 2, 0x5b7fa6, 2.0);
   if (yBed) registerInteractive(yBed, { act: 'yusuf', label: 'يوم يوسف 🛏️' });
   nightstand(g, -10.35, .02, 1.55); nightstand(g, -10.35, .02, -2.75);
-  wardrobe(g, -9.3, .02, -6.25, 0, 3.0, 3.1);
+  const wd = wardrobe(g, -9.3, .02, -6.25, 0, 3.0, 3.1);
+  if (wd) registerInteractive(wd, { act: 'wardrobe', label: 'الدولاب 👕' });
   deskSet(g, -9.55, .02, 5.65, Math.PI);
   bookshelf(g, -10.45, .02, 4.9, Math.PI / 2, 2.4, 2.7);
   armchair(g, -8.15, .02, 1.75, 2.25, M.blueFab);
@@ -2539,6 +2540,7 @@ function startDeferredLoads() {
   preloadModels().then(() => {
     swapAllPending();
     if (REMERGE) REMERGE();
+    try { const sv1 = getSave(); if (sv1 && sv1.outfit) { collectShirtMats(); applyShirtColor(OUTFITS[sv1.outfit % OUTFITS.length][1]); } } catch (e) {}
     if (typeof window !== 'undefined') {
       window.__modelsReady = true;
       window.__modelsSwapped = PENDING.filter(r => r.done).length;
@@ -3776,6 +3778,24 @@ export async function initHouse3D(container, opts = {}) {
   const doorLater = ui.querySelector('[data-act="door-later"]');
   const DOOR_NEED = 2;
   /* مزاج الطفل بيتأثر بالصدقة: مساعدة تفرّحه، ورفض محتاج بيزعّله */
+  /* ---- الدولاب: تغيير لون قميص يوسف ---- */
+  const OUTFITS = [['أحمر', 0xe4572e], ['أزرق', 0x3f6fb5], ['أخضر', 0x3f9b5e],
+                   ['أصفر', 0xf2c14e], ['بنفسجي', 0x7a4fb5], ['سماوي', 0x49b6d6]];
+  let shirtMats = null;
+  function collectShirtMats() {
+    shirtMats = [];
+    const shirtHexes = ['e4572e', 'f2704d'];
+    kid.traverse(o => {
+      if (!o.isMesh || !o.material) return;
+      const list = Array.isArray(o.material) ? o.material : [o.material];
+      for (const m of list) if (m && m.color && shirtHexes.indexOf(m.color.getHexString()) >= 0) shirtMats.push(m);
+    });
+    return shirtMats.length;
+  }
+  function applyShirtColor(hex) {
+    if (!shirtMats || !shirtMats.length) collectShirtMats();
+    for (const m of shirtMats || []) m.color.setHex(hex);
+  }
   const bumpMood = (d) => {
     const sv = getSave();
     sv.meters = sv.meters || {};
@@ -4601,6 +4621,15 @@ export async function initHouse3D(container, opts = {}) {
     }, () => g.scale.setScalar(baseScale));
     if (item.label && item.act !== 'family') toast(item.label);
     switch (item.act) {
+      case 'wardrobe': {
+        const sv = getSave();
+        sv.outfit = ((sv.outfit | 0) + 1) % OUTFITS.length;
+        putSave(sv);
+        applyShirtColor(OUTFITS[sv.outfit][1]);
+        toast('قميص ' + OUTFITS[sv.outfit][0] + ' 👕');
+        tone(700, .12, 'triangle');
+        break;
+      }
       case 'family': {
         const g2 = item.group;
         const nm = (g2.userData && g2.userData.familyName) || 'العيلة';
@@ -5390,6 +5419,8 @@ export async function initHouse3D(container, opts = {}) {
      في الخلفية — البيت بيبقى قابل للعب قبلها. */
   requestAnimationFrame(() => requestAnimationFrame(() => {
     if (typeof window !== 'undefined') { window.__housePlayable = true; MK('playable'); }
+    /* لبس يوسف المحفوظ */
+    try { const sv0 = getSave(); if (sv0 && sv0.outfit) { collectShirtMats(); applyShirtColor(OUTFITS[sv0.outfit % OUTFITS.length][1]); } } catch (e) {}
     /* الصورة الثابتة بتفضل ظاهرة لحد أول إطار حقيقي، وبعدها البيت بيدخل مكانها بهدوء */
     try {
       container.style.opacity = '1';
