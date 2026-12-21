@@ -1273,10 +1273,15 @@ function buildShell(root, anim) {
   // إضاءة بئر السلّم الدافية (جولة 14): نجفة معلقة من سقف العلوي وأباليك
   // على الحيطة الشرقية بارتفاع يتبع الدرجات — مفيش فراغ غامق فوق السلّم
   chandelier(house, 9.85, 7.35, -.6, .8);
-  for (const [sy, sz] of [[2.5, 3.4], [3.7, .4], [4.9, -2.6], [6.1, -5.2]]) {
-    B(house, M.brass, .08, .26, .12, 10.64, sy, sz);
-    SPH(house, M.lampGlow, .095, 10.52, sy + .18, sz, { cast: false, sy: 1.35 });
-    CYL(house, M.gold, .12, .08, .1, 10.52, sy + .34, sz, { seg: 10 });
+  const stairLamps = [[2.5, 3.4], [3.7, .4], [4.9, -2.6], [6.1, -5.2]];
+  for (let li = 0; li < stairLamps.length; li++) {
+    const [sy, sz] = stairLamps[li];
+    // أول لمبة (أقرب واحدة لكادر السلّم) في مجموعة لوحدها عشان تبقى قابلة للدوس
+    const lampG = G(house, 0, 0, 0);
+    B(lampG, M.brass, .08, .26, .12, 10.64, sy, sz);
+    SPH(lampG, M.lampGlow, .095, 10.52, sy + .18, sz, { cast: false, sy: 1.35 });
+    CYL(lampG, M.gold, .12, .08, .1, 10.52, sy + .34, sz, { seg: 10 });
+    if (li === 0) registerInteractive(lampG, { act: 'stairs', label: 'في البيت 🏠' });
   }
   painting(house, 9.85, 6.35, -6.6, 0, 1.25, .95, 32);                  // لوحة عند بسطة السلّم
   painting(house, 10.66, 3.1, 5.6, -Math.PI / 2, 1.0, 1.3, 150);
@@ -4439,6 +4444,10 @@ export async function initHouse3D(container, opts = {}) {
       case 'outside':
         item.on = false;
         if (typeof outsideRoom !== 'undefined' && outsideRoom) outsideRoom.open();
+        break;
+      case 'stairs':
+        item.on = false;
+        if (typeof stairsRoom !== 'undefined' && stairsRoom) stairsRoom.open();
         break;
       case 'guestroom':
         item.on = false;
