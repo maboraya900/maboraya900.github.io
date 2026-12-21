@@ -2723,7 +2723,7 @@ export async function initHouse3D(container, opts = {}) {
         border-radius:999px;padding:3px 12px;pointer-events:none}
       @media (max-width:560px){ .h3d-title{display:none} }
       /* الشريط السفلي: أربع أزرار بس (العين/الصوت/العملات/ارجع) */
-      .h3d-bottom{position:absolute;bottom:0;right:0;left:0;z-index:6;display:flex;gap:10px;
+      .h3d-bottom{position:absolute;bottom:0;right:0;left:0;z-index:70;display:flex;gap:10px;
         align-items:center;justify-content:center;
         padding:10px 12px calc(10px + env(safe-area-inset-bottom,0px));box-sizing:border-box;
         background:linear-gradient(0deg,rgba(20,28,44,.55),rgba(20,28,44,0));pointer-events:none}
@@ -2744,7 +2744,7 @@ export async function initHouse3D(container, opts = {}) {
       .h3d-ui [data-role="mapsheet"]{padding:14px !important;width:min(92vw,440px) !important;max-height:84vh !important}
       @media (min-width:600px){ .h3d-ui [data-role="mapgrid"]{grid-template-columns:repeat(3,1fr) !important} }
     </style>
-    <div class="h3d-top">
+    <div class="h3d-top" style="z-index:70">
       <div class="h3d-row">
         <div class="h3d-title">🏰 بليه</div>
         <button data-act="map" style="background:#fff;color:#2e3a59"><span class="e">🗺️</span><span class="t">الأوض</span></button>
@@ -4206,7 +4206,8 @@ export async function initHouse3D(container, opts = {}) {
   });
   // أول فتح: ما نفتحش شيت محتوى أوضة لوحده قبل ما الطفل يتحرك (كان بيحجب أول مشية)
   let bootQuiet = true;
-  const canAutoOpen = () => !bootQuiet && !fp.on;
+  // الشيتات ما تفتحش لوحدها عند دخول الأوضة — بتفتح من زرار «المحتوى هنا»
+  const canAutoOpen = () => false;
   setTimeout(() => { bootQuiet = false; }, 8000);
   function goRoom(id, animate = true) {
     const room = ROOMS.find(r => r.id === id) || ROOMS[0];
