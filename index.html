@@ -1495,7 +1495,7 @@ function houseObjects(){
     {id:'eat',   room:2, x:r[2].x+420, stand:r[2].x+500, label:'كل',         act:'eat'},
     {id:'rest',  room:3, x:r[3].x+420, stand:r[3].x+420, label:'استريح',     act:'rest'},
     {id:'tv',    room:3, x:r[3].x+470, stand:r[3].x+352, label:'اتفرج',      act:'tv'},
-    {id:'door',  room:3, x:r[3].x+566, stand:r[3].x+524, label:'افتح الباب',  act:'door'},
+    {id:'door',  room:3, x:r[3].x+566, stand:r[3].x+524, label:'ادخل بليه',  act:'door'},
     {id:'pray',  room:4, x:r[4].x+350, stand:r[4].x+322, label:'صلّي',       act:'pray'},
     {id:'play',  room:5, x:r[5].x+120, stand:r[5].x+210, label:'العب',       act:'play'},
     {id:'draw',  room:5, x:r[5].x+320, stand:r[5].x+450, label:'ارسم',       act:'draw', minLevel:2},
@@ -1646,6 +1646,25 @@ function floatText(x,y,s,c,sz){
 }
 
 // ---------------- save / load ----------------
+// بليه (البيت 3D) بيحفظ في مفتاح الطفل: bayti.save.<child>.
+// عشان الفلوس والنجوم يبقوا نفس الحاجة في اللعبتين، بنقرا ونكتب نفس المفتاح.
+function sharedSaveKey(){
+  try { return 'bayti.save.' + (localStorage.getItem('bayti.child') || 'yusuf'); }
+  catch(e){ return 'bayti.save.yusuf'; }
+}
+function sharedSaveRead(){
+  try { return JSON.parse(localStorage.getItem(sharedSaveKey()) || 'null'); } catch(e){ return null; }
+}
+function sharedSaveMerge(coins, hearts, stars){
+  try {
+    var k = sharedSaveKey();
+    var d = JSON.parse(localStorage.getItem(k) || '{}') || {};
+    if (typeof coins === 'number') d.coins = coins;
+    if (typeof hearts === 'number') d.hearts = hearts;
+    if (typeof stars === 'number') d.stars = stars;
+    localStorage.setItem(k, JSON.stringify(d));
+  } catch(e){}
+}
 function saveGame(){
   try {
     localStorage.setItem('bayti.save', JSON.stringify({
@@ -1653,18 +1672,36 @@ function saveGame(){
       coins:S.coins||0, hearts:S.hearts||0, helps:S.helps||[], plantGrow:S.plantGrow||0, starsToday:S.starsToday||0,
       x:S.kid?S.kid.x:150, screen:'play'
     }));
+    sharedSaveMerge(S.coins||0, S.hearts||0, S.stars||0);
   } catch(e){}
 }
 function loadGame(){
   try {
     var d = JSON.parse(localStorage.getItem('bayti.save')||'null');
-    if (!d) return false;
+    if (!d){
+      // مفيش حفظ قديم، بس ممكن بليه يكون حفظ للطفل: الفلوس والنجوم تفضل زي ما هي
+      var sh0 = sharedSaveRead();
+      if (sh0){
+        if (typeof sh0.coins === 'number') S.coins = Math.max(0, sh0.coins);
+        if (typeof sh0.hearts === 'number') S.hearts = sh0.hearts;
+        if (typeof sh0.stars === 'number') S.stars = sh0.stars;
+        return true;
+      }
+      return false;
+    }
     S.hour = d.hour!=null?d.hour:7;
     S.day = d.day||1;
     if (d.meters) for (var k in d.meters) if (S.meters[k]!=null) S.meters[k]=clamp(d.meters[k],0,100);
     S.stars = d.stars||0;
     S.coins = d.coins||0; S.hearts = d.hearts||0; S.helps = d.helps||[]; S.plantGrow = d.plantGrow||0;
     S.starsToday = d.starsToday||0;
+    // الفلوس والنجوم من بليه هي الأصل: لو الطفل جمع هناك، بتظهر هنا
+    var sh = sharedSaveRead();
+    if (sh){
+      if (typeof sh.coins === 'number') S.coins = Math.max(0, sh.coins);
+      if (typeof sh.hearts === 'number') S.hearts = sh.hearts;
+      if (typeof sh.stars === 'number') S.stars = sh.stars;
+    }
     S.done = d.done||{};
     if (S.kid && d.x) S.kid.x = clamp(d.x, 40, WORLD_W-40);
     S.cam = clamp(S.kid.x - W*0.42, 0, WORLD_W-W);
@@ -2990,29 +3027,17 @@ function prayerOverlayOpen(key, fromAdhan){
 //  البيت ثلاثي الأبعاد: بيتفتح فوق اللعبة، واللعبة بتفضل زي ما هي تحته
 // ============================================================
 var HOUSE_OV = null;
-function houseOverlayOpen(){
-  if (HOUSE_OV || PRAYER_OV) return false;
-  var sh = overlayShell('houseOv', '3d/index.html', 'البيت ثلاثي الأبعاد', '#0e1a2e');
-  var xb = overlayCloseBtn(sh.wrap, function(){ houseOverlayClose(); });
-  // في البيت بس: الزرار ينزل تحت صف العدادات بدل ما يغطي «حمام»
-  xb.style.top = '62px'; xb.style.left = 'auto'; xb.style.right = '12px';
-  // أي لينك جوه البيت بيرجع للعبة بدل ما يودّي مكان تاني
-  sh.fr.onload = function(){
-    try {
-      var d = sh.fr.contentDocument; if (!d) return;
-      d.addEventListener('click', function(e){
-        var a = e.target;
-        while (a && a.tagName !== 'A') a = a.parentNode;
-        if (!a) return;
-        var href = a.getAttribute('href') || '';
-        if (href && href.indexOf('http') !== 0 && href.indexOf('#') !== 0){ e.preventDefault(); houseOverlayClose(); }
-      }, true);
-    } catch(e){}
-  };
+// بليه = البيت 3D اللي محمود سمّاه. بنروح له بصفحة كاملة — نفس حركة «ارجع»
+// اللي جوّه بليه لما بترجع لبيتي، مش نافذة جوه اللعبة.
+var BALIA_URL = 'bayti-v19/house3d.html';
+function goBalia(){
   try { if (typeof audioStopAll === 'function') audioStopAll(); } catch(e){}
   try { saveGame(); } catch(e){}
-  HOUSE_OV = {el:sh.wrap, frame:sh.fr};
-  sfx('tap');
+  try { location.href = BALIA_URL; } catch(e){}
+}
+function houseOverlayOpen(){
+  if (HOUSE_OV || PRAYER_OV) return false;
+  goBalia();
   return true;
 }
 function houseOverlayClose(){
@@ -8276,6 +8301,18 @@ function drawHUD(){
     ctx.restore();
   }
   addBtn('adhan', adx-24, ady-24, 48, 48, function(){ adhanToggle(); sfx('tap'); });
+  // زرار بليه: بيدخل البيت 3D — نفس انتقال «ارجع» اللي جوّه بليه
+  var blx = W-352, bly = 28;
+  circle(blx, bly, 21, '#8A5A34');
+  ctx.save(); ctx.fillStyle = '#FFFFFF';
+  ctx.beginPath();
+  ctx.moveTo(blx, bly-13); ctx.lineTo(blx+15, bly-1); ctx.lineTo(blx+11, bly-1);
+  ctx.lineTo(blx+11, bly+13); ctx.lineTo(blx-11, bly+13); ctx.lineTo(blx-11, bly-1);
+  ctx.lineTo(blx-15, bly-1); ctx.closePath(); ctx.fill();
+  fillRR(blx-3.5, bly+3, 7, 10, 2, '#8A5A34');
+  ctx.restore();
+  txt('بليه', blx-30, bly+1, 17, 700, '#8A5A34', 'right');
+  addBtn('balia', blx-26, bly-26, 52, 52, function(){ goBalia(); });
   var defs=[['food','أكل','#FF8A65'],['mood','مزاج','#FF7BA9'],['energy','طاقة','#FFC23C'],
             ['clean','نظافة','#4FC3F7'],['bath','حمام','#9575CD']];
   var bw=(W-40-4*8)/5;
