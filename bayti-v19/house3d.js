@@ -2532,8 +2532,11 @@ function startDeferredLoads() {
   });
 }
 /* ============================ 10) التشغيل والواجهة والحركة ============================ */
+const MK = (n) => { if (typeof window !== 'undefined') { window.__mk = window.__mk || {}; window.__mk[n] = Math.round(performance.now()); } };
 export async function initHouse3D(container, opts = {}) {
+  MK('initStart');
   makeMaterials();
+  MK('materials');
   // شاشة تحميل بسيطة لحد ما موديلات Kenney تجهز (أو 9 ثواني بالكتير)
   container.innerHTML = '<div style="position:absolute;inset:0;display:flex;align-items:center;' +
     'justify-content:center;font-weight:900;color:#2e3a59;font-size:21px;background:#9fd4f2;' +
@@ -2592,6 +2595,7 @@ export async function initHouse3D(container, opts = {}) {
   // نبدأ على أرضية الدقة مش السقف — الجودة التكيفية بترفعها لو الإطارات حلوة
   let pixelRatio = Math.min(PR_FLOOR, maxPixelRatio);
   renderer.setPixelRatio(pixelRatio);
+  MK('renderer');
   container.appendChild(renderer.domElement);
   renderer.domElement.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;';
 
@@ -2684,7 +2688,9 @@ export async function initHouse3D(container, opts = {}) {
   }
   settleFurniture(world);                  // كل قطعة عفش على أرضها
   if (typeof window !== 'undefined') window.__inventory = inventoryFurniture(world, groups);
+  MK('worldBuilt');
   mergeStatic(world, anim, kid, groups);  // تجميع الثابت حسب الأوضة لتخفيف الرسم
+  MK('merged');
   if (typeof window !== 'undefined') window.__remerge = () => REMERGE();
   REMERGE = () => {
     try {
@@ -2830,7 +2836,7 @@ export async function initHouse3D(container, opts = {}) {
       width:56px;height:56px;border-radius:50%;border:3px solid #ffd23f;background:#fffdf3;
       font-size:26px;line-height:1;box-shadow:0 6px 18px rgba(0,0,0,.28);cursor:pointer;
       display:flex;align-items:center;justify-content:center">🦜</button>
-    <div data-role="birdtalk" style="position:absolute;left:50%;bottom:210px;transform:translateX(-50%) scale(.9);
+    <div data-role="birdtalk" style="position:absolute;left:50%;bottom:330px;transform:translateX(-50%) scale(.9);
       z-index:12;max-width:88vw;background:#fffdf3;border:3px solid #ffd23f;color:#4a3a10;
       font-weight:900;font-size:15px;line-height:1.6;border-radius:20px;padding:12px 16px;
       box-shadow:0 10px 26px rgba(0,0,0,.28);opacity:0;pointer-events:none;transition:opacity .25s,transform .25s;
@@ -5254,7 +5260,7 @@ export async function initHouse3D(container, opts = {}) {
   /* أول إطارين بيترسموا بالبدائل الإجرائية، وبعدهم نبدأ تحميل الموديلات
      في الخلفية — البيت بيبقى قابل للعب قبلها. */
   requestAnimationFrame(() => requestAnimationFrame(() => {
-    if (typeof window !== 'undefined') window.__housePlayable = true;
+    if (typeof window !== 'undefined') { window.__housePlayable = true; MK('playable'); }
     startDeferredLoads();
   }));
   // سقف 60 إطار: شاشات 120Hz كانت بترسم ضعف الشغل وتسخّن الموبايل على الفاضي
@@ -5421,10 +5427,15 @@ export async function initHouse3D(container, opts = {}) {
     if (fp.on) {
       // ارتفاع عين يوسف الحقيقي (عينه عند 1.69 فوق رجليه) — كانت 1.3 قريبة من الأرض
       // وتنعيم يتبع الدرجات بسلاسة (جولة 14) من غير قفزات فوق السلّم
-      const eyeTarget = kid.position.y + 1.66 + (kidPath.length ? Math.abs(Math.sin(elapsed * 9)) * .025 : 0);
+      /* ارتفاع عين الطفل فوق أرضية الأوضة اللي هو واقف فيها (مش فوق مكانه هو،
+         لأنه ساعات بينزل نص درجة تحت الأرض فيبان قصير) */
+      const floorY = (typeof groundY === 'function' ? groundY(kid.position.x, kid.position.z) : kid.position.y);
+      const eyeTarget = Math.max(kid.position.y + 1.1, (isFinite(floorY) ? floorY : kid.position.y) + 1.55) +
+        (kidPath.length ? Math.abs(Math.sin(elapsed * 9)) * .025 : 0);
       if (!fp.eyeY || Math.abs(eyeTarget - fp.eyeY) > 1.1) fp.eyeY = eyeTarget;
       fp.eyeY += (eyeTarget - fp.eyeY) * Math.min(1, dtRaw * 7.5);
-      let back = .24;
+      /* الكاميرا في عين يوسف نفسه (مش ورا ظهره) — عشان ما تدخلش جوه حيطة ولا باب */
+      let back = 0;
       const bx = kid.position.x + Math.sin(fp.yaw) * back;
       const bz = kid.position.z + Math.cos(fp.yaw) * back;
       if (collides(bx, bz, kid.position.y)) back = 0; // ما نرجعش جوّه حيطة وراه
