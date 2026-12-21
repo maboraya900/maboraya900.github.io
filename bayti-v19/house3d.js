@@ -2486,6 +2486,7 @@ export async function initHouse3D(container, opts = {}) {
   container.innerHTML = '<div style="position:absolute;inset:0;display:flex;align-items:center;' +
     'justify-content:center;font-weight:900;color:#2e3a59;font-size:21px;background:#9fd4f2;' +
     'font-family:system-ui">🏰 بنجهّز بليه…</div>';
+  await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
   /* جولة الأداء: مفيش انتظار للموديلات على المسار الحرج.
      البيت بيتبني فورًا بالبدائل الإجرائية، والموديلات بتوصل في الخلفية. */
   // توسعة الجولة 12: البيت والأرض أوسع بكتير (1.52× أفقيًا و1.2× ارتفاعًا)
@@ -5425,6 +5426,21 @@ export async function initHouse3D(container, opts = {}) {
     storageKeys: STORAGE_KEYS.slice(),
     room: state.room, fp: fp.on, muted,
   });
+  /* قياس على موبايل حقيقي: ?stats=1 بيوري FPS وعدد الرسمات والدقة */
+  try {
+    if (new URLSearchParams(location.search).get('stats') === '1') {
+      const box = document.createElement('div');
+      box.style.cssText = 'position:fixed;top:6px;left:6px;z-index:9999;background:rgba(0,0,0,.72);color:#fff;' +
+        'font:700 12px/1.45 system-ui;padding:6px 8px;border-radius:8px;pointer-events:none;direction:ltr;white-space:pre';
+      document.body.appendChild(box);
+      setInterval(() => {
+        const s = api.state();
+        box.textContent = 'fps ' + s.fps + '\ncalls ' + s.drawCalls + '\ntris ' + s.triangles +
+          '\npx ' + s.pixelRatio + '\nq ' + s.qualityMode + '\nshadows ' + (s.shadows ? 'on' : 'off') +
+          '\nmem ' + (performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576) + 'MB' : '-');
+      }, 700);
+    }
+  } catch (e) {}
   window.__house3d = api;
   window.BAYTI3D = api;
   window.__houseStats = () => api.state(); // قياس أداء فعلي: رسمات/مثلثات/FPS
