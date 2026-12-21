@@ -13,8 +13,58 @@ if(r&&r!=="outside")document.documentElement.className+=" nostill";}catch(e){}})
   html,body{margin:0;padding:0;height:100%;overflow:hidden;background:#9fd4f2}
   #house3d{position:fixed;inset:0}
 </style>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/favicon.ico" sizes="any">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+<link rel="icon" type="image/png" sizes="16x16" href="icons/favicon-16.png">
+<link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon-180.png">
+<meta name="theme-color" content="#0e7a82">
+<meta name="application-name" content="بليه">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="بليه">
+<meta property="og:title" content="بليه — بيت بيتي 3D">
+<meta property="og:image" content="icons/icon-512.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="icons/icon-512.png">
+<style>
+  /* شاشة البداية — صورة العرض الكاملة */
+  #splash{position:fixed;inset:0;z-index:9;background:#0e7a82;display:flex;align-items:center;justify-content:center;overflow:hidden;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:opacity .5s ease,visibility .5s ease}
+  #splash::before{content:"";position:absolute;inset:-12%;background:url(icons/splash-960.jpg) center/cover no-repeat;filter:blur(30px) saturate(1.25) brightness(.42);transform:scale(1.12)}
+  #splash::after{content:"";position:absolute;inset:0;z-index:1;pointer-events:none;
+    background:radial-gradient(ellipse at 50% 45%,rgba(14,122,130,0) 30%,rgba(6,52,58,.72) 100%)}
+  #splash img{position:relative;z-index:2;width:100%;height:100%;object-fit:contain;display:block}
+  #splash .go{position:absolute;bottom:max(18px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);z-index:3;
+    background:rgba(14,122,130,.82);color:#fff;font-family:system-ui,"Segoe UI",Tahoma,sans-serif;font-weight:800;font-size:16px;
+    padding:11px 26px;border-radius:999px;border:2px solid rgba(255,214,92,.85);box-shadow:0 8px 22px rgba(0,0,0,.35);
+    white-space:nowrap;animation:bob 2.2s ease-in-out infinite}
+  @keyframes bob{0%,100%{transform:translateX(-50%) translateY(0)}50%{transform:translateX(-50%) translateY(-5px)}}
+  #splash.gone{opacity:0;visibility:hidden}
+  html.nostill #splash{display:none!important}
+  @media (prefers-reduced-motion: reduce){#splash .go{animation:none}}
+</style>
 </head>
 <body>
+<div id="splash" role="button" tabindex="0" aria-label="ابدأ اللعب">
+  <img src="icons/splash-1920.jpg" alt="بليه — طفولة بتتلعب، مش بتتفرج" fetchpriority="high">
+  <div class="go">اضغط للبدء</div>
+</div>
+<script>
+(function(){
+  var sp=document.getElementById('splash');
+  if(!sp) return;
+  function go(){
+    if(sp.classList.contains('gone')) return;
+    sp.classList.add('gone');
+    setTimeout(function(){ if(sp&&sp.parentNode) sp.parentNode.removeChild(sp); }, 600);
+  }
+  sp.addEventListener('click',go);
+  sp.addEventListener('keydown',function(e){ if(e.key==='Enter'||e.key===' '||e.key==='Escape'){e.preventDefault();go();} });
+  sp.addEventListener('touchstart',function(){ go(); },{passive:true});
+})();
+</script>
+
 <!-- صفحة مستقلة لمعاينة البيت ثلاثي الأبعاد لوحده.
      الكود كله في house3d.js — افتحه وعدّل الألوان والأوض من هناك.
      تقدر تفتح أوضة معينة على طول: house3d.html?room=kitchen

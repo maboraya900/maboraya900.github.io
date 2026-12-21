@@ -1,0 +1,33 @@
+{
+  "name": "بليه — لعبة بيتي 3D",
+  "short_name": "بليه",
+  "description": "لعبة بيت ثلاثي الأبعاد للأطفال — طفولة بتتلعب، مش بتتفرج",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "./house3d.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0e7a82",
+  "theme_color": "#0e7a82",
+  "icons": [
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-512-maskable.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

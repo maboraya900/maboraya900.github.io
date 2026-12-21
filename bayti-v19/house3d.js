@@ -395,13 +395,13 @@ function swapPending(rec) {
       if (fresh && CUR_ANIM) {
         // التفاعل القديم (البديل) بيتشال، والجديد بيمسك نفس المجموعة
         fresh.group = g;
-        CUR_ANIM.interactives = list.filter(x => x === fresh || x.group !== g);
+        { const kept = list.filter(x => x === fresh || x.group !== g); CUR_ANIM.interactives.length = 0; CUR_ANIM.interactives.push(...kept); }
         for (const key of ['tvScreens', 'showerRain']) {
           const arr = CUR_ANIM[key];
           if (arr) for (let i = 0; i < arr.length; i++) if (arr[i] && arr[i].group === g && arr[i] !== fresh) arr[i] = fresh;
         }
       } else if (CUR_ANIM && CUR_ANIM.interactives) {
-        CUR_ANIM.interactives = CUR_ANIM.interactives.filter(it => it.group !== n);
+        { const kept = CUR_ANIM.interactives.filter(it => it.group !== n); CUR_ANIM.interactives.length = 0; CUR_ANIM.interactives.push(...kept); }
       }
       const it = (CUR_ANIM.interactives || []).find(x => x.group === g);
       if (it && it.screen) it.screen.position.set(0, (g.userData.modelSize ? g.userData.modelSize.y : 1) * .56,
@@ -2510,7 +2510,7 @@ export const ROOMS = [
   { id: 'kitchen', label: '🍳 المطبخ',        pos: [3.85, 3.45, 2.75], look: [7.7, .9, -3.9], fpLook: [6.8, 1.2, -3.8], kid: [5.6, .26, -.6] },
   { id: 'laundry', label: '🧺 الغسيل والمخزن', pos: [9.3, 1.45, 2.7], look: [10.0, .18, -1.4], fpLook: [10.0, .8, -2.2], fpPitch: -.14, kid: [9.24, .24, -1.25] },
   { id: 'stairs',  label: '🪜 السلّم',        pos: [9.85, 2.05, 6.5], look: [9.85, 3.05, -3.4], fpLook: [9.85, 3.4, -5.5], kid: [9.85, 2.32, .6] },
-  { id: 'bedroom', label: '🛏️ أوضة يوسف',    pos: [-10.13, 8.0, 6.71], look: [-8.55, 5.67, 1.58], kid: [-8.7, 4.42, 1.7] },
+  { id: 'bedroom', label: '🛏️ أوضة يوسف',    pos: [-10.55, 7.25, 6.55], look: [-9.0, 5.05, -2.6], kid: [-8.7, 4.42, 1.7] },
   { id: 'balcony', label: '🌿 بلكونة يوسف',   pos: [-13.5, 7.6, 15.5], look: [-8.4, 5.4, 7.6], fpLook: [-8.4, 4.8, 18], fpPitch: -.24, kid: [-8.05, 4.48, 7.9] },
   { id: 'parents', label: '💛 أوضة ماما وبابا', pos: [-5.7, 6.52, -2.72], look: [-5.7, 5.56, .9], posLand: [-6.6, 6.6, -2.2], lookLand: [-5.7, 5.56, .9], kid: [-5.7, 4.42, .9] },
   { id: 'parentsBalcony', label: '🌸 بلكونة ماما وبابا', pos: [-9.5, 7.6, 16.5], look: [-4.75, 5.4, 7.6], fpLook: [-4.75, 4.8, 18], fpPitch: -.24, kid: [-4.35, 4.48, 7.9] },
@@ -4274,8 +4274,15 @@ export async function initHouse3D(container, opts = {}) {
       /* أول ما الشخصية تتركّب: نسجّلها كعنصر يتداس (سلام/مساعدة) */
       if (!f.tap && g.userData && g.userData.isModel && g.userData.familyId) {
         f.tap = true;
+        /* صندوق لمس شفاف: الموديل المتحرّك بعظامه ما بيتلمسش بالراي كاست،
+           فبنحط صندوق على مقاسه يتحرّك معاه ويستقبل الدوسة. */
+        try {
+          const tb = new THREE.Mesh(new THREE.BoxGeometry(.95, 2.3, .95),
+            new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false }));
+          tb.position.y = 1.15; tb.name = '__tap';
+          g.add(tb);
+        } catch (e) {}
         try { registerInteractive(g, { act: 'family', label: g.userData.familyName || '' }); } catch (e) {}
-        try { if (window.__house3d && window.__house3d._test) window.__house3d._test.interactives = (CUR_ANIM && CUR_ANIM.interactives) || anim.interactives; } catch (e) {}
         if (typeof window !== 'undefined') window.__famTap = (window.__famTap || 0) + 1;
       }
       if (!f.path || !f.path.length) {
@@ -4847,7 +4854,8 @@ export async function initHouse3D(container, opts = {}) {
       const ROOM_ACT = { pool: ['pool'], outside: ['outside'], garden: ['garden', 'gardenq'], balcony: ['balcony'], parentsBalcony: ['water'], terrace: ['terrace'] };
       const extAct = exterior.includes(state.room) ? (ROOM_ACT[state.room] || null) : null;
       const targets = (anim.interactives || []).filter(it => {
-        if (exterior.includes(state.room) && (!extAct || extAct.indexOf(it.act) === -1)) return false;
+        // العيلة بتتلمس في أي مكان (حتى برّه البيت والجنينة)
+        if (it.act !== 'family' && exterior.includes(state.room) && (!extAct || extAct.indexOf(it.act) === -1)) return false;
         let o = it.group, vis = true;
         while (o) { if (!o.visible) { vis = false; break; } o = o.parent; }
         return vis;
