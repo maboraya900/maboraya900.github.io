@@ -2091,7 +2091,10 @@ function buildCharacter(root, def, parentScale = { x: 1, y: 1, z: 1 }, outerScal
       const o = src.clone(true);
       fitCharacterModel(o, def, parentScale, outerScale);
       g.add(o);
-      g.children.forEach(c => { if (c !== o) c.visible = false; });
+      // العصفور الأصفر بيفضل ظاهر مع الموديل: الموديل بيخفي الأجزاء الإجرائية كلها
+      // فكان العصفور بيختفي أول ما boy.glb يتحمّل. بنستثنيه من الإخفاء.
+      const keepBird = g.userData && g.userData.bird;
+      g.children.forEach(c => { if (c !== o && c !== keepBird) c.visible = false; });
       g.userData.isModel = true;
       g.userData.modelH = def.units;
       return o;
