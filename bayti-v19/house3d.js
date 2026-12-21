@@ -28,6 +28,9 @@ import { createAnasRoomUI } from './anasRoom.js';
 import { createGardenRoomUI } from './gardenRoom.js';
 import { playVoice, voiceIndex, voiceButton, attachVoices } from './voice.js';
 import { FAMILY_ALL } from './familyData.js';
+import { clone as skelClone } from './fam-skel.js';
+import { loadRigData, attachRig, tickRigs, play as rigPlay } from './fam-rig.js';
+import { MeshoptDecoder } from './meshopt_decoder.module.js';
 import { mathState, pickOp, makeQuestion, questionVoice, arN } from './mathGame.js';
 import { GAME_CATALOG, ENGINES as GAME_ENGINES, engineOf as gameEngine, arNum as gmAr } from './games.js';
 import { CITIES as PRAYER_CITIES, PRAYERS as PRAYER_LIST, ADHAN_AT, timesFor, nextPrayer, formatTime as ptFormat, untilText } from './prayerTimes.js';
@@ -71,6 +74,7 @@ function canvasTex(size, draw, rx = 1, ry = 1) {
   return t;
 }
 const rnd = (a, b) => a + Math.random() * (b - a);
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const _matCache = new Map();
 /* خامة خفيفة للموبايل: Lambert بدل Standard/Physical (PBR غالي جدًا على
    معالج رسوميات الموبايل وبيسبب تهنيج). الشكل الكرتوني ما بيحتاجش PBR.
@@ -2042,12 +2046,12 @@ function buildGarden(root, anim) {
    عشان أنيميشن التلويح والترميش يشتغل عليها زي الحالية بالظبط. */
 export const CHARACTERS = [
   // الشخصيات الحقيقية: موديلات GLB بمقاساتها بالمتر (وحدة البيت = نص متر)
-  { id: 'boy', name: 'يوسف', type: 'model', src: './models/boy.glb', units: 2.36, hero: true },
-  { id: 'mother', name: 'ماما', type: 'model', src: './models/mother.glb', units: 3.24,
+  { id: 'boy', name: 'يوسف', type: 'model', src: './fam/boy.glb', units: 2.36, hero: true },
+  { id: 'mother', name: 'ماما', type: 'model', src: './fam/mother.glb', units: 3.24,
     x: -5.0, y: 4.42, z: 2.0, ry: 2.0, rooms: ['parents'] },
-  { id: 'father', name: 'بابا', type: 'model', src: './models/father.glb', units: 3.56,
+  { id: 'father', name: 'بابا', type: 'model', src: './fam/father.glb', units: 3.56,
     x: -6.6, y: 4.42, z: 1.2, ry: 2.4, rooms: ['parents'] },
-  { id: 'sister', name: 'ليان', type: 'model', src: './models/sister.glb', units: 3.08,
+  { id: 'sister', name: 'ليان', type: 'model', src: './fam/girl.glb', units: 3.08,
     x: 7.0, y: 4.42, z: 4.6, ry: 3.0, rooms: ['play'] },
   { id: 'grandpa', name: 'الجد', type: 'model', src: './models/grandpa.glb', units: 3.24,
     x: -6.4, y: .26, z: 6.1, ry: 2.2, rooms: ['guestRoom'] },
@@ -2062,6 +2066,7 @@ const charModels = new Map();   // id -> مشهد GLB محمّل مقدمًا
 const CHAR_QUEUE = [];          // شخصيات مستنية التحميل بعد الجهوزية
 async function preloadCharacters(defs) {
   const loader = new GLTFLoader();
+  try { if (typeof MeshoptDecoder !== 'undefined') loader.setMeshoptDecoder(MeshoptDecoder); } catch (e) {}
   await Promise.all(defs.filter(d => d.type === 'model' && d.src).map(async (d) => {
     try {
       const gltf = await loader.loadAsync(d.src);
@@ -2097,9 +2102,16 @@ function buildCharacter(root, def, parentScale = { x: 1, y: 1, z: 1 }, outerScal
     }, undefined, () => { /* الصورة فشلت: الإجرائية تفضل باينة */ });
   } else if (def.type === 'model' && def.src) {
     const mount = (src) => {
-      const o = src.clone(true);
+      const rigged = !!(def.src && def.src.indexOf('/fam/') >= 0);
+      const o = rigged ? skelClone(src) : src.clone(true);
       fitCharacterModel(o, def, parentScale, outerScale);
       g.add(o);
+      if (rigged) {
+        try {
+          g.userData.rig = attachRig(o, { sex: (def.id === 'mother' || def.id === 'sister') ? 'female' : 'male', clip: 'idle' });
+        } catch (e) { if (typeof window !== 'undefined') window.__rigErr = String(e && e.message || e); }
+      }
+      if (typeof window !== 'undefined') { (window.__mountLog = window.__mountLog || []).push({ id: def.id, rigged, famRig: !!window.__famRig, got: !!(g.userData && g.userData.rig) }); }
       // العصفور الأصفر بيفضل ظاهر مع الموديل: الموديل بيخفي الأجزاء الإجرائية كلها
       // فكان العصفور بيختفي أول ما boy.glb يتحمّل. بنستثنيه من الإخفاء.
       const keepBird = g.userData && g.userData.bird;
@@ -2518,8 +2530,9 @@ export const ROOMS = [
 function startDeferredLoads() {
   for (const { def, mount } of CHAR_QUEUE.splice(0)) {
     const loader = new GLTFLoader();
+    try { if (typeof MeshoptDecoder !== 'undefined') loader.setMeshoptDecoder(MeshoptDecoder); } catch (e) {}
     loader.load(def.src, (gltf) => { charModels.set(def.id, gltf.scene); mount(gltf.scene); },
-      undefined, () => { /* الموديل فشل: الإجرائية تفضل باينة */ });
+      undefined, (e) => { if (typeof window !== 'undefined') (window.__charErr = window.__charErr || []).push(def.id + ':' + String(e && e.message || e).slice(0, 60)); });
   }
   if (typeof window !== 'undefined') window.__modelsStarted = true;
   preloadModels().then(() => {
@@ -4231,6 +4244,35 @@ export async function initHouse3D(container, opts = {}) {
     return pts;
   }
   let kidPath = [];
+  /* ---- تنقّل العيلة: بابا وماما يمشوا في البيت ويطلعوا السلّم ---- */
+  const FAM_TOUR = ['living', 'kitchen', 'dining', 'hall', 'parents', 'bedroom', 'stairs', 'guestRoom'];
+  function famRig(f, clip) { const rig = f.g && f.g.userData && f.g.userData.rig; if (rig) { try { rigPlay(rig, clip); } catch (e) {} } }
+  function tickFamily(dt) {
+    for (const f of anim.family) {
+      const g = f.g; if (!g) continue;
+      if (!f.path || !f.path.length) {
+        f.wait = (f.wait || 0) - dt;
+        if (f.wait > 0) { famRig(f, 'idle'); continue; }
+        const dest = FAM_TOUR[Math.floor(Math.random() * FAM_TOUR.length)];
+        f.path = routePath(f.room || 'living', dest).map((p) => p.slice());
+        f.dest = dest; f.wait = rnd(6, 14);
+        continue;
+      }
+      const p = f.path[0];
+      const dx = p[0] - g.position.x, dz = p[2] - g.position.z, dy = p[1] - g.position.y;
+      const d = Math.hypot(dx, dz);
+      if (d < .14 && Math.abs(dy) < .7) {
+        f.path.shift();
+        if (!f.path.length) { f.room = f.dest; }
+        continue;
+      }
+      const sp = (f.speed || 1) * dt * 1.6;
+      if (d > .0001) { g.position.x += (dx / d) * Math.min(sp, d); g.position.z += (dz / d) * Math.min(sp, d); }
+      g.position.y += clamp(dy, -sp, sp);
+      if (d > .05) g.rotation.y = Math.atan2(dx, dz);
+      famRig(f, 'walk');
+    }
+  }
   const fp = { on: false, yaw: 0, pitch: -.08, eyeY: 0, keys: {}, joy: { x: 0, y: 0 }, joyT: { x: 0, y: 0 } };
   const learnEl = ui.querySelector('[data-role="learn"]');
   const standalone = !!(window.__modelData);
@@ -5308,7 +5350,11 @@ export async function initHouse3D(container, opts = {}) {
       if (stillEl) setTimeout(() => { stillEl.style.transition = 'opacity .35s ease'; stillEl.style.opacity = '0';
         setTimeout(() => { stillEl.style.display = 'none'; }, 420); }, 120);
     } catch (e) {}
-    startDeferredLoads();
+    /* كليبات العيلة الأول، وبعدها الموديلات — عشان الشخصيات تتركّب بعظامها صح */
+    Promise.resolve()
+      .then(() => loadRigData().catch(() => false))
+      .then((ok) => { if (typeof window !== 'undefined') window.__famRig = !!ok; })
+      .then(() => { try { startDeferredLoads(); } catch (e) {} });
     try { mergeStatic(world, anim, kid, groups); } catch (e) {}
     /* الأوض بتتبني واحدة واحدة بعد ما البيت يبقى قابل للعب — مش قبل كده */
     (function stepRooms(i) {
@@ -5338,6 +5384,8 @@ export async function initHouse3D(container, opts = {}) {
     lastRenderAt = nowMs;
     const dtRaw = Math.min(clock.getDelta(), .25);
     const dt = Math.min(dtRaw, .05);
+    try { tickFamily(dtRaw); } catch (e) {}
+    try { tickRigs(dtRaw); } catch (e) {}
     elapsed += dt;
     if (dtRaw > 0) fpsEma = fpsEma ? fpsEma * .95 + (1 / dtRaw) * .05 : 1 / dtRaw;
     adaptQuality(dtRaw); // FPS فعلي من غير سقف
