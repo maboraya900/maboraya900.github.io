@@ -2387,7 +2387,9 @@ function mergeStatic(world, anim, kid, groups) {
   });
   const outBuckets = {};
   for (const nm of ['ext', 'shell']) {
-    const bg = new THREE.Group(); bg.name = '__' + nm; world.add(bg); outBuckets[nm] = bg;
+    let bg = world.children.find(c => c.name === '__' + nm);
+    if (!bg) { bg = new THREE.Group(); bg.name = '__' + nm; world.add(bg); }
+    outBuckets[nm] = bg;
   }
   world.updateMatrixWorld(true);
   const outInv = { ext: new THREE.Matrix4().copy(outBuckets.ext.matrixWorld).invert(),
@@ -2406,9 +2408,13 @@ function mergeStatic(world, anim, kid, groups) {
     }
     return x;
   };
+  const dbg = { buckets: byKey.size, skipped: 0, maxItems: 0, merged: 0 };
+  if (typeof window !== 'undefined') window.__mergeDbg = dbg;
   for (const { grp, gname, mat, items, vc } of byKey.values()) {
+    dbg.maxItems = Math.max(dbg.maxItems, items.length);
+    try {
     const isOut = (gname === 'garden' || gname === 'sky' || gname === 'terrace' || gname === 'shell');
-    if (items.length < 2 && !isOut) continue;
+    if (items.length < 2 && !isOut) { dbg.skipped++; continue; }
     const bk = (gname === 'shell') ? 'shell' : (isOut ? 'ext' : null);
     const grpInv = bk ? outInv[bk] : new THREE.Matrix4().copy(grp.matrixWorld).invert();
     let vCount = 0, iCount = 0;
@@ -2417,6 +2423,10 @@ function mergeStatic(world, anim, kid, groups) {
       if (!geo.attributes.uv) {
         geo = geo.clone();
         geo.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(geo.attributes.position.count * 2), 2));
+      }
+      if (!geo.attributes.normal) {   // قطعة من غير normals كانت بتوقّف الدمج كله
+        if (geo === o.geometry) geo = geo.clone();
+        geo.computeVertexNormals();
       }
       vCount += geo.attributes.position.count;
       iCount += geo.index ? geo.index.count : geo.attributes.position.count;
@@ -2438,9 +2448,13 @@ function mergeStatic(world, anim, kid, groups) {
         nor.set([v.x, v.y, v.z], (vOff + i) * 3);
         uv.set([uu.getX(i), uu.getY(i)], (vOff + i) * 2);
         if (col) {
-          const cr = color ? color.r : 1, cg = color ? color.g : 1, cb = color ? color.b : 1;
           const ci = (vOff + i) * 3;
-          col[ci] = cr; col[ci + 1] = cg; col[ci + 2] = cb;
+          const sc = geo.attributes.color;
+          if (sc) { col[ci] = sc.getX(i); col[ci + 1] = sc.getY(i); col[ci + 2] = sc.getZ(i); }
+          else {
+            const cr = color ? color.r : 1, cg = color ? color.g : 1, cb = color ? color.b : 1;
+            col[ci] = cr; col[ci + 1] = cg; col[ci + 2] = cb;
+          }
         }
       }
       if (geo.index) for (let i = 0; i < geo.index.count; i++) idx[iOff + i] = geo.index.getX(i) + vOff;
@@ -2463,10 +2477,16 @@ function mergeStatic(world, anim, kid, groups) {
     mesh.receiveShadow = true;
     (bk ? outBuckets[bk] : grp).add(mesh);
     items.forEach(o => o.parent && o.parent.remove(o));
+    dbg.merged += items.length;
+    } catch (err) {
+      if (typeof window !== 'undefined') { window.__mergeErr = (window.__mergeErr || 0) + 1; window.__mergeErrMsg = String((err && err.message) || err); }
+    }
   }
   if (anim) anim.outBuckets = outBuckets;
 }
 
+/* إعادة دمج بعد ما موديلات العفش تتحمّل — دي اللي بتسيب القطع من غير دمج */
+let REMERGE = null;
 /* ============================ 9) أماكن الكاميرا لكل أوضة ============================ */
 // pos = مكان الكاميرا، look = بتبص على إيه، kid = يوسف يقف فين
 export const ROOMS = [
@@ -2504,6 +2524,7 @@ function startDeferredLoads() {
   if (typeof window !== 'undefined') window.__modelsStarted = true;
   preloadModels().then(() => {
     swapAllPending();
+    if (REMERGE) REMERGE();
     if (typeof window !== 'undefined') {
       window.__modelsReady = true;
       window.__modelsSwapped = PENDING.filter(r => r.done).length;
@@ -2664,6 +2685,14 @@ export async function initHouse3D(container, opts = {}) {
   settleFurniture(world);                  // كل قطعة عفش على أرضها
   if (typeof window !== 'undefined') window.__inventory = inventoryFurniture(world, groups);
   mergeStatic(world, anim, kid, groups);  // تجميع الثابت حسب الأوضة لتخفيف الرسم
+  if (typeof window !== 'undefined') window.__remerge = () => REMERGE();
+  REMERGE = () => {
+    try {
+      /* القطع اللي موديلها وصل بقت ثابتة وممكن تتدمج؛ اللي لسه مستنية تفضل محمية */
+      anim.pendingFurniture = (anim.pendingFurniture || []).filter(g => PENDING.some(r => !r.done && r.group === g));
+      mergeStatic(world, anim, kid, groups);
+    } catch (e) { try { console.warn('[bayty] remerge failed', e && e.message); } catch (e2) {} }
+  };
   /* إخفاء مجموعات الأوض البعيدة عن الأوضة الحالية (room culling) */
   const ROOM_GROUPS = {
     outside: [], garden: [], pool: [],
