@@ -25,7 +25,7 @@ const packOfKey = (key) => {
 const KEYS = {
   fam_mother_1: 'fam', fam_father_1: 'fam', fam_sister_1: 'fam', fam_anas_1: 'fam', fam_salam: 'fam',
   /* أسماء الحاجات: كل مفتاح ليه كليب في audio/obj.json */
-  obj_ball: 'obj', obj_bathtub: 'obj', obj_bed: 'obj', obj_bookshelf: 'obj', obj_chair: 'obj', obj_desk: 'obj', obj_door: 'obj', obj_dryer: 'obj', obj_fountain: 'obj', obj_fridge: 'obj', obj_fruitbowl: 'obj', obj_kitchensink: 'obj', obj_lamp: 'obj', obj_lounger: 'obj', obj_piano: 'obj', obj_pot: 'obj', obj_quranshelf: 'obj', obj_shower: 'obj', obj_sink: 'obj', obj_sofa: 'obj', obj_stove: 'obj', obj_table: 'obj', obj_terrace: 'obj', obj_toilet: 'obj', obj_tree: 'obj', obj_tv: 'obj', obj_wardrobe: 'obj', obj_washer: 'obj', obj_wudubasin: 'obj',
+  obj_ball: 'obj', obj_bathtub: 'obj', obj_bed: 'obj', obj_bookshelf: 'obj', obj_chair: 'obj', obj_desk: 'obj', obj_door: 'obj', obj_dryer: 'obj', obj_fountain: 'obj', obj_fridge: 'obj', obj_fruitbowl: 'obj', obj_kitchensink: 'obj', obj_lamp: 'obj', obj_lounger: 'obj', obj_piano: 'obj', obj_pot: 'obj', obj_quranshelf: 'obj', obj_shower: 'obj', obj_sink: 'obj', obj_sofa: 'obj', obj_stove: 'obj', obj_table: 'obj', obj_terrace: 'obj', obj_toilet: 'obj', obj_tree: 'obj', obj_tv: 'obj', obj_wardrobe: 'obj', obj_washer: 'obj', obj_wudubasin: 'obj', obj_prayer: 'obj', obj_toys: 'obj', obj_blocks: 'obj', obj_swing: 'obj', obj_cup: 'obj',
   m_count: 'math', m_howmany: 'math', m_add: 'math', m_sub: 'math', m_mul: 'math',
   m_div: 'math', m_correct: 'math', m_retry: 'math',
   /* أصوات الألعاب الصغيرة: نفس مفاتيح اللعبة الحية (group house/sounds) */
