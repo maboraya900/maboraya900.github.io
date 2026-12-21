@@ -196,6 +196,23 @@ function rugTexture(c1 = '#8c3b34', c2 = '#d9b878', c3 = '#33526b') {
     }
   }));
 }
+function tileTexture(base, grout, n = 4) {
+  return canvasTex(256, (g, s) => {
+    g.fillStyle = base; g.fillRect(0, 0, s, s);
+    const t = s / n;
+    for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
+      const tone = rnd(-6, 6);
+      g.fillStyle = `rgba(${255 + tone > 255 ? 255 : 255},${255},${255},${rnd(.02, .09)})`;
+      g.fillRect(i * t + 2, j * t + 2, t - 4, t - 4);
+    }
+    g.strokeStyle = grout; g.lineWidth = 3;
+    for (let i = 0; i <= n; i++) {
+      g.beginPath(); g.moveTo(i * t, 0); g.lineTo(i * t, s); g.stroke();
+      g.beginPath(); g.moveTo(0, i * t); g.lineTo(s, i * t); g.stroke();
+    }
+    for (let i = 0; i < 40; i++) { g.fillStyle = `rgba(0,0,0,${rnd(0, .04)})`; g.fillRect(rnd(0, s), rnd(0, s), 2, 2); }
+  }, 4, 10);
+}
 function fabricTexture(color) {
   return cachedTex('fab' + color, () => canvasTex(256, (g, s) => {
     g.fillStyle = color; g.fillRect(0, 0, s, s);
@@ -1471,14 +1488,23 @@ function buildBedroom(root, anim) { // أوضة يوسف
 }
 function buildBathroom(root, anim) {
   const g = G(root, 0, 4.4, 0);
-  B(g, M.marble, 4.2, .06, 13.2, -1.75, .05, 0);
+  B(g, cachedTex('bathtile', () => cheapMat({ map: tileTexture('#eef3f6', '#c8d2d8'), roughness: .5 })), 4.2, .06, 13.2, -1.75, .05, 0);
+  /* حزام بلاط على الحيطة — الحمام كان أرضه وحيطانه مسطّحة */
+  for (const [wx, wz, ww, wd] of [[-3.82, 0, .06, 13.0], [.32, 0, .06, 13.0], [-1.75, -6.54, 4.1, .06], [-1.75, 6.54, 4.1, .06]])
+    B(g, cachedTex('bathtile2', () => cheapMat({ map: tileTexture('#dfeaf0', '#b9c6cd', 3), roughness: .45 })), ww, 1.5, wd, wx, .8, wz);
   // بانيو Kenney + مياه وفقاقيع وبطة
   const tub = G(g, -2.6, .06, -4.4, .12);
-  furn(tub, 'bathtub', 0, 0, 0, 0, 2.35,
-    () => { const b = CYL(tub, M.white, 1.0, .82, .78, 0, .52, 0, { seg: 28 }); b.scale.set(1.45, 1, .82); });
+  /* بانيو إجرائي بدل موديل Kenney: كان بيطلع صندوق أبيض مسطّح */
+  { const b = CYL(tub, M.white, 1.06, .86, .8, 0, .42, 0, { seg: 34 }); b.scale.set(1.42, 1, .8); }
+  { const lip = new THREE.Mesh(new THREE.TorusGeometry(1.03, .07, 12, 46), M.white);
+    lip.rotation.x = Math.PI / 2; lip.scale.set(1.42, 1, .8); lip.position.y = .82; tub.add(lip); }
+  { const foot = CYL(tub, M.chrome, .06, .06, .18, 1.15, .12, 0); foot.scale.set(1, 1, 1); }
   registerInteractive(tub, { act: 'wash', label: 'اغسل إيديك 🧼' });
-  const tubWater = CYL(tub, M.water, .92, .92, .06, 0, .8, 0, { seg: 28, cast: false });
-  tubWater.scale.set(1.42, 1, .8); anim.waters.push(tubWater);
+  /* سطح المية جوّه البانيو بدل القرص الطاير فوقه + حرف كروم لامع */
+  const tubWater = B(tub, M.water, 1.92, .03, .92, 0, .74, 0, { cast: false });
+  anim.waters.push(tubWater);
+  const tubRim = new THREE.Mesh(new THREE.TorusGeometry(1, .055, 10, 44), M.chrome);
+  tubRim.rotation.x = Math.PI / 2; tubRim.scale.set(1.36, 1, .78); tubRim.position.y = .84; tub.add(tubRim);
   CYL(tub, M.gold, .04, .04, .85, -1.5, .95, 0);
   CYL(tub, M.gold, .035, .035, .5, -1.28, 1.36, 0, { rz: Math.PI / 2 });
   for (let i = 0; i < 14; i++) // فقاقيع
@@ -1494,10 +1520,9 @@ function buildBathroom(root, anim) {
     furn(g, 'bathroomSinkSquare', -1.75 + dx, .06, -6.2, 0, 2.1,
       () => { B(g, M.woodDark, 1.1, .9, .75, -1.75 + dx, .5, -6.2); },
       dx < 0 ? { act: 'wudu', label: 'اتوضّى 💧' } : { act: 'wash', label: 'اغسل إيديك 🚰' });
-    const mir = framedMirror(g, -1.75 + dx, 2.15, -6.62, .34, { rx: Math.PI / 2 });
+    /* المراية أصغر بكتير وبعيد عن الشباك (كانت حلقتين نحاس كبار فوق الشباك) */
+    const mir = framedMirror(g, -3.72, 1.95 + (dx < 0 ? .18 : 0), -6.1 + (dx < 0 ? 0 : .9), .15, { rz: Math.PI / 2 });
     mir.castShadow = false;
-    const frame = new THREE.Mesh(new THREE.TorusGeometry(.54, .045, 10, 36), M.gold);
-    frame.position.set(-1.75 + dx, 2.15, -6.5); g.add(frame);
     wallLantern(g, -1.75 + dx - .72, 2.35, -6.55, 0, anim);
   }
   // دش Kenney بيشتغل بالدوس
@@ -2892,11 +2917,11 @@ export async function initHouse3D(container, opts = {}) {
       width:56px;height:56px;border-radius:50%;border:3px solid #ffd23f;background:#fffdf3;
       font-size:26px;line-height:1;box-shadow:0 6px 18px rgba(0,0,0,.28);cursor:pointer;
       display:flex;align-items:center;justify-content:center">🦜</button>
-    <div data-role="birdtalk" style="position:absolute;left:50%;bottom:330px;transform:translateX(-50%) scale(.9);
-      z-index:12;max-width:88vw;background:#fffdf3;border:3px solid #ffd23f;color:#4a3a10;
-      font-weight:900;font-size:15px;line-height:1.6;border-radius:20px;padding:12px 16px;
-      box-shadow:0 10px 26px rgba(0,0,0,.28);opacity:0;pointer-events:none;transition:opacity .25s,transform .25s;
-      text-align:center"></div>
+    <div data-role="birdtalk" style="position:absolute;left:8px;bottom:92px;transform:translateY(6px) scale(.96);
+      z-index:12;max-width:min(74vw,320px);background:rgba(255,253,243,.94);border:2px solid #ffd23f;color:#4a3a10;
+      font-weight:800;font-size:12.5px;line-height:1.5;border-radius:14px;padding:7px 10px;
+      box-shadow:0 6px 16px rgba(0,0,0,.2);opacity:0;pointer-events:none;transition:opacity .3s,transform .3s;
+      text-align:right"></div>
     <div data-role="toast" style="position:absolute;left:50%;bottom:150px;transform:translateX(-50%) scale(.9);
       z-index:11;background:rgba(255,194,60,.96);color:#2e3a59;font-weight:900;font-size:19px;
       border-radius:999px;padding:10px 22px;box-shadow:0 8px 24px rgba(0,0,0,.3);opacity:0;
@@ -4080,11 +4105,18 @@ export async function initHouse3D(container, opts = {}) {
     if (c < 3) return 'معاك ' + c + ' عملة بس 🪙 اعمل حاجة في البيت واجمع فلوس، وبعدين روح الدكان';
     return 'إنت في ' + (st.room || 'البيت') + ' — دوس على أي حاجة جوّه وشوف هي بتعمل إيه ✨';
   };
+  let birdHideT = 0;
   const birdSay = (text) => {
     birdTalkEl.textContent = '🦜 ' + text;
     birdTalkEl.style.opacity = '1';
-    birdTalkEl.style.transform = 'translateX(-50%) scale(1)';
+    birdTalkEl.style.transform = 'translateY(0) scale(1)';
     birdTalkT = 7;
+    /* تختفي لوحدها — مش كارت ثابت في نص الشاشة */
+    clearTimeout(birdHideT);
+    birdHideT = setTimeout(() => {
+      birdTalkEl.style.opacity = '0';
+      birdTalkEl.style.transform = 'translateY(6px) scale(.96)';
+    }, 5200);
     try { tone(880, .09, 'sine', .06); } catch (e) {}
   };
   let lastAuto = 0;
@@ -4797,7 +4829,17 @@ export async function initHouse3D(container, opts = {}) {
           grandma: ['الجدة: خُد حتة حلوى 🍬'],
         };
         const pool = lines[fid] || [nm + ': أهلاً بيك 👋'];
-        toast(pool[Math.floor(Math.random() * pool.length)]);
+        /* سلام على ماما وبابا: يوسف يسلّم وهم يردّوا عليه */
+        const canSalam = (fid === 'mother' || fid === 'father') && !already;
+        if (canSalam) {
+          toast('يوسف: السلام عليكم يا ' + (fid === 'mother' ? 'ماما' : 'بابا') + ' 🤍');
+          setTimeout(() => {
+            toast((fid === 'mother' ? 'ماما' : 'بابا') + ': وعليكم السلام يا حبيبي ❤️');
+            try { playVoice('fam_salam'); } catch (e) {}
+          }, 1500);
+        } else {
+          toast(pool[Math.floor(Math.random() * pool.length)]);
+        }
         if (!already && !isPet) {
           sv.famDay[fid] = day;
           putSave(sv);
@@ -5131,6 +5173,46 @@ export async function initHouse3D(container, opts = {}) {
   const openTimes = () => { ptEl.style.display = 'flex'; renderTimes(); if (!ptTimer) ptTimer = setInterval(renderTimes, 20000); };
   const closeTimes = () => { ptEl.style.display = 'none'; if (ptTimer) { clearInterval(ptTimer); ptTimer = null; } };
 
+  /* ---- تنبيه وقت الصلاة: إشارة + اختيار (توضّى الأول / ادخل صلّي) ---- */
+  const prayPrompt = document.createElement('div');
+  prayPrompt.setAttribute('data-role', 'prayprompt');
+  prayPrompt.style.cssText = 'position:absolute;left:10px;right:10px;bottom:84px;z-index:65;display:none;' +
+    'flex-direction:column;gap:8px;background:#fff;border-radius:22px;padding:12px;direction:rtl;' +
+    'box-shadow:0 12px 34px rgba(0,0,0,.32);border:3px solid #ffc23c';
+  prayPrompt.innerHTML = '<div data-role="pptext" style="font-weight:900;color:#2e3a59;font-size:15px;line-height:1.5;text-align:center"></div>' +
+    '<div style="display:flex;gap:7px">' +
+    '<button data-act="pp-wudu" style="flex:1;border:0;border-radius:16px;padding:11px 6px;font-weight:900;background:#9fd0e8;color:#12303f;min-height:46px;font-family:inherit">💧 توضّى الأول</button>' +
+    '<button data-act="pp-pray" style="flex:1;border:0;border-radius:16px;padding:11px 6px;font-weight:900;background:#ffc23c;color:#2e3a59;min-height:46px;font-family:inherit">🕌 ادخل صلّي</button>' +
+    '<button data-act="pp-later" style="border:0;border-radius:16px;padding:11px 8px;font-weight:900;background:#eef2f6;color:#2e3a59;min-height:46px;font-family:inherit">بعدين</button>' +
+    '</div>';
+  ui.appendChild(prayPrompt);
+  const showPrayPrompt = (p, at) => {
+    const el = prayPrompt.querySelector('[data-role="pptext"]');
+    if (el) el.textContent = '🕌 وقت ' + p.name + ' دلوقتي (' + ptFormat(at) + '). توضّى الأول ولا ادخل صلّي؟';
+    prayPrompt.style.display = 'flex';
+    try { tone(880, .22, 'sine', .12); tone(1174, .3, 'sine', .1, .18); } catch (e) {}
+  };
+  if (typeof window !== 'undefined') window.__prayPrompt = showPrayPrompt;
+  const checkPray = () => {
+    try {
+      const sv = getSave(); sv.praySeen = sv.praySeen || {};
+      const city = ptCity(); const now = new Date(); const t = timesFor(now, city); const day = now.toDateString();
+      for (const p of PRAYER_LIST) {
+        const at = t[p.id]; if (!at) continue;
+        const diff = now - at;
+        if (diff < 0 || diff > 20 * 60000) continue;
+        if (sv.praySeen[p.id] === day) continue;
+        sv.praySeen[p.id] = day; putSave(sv);
+        showPrayPrompt(p, at);
+        return;
+      }
+    } catch (e) {}
+  };
+  setInterval(checkPray, 45000);
+  setTimeout(checkPray, 7000);
+  prayPrompt.querySelector('[data-act="pp-wudu"]').onclick = () => { prayPrompt.style.display = 'none'; missionTick('pray'); try { prayerRoom.open('wudu'); } catch (e) {} };
+  prayPrompt.querySelector('[data-act="pp-pray"]').onclick = () => { prayPrompt.style.display = 'none'; missionTick('pray'); goRoom('prayer', true); setTimeout(() => { try { prayerRoom.open('prayer'); } catch (e) {} }, 500); };
+  prayPrompt.querySelector('[data-act="pp-later"]').onclick = () => { prayPrompt.style.display = 'none'; };
   ui.querySelector('[data-act="prayertimes"]').onclick = openTimes;
   ui.querySelector('[data-act="closeprayer"]').onclick = closeTimes;
   ui.querySelector('[data-act="adhan"]').onclick = () => { playVoice('adhan'); };
