@@ -26,7 +26,7 @@ import { createFactsRoomUI } from './factsRoom.js';
 import { createLianRoomUI } from './lianRoom.js';
 import { createAnasRoomUI } from './anasRoom.js';
 import { createGardenRoomUI } from './gardenRoom.js';
-import { playVoice, voiceIndex, voiceButton, attachVoices, hasVoice } from './voice.js';
+import { playVoice, voiceIndex, voiceButton, attachVoices, hasVoice, stopVoice } from './voice.js';
 import { FAMILY_ALL } from './familyData.js';
 import { clone as skelClone } from './fam-skel.js';
 import { loadRigData, attachRig, tickRigs, play as rigPlay } from './fam-rig.js';
@@ -4994,7 +4994,8 @@ export async function initHouse3D(container, opts = {}) {
     }
     if (!spec) return null;
     /* صوت مسجّل بس. مفيش صوت جهاز آلي: لو الكليب مش موجود الحاجة بتفضل ساكتة. */
-    try { if (hasVoice(spec.key)) playVoice(spec.key); } catch (e) {}
+    /* نفس الحاجة مرتين ورا بعض: الاسم يتقال تاني، مش يسكت (playVoice بيعمل toggle لنفس المفتاح) */
+    try { if (hasVoice(spec.key)) { stopVoice(); playVoice(spec.key); } } catch (e) {}
     return spec;
   }
   /* لمعة سريعة حوالين الحاجة اللي اتلمست: الطفل يشوف بعينه هو داس على إيه */
