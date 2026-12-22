@@ -2946,10 +2946,12 @@ export async function initHouse3D(container, opts = {}) {
         .h3d-title{display:none}
         .h3d-hint{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(64px + env(safe-area-inset-bottom,0px));
           max-width:70vw;font-size:12px;z-index:71;background:rgba(20,28,44,.55)}
-        /* لوحة مفتوحة: الشريط كله يختفي عشان ما يركبش على اللوحة */
-        .h3d-ui.sheet-open .h3d-top{display:none}
       }
-      .h3d-ui.sheet-open .h3d-top{opacity:0;pointer-events:none;transition:opacity .15s}
+      /* لوحة مفتوحة: الشريط العلوي يفضل ظاهر وفوق اللوحة، والأزرار بس هي اللي بتستقبل اللمس */
+      .h3d-ui.sheet-open .h3d-top{opacity:1;pointer-events:none;z-index:71;transition:none}
+      /* واللوحة تبدأ تحت الشريط عشان ما يتغطاش محتواها */
+      .h3d-ui.sheet-open [data-role]{padding-top:calc(70px + env(safe-area-inset-top,0px))}
+      .h3d-ui.sheet-open .pr-sheet{top:auto;max-height:44%}
       /* الشريط السفلي: أربع أزرار بس (العين/الصوت/العملات/ارجع) */
       .h3d-bottom{position:absolute;bottom:0;right:0;left:0;z-index:70;display:flex;gap:10px;
         align-items:center;justify-content:center;
