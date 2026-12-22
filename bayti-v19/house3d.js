@@ -2626,7 +2626,7 @@ export const ROOMS = [
   { id: 'bath',    label: '🛁 الحمام',        pos: [-3.7, 7.0, 2.0], look: [-2.2, 5.2, -4.6], kid: [-1.1, 4.46, -.9] },
   { id: 'bath2',   label: '🚿 الحمام التاني', pos: [-2.2, 6.6, 5.9], look: [-.4, 5.3, 3.4], fpLook: [-3.4, 5.3, 6.3], kid: [-.7, 4.46, 3.6] },
   { id: 'office',  label: '📚 المكتب',        pos: [2.58, 6.52, -1.74], look: [1.2, 5.56, 1.6], kid: [1.2, 4.42, 1.6] },
-  { id: 'prayer', label: '🕌 أوضة الصلاة', pos: [0.72, 7.25, 2.5], look: [3.05, 5.0, 5.95], fpLook: [2.85, 5.7, 6.6], kid: [2.85, 4.42, 3.65] },
+  { id: 'prayer', label: '🕌 أوضة الصلاة', pos: [0.72, 7.25, 2.5], look: [3.05, 5.0, 5.95], posLand: [2.85, 7.9, 2.55], lookLand: [2.85, 4.9, 5.0], fpLook: [2.85, 5.7, 6.6], kid: [2.85, 4.42, 3.65] },
   { id: 'guest',   label: '🧢 أوضة أنس',  pos: [7.9, 7.19, 0.91], look: [7.9, 5.84, -2.2], fpLook: [7.9, 5.84, -2.2], kid: [7.9, 4.42, -2.2] },
   { id: 'play',    label: '🎀 أوضة ليان',    pos: [8.6, 6.6, 6.2], look: [7.6, 5.3, 2.0], kid: [7.9, 4.42, 3.1] },
   { id: 'guestRoom', label: '🛎️ أوضة الضيوف', pos: [-2.5, 3.55, 3.7], look: [-7.6, .9, 5.5], kid: [-5.6, .26, 5.2] },
@@ -3611,6 +3611,33 @@ export async function initHouse3D(container, opts = {}) {
     const b = e.target.closest('[data-gm]');
     if (b) { gmOpen(b.getAttribute('data-gm')); gmEl.style.background = 'rgba(18,24,40,.55)'; }
   });
+  /* فتح لعبة على طول من لينك: bayti2d.html?game=<id> — لوحة التعلّم في بيتي بتفتح ألعاب بليه.
+     بيستنى لحد ما الطفل يختار مين بيلعب (شاشة مين بيلعب بتمنع أي حاجة تظهر)، وبعدين
+     بيفتح شبكة الألعاب واللعبة نفسها لوحدها. من غير أي تغيير في سلوك الشيت العادي. */
+  const wantGame = (() => {
+    try { return decodeURIComponent((/[?&]game=([^&]+)/.exec(location.search) || [])[1] || ''); }
+    catch (e) { return ''; }
+  })();
+  if (wantGame && GAME_CATALOG.some((x) => x.id === wantGame)) {
+    const wantIsMath = GAME_CATALOG.find((x) => x.id === wantGame).engine === 'maths';
+    const wantVisible = () => {
+      const el = ui.querySelector(wantIsMath ? '[data-role="math"]' : '[data-role="games"]');
+      return !!(el && el.style.display === 'flex');
+    };
+    let wantTries = 0;
+    const wantTick = () => {
+      if (wantVisible()) return;
+      const wp = ui.querySelector('[data-role="whoplay"]');
+      const blocked = !!(wp && wp.style.display === 'flex');
+      if (!blocked) {
+        try { gamesBtn.onclick(); } catch (e) {}
+        try { gmOpen(wantGame); } catch (e) {}
+      }
+      if (++wantTries < 80) setTimeout(wantTick, 500);
+    };
+    setTimeout(wantTick, 800);
+  }
+
   gmBodyEl.addEventListener('click', (e) => {
     const b = e.target.closest('[data-k]');
     if (!b || !gm) return;
@@ -4456,7 +4483,10 @@ export async function initHouse3D(container, opts = {}) {
       // بالعرض الشاشة بتبقى على اليمين، فنلف الكاميرا شوية عشان الولد يفضل باين على الشمال
       const land = container.clientWidth > container.clientHeight * 1.15;
       roomFov = 0;
-      if (land) camTo([3.145 * SX, 6.517 * SY, 1.579 * SZ], [1.303 * SX, 4.333 * SY, 4.849 * SZ], .9);
+      /* بالعرض: كاميرا واحدة على محور الأوضة بالظبط (مش مايلة على جنب) وبعيدة
+         لفوق شوية، فالحيطان تفضل رأسية والسجادة تبان كلها فوق الشيت.
+      */
+      if (land) camTo([2.85 * SX, 7.9 * SY, 2.55 * SZ], [2.85 * SX, 4.9 * SY, 5.0 * SZ], .9);
       else camTo(PRAYER_CONTENT_CAM.pos, PRAYER_CONTENT_CAM.look, .9);
     } else {
       const r = ROOMS.find(x => x.id === state.room);
