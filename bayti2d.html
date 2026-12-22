@@ -2028,6 +2028,28 @@ function drawQuiz(){
   ctx.restore();
 }
 
+/* ---------- لوحة التعلّم: كل مادة تفتح لعبة شغالة ----------
+   مفيش محتوى جديد: كل مادة بتوصّل للعبة موجودة أصلاً.
+   ألعاب بليه في صفحة ../bayti-v19/house3d.html?game=<id>
+   والقيم بتفتح «موقف وقرار» اللي في بيتي نفسه. */
+var DOMAIN_GAME = {
+  math:    { name: 'نجمع ونطرح',    url: 'bayti-v19/house3d.html?game=negnma3_w_natrah' },
+  arabic:  { name: 'الحرف الناقص',  url: 'bayti-v19/house3d.html?game=elharf_elnakes' },
+  science: { name: 'الشكل اللي ينفع', url: 'bayti-v19/house3d.html?game=elshakl_elle_ynfa' },
+  health:  { name: 'سلة الغسيل',    url: 'bayti-v19/house3d.html?game=sallat_alghaseel' },
+  env:     { name: 'مين ياكل إيه',  url: 'bayti-v19/house3d.html?game=meen_yakol_eh' },
+  values:  { name: 'موقف وقرار',    url: null }
+};
+function openDomainGame(id){
+  var g = DOMAIN_GAME[id];
+  if (typeof sfx==='function') sfx('tap');
+  if (!g) return;
+  if (typeof sayName==='function') sayName('ui_dash');
+  if (!g.url){ openSit(); return; }
+  S.hint = 'يلا نلعب ' + g.name;
+  S.hintT = 1.2;
+  setTimeout(function(){ location.href = g.url; }, 120);
+}
 function drawDash(){
   var g = ctx.createLinearGradient(0,0,0,H);
   g.addColorStop(0,'#F4FBFF'); g.addColorStop(1,'#E8F4FF');
@@ -2074,11 +2096,9 @@ function drawDash(){
     fillRR(barX, barY, Math.max(30, barW), 18, 9, 'rgba(46,58,89,.12)');
     fillRR(barX, barY, Math.max(6, Math.max(30,barW)*xp/60), 18, 9, d.color);
     txt(xp + ' من ' + 60, cx+dcolW-22, barY+9, LANDd?16:18, 700, '#6B7A99', 'right');
-    if (d.id==='values'){
-      (function(yy, xx, ww){
-        addBtn('famrow', xx, yy, ww, rowH, function(){ if(typeof sayName==='function') sayName('ui_family'); S.screen='family'; S.family=null; sfx('tap'); });
-      })(y, cx, dcolW);
-    }
+    (function(dd, yy, xx, ww){
+      addBtn('dom_' + dd.id, xx, yy, ww, rowH, function(){ openDomainGame(dd.id); });
+    })(d, y, cx, dcolW);
     for (var b=0;b<BADGE_AT.length;b++){
       var bx = cx+dcolW-22-40-b*(LANDd?40:46), by = y+rowH-(LANDd?18:28);
       var got = xp >= BADGE_AT[b];
@@ -5339,6 +5359,28 @@ function drawMissionChip(){
   txt(lab, x+w2-16, y+20, 18, 700, '#2E3A59', 'right');
   txt(m.got + '/' + m.need, x+16, y+20, 18, 700, m.done ? '#2F6B52' : '#6B7A99', 'left');
   if (m.done) drawStar(x+w2-16-measure(lab,18,700)-22, y+20, 10, '#FFC23C', null, 0);
+  addBtn('missionchip', x, y, w2, 40, function(){ if (typeof sfx==='function') sfx('tap'); S.screen='mission'; });
+}
+
+/* ---------- ورقة «مهمة النهاردة»: بتقول المهمة الحقيقية وتقدّمها ---------- */
+function drawMission(){
+  sitHeader('مهمة النهاردة', 'حاجة صغيرة نعملها النهاردة', function(){ S.screen='play'; if (typeof sfx==='function') sfx('tap'); });
+  var m = missionToday();
+  var a = (typeof ACTS!=='undefined' && ACTS[m.act]) ? ACTS[m.act] : null;
+  var name = a ? a.txt : '';
+  var land = (typeof LAND !== 'undefined' && LAND);
+  var y0 = land ? 150 : 178;
+  var pw = land ? (W-48-16)/2 : W-48;
+  fillRR(24, y0, pw, 132, 28, '#FFFFFF');
+  txt('المهمة', 24+pw-24, y0+34, 19, 700, '#6B7A99', 'right');
+  var nl = wrapLines(name, pw-48, 26, 700);
+  for (var i=0;i<nl.length;i++) txt(nl[i], 24+pw-24, y0+72+i*32, 26, 700, '#2E3A59', 'right');
+  txt('عملتها ' + m.got + ' من ' + m.need, 24+pw-24, y0+112, 19, 700, m.done ? '#2F6B52' : '#8A99B5', 'right');
+  if (m.done) drawStar(24+40, y0+112, 14, '#FFC23C', null, 0);
+  var bx = land ? 24+pw+16 : 24, by = land ? y0 : y0+156, bw2 = land ? pw : W-48;
+  fillRR(bx, by, bw2, 96, 28, '#4DB6AC');
+  txt(m.done ? 'خلصت! تمام' : 'يلا نعملها', bx+bw2/2, by+48, 25, 700, '#FFFFFF');
+  addBtn('misback', bx, by, bw2, 96, function(){ if (typeof sfx==='function') sfx('tap'); S.screen='play'; });
 }
 
 
@@ -7720,9 +7762,14 @@ function sitNow(){
   }
   return S.sit;
 }
-function openSit(){
+function openSit(valId){
   S.screen = 'sit';
-  var s = sitPick();
+  var s = null;
+  if (valId){
+    for (var i=0;i<SITS.length;i++) if (SITS[i].val===valId && !L.sitSeen[SITS[i].id]){ s = SITS[i]; break; }
+    if (!s) for (var j=0;j<SITS.length;j++) if (SITS[j].val===valId){ s = SITS[j]; break; }
+  }
+  if (!s) s = sitPick();
   S.sit = {sid:s.id, phase:'ask', pick:-1, tries:0};
   if (typeof audioStopAll === 'function') audioStopAll();
   if (typeof sfx === 'function') sfx('tap');
@@ -7926,6 +7973,12 @@ function drawVals(){
     var pct = stt.tries ? (stt.good/stt.tries) : 0;
     if (stt.tries) fillRR(bx, byy, Math.max(8, bw*pct), 16, 8, v.color);
     txt(stt.tries ? (stt.good + ' من ' + stt.tries) : 'لسه', cx+colW-24, byy+9, 16, 700, '#6B7A99', 'right');
+    (function(vv, xx, yy, ww, hh){
+      addBtn('val_' + vv.id, xx, yy, ww, hh, function(){
+        if (typeof sfx==='function') sfx('tap');
+        openSit(vv.id);
+      });
+    })(v, cx, cyy, colW, rowH);
   }
   txt('جرّبنا ' + Object.keys(L.sitSeen||{}).length + ' موقف من ' + SITS.length, W/2, top + rows*(rowH+gap) + 26, 20, 700, '#4E6A52');
 }
@@ -8619,6 +8672,7 @@ function drawScreen(){
   if (S.screen==='taste'){ drawTaste(); return; }
   if (S.screen==='sit'){ drawSit(); return; }
   if (S.screen==='vals'){ drawVals(); return; }
+  if (S.screen==='mission'){ drawMission(); return; }
   if (S.screen==='profile'){ drawProfile(); return; }
   if (S.screen==='read'){ drawRead(); return; }
   drawWorld(); drawHUD(); drawControls();
