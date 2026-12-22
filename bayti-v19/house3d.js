@@ -2934,6 +2934,22 @@ export async function initHouse3D(container, opts = {}) {
         text-shadow:0 2px 6px rgba(0,0,0,.6);background:rgba(20,28,44,.35);
         border-radius:999px;padding:3px 12px;pointer-events:none}
       @media (max-width:560px){ .h3d-title{display:none} }
+      /* ---- أفقي: الشريطين في سطر واحد فوق شمال، والكلام تحتهم في النص ----
+         قبل كده كانوا سطرين فوق بعض والكلام تحتهم، فالصف التاني كان بيركب على الشريط
+         وعلى العنوان، والزراير كانت بتتقص ورا لوحة الصلاة. */
+      @media (orientation:landscape) and (min-aspect-ratio:13/10){
+        .h3d-top{flex-direction:row;flex-wrap:wrap;align-items:flex-start;justify-content:center;
+          gap:6px 10px;padding:calc(6px + env(safe-area-inset-top,0px)) 8px 6px}
+        .h3d-row{justify-content:center;flex-wrap:nowrap;gap:5px}
+        .h3d-row button{min-height:42px;padding:5px 8px;border-radius:14px;font-size:clamp(10px,1.25vw,13px)}
+        .h3d-row button .e{font-size:1.2em}
+        .h3d-title{display:none}
+        .h3d-hint{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(64px + env(safe-area-inset-bottom,0px));
+          max-width:70vw;font-size:12px;z-index:71;background:rgba(20,28,44,.55)}
+        /* لوحة مفتوحة: الشريط كله يختفي عشان ما يركبش على اللوحة */
+        .h3d-ui.sheet-open .h3d-top{display:none}
+      }
+      .h3d-ui.sheet-open .h3d-top{opacity:0;pointer-events:none;transition:opacity .15s}
       /* الشريط السفلي: أربع أزرار بس (العين/الصوت/العملات/ارجع) */
       .h3d-bottom{position:absolute;bottom:0;right:0;left:0;z-index:70;display:flex;gap:10px;
         align-items:center;justify-content:center;
@@ -5496,13 +5512,36 @@ export async function initHouse3D(container, opts = {}) {
     if (el) el.textContent = '🕌 وقت ' + p.name + ' دلوقتي (' + ptFormat(at) + '). توضّى الأول ولا ادخل صلّي؟';
     prayPrompt.style.display = 'flex';
     try { tone(880, .22, 'sine', .12); tone(1174, .3, 'sine', .1, .18); } catch (e) {}
+    if (p && p.id && p.id !== 'sunrise') {
+      try { stopVoice(); } catch (e) {}
+      setTimeout(() => { try { playVoice('salat_' + p.id); } catch (e) {} }, 500);
+    }
   };
   if (typeof window !== 'undefined') window.__prayPrompt = showPrayPrompt;
+  /* أي لوحة بتتفتح: الشريط العلوي يختفي، ولما تتقفل يرجع */
+  const sheetWatcher = () => {
+    try {
+      const overlays = [...ui.querySelectorAll('[data-role]')].filter(el => {
+        if (el.getAttribute('data-role') === 'hint' || el.getAttribute('data-role') === 'toast') return false;
+        const cs = getComputedStyle(el);
+        if (cs.display === 'none' || cs.visibility === 'hidden' || +cs.opacity === 0) return false;
+        const st = el.getAttribute('style') || '';
+        return /inset:\s*0/.test(st) || cs.position === 'fixed';
+      });
+      const roomOpen = /(^|\s)(pr|fr|sr)-open(\s|$)/.test(ui.className || '');
+      ui.classList.toggle('sheet-open', overlays.length > 0 || roomOpen);
+    } catch (e) {}
+  };
+  try {
+    new MutationObserver(sheetWatcher).observe(ui, { attributes: true, subtree: true, attributeFilter: ['style', 'class'] });
+    setInterval(sheetWatcher, 700);
+  } catch (e) {}
   const checkPray = () => {
     try {
       const sv = getSave(); sv.praySeen = sv.praySeen || {};
       const city = ptCity(); const now = new Date(); const t = timesFor(now, city); const day = now.toDateString();
       for (const p of PRAYER_LIST) {
+        if (p.id === 'sunrise') continue; /* الشروق مش صلاة، ومفيش كارت ليه */
         const at = t[p.id]; if (!at) continue;
         const diff = now - at;
         if (diff < 0 || diff > 20 * 60000) continue;
