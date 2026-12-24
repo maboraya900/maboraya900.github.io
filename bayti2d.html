@@ -168,9 +168,9 @@ function wrapLines(s,maxW,sz,w){
   if (cur) lines.push(cur);
   return lines;
 }
-function wrapDraw(s,x,y,maxW,sz,w,c,lh){
+function wrapDraw(s,x,y,maxW,sz,w,c,lh,align){
   var L=wrapLines(s,maxW,sz,w); lh=lh||sz*1.5;
-  for (var i=0;i<L.length;i++) txt(L[i],x,y+i*lh,sz,w,c,'center');
+  for (var i=0;i<L.length;i++) txt(L[i],x,y+i*lh,sz,w,c,align||'center');
   return L.length;
 }
 function starPath(cx,cy,R,ri,n,rot){
@@ -614,7 +614,11 @@ var ROOM_W = 620, ROOM_N = 7, WORLD_W = ROOM_W*ROOM_N;
 var CHILD_NAME = 'يوسف';          // ← the child's name lives here (single place to change)
 
 function houseLayout(){
-  var top = Math.round(H*0.32), floorY = H-150;
+  /* السما كانت ٢٧٠px فاضية في الطولي — بقت ١٠٠px تحت الهيدر */
+  var top = Math.round(Math.min(H*0.32, 146+100));
+  /* خط الأرضية اترفع شوية: الأوضة بقت تاخد المساحة اللي السما وفّرتها،
+     والأثاث بقى في نص الشاشة السفلي مش متكوّم في آخرها */
+  var floorY = H - 40 - Math.round((H-24-top)*0.215);
   var defs = [
     {id:'bedroom',  name:'أوضة النوم'},
     {id:'bathroom', name:'الحمام'},
@@ -1088,6 +1092,30 @@ function roomPerch(r){
   return {x:r.x+117, y:r.floorY-312};
 }
 // ---------- rooms ----------
+
+/* ---- كسوة الحيطة: بتملا الفراغ الكبير اللي بين ديكور فوق وأثاث تحت ----
+   السما صغرت والأوضة كبرت، فالحيطة بقت طويلة؛ الحتة الفاضية بتتكسى
+   بحاجتين تلاتة (برواز/رف/بوستر) عشان مايبقاش لون واحد فاضي على نص الشاشة.
+   مش بنكرر حاجة موجودة أصلاً في الأوضة (زي الساعة) عشان ما يبقاش زحمة. */
+function drawWallDressing(r, fy){
+  var wy = fy - r.y;
+  if (wy < 560) return;                        /* أوضة قصيرة: مفيش فراغ */
+  var y1 = r.y + wy*0.50, y2 = r.y + wy*0.70;
+  if (r.id === 'bedroom'){
+    drawPinboard(r.x+318, r.y + wy*0.315, 118, 92);
+    fillRR(r.x+92, y1, 116, 92, 12, '#E7B98C');
+    fillRR(r.x+102, y1+10, 96, 72, 8, '#FFF7EA');
+    circle(r.x+132, y1+42, 16, '#FFD54F');
+    fillRR(r.x+114, y1+62, 72, 7, 3, '#8FD8A0');
+    drawWallShelf(r.x+286, y2, 178, 'books');
+    fillRR(r.x+486, y1-16, 92, 122, 12, '#CFE3FF');
+    drawStar(r.x+532, y1+38, 24, '#FFC23C', null, 0);
+    fillRR(r.x+502, y1+76, 58, 8, 4, '#7E9CFF');
+  } else if (r.id === 'kitchen'){
+    /* المطبخ حيطته سيراميك ومعاه رفوف كتير — رف واحد بس في النص */
+    drawWallShelf(r.x+236, y2, 176, 'jars');
+  }
+}
 function drawRoomBack(room, camX, hour, fx){
   var r = room, x0 = r.x - camX;
   if (x0 > W+60 || x0+r.w < -60) return;
@@ -1149,17 +1177,34 @@ function drawRoomBack(room, camX, hour, fx){
     for (var tx=r.x; tx<r.x+r.w; tx+=58){ ctx.beginPath(); ctx.moveTo(tx-camX,r.y); ctx.lineTo(tx-camX,fy); ctx.stroke(); }
     for (var ty=r.y; ty<fy; ty+=58){ ctx.beginPath(); ctx.moveTo(x0,ty); ctx.lineTo(x0+r.w,ty); ctx.stroke(); }
   } else {
+    /* ورق حيطة: خطوط رأسية خفيفة + نقط — عشان الحيطة ما تبقاش لون واحد فاضي */
+    ctx.globalAlpha=0.13; ctx.fillStyle = r.id==='bedroom' ? '#C9AEF0' : (r.id==='playroom'?'#A9DC98':'#B7CDEF');
+    for (var sx2=r.x; sx2<r.x+r.w; sx2+=48) ctx.fillRect(sx2-camX, r.y, 16, fy-r.y);
     ctx.globalAlpha=0.3; ctx.fillStyle = r.id==='bedroom' ? '#DCC8F5' : (r.id==='playroom'?'#C6E9B8':'#C9DCF5');
-    for (var i=0;i<7;i++) for (var j=0;j<4;j++) circle(x0+46+i*86, r.y+54+j*86, 7, ctx.fillStyle);
+    for (var i=0;i<7;i++) for (var j=0;j<9;j++) circle(x0+46+i*86, r.y+54+j*86, 7, ctx.fillStyle);
   }
   ctx.restore();
   ctx.fillStyle = floors[r.id];
   ctx.fillRect(x0, fy, r.w, r.h-(fy-r.y));
+  /* خشب الأرضية: خطوط عشان الأرض ما تبقاش لون واحد فاضي */
+  ctx.save();
+  ctx.globalAlpha = 0.16; ctx.strokeStyle = '#7A5A38'; ctx.lineWidth = 3;
+  var prow = 0;
+  for (var ply = fy+52; ply < r.y+r.h; ply += 52, prow++){
+    ctx.beginPath(); ctx.moveTo(x0, ply); ctx.lineTo(x0+r.w, ply); ctx.stroke();
+    ctx.globalAlpha = 0.10;
+    for (var pjx = x0 + ((prow%2)?70:30); pjx < x0+r.w; pjx += 150){
+      ctx.beginPath(); ctx.moveTo(pjx, ply-52); ctx.lineTo(pjx, ply); ctx.stroke();
+    }
+    ctx.globalAlpha = 0.16;
+  }
+  ctx.restore();
   ctx.fillStyle = 'rgba(0,0,0,.07)';
   ctx.fillRect(x0, fy-8, r.w, 10);
   }
 
   ctx.save(); ctx.translate(-camX, 0);
+  if (r.id!=='garden' && r.id!=='prayer' && r.id!=='bathroom') drawWallDressing(r, fy);
   if (r.id==='prayer'){ drawPrayerRoom(r, r.x-camX, fy, hour); }
   if (r.id==='bedroom'){
     drawWindow(r.x+r.w-210, r.y+40, 160, 136, hour, true);
@@ -1837,7 +1882,7 @@ function loadGame(){
     }
     S.done = d.done||{};
     if (d.finds && d.finds.got) S.finds = d.finds;
-    if (S.kid && d.x) S.kid.x = clamp(d.x, 40, WORLD_W-40);
+    if (S.kid && d.x) S.kid.x = clamp(d.x, 62, WORLD_W-62);
     S.cam = clamp(S.kid.x - W*0.42, 0, WORLD_W-W);
     return true;
   } catch(e){ return false; }
@@ -1854,7 +1899,7 @@ function updateKid(dt){
   } else {
     var dir = (input.left?-1:0) + (input.right?1:0);
     if (dir !== 0){
-      kid.x = clamp(kid.x + dir*330*dt, 40, WORLD_W-40);
+      kid.x = clamp(kid.x + dir*330*dt, 62, WORLD_W-62);
       kid.facing = dir; kid.state='walk'; kid.phase += dt*10.5;
       kid.pending = null;
     } else if (kid.pending){
@@ -6910,7 +6955,10 @@ function factSpeak(){
 }
 function drawFact(){
   var z = S.fact; if (!z) return;
-  var w = W-36, x0 = 18, h = 300, y0 = 198;
+  if (S.adhanCard) return;      /* كارت الصلاة فوق الكل — كارت المعلومة يستخبى */
+  if (S.screen !== 'play') return;
+  /* عرض أقصى ٤٢٠ بكسل (٨٤٠ في إحداثيات الرسم) ومحاذاة يمين وخط ١٦ */
+  var w = Math.min(W-36, 840), x0 = (W-w)/2, h = 320, y0 = 198;
   ctx.save(); ctx.globalAlpha = 1;
   shadowOn(18,'rgba(46,58,89,.20)',8);
   fillRR(x0, y0, w, h, 30, '#FFFFFF'); shadowOff();
@@ -6932,9 +6980,9 @@ function drawFact(){
   ctx.restore();
   addBtn('factsay', x0+w-66, y0+8, 56, 56, function(){ factSpeak(); });
   // the fact itself
-  var fsz = 24;
-  while (fsz > 17 && wrapLines(z.text, w-64, fsz, 700).length > 4) fsz -= 1;
-  wrapDraw(z.text, x0+w/2, y0+104, w-64, fsz, 700, '#2E3A59', fsz+11);
+  var fsz = 32;
+  while (fsz > 26 && wrapLines(z.text, w-64, fsz, 700).length > 5) fsz -= 1;
+  wrapDraw(z.text, x0+w-32, y0+108, w-64, fsz, 700, '#2E3A59', fsz+12, 'right');
   // done
   var bw = w-80, bx = x0+40, by = y0+h-84;
   ctx.save(); shadowOn(12,'rgba(46,58,89,.22)',5);
@@ -8134,6 +8182,9 @@ var BTNS = [];
 var input = { left:false, right:false };
 function addBtn(id,x,y,w,h,onTap){ BTNS.push({id:id,x:x,y:y,w:w,h:h,onTap:onTap}); }
 function hitBtn(x,y){
+  // صندوق الهدية بيتغطى بزرار «مواقف» اللي في نص الشاشة، فبياخد الأولوية
+  // لو دوسة وقعت في الاتنين، عشان الطفل يقدر يفتح الهدية.
+  for (var g=BTNS.length-1;g>=0;g--){ var gb=BTNS[g]; if (gb.id==='gift' && x>=gb.x&&x<=gb.x+gb.w&&y>=gb.y&&y<=gb.y+gb.h) return gb; }
   for (var i=BTNS.length-1;i>=0;i--){ var b=BTNS[i]; if (x>=b.x&&x<=b.x+b.w&&y>=b.y&&y<=b.y+b.h) return b; }
   return null;
 }
@@ -8468,7 +8519,7 @@ function drawHUD(){
   txt(String(S.coins||0), 160, 29, 23, 700, '#2E3A59', 'left');
   if ((S.hearts||0) > 0){ heartPath(210, 24, 16); ctx.fillStyle = '#FF7BA9'; ctx.fill(); txt(String(S.hearts), 222, 29, 20, 700, '#C2185B', 'left'); }
   addBtn('sadaqah', 126, 6, 92, 44, function(){ openSadaqah(); });
-  txt(roomOf(S.kid.x).name, W/2, 76, 22, 700, '#4E5F80');
+  /* اسم الأوضة بقى جوّه الأوضة نفسها، مش في الهيدر */
   // زرار اللعب الحر / الرجوع للمهام — في نفس المكان في الوضعين
   var fpw = FP ? 244 : 172, fpx = W-24-fpw, fpy = 52, fph = 44;
   fillRR(fpx, fpy, fpw, fph, 22, FP ? '#2E6F5E' : '#FFC23C');
@@ -8488,105 +8539,39 @@ function drawHUD(){
     txt('رجوع للمهام', fpx+(fpw-22)/2, fpy+23, 21, 700, '#FFFFFF');
   }
   addBtn('freeplay', fpx, fpy, fpw, fph, function(){ setFreePlay(!freePlayOn()); });
-  // زرار الموسيقى: بيطفي الموسيقى الخلفية بس، والكلام والأصوات والقرآن شغالين
-  var mbx = 190, mby = 75;
-  circle(mbx, mby, 21, musicOff ? '#B9C3D4' : '#7E8FC4');
-  ctx.save();
-  ctx.fillStyle = '#FFFFFF';
-  circle(mbx-5, mby+9, 7, '#FFFFFF');                 // رأس النوتة
-  fillRR(mbx+1, mby-12, 5, 22, 2, '#FFFFFF');          // الساق
-  fillRR(mbx+1, mby-12, 14, 5, 2, '#FFFFFF');          // العلم
-  if (musicOff){
-    ctx.strokeStyle = '#FF6B6B'; ctx.lineWidth = 5; ctx.lineCap = 'round';
-    ctx.beginPath(); ctx.moveTo(mbx-14, mby-14); ctx.lineTo(mbx+14, mby+14); ctx.stroke();
-  }
-  ctx.restore();
-  addBtn('music', mbx-24, mby-24, 48, 48, function(){ setMusicOff(!musicOff); });
-  var sx=W-40, sy=28;
-  circle(sx,sy,21,'#5AA9E6');
-  ctx.fillStyle='#FFFFFF';
-  ctx.beginPath(); ctx.moveTo(sx-11,sy-6); ctx.lineTo(sx-4,sy-6); ctx.lineTo(sx+4,sy-13);
-  ctx.lineTo(sx+4,sy+13); ctx.lineTo(sx-4,sy+6); ctx.lineTo(sx-11,sy+6); ctx.closePath(); ctx.fill();
-  if (muted){
-    ctx.strokeStyle='#FF6B6B'; ctx.lineWidth=4; ctx.lineCap='round';
-    ctx.beginPath(); ctx.moveTo(sx+7,sy-7); ctx.lineTo(sx+17,sy+7); ctx.stroke();
-  }
-  addBtn('sound', sx-24, sy-24, 48, 48, function(){ setMuted(!muted); say(muted?'ui_mute':'ui_sound'); sfx('tap'); });
   // في اللعب الحر زراير الأنشطة بتختفي: مهام وأهداف ووقت مفيوش، والطفل يلف براحته
   if (!FP){
-  // dashboard button
-  var dbx = W-92, dby = 28;
-  circle(dbx, dby, 21, '#9575CD');
-  ctx.fillStyle='#FFFFFF';
-  fillRR(dbx-12, dby+2, 6, 10, 2, '#FFFFFF');
-  fillRR(dbx-3, dby-4, 6, 16, 2, '#FFFFFF');
-  fillRR(dbx+6, dby-10, 6, 22, 2, '#FFFFFF');
-  addBtn('dash', dbx-24, dby-24, 48, 48, function(){ S.screen='dash'; say('ui_dash'); sfx('tap'); });
-  // quran button
-  var qbx = W-144, qby = 28;
-  circle(qbx, qby, 21, '#2F6B52');
-  ctx.save(); ctx.fillStyle='#FFFFFF';
-  fillRR(qbx-13, qby-13, 12, 26, 2, '#FFFFFF');
-  fillRR(qbx+1, qby-13, 12, 26, 2, '#FFFFFF');
-  ctx.strokeStyle='#2F6B52'; ctx.lineWidth=2;
-  ctx.beginPath(); ctx.moveTo(qbx, qby-13); ctx.lineTo(qbx, qby+13); ctx.stroke();
-  ctx.restore();
-  addBtn('quran', qbx-24, qby-24, 48, 48, function(){ openQuran(); sfx('tap'); });
-  // pillars button
-  var pbx2 = W-196, pby2 = 28;
-  circle(pbx2, pby2, 21, '#FFC23C');
-  ctx.save(); ctx.fillStyle='#FFFFFF';
-  ctx.beginPath(); ctx.arc(pbx2, pby2-2, 11, 0, TAU); ctx.fill();
-  ctx.fillStyle='#FFC23C'; ctx.beginPath(); ctx.arc(pbx2+4, pby2-5, 9, 0, TAU); ctx.fill();
-  ctx.restore();
-  addBtn('pillars', pbx2-24, pby2-24, 48, 48, function(){ S.screen='pillars'; say('pillars'); sfx('tap'); });
-  // sticker album button
-  var abx = W-248, aby = 28;
-  circle(abx, aby, 21, '#FF9EC4');
-  drawStar(abx, aby, 13, '#FFFFFF', null, 0);
-  addBtn('album', abx-24, aby-24, 48, 48, function(){ S.screen='stickers'; say('album'); sfx('tap'); });
-  // adhan button
-  var adx = W-300, ady = 28;
-  var aon = (typeof adhanOn === 'function') && adhanOn();
-  circle(adx, ady, 21, aon ? '#1E8E7E' : '#26A69A');
-  if (aon){
-    ctx.save(); ctx.globalAlpha = 0.35 + 0.35*Math.sin(S.t*6);
-    strokeRR(adx-23, ady-23, 46, 46, 23, '#FFC23C', 3); ctx.restore();
-    ctx.save(); ctx.globalAlpha = 0.9;
-    fillRR(adx-6, ady-6, 12, 12, 2, '#FFFFFF'); ctx.restore();
-  } else {
-    ctx.save(); ctx.fillStyle = '#FFFFFF';
-    fillRR(adx-2, ady-24, 4, 7, 2, '#FFFFFF');
-    circle(adx, ady-12, 6, '#FFFFFF');
-    fillRR(adx-4, ady-9, 8, 16, 2, '#FFFFFF');
-    fillRR(adx-8, ady-2, 16, 4, 2, '#FFFFFF');
-    fillRR(adx-9, ady+7, 18, 4, 2, '#FFFFFF');
-    ctx.restore();
+  /* ---- صف الهيدر: ٥ أيقونات بس + «زيادة» — الباقي جوّه الشيت (زي 3D) ---- */
+  var HDR = [
+    ['house',  '#8A5A34'],
+    ['masjid', '#2F6B52'],
+    ['mission','#E8A51C'],
+    ['stories','#7E9CFF'],
+    ['sound',  '#5AA9E6'],
+    ['more',   '#6B7A99']
+  ];
+  for (var hi=0; hi<HDR.length; hi++){
+    var hx = W-40-hi*52, hy = 28;
+    circle(hx, hy, 21, '#FFFDF3'); strokeRR(hx-21, hy-21, 42, 42, 21, '#E6DCC8', 2);
+    drawHdrIcon(HDR[hi][0], hx, hy, HDR[hi][1]);
+    addBtn('hdr_'+HDR[hi][0], hx-24, hy-24, 48, 48, (function(k){
+      return function(){
+        if (typeof sfx === 'function') sfx('tap');
+        if (k==='house') goBalia();
+        else if (k==='masjid'){ S.screen='pillars'; if (typeof say==='function') say('pillars'); }
+        else if (k==='mission'){ S.screen='mission'; if (typeof say==='function') say('mission'); }
+        else if (k==='stories'){ openQuran(); }
+        else if (k==='sound'){ setMuted(!muted); if (typeof say==='function') say(muted?'ui_mute':'ui_sound'); }
+        else if (k==='more'){ S.more = !S.more; }
+      };
+    })(HDR[hi][0]));
   }
-  addBtn('adhan', adx-24, ady-24, 48, 48, function(){ adhanToggle(); sfx('tap'); });
-  // زرار بليه: بيدخل البيت 3D — نفس انتقال «ارجع» اللي جوّه بليه
-  var blx = W-352, bly = 28;
-  circle(blx, bly, 21, '#8A5A34');
-  ctx.save(); ctx.fillStyle = '#FFFFFF';
-  ctx.beginPath();
-  ctx.moveTo(blx, bly-13); ctx.lineTo(blx+15, bly-1); ctx.lineTo(blx+11, bly-1);
-  ctx.lineTo(blx+11, bly+13); ctx.lineTo(blx-11, bly+13); ctx.lineTo(blx-11, bly-1);
-  ctx.lineTo(blx-15, bly-1); ctx.closePath(); ctx.fill();
-  fillRR(blx-3.5, bly+3, 7, 10, 2, '#8A5A34');
-  ctx.restore();
-  txt('بليه', blx-30, bly+1, 17, 700, '#8A5A34', 'right');
-  // منطقة دوس «بليه»: الأيقونة + كلمة «بليه» + هامش حواليها. الزرار القديم
-  // كان 52×52 منطقي بس (28×28 بكسل على موبايل 390) وملزوق في حرف الشاشة
-  // من فوق، فالصباع كانت بتنزل على الكلمة أو جنب الأيقونة والدوسة تضيع.
-  var blab = 'بليه', blw2 = measure(blab, 17, 700);
-  var blHitL = Math.max(4, blx-30-blw2-12);
-  var blHitR = blx+26;   // مش بيمتد ناحية زرار الأذان اللي جنبه
-  addBtn('balia', blHitL, 0, blHitR-blHitL, bly+34, function(){ goBalia(); });
   var defs=[['food','أكل','#FF8A65'],['mood','مزاج','#FF7BA9'],['energy','طاقة','#FFC23C'],
             ['clean','نظافة','#4FC3F7'],['bath','حمام','#9575CD']];
-  var bw=(W-40-4*8)/5;
+  /* البارات صف تاني بهوامش ١٢px من الجنبين (كانت بتلزق في حرف الشاشة) */
+  var bw=(W-24-4*8)/5;
   for (var i=0;i<5;i++){
-    var x=20+i*(bw+8), y=106, val=S.meters[defs[i][0]];
+    var x=12+i*(bw+8), y=112, val=S.meters[defs[i][0]];
     txt(defs[i][1], x+bw/2, y+4, 16, 700, '#4E5F80');
     fillRR(x,y+18,bw,15,8,'rgba(46,58,89,.13)');
     fillRR(x,y+18,Math.max(5,bw*val/100),15,8,defs[i][2]);
@@ -8615,6 +8600,92 @@ function drawHUD(){
   }
 }
 
+
+/* ---- أيقونات صف الهيدر (رسم، مفيش إيموجي) ---- */
+function drawHdrIcon(kind, x, y, col){
+  ctx.save();
+  ctx.fillStyle = col; ctx.strokeStyle = col; ctx.lineWidth = 4; ctx.lineCap='round'; ctx.lineJoin='round';
+  if (kind === 'house'){
+    ctx.beginPath();
+    ctx.moveTo(x, y-13); ctx.lineTo(x+15, y-1); ctx.lineTo(x+11, y-1);
+    ctx.lineTo(x+11, y+13); ctx.lineTo(x-11, y+13); ctx.lineTo(x-11, y-1);
+    ctx.lineTo(x-15, y-1); ctx.closePath(); ctx.fill();
+    fillRR(x-3.5, y+3, 7, 10, 2, '#FFFDF3');
+  } else if (kind === 'masjid'){
+    ctx.beginPath(); ctx.arc(x, y-3, 11, Math.PI, 0); ctx.fill();
+    fillRR(x-11, y-3, 22, 13, 2, col);
+    fillRR(x-2, y-17, 4, 6, 2, col);
+    fillRR(x-15, y-14, 4, 24, 2, col);
+    fillRR(x+11, y-14, 4, 24, 2, col);
+    fillRR(x-4, y+3, 8, 7, 2, '#FFFDF3');
+  } else if (kind === 'mission'){
+    drawStar(x, y, 14, col, null, 0);
+  } else if (kind === 'stories'){
+    fillRR(x-13, y-10, 11, 21, 2, col);
+    fillRR(x+2, y-10, 11, 21, 2, col);
+    fillRR(x-1.5, y-11, 3, 23, 1.5, '#FFFDF3');
+  } else if (kind === 'sound'){
+    ctx.beginPath();
+    ctx.moveTo(x-12, y-5); ctx.lineTo(x-5, y-5); ctx.lineTo(x+3, y-12);
+    ctx.lineTo(x+3, y+12); ctx.lineTo(x-5, y+5); ctx.lineTo(x-12, y+5);
+    ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.arc(x+4, y, 9, -0.9, 0.9); ctx.stroke();
+  } else if (kind === 'more'){
+    circle(x-9, y, 3.4, col); circle(x, y, 3.4, col); circle(x+9, y, 3.4, col);
+  } else if (kind === 'chart'){
+    fillRR(x-12, y+1, 6, 12, 2, col);
+    fillRR(x-3, y-5, 6, 18, 2, col);
+    fillRR(x+6, y-11, 6, 24, 2, col);
+  } else if (kind === 'note'){
+    circle(x-6, y+9, 6, col);
+    fillRR(x-1, y-12, 4, 22, 2, col);
+    fillRR(x-1, y-12, 13, 4, 2, col);
+  }
+  ctx.restore();
+}
+
+/* ---- شيت «زيادة»: كل اللي مش في الصف الأساسي ---- */
+function drawMoreSheet(){
+  if (!S.more) return;
+  ctx.save();
+  ctx.fillStyle = 'rgba(18,24,40,.66)'; ctx.fillRect(0,0,W,H);
+  var w = Math.min(W-56, 620), x = (W-w)/2, h = 404, y = (H-h)/2;
+  shadowOn(26,'rgba(0,0,0,.42)',10);
+  fillRR(x, y, w, h, 34, '#FFFBF2'); shadowOff();
+  txt('زيادة', x+w/2, y+54, 32, 700, '#2E3A59');
+  txt('كل حاجة زيادة عن صف الهيدر', x+w/2, y+88, 20, 700, '#6B7A99');
+  var items = [
+    ['dash',  'لوحة التقدّم', '#9575CD'],
+    ['album', 'الستيكرات',   '#FF9EC4'],
+    ['adhan', 'الأذان',      '#26A69A'],
+    ['music', 'الموسيقى',    '#7E8FC4']
+  ];
+  var tw = (w-64)/2, th = 112, gx = x+24, gy = y+112;
+  for (var i=0;i<items.length;i++){
+    var cx0 = gx + (i%2)*(tw+16), cy0 = gy + Math.floor(i/2)*(th+16);
+    fillRR(cx0, cy0, tw, th, 22, '#FFFFFF'); strokeRR(cx0, cy0, tw, th, 22, '#E8DCC2', 3);
+    circle(cx0+tw/2, cy0+40, 24, items[i][2]);
+    drawHdrIcon(items[i][0]==='dash'?'chart':(items[i][0]==='album'?'mission':(items[i][0]==='adhan'?'masjid':'note')), cx0+tw/2, cy0+40, '#FFFFFF');
+    txt(items[i][1], cx0+tw/2, cy0+84, 22, 700, '#2E3A59');
+    (function(id){
+      addBtn('more_'+id, cx0, cy0, tw, th, function(){
+        S.more = false;
+        if (typeof sfx === 'function') sfx('tap');
+        if (id==='dash'){ S.screen='dash'; if (typeof say==='function') say('ui_dash'); }
+        else if (id==='album'){ S.screen='stickers'; if (typeof say==='function') say('album'); }
+        else if (id==='adhan'){ adhanToggle(); }
+        else if (id==='music'){ setMusicOff(!musicOff); }
+      });
+    })(items[i][0]);
+  }
+  var xx = x+w-46, xy = y+44;
+  circle(xx, xy, 24, '#F3E6CD');
+  txt('✕', xx, xy, 24, 700, '#8A5A1A');
+  addBtn('more_close', xx-26, xy-26, 52, 52, function(){ S.more = false; if (typeof sfx==='function') sfx('tap'); });
+  ctx.restore();
+  addBtn('more_bg', 0, 0, W, H, function(){ S.more = false; });
+}
+
 function drawControls(){
   var by = H-74, near = nearestObj();
   [[86,'left'],[198,'right']].forEach(function(pr){
@@ -8629,7 +8700,7 @@ function drawControls(){
     ctx.closePath(); ctx.fill(); ctx.restore();
     addBtn('arrow_'+pr[1], cx-58, by-58, 116, 116, function(){});
   });
-  var ax=W-104, ay=H-80, ar=72, ready=!!near;
+  var ax=W-112, ay=H-80, ar=72, ready=!!near;
   ctx.save(); ctx.globalAlpha=ready?1:0.55;
   shadowOn(16,'rgba(46,58,89,.28)',7);
   circle(ax,ay,ar,ready?'#FF8A65':'#B9C7D6'); shadowOff();
@@ -8796,7 +8867,7 @@ function drawAdhanCard(){
   if (!S.adhanCard || S.screen !== 'play' || PRAYER_OV) return;
   if (typeof WUDU_OV !== 'undefined' && WUDU_OV) return;
   var c = S.adhanCard;
-  var w = W - 80, x = 40, y = 196, h = 168;
+  var w = W - 80, x = 40, y = 214, h = 164;
   ctx.save();
   shadowOn(22, 'rgba(90,60,20,.22)', 8);
   fillRR(x, y, w, h, 34, '#FFF8E8');
@@ -8865,6 +8936,7 @@ function render(){
   drawScreen();
   drawAdhanCard();
   drawAudioBadge();
+  drawMoreSheet();
 }
 function drawScreen(){
   if (S.screen==='reward'){ drawReward(); return; }
