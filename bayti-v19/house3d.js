@@ -26,7 +26,7 @@ import { createFactsRoomUI } from './factsRoom.js';
 import { createLianRoomUI } from './lianRoom.js';
 import { createAnasRoomUI } from './anasRoom.js';
 import { createGardenRoomUI } from './gardenRoom.js';
-import { playVoice, voiceIndex, voiceButton, attachVoices, hasVoice, stopVoice } from './voice.js?v=20261224';
+import { playVoice, voiceIndex, voiceButton, attachVoices, hasVoice, stopVoice } from './voice.js?v=20261224d';
 import { FAMILY_ALL } from './familyData.js';
 import { clone as skelClone } from './fam-skel.js';
 import { loadRigData, attachRig, tickRigs, play as rigPlay } from './fam-rig.js';
@@ -2614,7 +2614,7 @@ let REMERGE = null;
 // pos = مكان الكاميرا، look = بتبص على إيه، kid = يوسف يقف فين
 export const ROOMS = [
   { id: 'outside', label: '🏰 البيت من برّه', pos: [17.5, 7.4, 28.5], look: [-1.2, 3.9, 4], kid: [3.4, -.7, 12.2] },
-  { id: 'living',  label: '🛋️ أوضة القعدة',  pos: [-8.55, 3.35, 2.6], look: [-6.2, 1.05, 1.5], lookLand: [-5.92, 1.0, .13], fpLook: [-8.2, 1.2, -2.4], kid: [-6.9, .24, 2.1] },
+  { id: 'living',  label: '🛋️ أوضة القعدة',  pos: [-8.55, 3.35, 2.6], look: [-6.2, 1.05, 1.5], lookLand: [-5.92, 1.0, .13], fpLook: [-8.2, 1.2, -2.4], kid: [-6.9, .24, 2.1], kidLand: [-7.24, .26, .13] },
   { id: 'dining',  label: '🍽️ السفرة',       pos: [-1.5, 3.4, 2.4], look: [1.0, .9, -2.0], fpLook: [1.0, 1.0, -4.0], kid: [-.6, .26, 1.2] },
   { id: 'kitchen', label: '🍳 المطبخ',        pos: [3.85, 3.45, 2.75], look: [7.7, .9, -3.9], fpLook: [6.8, 1.2, -3.8], kid: [5.6, .26, -.6] },
   { id: 'laundry', label: '🧺 الغسيل والمخزن', pos: [9.3, 1.45, 2.7], look: [10.0, .18, -1.4], fpLook: [10.0, .8, -2.2], fpPitch: -.14, kid: [9.24, .24, -1.25] },
@@ -2692,7 +2692,7 @@ export async function initHouse3D(container, opts = {}) {
   const SX = 1.52, SY = 1.2, SZ = 1.52;
   const scalePt = a => [a[0] * SX, a[1] * SY, a[2] * SZ];
   if (!ROOMS._scaled) {
-    for (const r of ROOMS) { r.pos = scalePt(r.pos); r.look = scalePt(r.look); r.kid = scalePt(r.kid); if (r.fpLook) r.fpLook = scalePt(r.fpLook); if (r.lookLand) r.lookLand = scalePt(r.lookLand); if (r.posLand) r.posLand = scalePt(r.posLand); }
+    for (const r of ROOMS) { r.pos = scalePt(r.pos); r.look = scalePt(r.look); r.kid = scalePt(r.kid); if (r.fpLook) r.fpLook = scalePt(r.fpLook); if (r.lookLand) r.lookLand = scalePt(r.lookLand); if (r.posLand) r.posLand = scalePt(r.posLand); if (r.kidLand) r.kidLand = scalePt(r.kidLand); }
     ROOMS._scaled = true;
   }
   container.innerHTML = '';
@@ -2919,7 +2919,7 @@ export async function initHouse3D(container, opts = {}) {
       /* خط عربي واحد بوزنين (٤٠٠/٧٠٠) — كان بيقع على خط النظام فيتغير من موبايل لموبايل */
       .h3d-ui,.h3d-ui *{font-family:'HeroAr',system-ui,'Segoe UI',Tahoma,sans-serif !important}
       .h3d-top{position:absolute;top:0;right:0;left:0;z-index:6;display:flex;flex-direction:column;gap:6px;
-        padding:calc(8px + env(safe-area-inset-top,0px)) 10px 10px;box-sizing:border-box;
+        padding:calc(16px + env(safe-area-inset-top,0px)) 10px 10px;box-sizing:border-box;
         background:linear-gradient(180deg,rgba(20,28,44,.55),rgba(20,28,44,0));pointer-events:none}
       .h3d-row{display:flex;flex-wrap:nowrap;gap:6px;align-items:stretch;justify-content:center;pointer-events:none}
       .h3d-row button{pointer-events:auto;border:0;border-radius:16px;padding:6px 6px;min-height:48px;
@@ -2942,9 +2942,9 @@ export async function initHouse3D(container, opts = {}) {
          وعلى العنوان، والزراير كانت بتتقص ورا لوحة الصلاة. */
       @media (orientation:landscape) and (min-aspect-ratio:13/10){
         .h3d-top{flex-direction:row;flex-wrap:wrap;align-items:flex-start;justify-content:center;
-          gap:6px 10px;padding:calc(6px + env(safe-area-inset-top,0px)) 8px 6px}
+          gap:6px 10px;padding:calc(16px + env(safe-area-inset-top,0px)) 8px 6px}
         .h3d-row{justify-content:center;flex-wrap:nowrap;gap:4px}
-        .h3d-row button{min-height:38px;padding:4px 7px;border-radius:13px;font-size:clamp(9.5px,1.2vw,12.5px)}
+        .h3d-row button{min-height:40px;padding:5px 8px;border-radius:13px;font-size:clamp(11px,1.45vw,12.5px)}
         .h3d-row button .e{font-size:1.15em}
         .h3d-title{display:none}
         .h3d-hint{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(64px + env(safe-area-inset-bottom,0px));
@@ -2965,7 +2965,7 @@ export async function initHouse3D(container, opts = {}) {
       .h3d-ui.freeplay [data-role="ms-chip"]{display:none !important}
       .h3d-ui.freeplay .h3d-fp{background:#2e6f5e;color:#fff}
       /* ---- هدية الأسبوع: صندوق بيلف عليه لمعة، دوسة واحدة تفتحه ---- */
-      .h3d-gift{position:absolute;top:calc(8px + env(safe-area-inset-top,0px));left:10px;z-index:73;
+      .h3d-gift{pointer-events:auto;position:absolute;top:calc(8px + env(safe-area-inset-top,0px));left:10px;z-index:73;
         width:54px;height:54px;border-radius:50%;border:3px solid #ffd23f;background:#fffdf3;
         font-size:26px;line-height:1;display:none;align-items:center;justify-content:center;
         box-shadow:0 8px 22px rgba(0,0,0,.32);cursor:pointer;font-family:inherit;
@@ -2991,7 +2991,7 @@ export async function initHouse3D(container, opts = {}) {
         /* كارت الاحتفال/الهدية في الأفقي: الشاشة قصيرة فبنصغّره عشان يدخل في ارتفاع ٣٦٠ و٣٩٠ */
         .h3d-ui [data-role="celebrate"]{align-items:center;z-index:72 !important}
       }
-      .h3d-music{position:absolute;top:calc(70px + env(safe-area-inset-top,0px));left:10px;z-index:73;
+      .h3d-music{pointer-events:auto;position:absolute;top:calc(70px + env(safe-area-inset-top,0px));left:10px;z-index:73;
         width:46px;height:46px;border-radius:50%;border:2px solid rgba(255,255,255,.85);background:#fff;
         color:#2e3a59;font-size:21px;line-height:1;display:flex;align-items:center;justify-content:center;
         box-shadow:0 6px 18px rgba(0,0,0,.28);cursor:pointer;font-family:inherit}
@@ -4247,7 +4247,8 @@ export async function initHouse3D(container, opts = {}) {
     gmTitleEl.textContent = '🎮 ' + g.name;
     gmRender(); gmArm();
     gmEl.style.display = 'flex';
-    if (eng.say) playVoice(eng.say);
+    /* صوت اللعبة نفسها الأول (g.say) وبعده صوت المحرّك — كان بيلغي اسم اللعبة */
+    if (g.say || eng.say) playVoice(g.say || eng.say);
   };
   ui.querySelector('[data-act="gm-close"]').onclick = () => {
     if (gm && gm.timer) { clearTimeout(gm.timer); gm.timer = null; }
@@ -5715,7 +5716,9 @@ export async function initHouse3D(container, opts = {}) {
       if (inR && !fp.on && reg2.open) { try { reg2.open(); } catch (e) {} }
     }
     refreshChips();
-    kidTarget.set(...room.kid);
+    /* في العرضي فيه أوض ليها نقطة وقوف تانية (kidLand) — أوضة القعدة كانت رجلي يوسف بتختفي ورا الشريط */
+    const landNow = container.clientWidth > container.clientHeight * 1.15;
+    kidTarget.set(...((landNow && room.kidLand) ? room.kidLand : room.kid));
     if (animate) {
       // لو يوسف واقف في مكان يدوي، يمشي الأول لأقرب نقطة تنقّل في نفس الدور
       let fromId = state.prevRoom || 'outside';
@@ -6465,7 +6468,7 @@ export async function initHouse3D(container, opts = {}) {
   const hintEl = ui.querySelector('[data-role="hint"]');
   function setFP(on) {
     fp.on = !!on;
-    eyeBtn.textContent = fp.on ? '🏰 من برّه' : '👁️ من عين الطفل';
+    eyeBtn.textContent = fp.on ? '🏰 البيت' : '👁️ عين يوسف';   /* أقصر: «من عين الطفل» كانت بتتقص بـ«…» على ٣٩٠ */
     fpPad.style.display = fp.on ? 'block' : 'none';
     camera.fov = baseFov() + (fp.on ? 5 : 0); camera.near = .05; camera.updateProjectionMatrix();
     kid.visible = !fp.on;
@@ -6838,6 +6841,12 @@ export async function initHouse3D(container, opts = {}) {
     camera.aspect = THREE.MathUtils.clamp(w / h, .3, 3.2);
     camera.fov = baseFov() + (fp.on ? 5 : 0);
     camera.updateProjectionMatrix();
+    /* تدوير الموبايل والأوضة مفتوحة: نقطة وقوف يوسف العرضية (kidLand) تتفعّل/تترجع */
+    const cr = ROOMS.find(r => r.id === state.room);
+    if (cr && cr.kidLand && !fp.on) {
+      const p = (w > h * 1.15) ? cr.kidLand : cr.kid;
+      kidTarget.set(p[0], p[1], p[2]);
+    }
   }
   resize();
   const ro = new ResizeObserver(resize); ro.observe(container);
