@@ -158,13 +158,22 @@ function shadowOn(b,c,oy){ ctx.shadowColor=c; ctx.shadowBlur=b; ctx.shadowOffset
 function shadowOff(){ ctx.shadowColor='rgba(0,0,0,0)'; ctx.shadowBlur=0; ctx.shadowOffsetY=0; }
 
 function setFont(sz,w){ ctx.font=(w||700)+' '+sz+'px '+FONT; }
+/* أرقام عربية-هندية زي 3D: اللعبة كانت بتكتب 0/2 و12 و2D بالأرقام اللاتينية
+   والبيت 3D بيكتب ٠/٢ — بقى الاتنين بنفس الشكل. التحويل في مكان واحد. */
+var AR_DIGITS='٠١٢٣٤٥٦٧٨٩';
+function arNum(s){
+  if (s==null) return s;
+  return String(s).replace(/[0-9]/g,function(d){ return AR_DIGITS.charAt(+d); });
+}
 function txt(s,x,y,sz,w,c,align,base){
+  s=arNum(s);
   setFont(sz,w); ctx.fillStyle=c||'#2E3A59';
   ctx.textAlign=align||'center'; ctx.textBaseline=base||'middle';
   ctx.fillText(s,x,y);
 }
-function measure(s,sz,w){ setFont(sz,w); return ctx.measureText(s).width; }
+function measure(s,sz,w){ setFont(sz,w); return ctx.measureText(arNum(s)).width; }
 function wrapLines(s,maxW,sz,w){
+  s=arNum(s);
   setFont(sz,w);
   var words=s.split(' '), lines=[], cur='';
   for (var i=0;i<words.length;i++){
@@ -1998,13 +2007,20 @@ function __update(dt){
     updateKid(dt); updateMeters(dt); updateFx(dt); updateBuddy(dt);
     if (typeof findTick === 'function') findTick();
     if (typeof growthCheck === 'function') growthCheck();
-    if (!S.act && !inPrayerNow() && S.screen === 'play' && !S.quiz && !S.fact && !S.game && !S.pillar && !S.kid.pending && S.kid.state !== 'walk'){
-      S.quietT = (S.quietT||0) + dt;
+    /* «معلومة النهاردة» كانت مش بتظهر خالص: العدّاد كان بيتصفّر كل ما يوسف يمشي،
+       وهو بيمشي كتير، فما كانش بيوصل ٣.٥ ثانية. بقى ليه عدّاد لوحده (idleT) مش
+       مربوط بالمشي — الكارت معلومة مش لعبة، مفيش سبب يستنى وقوف الطفل. */
+    var canQuiet = !S.act && !inPrayerNow() && S.screen === 'play' && !S.quiz && !S.fact && !S.game && !S.pillar;
+    if (canQuiet){
+      S.idleT = (S.idleT||0) + dt;
       var fpNow = (typeof freePlayOn === 'function') && freePlayOn();
-      if (!S.fact && S.sadDue && S.quietT > 3 && typeof openSadaqah === 'function'){ S.sadDue = false; openSadaqah(); }
-      else if (!fpNow && !S.fact && typeof openFact === 'function' && (L.factDay || 0) < S.day && S.quietT > 3.5){ openFact(); }
-      else if (!fpNow && S.quizDue && S.quietT > 4.5 && typeof maybeQuiz === 'function'){ var qd = S.quizDue; S.quizDue = null; maybeQuiz(qd); }
-    }
+      if (!fpNow && !S.fact && typeof openFact === 'function' && (L.factDay || 0) < S.day && S.idleT > 3.5){ openFact(); }
+      else if (!S.kid.pending && S.kid.state !== 'walk'){
+        S.quietT = (S.quietT||0) + dt;
+        if (!S.fact && S.sadDue && S.quietT > 3 && typeof openSadaqah === 'function'){ S.sadDue = false; openSadaqah(); }
+        else if (!fpNow && S.quizDue && S.quietT > 4.5 && typeof maybeQuiz === 'function'){ var qd = S.quizDue; S.quizDue = null; maybeQuiz(qd); }
+      }
+    } else S.idleT = 0;
     if (S.grow && S.grow.t > 0) S.grow.t -= dt;
     if (typeof narrPump === 'function') narrPump();
     if (typeof buddyTick === 'function') buddyTick(dt);
@@ -4435,11 +4451,11 @@ var CATALOG = [
   {id:'feen_sahbo',        name:'فين صاحبه',       engine:'memory',  room:'أوضة النوم'},
   {id:'eh_elle_etghayyar', name:'إيه اللي اتغيّر', engine:'changed', room:'أوضة القعدة'},
   {id:'bel_tarteeb',       name:'بالترتيب',        engine:'order',   room:'ركن الصلاة'},
-  {id:'elharf_elnakes',    name:'الحرف الناقص',    engine:'letter',  room:'غرفة الطعام'},
+  {id:'elharf_elnakes',    name:'الحرف الناقص',    engine:'letter',  room:'السفرة'},
   {id:'elshakl_elle_ynfa', name:'الشكل اللي ينفع', engine:'shapes',  room:'الجنينة'},
   {id:'sot_meen_dah',      name:'صوت مين ده',      engine:'sounds',  room:'أوضة القعدة'},
-  {id:'negnma3_w_natrah',  name:'نجمع ونطرح',      engine:'maths',   room:'غرفة الطعام'},
-  {id:'elle_ba3doh_eh',    name:'اللي بعده إيه',   engine:'pattern', room:'الشرفة'}
+  {id:'negnma3_w_natrah',  name:'نجمع ونطرح',      engine:'maths',   room:'السفرة'},
+  {id:'elle_ba3doh_eh',    name:'اللي بعده إيه',   engine:'pattern', room:'البلكونة'}
 ];
 function catalogGame(id){
   for (var i=0;i<CATALOG.length;i++) if (CATALOG[i].id === id) return CATALOG[i];
@@ -8719,7 +8735,7 @@ function drawControls(){
     ctx.closePath(); ctx.fill(); ctx.restore();
     addBtn('arrow_'+pr[1], cx-58, by-58, 116, 116, function(){});
   });
-  var ax=W-112, ay=H-80, ar=72, ready=!!near;
+  var ax=W-112, ay=H-80, ar=58, ready=!!near;   /* نفس مقاس «قصص» و«مواقف» — كانت ٧٢ */
   ctx.save(); ctx.globalAlpha=ready?1:0.55;
   shadowOn(16,'rgba(46,58,89,.28)',7);
   circle(ax,ay,ar,ready?'#FF8A65':'#B9C7D6'); shadowOff();
@@ -8748,7 +8764,7 @@ function drawControls(){
   });
 
   // مواقف وقرارات: زرار ظاهر على طول فوق زرار القصص
-  var sx3 = lx2, sy3 = ly2 - 128, sr = 52;
+  var sx3 = lx2, sy3 = ly2 - 128, sr = 58;   /* كانت ٥٢ — بقت زي «قصص» بالظبط */
   ctx.save(); shadowOn(16,'rgba(46,58,89,.30)',7);
   circle(sx3, sy3, sr, '#3E9E95'); shadowOff();
   circle(sx3, sy3, sr-9, '#4DB6AC');
