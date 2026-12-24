@@ -4,25 +4,215 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#9fd4f2">
-<title>بليه</title>
+<title>بليه — عندك كام سنين؟</title>
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="shortcut icon" href="favicon.ico">
-<link rel="canonical" href="bayti-v19/house3d.html">
-<meta http-equiv="refresh" content="0;url=bayti-v19/house3d.html">
 <style>
-  html,body{margin:0;height:100%;background:#9fd4f2;overflow:hidden}
-  body{display:flex;align-items:center;justify-content:center;
-       font-family:system-ui,"Segoe UI",Tahoma,sans-serif;color:#22304f}
-  .b{text-align:center;font-weight:900;font-size:20px}
-  .b small{display:block;margin-top:10px;font-size:14px;font-weight:800;color:#4e5f80}
+  :root{
+    --ink:#22304f; --ink2:#5d6d8c; --gold:#ffc23c; --gold2:#ffd23f;
+    --cream:#fffdf3; --teal:#2f9e8f; --teal-l:#e8faf6;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;min-height:100%}
+  body{
+    min-height:100dvh;display:flex;flex-direction:column;align-items:center;justify-content:center;
+    gap:18px;padding:22px 16px calc(18px + env(safe-area-inset-bottom,0px));
+    font-family:system-ui,"Segoe UI",Tahoma,sans-serif;color:var(--ink);
+    background:linear-gradient(180deg,#9fd4f2 0%,#cfeaf9 42%,#fdf6e3 100%);
+    overflow-x:hidden;
+  }
+  .sun{position:fixed;top:-70px;left:-70px;width:220px;height:220px;border-radius:50%;
+    background:radial-gradient(circle at 40% 40%,#ffe9a8,#ffd23f 60%,rgba(255,210,63,0) 70%);
+    filter:blur(2px);opacity:.85;pointer-events:none}
+  .cloud{position:fixed;border-radius:999px;background:#fff;opacity:.55;pointer-events:none;filter:blur(.4px)}
+  .c1{width:130px;height:44px;top:64px;right:-30px}
+  .c2{width:90px;height:32px;top:150px;left:-20px}
+  .c3{width:70px;height:26px;top:24px;left:34%;opacity:.4}
+
+  .brand{display:flex;align-items:center;gap:10px;font-weight:900;font-size:15px;
+    color:#3b4c70;letter-spacing:.3px;opacity:.9}
+  .brand .dot{width:9px;height:9px;border-radius:50%;background:var(--gold)}
+
+  h1{margin:0;font-size:clamp(24px,7.2vw,34px);font-weight:900;text-align:center;line-height:1.35;
+    text-shadow:0 2px 0 #fff}
+  .sub{margin:0;font-size:14px;font-weight:800;color:var(--ink2);text-align:center}
+
+  .cards{display:grid;grid-template-columns:1fr 1fr;gap:14px;width:100%;max-width:520px;margin-top:4px}
+  @media (max-width:360px){.cards{grid-template-columns:1fr}}
+
+  .card{
+    position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;
+    gap:6px;padding:20px 10px 16px;border-radius:26px;border:3px solid var(--gold2);
+    background:var(--cream);color:var(--ink);cursor:pointer;text-align:center;
+    box-shadow:0 10px 22px rgba(34,48,79,.16),0 2px 0 #fff inset;
+    transition:transform .16s ease,box-shadow .16s ease;
+    min-height:196px;user-select:none;
+  }
+  .card.teal{border-color:#8fdccf;background:var(--teal-l)}
+  .card:active{transform:scale(.965);box-shadow:0 4px 12px rgba(34,48,79,.2)}
+  .card .icw{display:inline-flex}
+  .card .icw svg{width:58px;height:58px}
+  .card .age{font-size:clamp(19px,5.4vw,23px);font-weight:900;margin-top:6px}
+  .card .nm{font-size:13px;font-weight:800;color:var(--ink2)}
+  .card .go{position:absolute;bottom:9px;font-size:11px;font-weight:800;color:#9aa8c2}
+
+  .hint{font-size:12.5px;font-weight:800;color:#6f7f9e;text-align:center;max-width:420px;line-height:1.6}
+
+  .parents{margin-top:2px;border:0;background:rgba(255,255,255,.72);color:#4a5a7a;
+    font-family:inherit;font-weight:900;font-size:12.5px;padding:9px 16px;border-radius:999px;
+    display:inline-flex;align-items:center;gap:7px;cursor:pointer;box-shadow:0 2px 8px rgba(34,48,79,.12)}
+  .parents .icw svg{width:16px;height:16px}
+
+  .sheet{position:fixed;inset:0;background:rgba(20,30,50,.42);display:none;align-items:flex-end;
+    justify-content:center;z-index:50;backdrop-filter:blur(2px)}
+  .sheet.on{display:flex}
+  .sheet .box{width:100%;max-width:480px;background:#fff;border-radius:22px 22px 0 0;padding:18px 16px calc(20px + env(safe-area-inset-bottom,0px));
+    box-shadow:0 -8px 30px rgba(0,0,0,.22);animation:up .22s ease}
+  @keyframes up{from{transform:translateY(30px);opacity:.6}to{transform:none;opacity:1}}
+  .sheet h2{margin:0 0 4px;font-size:17px;font-weight:900}
+  .sheet p{margin:0 0 12px;font-size:12.5px;font-weight:700;color:#6b7a99;line-height:1.6}
+  .opt{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;
+    border:2px solid #e6ecf5;background:#fbfdff;border-radius:14px;padding:13px 14px;margin-bottom:9px;
+    font-family:inherit;font-size:14px;font-weight:900;color:var(--ink);cursor:pointer}
+  .opt:active{background:#eef6ff}
+  .opt small{display:block;font-size:11.5px;font-weight:800;color:#8a99b5;margin-top:2px}
+  .opt .tag:empty{display:none}
+  .opt .tag{font-size:11px;font-weight:900;color:#2f9e8f;background:#e8faf6;border-radius:999px;padding:4px 9px}
+  .close{width:100%;border:0;background:#22304f;color:#fff;font-family:inherit;font-weight:900;
+    font-size:14px;padding:13px;border-radius:14px;margin-top:4px;cursor:pointer}
+  @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
-<div class="b">🏰 بليه<small>بنفتح البيت…</small></div>
 <script>
-  // الجذر بيودّي على بليه على طول. بيتي (اللعبة 2D) على bayti2d.html
-  // ومن جوّه بليه زرار «ارجع» بيرجع لبيتا. مفيش أي حاجة بتتمسح.
-  location.replace('bayti-v19/house3d.html');
+/* الطفل لو اختار قبل كده، بنحوّله على طول قبل ما الصفحة ترسم حاجة */
+(function(){
+  try{
+    var v = localStorage.getItem('bayti.age');
+    if (v === '2d') location.replace('bayti2d.html');
+    else if (v === '3d') location.replace('bayti-v19/house3d.html');
+  }catch(e){}
+})();
+</script>
+
+<div class="sun"></div><div class="cloud c1"></div><div class="cloud c2"></div><div class="cloud c3"></div>
+
+<div class="brand"><span class="dot"></span> بليه</div>
+
+<h1>عندك كام سنين؟</h1>
+<p class="sub">دوس على سنّك وهنفتحلك لعبتك</p>
+
+<div class="cards">
+  <button class="card teal" data-age="2d" aria-label="من أربعة لستة سنين، لعبة بليه">
+    <span>🧸</span>
+    <span class="age">٤ – ٦ سنين</span>
+    <span class="nm">بَلْيَة</span>
+    <span class="go">اللعبة الأسهل</span>
+  </button>
+  <button class="card" data-age="3d" aria-label="من ستة لاتناشر سنة، بيتي ثلاثي الأبعاد">
+    <span>🎮</span>
+    <span class="age">٦ – ١٢ سنة</span>
+    <span class="nm">بيتي 3D</span>
+    <span class="go">البيت الكبير</span>
+  </button>
+</div>
+
+<p class="hint">مش عارف تقرا؟ اسمع الصوت… ودوس على الصورة اللي على سنّك.</p>
+
+<button class="parents" id="pbtn"><span>👤</span> للوالدين</button>
+
+<div class="sheet" id="sheet">
+  <div class="box">
+    <h2>إعدادات السن</h2>
+    <p>الاختيار محفوظ على الجهاز، فمش هنسأل الطفل تاني. من هنا تقدر تغيّره.</p>
+    <button class="opt" data-set="2d">٤ – ٦ سنين <small>بَلْيَة — اللعبة الأسهل</small><span class="tag" id="t2d"></span></button>
+    <button class="opt" data-set="3d">٦ – ١٢ سنة <small>بيتي 3D — البيت الكبير</small><span class="tag" id="t3d"></span></button>
+    <button class="opt" data-set="ask">اسألني كل مرة <small>هيمسح الاختيار المحفوظ</small></button>
+    <button class="close" id="cbtn">قفل</button>
+  </div>
+</div>
+
+<script src="bayti-v19/bayti-icons.js" defer></script>
+<script>
+(function(){
+  var LITTLE='bayti2d.html', BIG='bayti-v19/house3d.html';
+  var said = false;
+
+  function voicesReady(cb){
+    try{
+      var v = speechSynthesis.getVoices();
+      if (v && v.length) return cb(v);
+      speechSynthesis.addEventListener('voiceschanged', function(){ cb(speechSynthesis.getVoices()); }, {once:true});
+      setTimeout(function(){ cb(speechSynthesis.getVoices()||[]); }, 900);
+    }catch(e){}
+  }
+  function say(text, cb){
+    try{
+      if(!('speechSynthesis' in window)) return cb && cb();
+      speechSynthesis.cancel();
+      voicesReady(function(list){
+        var u = new SpeechSynthesisUtterance(text);
+        var ar = (list||[]).filter(function(x){ return /^ar/i.test(x.lang); });
+        if (ar.length) u.voice = ar[0];
+        u.lang = ar.length ? ar[0].lang : 'ar-EG';
+        u.rate = .9; u.pitch = 1.05;
+        u.onend = function(){ cb && cb(); };
+        speechSynthesis.speak(u);
+        setTimeout(function(){ cb && cb(); }, 2600);
+      });
+    }catch(e){ cb && cb(); }
+  }
+
+  // السؤال بالصوت أول ما الصفحة تفتح
+  function askOnce(){
+    if (said) return; said = true;
+    setTimeout(function(){ say('عندك كام سنين؟ دوس على سنّك.'); }, 420);
+  }
+  if (document.readyState === 'complete') askOnce();
+  else window.addEventListener('load', askOnce);
+  document.addEventListener('pointerdown', askOnce, {once:true});
+
+  function pick(age){
+    try{ localStorage.setItem('bayti.age', age); }catch(e){}
+    var word = age === '2d' ? 'يلا نلعب بَلْيَة' : 'يلا ندخل البيت';
+    var go = function(){ location.href = age === '2d' ? LITTLE : BIG; };
+    say(word, go);
+    setTimeout(go, 1500);
+  }
+
+  Array.prototype.forEach.call(document.querySelectorAll('.card'), function(c){
+    c.addEventListener('click', function(){
+      var age = c.getAttribute('data-age');
+      c.style.transform = 'scale(.94)';
+      pick(age);
+    });
+  });
+
+  // إعدادات الوالدين
+  var sheet = document.getElementById('sheet');
+  document.getElementById('pbtn').addEventListener('click', function(){
+    try{
+      var v = localStorage.getItem('bayti.age');
+      document.getElementById('t2d').textContent = v === '2d' ? 'مختار' : '';
+      document.getElementById('t3d').textContent = v === '3d' ? 'مختار' : '';
+    }catch(e){}
+    sheet.classList.add('on');
+  });
+  document.getElementById('cbtn').addEventListener('click', function(){ sheet.classList.remove('on'); });
+  sheet.addEventListener('click', function(e){ if (e.target === sheet) sheet.classList.remove('on'); });
+
+  Array.prototype.forEach.call(document.querySelectorAll('.opt'), function(b){
+    b.addEventListener('click', function(){
+      var v = b.getAttribute('data-set');
+      try{
+        if (v === 'ask') localStorage.removeItem('bayti.age');
+        else localStorage.setItem('bayti.age', v);
+      }catch(e){}
+      sheet.classList.remove('on');
+      if (v !== 'ask') location.href = v === '2d' ? LITTLE : BIG;
+    });
+  });
+})();
 </script>
 </body>
 </html>
