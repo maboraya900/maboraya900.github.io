@@ -46,6 +46,16 @@ if(r&&r!=="outside")document.documentElement.className+=" nostill";}catch(e){}})
   @keyframes bob{0%,100%{transform:translateX(-50%) translateY(0)}50%{transform:translateX(-50%) translateY(-5px)}}
   #splash.gone{opacity:0;visibility:hidden}
   html.nostill #splash{display:none!important}
+  /* الطولي: الغلاف كان شريط ٣٩٠×٢٣٥ في نص شاشة فاضية — بقى بانر عالي بـcover والخلفية الضبابية بقت فاتحة */
+  @media (orientation:portrait){
+    #splash::before{filter:blur(26px) saturate(1.5) brightness(.9)}
+    #splash::after{background:linear-gradient(180deg,rgba(6,52,58,.5) 0%,rgba(14,122,130,0) 20%,rgba(14,122,130,0) 72%,rgba(6,52,58,.78) 100%)}
+    #splash img{width:100%;height:58vh;object-fit:cover;object-position:center 48%}
+  }
+  /* العرضي: نفس الصورة بس الخلفية الضبابية على الجنبين تبقى ملوّنة مش سودة */
+  @media (orientation:landscape){
+    #splash::before{filter:blur(28px) saturate(1.45) brightness(.85)}
+  }
   @media (prefers-reduced-motion: reduce){#splash .go{animation:none}}
 </style>
 </head>
@@ -93,7 +103,7 @@ if(r&&r!=="outside")document.documentElement.className+=" nostill";}catch(e){}})
 <script src="bayti-icons-extra.js"></script>
 <script type="module">
   try {
-    const { initHouse3D } = await import('./house3d.js?v=20261224');
+    const { initHouse3D } = await import('./house3d.js?v=20261224c');   /* ← غيّر الرقم ده مع كل نشر: الكاش max-age=600 */
     initHouse3D(document.getElementById('house3d'), {
       onBack: () => { location.href = '../bayti2d.html'; },
     });

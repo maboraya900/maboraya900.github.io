@@ -2109,7 +2109,7 @@ function buildGarden(root, anim) {
    عشان أنيميشن التلويح والترميش يشتغل عليها زي الحالية بالظبط. */
 export const CHARACTERS = [
   // الشخصيات الحقيقية: موديلات GLB بمقاساتها بالمتر (وحدة البيت = نص متر)
-  { id: 'boy', name: 'يوسف', type: 'model', src: './fam/boy.glb', units: 2.36, hero: true },
+  { id: 'boy', name: 'يوسف', type: 'model', src: './fam/boy.glb', units: 1.62, hero: true },
   { id: 'mother', name: 'ماما', type: 'model', src: './fam/mother.glb', units: 3.24,
     x: -5.0, y: 4.42, z: 2.0, ry: 2.0, rooms: ['parents'] },
   { id: 'father', name: 'بابا', type: 'model', src: './fam/father.glb', units: 3.56,
@@ -2949,6 +2949,9 @@ export async function initHouse3D(container, opts = {}) {
         .h3d-title{display:none}
         .h3d-hint{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(64px + env(safe-area-inset-bottom,0px));
           max-width:62vw;font-size:11.5px;z-index:71;background:rgba(20,28,44,.55)}
+        /* «لعب حر» في العرضي: كان مزحوق شمال جنب صف الأيقونات — بقى في النص تحت الصف */
+        .h3d-top > .h3d-fp{position:fixed;left:50%;transform:translateX(-50%);
+          top:calc(64px + env(safe-area-inset-top,0px));margin:0;z-index:72}
       }
       /* لوحة مفتوحة: الشريط العلوي يفضل ظاهر وفوق اللوحة، والأزرار بس هي اللي بتستقبل اللمس */
       .h3d-ui.sheet-open .h3d-top{opacity:1;pointer-events:none;z-index:71;transition:none}
@@ -3050,6 +3053,8 @@ export async function initHouse3D(container, opts = {}) {
         max-height:100% !important;box-sizing:border-box;scroll-padding-bottom:34px}
       .h3d-ui [data-role="mapsheet"]{max-height:100% !important}
       .h3d-ui.sheet-open .h3d-hint{display:none !important}
+      /* كلام العصفورة بياخد مكان التلميح الأول — كانوا مرسومين فوق بعض ومحدش بيقرا حاجة */
+      .h3d-ui.bird-on .h3d-hint{display:none !important}
       /* أي بوب-أب (باب/صلاة) كمان بيغطي التلميح — كان بيتقرا من وراه ومقطوع */
       .h3d-ui.popup-open .h3d-hint{display:none !important}
       /* الأيقونات العايمة (هدية/موسيقى/لعب حر): رسمة ثابتة من غير أنيميشن،
@@ -3541,7 +3546,7 @@ export async function initHouse3D(container, opts = {}) {
   const STORAGE_KEYS = [SAVE_KEY(), LEARN_KEY(), 'bayti.child'];
   const chipHTML = (room, done) => '<span style="display:block">' + room.label + '</span>' +
     '<span style="display:block;margin-top:3px;font-size:11px;font-weight:700;color:' +
-    (done ? '#1d7a4d' : '#9a8a6a') + '">' + (done ? '✅ خلصت' : '⏳ لسه') + '</span>';
+    (done ? '#1d7a4d' : '#B9C4D6') + '">' + (done ? '✅ خلصت' : '●') + '</span>';
   function refreshChips() {
     for (const r of ROOMS) {
       const c = chips[r.id];
@@ -5069,6 +5074,8 @@ export async function initHouse3D(container, opts = {}) {
     birdTalkEl.style.opacity = '1';
     birdTalkEl.style.transform = 'translateY(0) scale(1)';
     birdTalkT = 7;
+    /* التلميح يستخبى طول ما العصفورة بتتكلم — واحد بس يبان */
+    ui.classList.add('bird-on');
     /* تختفي لوحدها — مش كارت ثابت في نص الشاشة */
     clearTimeout(birdHideT);
     birdHideT = setTimeout(() => {
@@ -5093,7 +5100,7 @@ export async function initHouse3D(container, opts = {}) {
     lastAuto = now; birdSay(birdTip());
   }, 15000);
   setInterval(() => {
-    if (birdTalkT > 0) { birdTalkT -= 1; if (birdTalkT === 0) { birdTalkEl.style.opacity = '0'; birdTalkEl.style.transform = 'translateX(-50%) scale(.9)'; } }
+    if (birdTalkT > 0) { birdTalkT -= 1; if (birdTalkT === 0) { birdTalkEl.style.opacity = '0'; birdTalkEl.style.transform = 'translateX(-50%) scale(.9)'; ui.classList.remove('bird-on'); } }
   }, 1000);
   ui.querySelector('[data-act="sd-close"]').onclick = () => closeSadaqah(true);
   ui.querySelector('[data-act="sd-help"]').onclick = () => {
@@ -7268,6 +7275,8 @@ export async function initHouse3D(container, opts = {}) {
   const params = new URLSearchParams(location.search);
   const startRoom = params.get('room') || opts.room || 'outside';
   goRoom(startRoom, false);
+  /* أوضة البداية تتسجّل إن الطفل زارها — كانت بتفضل «لسه» في الخريطة وهو واقف فيها */
+  try { markVisited(startRoom); } catch (e) {}
   if (params.get('open') === 'prayer') prayerRoom.open('prayer');
   if (params.get('night') === '1' || opts.night) setNight(true, false);
   if (params.get('fp') === '1' || opts.fp) setFP(true);
@@ -8433,7 +8442,7 @@ export async function initHouse3D(container, opts = {}) {
       c.innerHTML = '<span style="display:block">' + p.label + '</span>' +
         '<span style="display:block;margin-top:3px;font-size:11px;font-weight:700;color:' +
         (owned ? (done ? '#1d7a4d' : '#9a8a6a') : '#9a6a12') + '">' +
-        (owned ? (done ? '✅ خلصت' : '⏳ لسه') : '🔒 🪙 ' + p.price + ' عملة') + '</span>';
+        (owned ? (done ? '✅ خلصت' : '●') : '🔒 🪙 ' + p.price + ' عملة') + '</span>';
     }
   };
   /* زرار وشيت أنشطة المكان */
