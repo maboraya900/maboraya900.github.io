@@ -9,7 +9,7 @@
    اللي في الملف ده هو الشكل والعناوين بس: «أزواج»، «اقفل».
    ===================================================================== */
 
-import { voiceButton, attachVoices, stopVoice } from './voice.js?v=20261224';
+import { voiceButton, attachVoices, stopVoice } from './voice.js?v=20261224d';
 
 const NAVY = '#22304f';
 

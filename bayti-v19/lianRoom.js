@@ -13,7 +13,7 @@
    «التمرين»، و«اقفل».
    ===================================================================== */
 
-import { voiceButton, attachVoices, stopVoice } from './voice.js?v=20261224';
+import { voiceButton, attachVoices, stopVoice } from './voice.js?v=20261224d';
 import { markReading } from './progress.js';
 
 const NAVY = '#22304f';
