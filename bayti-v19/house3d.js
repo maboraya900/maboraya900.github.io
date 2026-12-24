@@ -2972,6 +2972,10 @@ export async function initHouse3D(container, opts = {}) {
       }
       /* نافذة الأوض: صغيرة وشيكة — 3 أعمدة على الشاشات الأعرض */
       .h3d-ui [data-role="mapsheet"]{padding:14px !important;width:min(92vw,440px) !important;max-height:84vh !important}
+      /* الدكان: القاعدة العامة بتزود ٧٠px فوق كل [data-role] فبتعمل فراغ جوه الشيت */
+      .h3d-ui.sheet-open [data-role="shop-coins"],
+      .h3d-ui.sheet-open [data-role="skin-list"],
+      .h3d-ui.sheet-open [data-role="shop-list"]{padding-top:0 !important}
       @media (min-width:600px){ .h3d-ui [data-role="mapgrid"]{grid-template-columns:repeat(3,1fr) !important} }
     </style>
     <div class="h3d-top" style="z-index:70">
@@ -3051,11 +3055,14 @@ export async function initHouse3D(container, opts = {}) {
       </div>
     </div>
     <div data-role="shop" style="position:absolute;inset:0;z-index:42;display:none;align-items:center;justify-content:center;
-      background:rgba(18,24,40,.55);backdrop-filter:blur(3px)">
+      background:rgba(18,24,40,.55);backdrop-filter:blur(3px);padding:150px 10px 10px;box-sizing:border-box">
       <div style="background:rgba(255,251,242,.97);border-radius:24px;padding:16px;width:min(92vw,430px);
-        box-shadow:0 18px 50px rgba(0,0,0,.4);max-height:88vh;overflow-y:auto">
+        box-shadow:0 18px 50px rgba(0,0,0,.4);max-height:100%;overflow-y:auto">
         <div style="font-size:20px;font-weight:900;color:#2e3a59;text-align:center">🛍️ دكان الهدوم</div>
-        <div data-role="shop-coins" style="text-align:center;font-size:14px;font-weight:900;color:#6b7a99;margin:4px 0 10px"></div>
+        <div data-role="shop-coins" style="display:flex;align-items:center;justify-content:center;gap:6px;height:22px;overflow:hidden;line-height:1.2;font-size:14px;font-weight:900;color:#6b7a99;margin:4px 0 10px"></div>
+        <div style="font-size:15px;font-weight:900;color:#2e3a59;text-align:center;line-height:1.2;margin:2px 0 8px">✨ أشكال الأيقونات</div>
+        <div data-role="skin-list" style="display:grid;grid-template-columns:1fr 1fr;gap:8px"></div>
+        <div style="font-size:15px;font-weight:900;color:#2e3a59;text-align:center;line-height:1.2;margin:14px 0 8px">🛍 هدوم يوسف</div>
         <div data-role="shop-list" style="display:flex;flex-direction:column;gap:8px"></div>
         <button data-act="shop-close" style="margin-top:12px;width:100%;border:0;border-radius:999px;padding:12px;
           font-size:16px;font-weight:800;background:#2e3a59;color:#fff;cursor:pointer">إغلاق</button>
@@ -3408,7 +3415,73 @@ export async function initHouse3D(container, opts = {}) {
         '</button>';
     }).join('');
   };
-  ui.querySelector('[data-act="shop"]').onclick = () => { shopEl.style.display = 'flex'; renderShop(); playVoice('sh_open'); };
+  /* ---- أشكال الأيقونات: الشكل الأساسي مجاني والباقي بالعملات ---- */
+  const SKINS = [
+    { id: 'line', name: 'خط غامق', price: 0 },
+    { id: 'thin', name: 'خط رفيع', price: 100 },
+    { id: 'duo', name: 'دوتون', price: 200 },
+    { id: 'gold', name: 'لمعة ذهبية', price: 300 }
+  ];
+  const SKIN_PREVIEW = ['prayer', 'games', 'shop'];
+  const skinState = () => {
+    const sv = getSave();
+    const owned = Array.isArray(sv.skins) ? sv.skins.slice() : [];
+    if (owned.indexOf('line') < 0) owned.unshift('line');
+    return { owned: owned, active: sv.skin || 'line' };
+  };
+  let skinBusy = false;
+  const renderSkins = () => {
+    const el = ui.querySelector('[data-role="skin-list"]');
+    if (!el) return;
+    const st = skinState();
+    el.innerHTML = SKINS.map((s) => {
+      const owned = st.owned.indexOf(s.id) >= 0;
+      const active = st.active === s.id;
+      const can = coins() >= s.price;
+      const prev = window.BAYTI_ICON ? SKIN_PREVIEW.map((n) => window.BAYTI_ICON.chip(n, s.id, 21)).join('') : '';
+      const border = active ? '#2e6f5e' : (owned ? '#9fd0b2' : '#eadfc6');
+      const bg = active ? '#e6f4ec' : (owned ? '#f4fbf7' : '#fff');
+      const tag = active ? '<span style="color:#2e6f5e">مختار ✓</span>'
+        : owned ? '<span style="color:#2e6f5e">اختار</span>'
+        : '<span style="color:' + (can ? '#1f5136' : '#b3423a') + '">🪙 ' + s.price + '</span>';
+      return '<button data-skin="' + s.id + '" style="display:flex;flex-direction:column;align-items:center;gap:2px;' +
+        'border-radius:16px;padding:9px 6px 8px;background:' + bg + ';border:2px solid ' + border + ';cursor:pointer;font-family:inherit">' +
+        '<span style="display:flex;gap:5px;color:#2e3a59;height:22px">' + prev + '</span>' +
+        '<span style="font-weight:900;color:#2e3a59;font-size:13px">' + s.name + '</span>' +
+        '<span style="font-size:11px;font-weight:900">' + tag + '</span></button>';
+    }).join('');
+  };
+  const pickSkin = (id) => {
+    if (skinBusy) return;
+    const s = SKINS.find((x) => x.id === id);
+    if (!s) return;
+    const st = skinState();
+    if (st.owned.indexOf(id) >= 0) {
+      const sv = getSave(); sv.skin = id; putSave(sv);
+      if (window.BAYTI_ICON) window.BAYTI_ICON.setSkin(id);
+      renderSkins(); playVoice('sh_ok');
+      return;
+    }
+    if (coins() < s.price) { playVoice('sh_no'); return; }
+    skinBusy = true;
+    try {
+      const sv = getSave();
+      const owned = Array.isArray(sv.skins) ? sv.skins.slice() : [];
+      if (owned.indexOf(id) >= 0) return;
+      if ((sv.coins || 0) < s.price) { playVoice('sh_no'); return; }
+      sv.coins = (sv.coins || 0) - s.price;
+      owned.push(id); sv.skins = owned; sv.skin = id;
+      putSave(sv);
+      if (window.BAYTI_ICON) window.BAYTI_ICON.setSkin(id);
+      renderSkins(); renderShop(); paintCoins();
+      playVoice('sh_ok');
+    } finally { skinBusy = false; }
+  };
+  ui.querySelector('[data-role="skin-list"]').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-skin]'); if (!b) return;
+    pickSkin(b.getAttribute('data-skin'));
+  });
+  ui.querySelector('[data-act="shop"]').onclick = () => { shopEl.style.display = 'flex'; renderShop(); renderSkins(); playVoice('sh_open'); };
   /* الألعاب: زرار ظاهر في الشريط — قبل كده الكتالوج كان موجود بس مفيش طريقة توصله */
   const gamesBtn = ui.querySelector('[data-act="games"]');
   if (gamesBtn) gamesBtn.onclick = () => {
