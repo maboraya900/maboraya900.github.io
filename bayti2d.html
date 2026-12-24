@@ -395,6 +395,7 @@ function scheduleStep(step, when){
   }
 }
 function musicStart(){
+  if (musicOff) return;                     // الموسيقى مقفولة من الإعدادات
   var a=ac(); if (!a || musicTimer) return;
   nextNoteTime = a.currentTime + 0.1;
   step16 = 0;
@@ -410,6 +411,49 @@ function musicStart(){
 }
 function musicStop(){
   if (musicTimer){ clearInterval(musicTimer); musicTimer=null; }
+}
+
+// --- موسيقى بس: طفّي الموسيقى الخلفية وسيب الأصوات والكلام والقرآن شغالين ---
+var MUSIC_KEY = 'bayti.musicOff';
+var musicOff = false;
+function loadMusicPref(){
+  try { musicOff = localStorage.getItem(MUSIC_KEY) === '1'; } catch(e){ musicOff = false; }
+}
+function applyMusic(){
+  try { if (musicGain) musicGain.gain.value = musicOff ? 0 : 0.30; } catch(e){}
+  if (musicOff) musicStop();
+  else if (typeof musicStart === 'function') musicStart();
+}
+function setMusicOff(on){
+  musicOff = !!on;
+  try { localStorage.setItem(MUSIC_KEY, musicOff ? '1' : '0'); } catch(e){}
+  applyMusic();
+  playVoice(musicOff ? 'music_off' : 'music_on');
+  S.hint = musicOff ? 'من غير موسيقى' : 'الموسيقى رجعت';
+  S.hintT = 2.6;
+  sfx('tap');
+}
+
+// --- هدية الأسبوع: كل ٧ أيام من آخر استلام ---
+var GIFT_KEY = 'bayti.giftAt';
+var GIFT_COINS = 10;
+function giftDue(){
+  try {
+    var at = parseInt(localStorage.getItem(GIFT_KEY) || '0', 10) || 0;
+    return (Date.now() - at) >= 7*24*60*60*1000;
+  } catch(e){ return false; }
+}
+function openGift(){
+  if (!giftDue()) return;
+  try { localStorage.setItem(GIFT_KEY, String(Date.now())); } catch(e){}
+  addCoins(GIFT_COINS);
+  var gx = 470, gy = houseLayout().floorY - 60;
+  burst(gx, gy, 26, ['#FFC23C','#FFFFFF','#FF7BA9','#7ED47C'], {max:320, up:160});
+  playVoice('gift_open');
+  S.hint = 'هدية الأسبوع! خد ' + GIFT_COINS + ' كوينز';
+  S.hintT = 4.5;
+  sfx('win');
+  saveGame();
 }
 
 // ============================================================
@@ -1456,7 +1500,8 @@ var S = {
   kid:null, objs:[], parts:[], floats:[], fx:{},
   cam:0, screen:'play', cardT:0, hint:'', hintT:0,
   coins:0, hearts:0, helps:[], sad:null, sadT:0, plantGrow:0, starsToday:0, quietT:0, sadDue:false, quizDue:null,
-  act:null, actT:0, saveT:0
+  act:null, actT:0, saveT:0, freePlay:false,
+  finds:{day:1, got:{}, coins:0}
 };
 
 var ACTS = {
@@ -1581,6 +1626,8 @@ function dayActCount(){
 // اليوم بيتقفل لما يكمّل شغله، من أي مكان في البيت
 function dayTick(){
   if (!S.done) return;
+  // في اللعب الحر اليوم ما يتقفلش: الطفل بيلعب براحته، والقفل بيستنى لحد ما يرجع للمهام
+  if (typeof freePlayOn === 'function' && freePlayOn()) return;
   if (typeof dayActCount !== 'function' || dayActCount() < DAY_ACTS) return;
   if (S.screen !== 'play'){ S.dayClosePending = true; return; }   // بنستنى يرجع للبيت
   S.dayClosePending = false;
@@ -1645,6 +1692,92 @@ function floatText(x,y,s,c,sz){
   S.floats.push({x:x,y:y,s:s,color:c||'#FFFFFF',size:sz||24,life:0,max:1.3});
 }
 
+// ---------------- وضع اللعب الحر ----------------
+// مهام وأشرطة ووقت مش موجودين، والطفل يلف في البيت ويلعب براحته.
+// الحالة بتتحفظ في مفتاح لوحده، عشان ما تتداخلش مع حفظ اللعبة نفسه.
+var FP_KEY = 'bayti.freeplay2d';
+function freePlayOn(){ return !!(S && S.freePlay); }
+function loadFreePlay(){
+  try { S.freePlay = localStorage.getItem(FP_KEY) === '1'; } catch(e){ S.freePlay = false; }
+}
+function setFreePlay(on){
+  S.freePlay = !!on;
+  try { localStorage.setItem(FP_KEY, S.freePlay ? '1' : '0'); } catch(e){}
+  S.quietT = 0;
+  if (S.freePlay){
+    S.hint = LINES.free_on; S.hintT = 3.4;
+    playVoice('free_on');
+  } else {
+    S.hint = LINES.free_off; S.hintT = 3.0;
+    playVoice('free_off');
+    if (S.dayClosePending){ S.dayClosePending = false; }
+    if (typeof dayTick === 'function') dayTick();   // لو كان اليوم خلص وهو في اللعب الحر
+  }
+  sfx('tap');
+  saveGame();
+}
+
+// ---------------- كوينز اللعب الحر: حاجات مخبية في كل أوضة ----------------
+// في اللعب الحر مفيش مهام، فالكوينز بتيجي من حاجات صغيرة يلاقيها الطفل وهو بيلف:
+// ٤ حاجات مخبية في كل أوضة، كل واحدة كوين. وفي سقف يومي عشان ما يجمعش بلا نهاية.
+var FIND_SPOTS = [0.22, 0.42, 0.63, 0.84];   // مكان كل حاجة جوه الأوضة (نسبة من عرضها)
+var FIND_CAP = 10;                            // أقصى كوينز من اللعب الحر في اليوم
+function findsToday(){
+  if (!S.finds || S.finds.day !== S.day) S.finds = {day:S.day, got:{}, coins:0};
+  if (!S.finds.got) S.finds.got = {};
+  if (typeof S.finds.coins !== 'number') S.finds.coins = 0;
+  return S.finds;
+}
+function findSpots(){
+  var L = houseLayout(), out = [];
+  for (var i=0;i<L.rooms.length;i++){
+    var r = L.rooms[i];
+    for (var j=0;j<FIND_SPOTS.length;j++){
+      out.push({id:r.id+'-'+j, x:r.x + ROOM_W*FIND_SPOTS[j], y:r.floorY-26});
+    }
+  }
+  return out;
+}
+function drawFinds(cam){
+  if (typeof freePlayOn !== 'function' || !freePlayOn()) return;
+  var f = findsToday();
+  if (f.coins >= FIND_CAP) return;          // خلصت كوينز النهاردة
+  var spots = findSpots();
+  for (var i=0;i<spots.length;i++){
+    var s = spots[i];
+    if (f.got[s.id]) continue;
+    var d = Math.abs(s.x - S.kid.x);
+    if (d > 280) continue;                  // بعيدة أوي: مش باينة، الطفل يلف يلاقيها
+    var sx2 = s.x - cam;
+    if (sx2 < -40 || sx2 > W+40) continue;
+    var a = (d < 90) ? 1 : clamp(1-(d-90)/190, 0, 1)*0.85;
+    ctx.save();
+    ctx.globalAlpha = a*(0.55 + 0.45*Math.sin(S.t*4 + i));
+    drawStar(sx2, s.y-26, d<90?14:11, '#FFE07A', '#E8A317', 3, null, 0);
+    ctx.restore();
+  }
+}
+function findTick(){
+  if (typeof freePlayOn !== 'function' || !freePlayOn()) return;
+  var f = findsToday();
+  if (f.coins >= FIND_CAP) return;
+  var spots = findSpots();
+  for (var i=0;i<spots.length;i++){
+    var s = spots[i];
+    if (f.got[s.id]) continue;
+    if (Math.abs(s.x - S.kid.x) < 62){
+      f.got[s.id] = true;
+      f.coins++;
+      addCoins(1);
+      burst(s.x, s.y-30, 14, ['#FFE07A','#FFC23C','#FFFFFF'], {max:200, up:110});
+      sfx('pick');
+      if (f.coins >= FIND_CAP){ S.hint = 'خلصت كوينز اللعب الحر النهاردة — ارجع للمهام'; S.hintT = 4; playVoice('find_cap'); }
+      else { S.hint = 'لقيت حاجة مخبية! +1'; S.hintT = 2.2; playVoice('find_get'); }
+      break;
+    }
+  }
+}
+
 // ---------------- save / load ----------------
 // بليه (البيت 3D) بيحفظ في مفتاح الطفل: bayti.save.<child>.
 // عشان الفلوس والنجوم يبقوا نفس الحاجة في اللعبتين، بنقرا ونكتب نفس المفتاح.
@@ -1670,7 +1803,7 @@ function saveGame(){
     localStorage.setItem('bayti.save', JSON.stringify({
       hour:S.hour, day:S.day, meters:S.meters, stars:S.stars, done:S.done,
       coins:S.coins||0, hearts:S.hearts||0, helps:S.helps||[], plantGrow:S.plantGrow||0, starsToday:S.starsToday||0,
-      x:S.kid?S.kid.x:150, screen:'play'
+      x:S.kid?S.kid.x:150, screen:'play', finds:S.finds||null
     }));
     sharedSaveMerge(S.coins||0, S.hearts||0, S.stars||0);
   } catch(e){}
@@ -1703,6 +1836,7 @@ function loadGame(){
       if (typeof sh.stars === 'number') S.stars = sh.stars;
     }
     S.done = d.done||{};
+    if (d.finds && d.finds.got) S.finds = d.finds;
     if (S.kid && d.x) S.kid.x = clamp(d.x, 40, WORLD_W-40);
     S.cam = clamp(S.kid.x - W*0.42, 0, WORLD_W-W);
     return true;
@@ -1757,6 +1891,11 @@ function updateMeters(dt){
     S.hour = (typeof realHourNow === 'function') ? realHourNow() : S.hour;
     return;
   }
+  // في اللعب الحر أشرطة الاحتياج مش بتتحرك: الطفل بيلعب من غير ما حاجة تنقص من غير ما يشوفها
+  if (typeof freePlayOn === 'function' && freePlayOn()){
+    S.hour = (typeof realHourNow === 'function') ? realHourNow() : S.hour;
+    return;
+  }
   var prevHour = S.hour;
   // الوقت الحقيقي بتاع الجهاز، بيمشي دقيقة بدقيقة. مفيش تسريع خلاص
   S.hour = (typeof realHourNow === 'function') ? realHourNow() : S.hour;
@@ -1799,12 +1938,14 @@ function __update(dt){
   if (S.pillar){ if (typeof updatePillar === 'function') updatePillar(dt); updateParts(dt); return; }
   if (S.screen === 'play'){
     updateKid(dt); updateMeters(dt); updateFx(dt); updateBuddy(dt);
+    if (typeof findTick === 'function') findTick();
     if (typeof growthCheck === 'function') growthCheck();
     if (!S.act && !inPrayerNow() && S.screen === 'play' && !S.quiz && !S.fact && !S.game && !S.pillar && !S.kid.pending && S.kid.state !== 'walk'){
       S.quietT = (S.quietT||0) + dt;
+      var fpNow = (typeof freePlayOn === 'function') && freePlayOn();
       if (!S.fact && S.sadDue && S.quietT > 3 && typeof openSadaqah === 'function'){ S.sadDue = false; openSadaqah(); }
-      else if (!S.fact && typeof openFact === 'function' && (L.factDay || 0) < S.day && S.quietT > 3.5){ openFact(); }
-      else if (S.quizDue && S.quietT > 4.5 && typeof maybeQuiz === 'function'){ var qd = S.quizDue; S.quizDue = null; maybeQuiz(qd); }
+      else if (!fpNow && !S.fact && typeof openFact === 'function' && (L.factDay || 0) < S.day && S.quietT > 3.5){ openFact(); }
+      else if (!fpNow && S.quizDue && S.quietT > 4.5 && typeof maybeQuiz === 'function'){ var qd = S.quizDue; S.quizDue = null; maybeQuiz(qd); }
     }
     if (S.grow && S.grow.t > 0) S.grow.t -= dt;
     if (typeof narrPump === 'function') narrPump();
@@ -2385,6 +2526,7 @@ var GROUPS = {};
 function groupOf(key){
   if (/^[0-9]{6}$/.test(key)) return 'quran_' + parseInt(key.slice(0,3), 10);
   if (key.indexOf('quran_') === 0) return 'quranui';
+  if (/^(free_|find_|gift_|music_)/.test(key)) return 'free';
   return KEYGROUP[key] || 'core';
 }
 var AUDIO_NET = {}, AUDIO_QUEUE = [], AUDIO_PUMP_T = null;
@@ -2550,6 +2692,8 @@ LINES.quran_stop='خلاص، كفاية النهاردة';
 LINES.ui_dash='لوحة التعلّم'; LINES.ui_quran='القرآن'; LINES.ui_days='سجل الأيام';
 LINES.ui_lock='قفل'; LINES.ui_sound='الصوت'; LINES.ui_mute='من غير صوت';
 LINES.ui_back='رجوع'; LINES.ui_other='اختيار تاني';
+LINES.free_on='لعب حر — العب براحتك';
+LINES.free_off='رجعت للمهام';
 LINES.ch_tap='أضغط عليه'; LINES.ch_help='أساعده'; LINES.ch_tell_mama='أقول لماما';
 LINES.ch_wait_turn='أستنى دوري'; LINES.ch_trash='أرميه في الزبالة'; LINES.ch_basket='أحطه في السلة';
 LINES.ch_wash='أغسل إيديّا'; LINES.ch_read='أقرأ كتاب';
@@ -8265,6 +8409,8 @@ function drawWorld(){
     drawBuddy(cam);
   }
   for (var f=0;f<L.rooms.length;f++) drawRoomFront(L.rooms[f], cam, hour, S.fx);
+  if (typeof drawFinds === 'function') drawFinds(cam);
+  if (typeof drawGift === 'function') drawGift(cam);
 
   for (var q=0;q<S.parts.length;q++){
     var pt=S.parts[q];
@@ -8281,13 +8427,40 @@ function drawWorld(){
   }
 }
 
+// هدية الأسبوع: صندوق بيلف عليه لمعة في أوضة النوم، دوسة واحدة بتفتحه
+function drawGift(cam){
+  if (!giftDue()) return;
+  var L = houseLayout(), x = 470, y = L.floorY - 4, sx2 = x - cam;
+  if (sx2 < -80 || sx2 > W+80) return;
+  var bob = Math.sin(S.t*2.4)*5;
+  ctx.save();
+  // هالة
+  ctx.globalAlpha = 0.35 + 0.3*Math.sin(S.t*3);
+  circle(sx2, y-34, 46, 'rgba(255,194,60,.55)');
+  ctx.restore();
+  // الصندوق
+  fillRR(sx2-30, y-56+bob, 60, 46, 8, '#E4572E');
+  fillRR(sx2-34, y-66+bob, 68, 18, 8, '#F2764B');
+  fillRR(sx2-7, y-66+bob, 14, 56, 4, '#FFD23F');
+  fillRR(sx2-34, y-58+bob, 68, 8, 4, '#FFD23F');
+  // نجمة فوقه
+  ctx.save(); ctx.globalAlpha = 0.75 + 0.25*Math.sin(S.t*4);
+  drawStar(sx2, y-92+bob, 13, '#FFE07A', '#E8A317', 3, null, 0);
+  ctx.restore();
+  addBtn('gift', sx2-46, y-110+bob, 92, 116, function(){ openGift(); });
+}
+
 function drawHUD(){
-  fillRR(0,0,W,146,0,'rgba(255,255,255,.94)');
+  var FP = (typeof freePlayOn === 'function') && freePlayOn();
+  fillRR(0,0,W,FP?104:146,0,'rgba(255,255,255,.94)');
   var hh=Math.floor(S.hour), mm=Math.floor((S.hour-hh)*60);
   // الساعة في سطر لوحدها تحت صف النجوم والعملات، مش فوق الزراير ولا فوق اسم الأوضة
-  fillRR(20, 56, 132, 38, 19, '#EEF3FA');
-  circle(132, 75, 10, (S.hour>=20.5||S.hour<6)?'#8A9BD6':'#FFD54F');
-  txt(hh+':'+(mm<10?'0':'')+mm, 80, 76, 22, 700, '#2E3A59');
+  // في اللعب الحر الساعة بتختفي (مفيش وقت)
+  if (!FP){
+    fillRR(20, 56, 132, 38, 19, '#EEF3FA');
+    circle(132, 75, 10, (S.hour>=20.5||S.hour<6)?'#8A9BD6':'#FFD54F');
+    txt(hh+':'+(mm<10?'0':'')+mm, 80, 76, 22, 700, '#2E3A59');
+  }
   drawStar(44, 28, 16, '#FFC23C', null, 0);
   txt(String(S.stars), 68, 29, 24, 700, '#2E3A59', 'left');
   // money chip -> opens the sadaqah moment
@@ -8296,6 +8469,39 @@ function drawHUD(){
   if ((S.hearts||0) > 0){ heartPath(210, 24, 16); ctx.fillStyle = '#FF7BA9'; ctx.fill(); txt(String(S.hearts), 222, 29, 20, 700, '#C2185B', 'left'); }
   addBtn('sadaqah', 126, 6, 92, 44, function(){ openSadaqah(); });
   txt(roomOf(S.kid.x).name, W/2, 76, 22, 700, '#4E5F80');
+  // زرار اللعب الحر / الرجوع للمهام — في نفس المكان في الوضعين
+  var fpw = FP ? 244 : 172, fpx = W-24-fpw, fpy = 52, fph = 44;
+  fillRR(fpx, fpy, fpw, fph, 22, FP ? '#2E6F5E' : '#FFC23C');
+  strokeRR(fpx, fpy, fpw, fph, 22, FP ? '#1F5136' : '#E8A51C', 3);
+  if (!FP){
+    // مثلث تشغيل صغير
+    ctx.fillStyle='#5A3A00';
+    ctx.beginPath(); ctx.moveTo(fpx+fpw-30, fpy+13); ctx.lineTo(fpx+fpw-30, fpy+31);
+    ctx.lineTo(fpx+fpw-14, fpy+22); ctx.closePath(); ctx.fill();
+    txt('لعب حر', fpx+(fpw-14)/2, fpy+23, 21, 700, '#5A3A00');
+  } else {
+    // سهم رجوع
+    ctx.strokeStyle='#FFFFFF'; ctx.lineWidth=4; ctx.lineCap='round'; ctx.lineJoin='round';
+    ctx.beginPath(); ctx.moveTo(fpx+fpw-22, fpy+22); ctx.lineTo(fpx+fpw-38, fpy+22);
+    ctx.moveTo(fpx+fpw-22, fpy+22); ctx.lineTo(fpx+fpw-30, fpy+15);
+    ctx.moveTo(fpx+fpw-22, fpy+22); ctx.lineTo(fpx+fpw-30, fpy+29); ctx.stroke();
+    txt('رجوع للمهام', fpx+(fpw-22)/2, fpy+23, 21, 700, '#FFFFFF');
+  }
+  addBtn('freeplay', fpx, fpy, fpw, fph, function(){ setFreePlay(!freePlayOn()); });
+  // زرار الموسيقى: بيطفي الموسيقى الخلفية بس، والكلام والأصوات والقرآن شغالين
+  var mbx = 190, mby = 75;
+  circle(mbx, mby, 21, musicOff ? '#B9C3D4' : '#7E8FC4');
+  ctx.save();
+  ctx.fillStyle = '#FFFFFF';
+  circle(mbx-5, mby+9, 7, '#FFFFFF');                 // رأس النوتة
+  fillRR(mbx+1, mby-12, 5, 22, 2, '#FFFFFF');          // الساق
+  fillRR(mbx+1, mby-12, 14, 5, 2, '#FFFFFF');          // العلم
+  if (musicOff){
+    ctx.strokeStyle = '#FF6B6B'; ctx.lineWidth = 5; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(mbx-14, mby-14); ctx.lineTo(mbx+14, mby+14); ctx.stroke();
+  }
+  ctx.restore();
+  addBtn('music', mbx-24, mby-24, 48, 48, function(){ setMusicOff(!musicOff); });
   var sx=W-40, sy=28;
   circle(sx,sy,21,'#5AA9E6');
   ctx.fillStyle='#FFFFFF';
@@ -8306,6 +8512,8 @@ function drawHUD(){
     ctx.beginPath(); ctx.moveTo(sx+7,sy-7); ctx.lineTo(sx+17,sy+7); ctx.stroke();
   }
   addBtn('sound', sx-24, sy-24, 48, 48, function(){ setMuted(!muted); say(muted?'ui_mute':'ui_sound'); sfx('tap'); });
+  // في اللعب الحر زراير الأنشطة بتختفي: مهام وأهداف ووقت مفيوش، والطفل يلف براحته
+  if (!FP){
   // dashboard button
   var dbx = W-92, dby = 28;
   circle(dbx, dby, 21, '#9575CD');
@@ -8388,6 +8596,7 @@ function drawHUD(){
     }
   }
   if (typeof drawMissionChip === 'function') drawMissionChip();
+  }
   if (S.grow && S.grow.t > 0){
     var ga = clamp(S.grow.t, 0, 1);
     ctx.save(); ctx.globalAlpha = ga;
@@ -8824,6 +9033,8 @@ function boot(){
   try { muted = localStorage.getItem('bayti.muted')==='1'; } catch(e){}
   kidStart();
   loadGame();
+  loadFreePlay();
+  loadMusicPref();
   loadLearning();
   qaHash();          // خطاف للاختبار بس: index.html#room=3 أو #qa=door
   requestAnimationFrame(frame);
@@ -8845,6 +9056,7 @@ window.__bayti = {
   setHour:function(h){ S.hour=h; },
   teleport:function(x){ S.kid.x=x; S.cam=clamp(x-W*0.42,0,WORLD_W-W); },
   save:saveGame, load:loadGame, learn:L, addXP:addXP,
+  freePlay:function(){ return freePlayOn(); }, setFreePlay:setFreePlay,
   quran:QURAN, quranState:QS,
   fmtTime:fmtTime, prayerTimesFor:prayerTimesFor, refresh:refreshPrayerTimes,
   todayPrayers:function(){ refreshPrayerTimes(); var o={}; for (var k in S.times) o[k]=fmtTime(S.times[k]); return o; },
