@@ -88,7 +88,7 @@ if(r&&r!=="outside")document.documentElement.className+=" nostill";}catch(e){}})
 <script src="bayti-icons.js"></script>
 <script type="module">
   try {
-    const { initHouse3D } = await import('./house3d.js');
+    const { initHouse3D } = await import('./house3d.js?v=20261224');
     initHouse3D(document.getElementById('house3d'), {
       onBack: () => { location.href = '../bayti2d.html'; },
     });

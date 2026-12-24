@@ -87,6 +87,11 @@ License: CC0 1.0 Universal. Quaternius' official page describes UAL2 as free to 
 
 Credit is included as a courtesy: **Universal Animation Library 2 by Quaternius, CC0 1.0 Universal.**
 
+## Boy shirt textures and shop images (derived from the Rocketbox model)
+
+- `fam/boy_shirt_3f8f6b.png`, `fam/boy_shirt_3b6ea5.png`, `fam/boy_shirt_e2b33c.png` — shirt colour maps built on the UV layout of `fam/boy.glb` (Microsoft Rocketbox, MIT licence as above).
+- `fam/shop_shirt_green.png`, `fam/shop_shirt_blue.png`, `fam/shop_shirt_yellow.png` — shop product images rendered from the same model and maps.
+
 ## Optional Rocketbox research citation
 
 The Rocketbox authors ask users who use the avatars in research to consider citing:

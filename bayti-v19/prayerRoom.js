@@ -9,7 +9,7 @@
    ===================================================================== */
 
 import { quranLevel, setQuranLevel, addXP, addCoins, getLearn } from './progress.js';
-import { playVoice } from './voice.js';
+import { playVoice } from './voice.js?v=20261224';
 import { PRAYER_SRC as P, WUDU_SRC as W } from './prayerRoomData.js';
 
 const NAVY = '#22304f', NAVY2 = '#2e3a59', CREAM = '#fffbf2', CREAM2 = '#f6ead3', GOLD = '#ffc23c';

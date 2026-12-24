@@ -9,15 +9,18 @@
    واحد متولّد أو متغيّر هنا.
    ===================================================================== */
 
-const PACK_OF = { fam: 'fam', obj: 'obj', info: 'info', reading: 'reading', core: 'core', cons: 'cons', sits: 'sits', env: 'env', adhan: 'adhan', arkan_a: 'arkan_a', arkan_b: 'arkan_b', quiz: 'quiz', sadaqah: 'sadaqah', shop: 'shop', door: 'door', fs: 'fs', cs: 'cs', math: 'math', games: 'games', sounds: 'sounds', acts: 'acts' };
+const PACK_OF = { free: 'free', fam: 'fam', obj: 'obj', info: 'info', reading: 'reading', core: 'core', cons: 'cons', sits: 'sits', env: 'env', adhan: 'adhan', arkan_a: 'arkan_a', arkan_b: 'arkan_b', quiz: 'quiz', sadaqah: 'sadaqah', shop: 'shop', door: 'door', fs: 'fs', cs: 'cs', math: 'math', games: 'games', sounds: 'sounds', acts: 'acts' };
 /* مشاهد العائلة: أي مفتاح fs_/cs_ بيروح لباكه من غير ما نعدّده هنا */
 /* مشاهد العيلة: كل مشهد ليه باكه — fs_f01_salad_mama_open → audio/fs_f01_salad_mama.json
    ومفاتيح cs في باك واحد audio/cs.json */
 const FS_SUFFIX = /_(open|o\d+|t\d+|rk|ru|rh|rs|rr)$/;
+/* حزمة اللعب الحر والهدية: free_on/find_get/gift_open/music_off … كلها في audio/free.json */
+const FREE_RE = /^(free_|find_|gift_|music_)/;
 const packOfKey = (key) => {
   if (!key) return null;
   if (key.indexOf('fs_') === 0) return 'fs_' + key.slice(3).replace(FS_SUFFIX, '');
   if (key.indexOf('cs_') === 0) return 'cs';
+  if (FREE_RE.test(key)) return 'free';
   return KEYS[key];
 };
 
@@ -486,7 +489,7 @@ const isMuted = () => {
 };
 const notify = () => subs.forEach((f) => { try { f(curKey); } catch (e) {} });
 
-export function hasVoice(key) { return !!(key && (KEYS[key] || key.indexOf('fs_') === 0 || key.indexOf('cs_') === 0)); }
+export function hasVoice(key) { return !!(key && (KEYS[key] || FREE_RE.test(key) || key.indexOf('fs_') === 0 || key.indexOf('cs_') === 0)); }
 /* هل الباك موجود على السيرفر؟ (عشان ما نعرضش زرار صوت فاضي) */
 const packOk = new Map();
 export async function packAvailable(pack) {

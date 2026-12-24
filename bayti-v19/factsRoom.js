@@ -9,7 +9,7 @@
    هو الشكل والعناوين بس: «معلومات»، «اقفل».
    ===================================================================== */
 
-import { voiceButton, attachVoices, stopVoice, playVoice } from './voice.js';
+import { voiceButton, attachVoices, stopVoice, playVoice } from './voice.js?v=20261224';
 import { markFact, markQuestion, factSeen } from './progress.js';
 
 const NAVY = '#22304f';
