@@ -9,11 +9,11 @@ export const GAME_CATALOG = [
   { id: 'feen_sahbo',       name: 'فين صاحبه',       room: 'أوضة النوم',  roomId: 'bedroom',  engine: 'memory' },
   { id: 'eh_elle_etghayyar',name: 'إيه اللي اتغيّر', room: 'أوضة القعدة', roomId: 'living',   engine: 'changed' },
   { id: 'bel_tarteeb',      name: 'بالترتيب',        room: 'ركن الصلاة',  roomId: 'prayer',   engine: 'order' },
-  { id: 'elharf_elnakes',   name: 'الحرف الناقص',    room: 'غرفة الطعام', roomId: 'dining',   engine: 'letter' },
+  { id: 'elharf_elnakes',   name: 'الحرف الناقص',    room: 'السفرة', roomId: 'dining',   engine: 'letter' },
   { id: 'elshakl_elle_ynfa',name: 'الشكل اللي ينفع', room: 'الجنينة',     roomId: 'garden',   engine: 'shapes' },
   { id: 'sot_meen_dah',     name: 'صوت مين ده',      room: 'أوضة القعدة', roomId: 'living',   engine: 'sounds' },
-  { id: 'negnma3_w_natrah', name: 'نجمع ونطرح',      room: 'غرفة الطعام', roomId: 'dining',   engine: 'maths' },
-  { id: 'elle_ba3doh_eh',   name: 'اللي بعده إيه',   room: 'الشرفة',      roomId: 'terrace',  engine: 'pattern' },
+  { id: 'negnma3_w_natrah', name: 'نجمع ونطرح',      room: 'السفرة', roomId: 'dining',   engine: 'maths' },
+  { id: 'elle_ba3doh_eh',   name: 'اللي بعده إيه',   room: 'البلكونة',    roomId: 'terrace',  engine: 'pattern' },
 ];
 
 const AR_D = '٠١٢٣٤٥٦٧٨٩';
@@ -175,7 +175,7 @@ const shapes = {
 
 /* ============ 5) اللي بعده إيه: صف ماشي بنمط، والخانة الأخيرة فاضية ============ */
 const pattern = {
-  title: 'اللي بعده إيه', say: 'm_howmany',
+  title: 'اللي بعده إيه',
   make() {
     const a = { k: SH_KINDS[Math.floor(Math.random() * 4)], c: SH_COLS[Math.floor(Math.random() * 4)] };
     let b = { k: SH_KINDS[Math.floor(Math.random() * 4)], c: SH_COLS[Math.floor(Math.random() * 4)] };
@@ -216,7 +216,7 @@ const pattern = {
 
 /* ============ 6) إيه اللي اتغيّر: الأوضة بتظهر، تغيب لحظة، ترجع ناقصة حاجة ============ */
 const changed = {
-  title: 'إيه اللي اتغيّر', say: 'm_howmany',
+  title: 'إيه اللي اتغيّر',
   make() {
     const items = [], used = {};
     while (items.length < 4) {
@@ -273,7 +273,7 @@ const changed = {
 const FOOD_PAIRS = [{ a: 'cat', f: 'fish' }, { a: 'rabbit', f: 'carrot' }, { a: 'monkey', f: 'banana' },
   { a: 'cow', f: 'grass' }, { a: 'chicken', f: 'seed' }, { a: 'dog', f: 'bone' }];
 const food = {
-  title: 'مين ياكل إيه', say: 'm_howmany',
+  title: 'مين ياكل إيه',
   make() {
     const three = gShuffle(FOOD_PAIRS.slice()).slice(0, 3);
     return { pairs: three, done: three.map(() => false), sel: -1, right: 0, need: 3, msg: 'دوس على الحيوان الأول' };
@@ -317,7 +317,7 @@ const food = {
 const SOUND_ANIMALS = [{ k: 'cat', snd: 's_cat' }, { k: 'dog', snd: 's_dog' }, { k: 'rooster', snd: 's_rooster' },
   { k: 'duck', snd: 's_duck' }, { k: 'sheep', snd: 's_sheep' }, { k: 'cow', snd: 's_cow' }];
 const sounds = {
-  title: 'صوت مين ده', say: 'm_howmany',
+  title: 'صوت مين ده',
   make() {
     const pool = gShuffle(SOUND_ANIMALS.slice());
     const pick = pool[0];

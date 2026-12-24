@@ -32,7 +32,7 @@ import { clone as skelClone } from './fam-skel.js';
 import { loadRigData, attachRig, tickRigs, play as rigPlay } from './fam-rig.js';
 import { MeshoptDecoder } from './meshopt_decoder.module.js';
 import { mathState, pickOp, makeQuestion, questionVoice, arN } from './mathGame.js';
-import { GAME_CATALOG, ENGINES as GAME_ENGINES, engineOf as gameEngine, arNum as gmAr } from './games.js';
+import { GAME_CATALOG, ENGINES as GAME_ENGINES, engineOf as gameEngine, arNum as gmAr } from './games.js?v=20261224e';
 import { CITIES as PRAYER_CITIES, PRAYERS as PRAYER_LIST, ADHAN_AT, timesFor, nextPrayer, formatTime as ptFormat, untilText } from './prayerTimes.js';
 
 /* ============================ 1) الإعدادات والألوان ============================ */
@@ -3106,6 +3106,12 @@ export async function initHouse3D(container, opts = {}) {
       .h3d-ui [data-role="sadaqah"],.h3d-ui [data-role="prayer"],.h3d-ui [data-role="map"],
       .h3d-ui [data-role="door"]{z-index:75 !important}
       .h3d-ui [data-role="whoplay"]{z-index:86 !important}
+      /* «مين بيلعب؟» دي نافذة صغيرة مش شيت: مفيش داعي للحشو الكبير (١٣٦ فوق و٨٨ تحت)
+         — في العرضي كان بياكل الشاشة والكروت وزر «يلا نلعب» بيخرجوا بره البانل. */
+      @media (orientation:landscape){
+        .h3d-ui [data-role="whoplay"]{padding-top:calc(10px + env(safe-area-inset-top,0px)) !important;
+          padding-bottom:calc(10px + env(safe-area-inset-bottom,0px)) !important}
+      }
       .h3d-ui.sheet-open .h3d-top{z-index:81 !important}
       /* الشيت بياخد الشاشة كلها تحت الشريط ويسكرول جوّاه: مفيش زرار أساسي تحت الشريط السفلي */
       .h3d-ui.sheet-open [data-role="shop"],
@@ -3327,12 +3333,13 @@ export async function initHouse3D(container, opts = {}) {
     </div>
     <div data-role="whoplay" style="position:absolute;inset:0;z-index:70;display:none;align-items:center;justify-content:center;
       background:rgba(18,24,40,.62);backdrop-filter:blur(3px)">
-      <div style="background:rgba(255,251,242,.98);border-radius:24px;padding:18px;width:min(92vw,400px);
+      <div style="background:rgba(255,251,242,.98);border-radius:24px;padding:14px 16px;width:min(92vw,400px);
+        max-height:calc(100% - 12px);overflow-y:auto;box-sizing:border-box;
         box-shadow:0 18px 50px rgba(0,0,0,.45);text-align:center">
-        <div style="font-size:22px;font-weight:700;color:#2e3a59">مين بيلعب؟</div>
-        <div style="font-size:13px;font-weight:700;color:#6b7a99;margin-top:4px">كل طفل ليه نجومه وعملاته وستيكراته لوحده</div>
-        <div data-role="wp-grid" style="display:flex;gap:10px;justify-content:center;margin-top:14px"></div>
-        <button data-act="wp-play" style="margin-top:14px;width:100%;border:0;border-radius:999px;padding:13px;
+        <div style="font-size:19px;font-weight:700;color:#2e3a59">مين بيلعب؟</div>
+        <div style="font-size:12px;font-weight:700;color:#6b7a99;margin-top:2px">كل طفل ليه نجومه وعملاته وستيكراته لوحده</div>
+        <div data-role="wp-grid" style="display:flex;gap:8px;justify-content:center;margin-top:10px"></div>
+        <button data-act="wp-play" style="margin-top:10px;width:100%;border:0;border-radius:999px;padding:11px;
           font-size:17px;font-weight:700;background:#ffc23c;color:#3a2c10;cursor:pointer;
           box-shadow:0 4px 0 #d9a021">يلا نلعب</button>
         <button data-act="wp-cancel" style="margin-top:14px;width:100%;border:0;border-radius:999px;padding:11px;
@@ -4385,10 +4392,10 @@ export async function initHouse3D(container, opts = {}) {
     wpGrid.innerHTML = CHILDREN.map((c) =>
       '<button data-kid="' + c.id + '" style="flex:1;min-width:0;border:3px solid ' +
       (c.id === activeChild() ? '#ffc23c' : '#e8dcc2') + ';background:' +
-      (c.id === activeChild() ? '#fff5dc' : '#fff') + ';border-radius:18px;padding:12px 6px;cursor:pointer;' +
-      'font-family:inherit;font-weight:700;color:#2e3a59;font-size:15px;display:flex;flex-direction:column;' +
-      'align-items:center;gap:8px"><img src="./fam/kid_' + c.id + '.png" alt="" width="72" height="72" ' +
-      'style="width:72px;height:72px;border-radius:50%;object-fit:cover;object-position:50% 18%;background:#f2ead8;display:block">' +
+      (c.id === activeChild() ? '#fff5dc' : '#fff') + ';border-radius:16px;padding:8px 5px;cursor:pointer;' +
+      'font-family:inherit;font-weight:700;color:#2e3a59;font-size:14px;display:flex;flex-direction:column;' +
+      'align-items:center;gap:5px"><img src="./fam/kid_' + c.id + '.png" alt="" width="52" height="52" ' +
+      'style="width:52px;height:52px;border-radius:50%;object-fit:cover;object-position:50% 18%;background:#f2ead8;display:block">' +
       c.name + '</button>').join('');
   };
   paintWho();
@@ -5059,7 +5066,7 @@ export async function initHouse3D(container, opts = {}) {
       pool: 'حمام السباحة 🏊 العب في المية وخلي بالك',
       mosque: 'الجامع 🕌 ادخل بهدوء وصلّي مع الناس',
       school: 'المدرسة 🏫 اتعلم حروف وأرقام جديدة',
-      park: 'الحديقة 🌳 العب وحافظ على النضافة',
+      park: 'الجنينة 🌳 العب وحافظ على النضافة',
       market: 'السوق 🛒 عدّ الفلوس وخليك أمين',
     };
     if (TIPS[room]) return TIPS[room];
@@ -8316,10 +8323,10 @@ export async function initHouse3D(container, opts = {}) {
         { id: 'school_numbers', label: 'أعدّ من ١ ل١٠ 🔢', good: 'واحد اتنين تلاتة… عشرة! 🔢', xp: 'math', coins: 3 },
         { id: 'school_share', label: 'أشارك أقلامي مع صاحبي ✏️', good: 'المشاركة بتكبّر القلب ✏️', xp: 'values', coins: 4 },
       ] },
-    { id: 'park', label: '🌳 الحديقة', price: 70, center: [118, 0, 0], ground: 0xa8d98a,
+    { id: 'park', label: '🌳 الجنينة', price: 70, center: [118, 0, 0], ground: 0xa8d98a,
       acts: [
         { id: 'park_play', label: 'ألعب على الزحليقة 🎢', good: 'هيييه! لعب حلو وآمن 🎢', xp: 'health', coins: 3 },
-        { id: 'park_clean', label: 'أرمي الورقة في السلة 🗑️', good: 'الحديقة نضيفة بيك 🌳', xp: 'env', coins: 4 },
+        { id: 'park_clean', label: 'أرمي الورقة في السلة 🗑️', good: 'الجنينة نضيفة بيك 🌳', xp: 'env', coins: 4 },
         { id: 'park_birds', label: 'أأكّل العصافير 🐦', good: 'العصافير بتشكرك 🐦', xp: 'env', coins: 3 },
       ] },
     { id: 'market', label: '🛒 السوق', price: 90, center: [118, 0, 48], ground: 0xf0d9b5,
