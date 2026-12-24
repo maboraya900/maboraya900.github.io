@@ -102,7 +102,14 @@ function resize(){
   cv.style.width = sw+'px'; cv.style.height = sh+'px';
   // التصميم: في الطولي العرض 720 والطول على حسب الشاشة، وفي الأفقي الطول 720 والعرض على حسب الشاشة
   var aspect = sw / sh;
-  if (aspect > 1.02){ LAND = true; H = 720; W = Math.round(720 * aspect); }
+  /* عرضي: ٣ أوض جنب بعض لازم يبانوا كاملين — كانت التالتة بتتقص عند حرف الشاشة.
+     بنزوّم برّه شوية (H أكبر) عشان العرض يساع ٣ أوض، بحد أقصى ٨٨٠. */
+  if (aspect > 1.02){
+    LAND = true;
+    var rw3 = ((typeof ROOM_W === 'number' && ROOM_W) ? ROOM_W : 620) * 3;
+    H = Math.min(880, Math.max(720, Math.round(rw3 / aspect)));
+    W = Math.round(H * aspect);
+  }
   else { LAND = false; W = 720; H = Math.round(720 / aspect); }
   if (typeof onLayout === 'function') onLayout();
 }
@@ -1459,10 +1466,16 @@ function drawRoomBack(room, camX, hour, fx){
     }
     ctx.restore();
   }
-  var lblW = measure(r.name, 21, 700) + 40;
-  var lblY = (S.quiz || S.sad || S.fact) ? r.y + 112 : r.y + 4;
-  fillRR(x0 + r.w/2 - lblW/2, lblY, lblW, 40, 20, 'rgba(255,255,255,.8)');
-  txt(r.name, x0 + r.w/2, lblY + 20, 21, 700, 'rgba(46,58,89,.8)');
+  /* اسم الأوضة: كان بيتقص عند حواف الشاشة في الأوض اللي على الجنب (طولي وعرضي).
+     بنرسمه بس لما الأوضة تبان كفاية، وبنحاصره جوه الشاشة. */
+  var visW = Math.min(x0 + r.w, W) - Math.max(x0, 0);
+  if (visW > r.w * 0.55) {
+    var lblW = measure(r.name, 21, 700) + 40;
+    var lblY = (S.quiz || S.sad || S.fact) ? r.y + 112 : r.y + 4;
+    var lblCx = Math.max(12 + lblW/2, Math.min(W - 12 - lblW/2, x0 + r.w/2));
+    fillRR(lblCx - lblW/2, lblY, lblW, 40, 20, 'rgba(255,255,255,.8)');
+    txt(r.name, lblCx, lblY + 20, 21, 700, 'rgba(46,58,89,.8)');
+  }
 }
 
 // things that stand in front of the child
@@ -2278,18 +2291,20 @@ function drawDash(){
     circle(cx+ (LANDd?40:52), y+rowH/2, LANDd?24:32, d.color);
     drawDomainIcon(d.icon, cx+(LANDd?40:52), y+rowH/2, LANDd?14:18);
     txt(d.name, cx+dcolW-22, y+(LANDd?26:30), LANDd?18:24, 700, '#2E3A59', 'right');
-    var barX = cx + (LANDd?76:106), barW = dcolW - (LANDd?76:106) - (LANDd?96:120), barY = y+(LANDd?46:52);
+    /* النجوم بتاخد مكانها على يمين البار، والبار بيقصر عنها — كان النص والنجوم فوق البار */
+    var starW = (LANDd?40:46) * BADGE_AT.length + 14;
+    var barX = cx + (LANDd?76:106), barW = dcolW - (LANDd?76:106) - (LANDd?96:120) - starW, barY = y+(LANDd?46:52);
     fillRR(barX, barY, Math.max(30, barW), 18, 9, 'rgba(46,58,89,.12)');
     fillRR(barX, barY, Math.max(6, Math.max(30,barW)*xp/60), 18, 9, d.color);
-    txt(xp + ' من ' + 60, cx+dcolW-22, barY+9, LANDd?16:18, 700, '#6B7A99', 'right');
+    txt(xp + ' من ' + 60, barX, barY-6, LANDd?14:15, 700, '#6B7A99', 'left');
     (function(dd, yy, xx, ww){
       addBtn('dom_' + dd.id, xx, yy, ww, rowH, function(){ openDomainGame(dd.id); });
     })(d, y, cx, dcolW);
     for (var b=0;b<BADGE_AT.length;b++){
-      var bx = cx+dcolW-22-40-b*(LANDd?40:46), by = y+rowH-(LANDd?18:28);
+      var bx = cx+dcolW-22-40-b*(LANDd?40:46), by = barY + 9;
       var got = xp >= BADGE_AT[b];
-      drawStar(bx, by, LANDd?14:17, got ? '#FFC23C' : 'rgba(220,231,245,.9)', got ? null : '#C9D6E8', got?0:2.5);
-      if (got) drawStar(bx, by, 9, '#FFF3C4', null, 0);
+      drawStar(bx, by, LANDd?12:15, got ? '#FFC23C' : 'rgba(220,231,245,.9)', got ? null : '#C9D6E8', got?0:2.5);
+      if (got) drawStar(bx, by, 8, '#FFF3C4', null, 0);
     }
   }
   var y = top + Math.ceil(DOMAINS.length/dcols)*(rowH+gap) + 10;
@@ -8574,7 +8589,9 @@ function drawHUD(){
     var x=12+i*(bw+8), y=112, val=S.meters[defs[i][0]];
     txt(defs[i][1], x+bw/2, y+4, 16, 700, '#4E5F80');
     fillRR(x,y+18,bw,15,8,'rgba(46,58,89,.13)');
-    fillRR(x,y+18,Math.max(5,bw*val/100),15,8,defs[i][2]);
+    /* البار بيتعمر من اليمين للشمال (اتجاه عربي) */
+    var fw2 = Math.max(5, bw*val/100);
+    fillRR(x+bw-fw2, y+18, fw2, 15, 8, defs[i][2]);
     if (val<28){
       ctx.save(); ctx.globalAlpha=0.45+0.55*Math.sin(S.t*7);
       strokeRR(x-1,y+17,bw+2,17,9,'#FF5C7A',3); ctx.restore();
@@ -8654,6 +8671,9 @@ function drawMoreSheet(){
   fillRR(x, y, w, h, 34, '#FFFBF2'); shadowOff();
   txt('زيادة', x+w/2, y+54, 32, 700, '#2E3A59');
   txt('كل حاجة زيادة عن صف الهيدر', x+w/2, y+88, 20, 700, '#6B7A99');
+  /* خلفية الدوس بره الكارت بتتضاف الأول: hitBtn بياخد آخر زرار متطابق،
+     فلو اتضافت في الآخر بتبلع دوسة الكروت وتقفل الشيت على طول */
+  addBtn('more_bg', 0, 0, W, H, function(){ S.more = false; });
   var items = [
     ['dash',  'لوحة التقدّم', '#9575CD'],
     ['album', 'الستيكرات',   '#FF9EC4'],
@@ -8683,7 +8703,6 @@ function drawMoreSheet(){
   txt('✕', xx, xy, 24, 700, '#8A5A1A');
   addBtn('more_close', xx-26, xy-26, 52, 52, function(){ S.more = false; if (typeof sfx==='function') sfx('tap'); });
   ctx.restore();
-  addBtn('more_bg', 0, 0, W, H, function(){ S.more = false; });
 }
 
 function drawControls(){
