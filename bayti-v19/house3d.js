@@ -123,6 +123,7 @@ function markApplied(build) { try { if (build) localStorage.setItem(APPLIED_KEY,
       b.innerHTML = '<span class="e">🔄</span><span class="t">تحديث</span>';
       b.onclick = (ev) => {
         try { ev.preventDefault(); ev.stopPropagation(); } catch (e) {}
+        try { if (typeof playVoice === 'function') playVoice('ui3d_update'); } catch (e) {}
         try { openPanel(currentBuild || ''); } catch (e) {}
       };
       row.appendChild(b);
@@ -317,7 +318,7 @@ import { createFactsRoomUI } from './factsRoom.js';
 import { createLianRoomUI } from './lianRoom.js';
 import { createAnasRoomUI } from './anasRoom.js';
 import { createGardenRoomUI } from './gardenRoom.js';
-import { playVoice, voiceIndex, voiceButton, attachVoices, hasVoice, stopVoice } from './voice.js?v=20261224d';
+import { playVoice, voiceIndex, voiceButton, attachVoices, hasVoice, stopVoice, warmPack } from './voice.js?v=20261226a';
 import { FAMILY_ALL } from './familyData.js';
 import { clone as skelClone } from './fam-skel.js';
 import { loadRigData, attachRig, tickRigs, play as rigPlay } from './fam-rig.js';
@@ -4271,11 +4272,16 @@ export async function initHouse3D(container, opts = {}) {
      هنا بنرسم الزرار بس، والقيمة بتتظبط فى mutedRestore بعد التعريف */
   const paintSound = () => { if (soundBtn) soundBtn.textContent = muted ? '🔇 مقفول' : '🔊 الصوت'; };
   soundBtn.onclick = () => {
+    const willMute = !muted;
+    if (willMute) {
+      /* بنقفل الصوت: بنوقّف اللي شغال الأول، وبعدين بنقول «الصوت مقفول» */
+      try { document.querySelectorAll('audio').forEach(a => a.pause()); } catch (e) {}
+      try { playVoice('ui3d_sound_off'); } catch (e) {}
+    }
     muted = !muted;
     paintSound();
     try { localStorage.setItem('adv.muted', muted ? '1' : '0'); } catch (e) {}
-    if (muted) { try { document.querySelectorAll('audio').forEach(a => a.pause()); } catch (e) {} }
-    else tone(660, .12, 'sine', .12);
+    if (!muted) { tone(660, .12, 'sine', .12); try { playVoice('ui3d_sound_on'); } catch (e) {} }
   };
   /* ---- وضع اللعب الحر ----
      المهام والأهداف والوقت يختفوا (شريط الأنشطة + سطر الإرشاد + شارة مهمة النهاردة)،
@@ -6904,6 +6910,25 @@ export async function initHouse3D(container, opts = {}) {
   try { if (localStorage.getItem('adv.muted') === '1') muted = true; } catch (e) {}
   if (muted) { try { document.querySelectorAll('audio').forEach(a => a.pause()); } catch (e) {} }
   try { const sb0 = ui.querySelector('[data-act="sound"]'); if (sb0) sb0.textContent = muted ? '🔇 مقفول' : '🔊 الصوت'; } catch (e) {}
+  /* ---- أصوات أزرار الواجهة (باك ui3d_btn) ---- */
+  const BTN_VOICE = {
+    /* الليسنر بيشتغل بعد الزرار، فالحالة هنا هي الجديدة */
+    night: () => (state.night ? 'ui3d_night_on' : 'ui3d_night_off'),
+    eye: 'ui3d_eye', hub: 'ui3d_hub', gift: 'ui3d_gift', update: 'ui3d_update',
+    sadaqahbar: 'ui3d_sadaqah', math: 'ui3d_math', coins: 'ui3d_coins',
+    back: 'ui3d_back', who: 'ui3d_pick',
+  };
+  ui.addEventListener('click', (ev) => {
+    try {
+      const b = ev.target && ev.target.closest ? ev.target.closest('[data-act]') : null;
+      if (!b) return;
+      const v = BTN_VOICE[b.getAttribute('data-act')];
+      if (!v) return;
+      const key = typeof v === 'function' ? v() : v;
+      if (typeof playVoice === 'function') playVoice(key);
+    } catch (e) {}
+  });
+  try { warmPack('ui3d_btn'); } catch (e) {}
   function tone(freq, dur = .18, type = 'sine', vol = .16, when = 0) {
     if (muted) return;
     try {
