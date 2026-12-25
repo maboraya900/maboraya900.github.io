@@ -9862,7 +9862,8 @@ window.S = S;
     { m: 30, l: 'نص ساعة' }, { m: 60, l: 'ساعة' }, { m: 90, l: 'ساعة ونص' },
     { m: 120, l: 'ساعتين' }, { m: 180, l: '٣ ساعات' }, { m: 240, l: '٤ ساعات' }, { m: 0, l: 'بدون حد' }
   ];
-  var FONT = 'Tahoma, "Segoe UI", system-ui, sans-serif';
+  /* من غير علامات تنصيص جوه اسم الخط: النص ده بيتحط جوه style= فاﻻقتباس بيكسر الخاصية */
+  var FONT = 'Tahoma, Segoe UI, system-ui, sans-serif';
 
   function arNum(n) { return String(n).replace(/[0-9]/g, function (x) { return '٠١٢٣٤٥٦٧٨٩'[+x]; }); }
   function dayKey() { return new Date().toISOString().slice(0, 10); }
