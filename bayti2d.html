@@ -8373,7 +8373,7 @@ function sitNow(){
    لو الباك لسه بينزل، ensureKey بيجيب المفتاح ويلعبه أول ما يوصل. */
 function sitSay(key, thenKey){
   if (typeof playVoice !== 'function') return;
-  var note = function(el){ try { (window.__sitLog = window.__sitLog || []).push({ k: key, el: !!el }); } catch(e){} };
+  var note = function(el){};
   var go = function(){
     var src = VOICE[key];
     if (!src){ ensureKey(key, function(){ if (VOICE[key] && !muted) note(audioPlay(VOICE[key], thenKey ? function(){ setTimeout(function(){ sitSay(thenKey); }, 120); } : null, key)); }); return; }
@@ -8427,7 +8427,6 @@ function sitNext(){
   if (typeof sfx === 'function') sfx('tap');
   saveGame();
 }
-try { window.__sitTest = { open: openSit, choose: sitChoose, now: sitNow, dbg: function(){ return { muted: (typeof muted!=='undefined'?muted:'?'), pv: typeof playVoice, ek: typeof ensureKey, keys: (typeof VOICE==='object'?Object.keys(VOICE).length:-1), scene: !!(typeof VOICE==='object'&&VOICE['s1_scene']), log: (window.__sitLog||[]).length }; } }; } catch(e) {}
 function sitGeo(){
   var land = (typeof LAND !== 'undefined' && LAND);
   if (land){
