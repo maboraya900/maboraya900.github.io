@@ -3081,6 +3081,7 @@ export async function initHouse3D(container, opts = {}) {
       .h3d-ui [data-role="mapsheet"]{padding:14px !important;width:min(92vw,440px) !important;max-height:84vh !important}
       /* الدكان: القاعدة العامة بتزود ٧٠px فوق كل [data-role] فبتعمل فراغ جوه الشيت */
       .h3d-ui.sheet-open [data-role="shop-coins"],
+      .h3d-ui.sheet-open [data-role="char-list"],
       .h3d-ui.sheet-open [data-role="skin-list"],
       .h3d-ui.sheet-open [data-role="shop-list"]{padding-top:0 !important}
       /* كارت الاحتفال/الهدية مش لوحة: لما يظهر كان بيتحسب "لوحة مفتوحة" فياخد
@@ -3106,6 +3107,8 @@ export async function initHouse3D(container, opts = {}) {
       .h3d-ui [data-role="door"]>div,.h3d-ui [data-role="whoplay"]>div{
         max-height:100% !important;box-sizing:border-box;scroll-padding-bottom:34px}
       .h3d-ui [data-role="mapsheet"]{max-height:100% !important}
+      /* الدكان: مسافة فوق العنوان عشان الشريط العلوي العائم ما يغطيهوش */
+      .h3d-ui [data-role="char-list"]{padding-top:0 !important}
       .h3d-ui.sheet-open .h3d-hint{display:none !important}
       .h3d-ui.sheet-open .h3d-bottom{padding-top:10px !important}
       .h3d-ui.sheet-open [data-role]{padding-top:0}
@@ -3246,12 +3249,15 @@ export async function initHouse3D(container, opts = {}) {
           font-size:16px;font-weight:700;background:#2e3a59;color:#fff;cursor:pointer">مش دلوقتي</button>
       </div>
     </div>
-    <div data-role="shop" style="position:absolute;inset:0;z-index:42;display:none;align-items:center;justify-content:center;
-      background:rgba(18,24,40,.55);backdrop-filter:blur(3px);padding:150px 10px 10px;box-sizing:border-box">
+    <div data-role="shop" style="position:absolute;inset:0;z-index:42;display:none;align-items:flex-start;justify-content:center;
+      background:rgba(18,24,40,.55);backdrop-filter:blur(3px);padding:204px 10px 12px;box-sizing:border-box">
       <div style="background:rgba(255,251,242,.97);border-radius:24px;padding:16px;width:min(92vw,430px);
         box-shadow:0 18px 50px rgba(0,0,0,.4);max-height:100%;overflow-y:auto">
-        <div style="font-size:20px;font-weight:700;color:#2e3a59;text-align:center">🛍️ دكان الهدوم</div>
+        <div style="height:96px;flex:0 0 auto"></div>
+        <div style="font-size:20px;font-weight:700;color:#2e3a59;text-align:center">🛍️ دكان يوسف</div>
         <div data-role="shop-coins" style="display:flex;align-items:center;justify-content:center;gap:6px;height:22px;overflow:hidden;line-height:1.2;font-size:14px;font-weight:700;color:#6b7a99;margin:4px 0 10px"></div>
+        <div style="font-size:15px;font-weight:700;color:#2e3a59;text-align:center;line-height:1.2;margin:2px 0 8px">🧑 شخصيات يوسف</div>
+        <div data-role="char-list" style="display:grid;grid-template-columns:1fr 1fr;gap:8px"></div>
         <div style="font-size:15px;font-weight:700;color:#2e3a59;text-align:center;line-height:1.2;margin:2px 0 8px">✨ أشكال الأيقونات</div>
         <div data-role="skin-list" style="display:grid;grid-template-columns:1fr 1fr;gap:8px"></div>
         <div style="font-size:15px;font-weight:700;color:#2e3a59;text-align:center;line-height:1.2;margin:14px 0 8px">🛍 هدوم يوسف</div>
@@ -3673,6 +3679,8 @@ export async function initHouse3D(container, opts = {}) {
     const cur = outfitOf();
     sv.outfit = Object.assign({}, cur, patch);
     if (!Array.isArray(sv.outfit.owned)) sv.outfit.owned = [];
+    /* لو الطفل اختار قميص من الهدوم، الشخصية بتتشال عشان القميص يبان */
+    if (patch && patch.shirt) sv.chars = Object.assign({ owned: [], active: null }, sv.chars || {}, { active: null });
     putSave(sv);
     return sv.outfit;
   };
@@ -3724,6 +3732,16 @@ export async function initHouse3D(container, opts = {}) {
     });
     return out;
   };
+  /* الراس = الميش اللي مادته اسمها head (لها تكسترة لوحدها فيها الشعر) */
+  const headMeshes = (kid) => {
+    const out = [];
+    kid.traverse((m) => {
+      if (!m.isMesh || !m.material) return;
+      const mats = Array.isArray(m.material) ? m.material : [m.material];
+      if (mats.some((mm) => mm && /head/i.test(mm.name || '') && mm.map)) out.push(m);
+    });
+    return out;
+  };
   /* الهدوم بتتركّب فوق قطع الجسم نفسها: بناخد مقاس القطعة الأصلية بالظبط
      (القميص = أكبر أسطوانة، الراس = أكبر كورة) وبنبني عليها قطعة أكبر شوية */
   let outfitMeshes = null;
@@ -3737,11 +3755,353 @@ export async function initHouse3D(container, opts = {}) {
     });
     outfitMeshes = null;
   };
+  /* =====================================================================
+     شخصيات الدكان — من نفس موديل يوسف (fam/boy.glb)
+     ---------------------------------------------------------------------
+     مفيش موديل جديد ولا أصل مدفوع: تكسترة الجسم بتتبدّل (قميص/بنطلون/جزمة)
+     لملمس محضّر من تكسترة يوسف نفسه (fam/char_*.png)، وإكسسوار بيتولّد
+     بالكود ويتركّب على عظام الموديل (كاب/بيريه/نضارة/شنطة).
+     كل طفل ليه شخصياته لوحده، وبتتحفظ في نفس مكان حفظ النجوم والعملات.
+     ===================================================================== */
+  const V = '?v=20261226b';
+  const SHOP_CHARS = [
+    { id: 'captain',  name: 'الكابتن',  price: 20, acc: 'cap',     c1: '#2b4d7a', c2: '#e8eef6', build: 1.00 },
+    { id: 'artist',   name: 'الرسّام',  price: 90, acc: 'beret',   c1: '#7a1f2b',                build: 0.96 },
+    { id: 'engineer', name: 'المهندس',  price: 180, acc: 'glasses', c1: '#232b33',                build: 1.03 },
+    { id: 'doctor',   name: 'الدكتور',  price: 280, acc: 'glasses', c1: '#2b3138',                build: 1.05 },
+    { id: 'explorer', name: 'المستكشف', price: 400, acc: 'safari',  c1: '#8a7546', c2: '#4a3a24', bag: true, build: 0.98 },
+    { id: 'hero',     name: 'البطل',    price: 800, acc: 'none',                                  build: 1.01 }
+  ];
+  SHOP_CHARS.forEach((c) => {
+    c.tex = './fam/char_' + c.id + '.png' + V;
+    c.head = './fam/char_' + c.id + '_head.png' + V;
+    c.thumb = './fam/char_thumb_' + c.id + '.png' + V;
+  });
+  const charState = () => {
+    const c = getSave().chars;
+    const owned = (c && Array.isArray(c.owned)) ? c.owned.slice() : [];
+    return { owned: owned, active: (c && c.active) || null };
+  };
+  const setCharState = (patch) => {
+    const sv = getSave();
+    sv.chars = Object.assign({ owned: [], active: null }, sv.chars || {}, patch);
+    if (!Array.isArray(sv.chars.owned)) sv.chars.owned = [];
+    putSave(sv);
+    return sv.chars;
+  };
+  const activeChar = () => {
+    const st = charState();
+    if (!st.active) return null;
+    return SHOP_CHARS.find((c) => c.id === st.active) || null;
+  };
+  /* نفس كاش تكسترات القميص — المفتاح هو المسار */
+  const charTexFor = (src) => {
+    if (!src) return null;
+    if (!shirtTexCache[src]) {
+      const t = new THREE.TextureLoader().load(src);
+      t.flipY = false;
+      if ('colorSpace' in t) t.colorSpace = THREE.SRGBColorSpace;
+      t.anisotropy = 2;
+      shirtTexCache[src] = t;
+    }
+    return shirtTexCache[src];
+  };
+  /* إطار الراس في العالم: العظمة، نقطة بين العينين، اتجاه النظر، مقاس الراس */
+  const headFrame = (kid) => {
+    let hb = null, nose = null, eL = null, eR = null, spine = null;
+    kid.traverse((n) => {
+      if (!n.isBone) return;
+      const nm = n.name || '';
+      if (!hb && /Bip01 Head$/i.test(nm)) hb = n;
+      else if (!hb && /head/i.test(nm) && !/eyebrow|blink|eyelid/i.test(nm)) hb = n;
+      if (!nose && /nose/i.test(nm)) nose = n;
+      if (!eL && /LEye$/i.test(nm)) eL = n;
+      if (!eR && /REye$/i.test(nm)) eR = n;
+      if (!spine && /Spine2$/i.test(nm)) spine = n;
+    });
+    if (!hb) return null;
+    kid.updateWorldMatrix(true, true);
+    const hp = new THREE.Vector3(); hb.getWorldPosition(hp);
+    let ref = hp.clone(), headW = 0.17, eyeSep = 0.07;
+    if (eL && eR) {
+      const a = new THREE.Vector3(), b = new THREE.Vector3();
+      eL.getWorldPosition(a); eR.getWorldPosition(b);
+      const d = a.distanceTo(b);
+      if (d > 1e-5) { eyeSep = d; headW = d / 0.39; ref = a.clone().add(b).multiplyScalar(0.5); }
+    }
+    const fwd = new THREE.Vector3();
+    if (nose) { const np = new THREE.Vector3(); nose.getWorldPosition(np); fwd.subVectors(np, ref); }
+    if (fwd.lengthSq() < 1e-8) fwd.set(0, 0, 1);
+    fwd.y = 0; fwd.normalize();
+    const up = new THREE.Vector3(0, 1, 0);
+    const right = new THREE.Vector3().crossVectors(up, fwd).normalize();
+    return { bone: hb, spine: spine, ref: ref, fwd: fwd, right: right, up: up, headW: headW, eyeSep: eyeSep };
+  };
+  /* بيركّب مجسم متظبّط في إحداثيات العالم على عظمة — فبيتحرك مع الجسم */
+  const addToBone = (kid, bone, obj) => {
+    kid.updateWorldMatrix(true, true);
+    obj.updateMatrix();
+    const inv = new THREE.Matrix4().copy(bone.matrixWorld).invert();
+    obj.matrix.premultiply(inv);
+    obj.matrix.decompose(obj.position, obj.quaternion, obj.scale);
+    bone.add(obj);
+    obj.updateWorldMatrix(true, true);
+    return obj;
+  };
+  /* بيلف المجسم عشان +Z بتاعه يبص في اتجاه نظر يوسف */
+  const faceFwd = (obj, fr) => {
+    obj.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), fr.fwd);
+    return obj;
+  };
+  const charMat = (color, rough) => new THREE.MeshStandardMaterial({ color: new THREE.Color(color), roughness: rough == null ? .92 : rough, metalness: 0, side: THREE.DoubleSide });
+  /* مقاس الجمجمة الحقيقي في العالم: من رؤوس الميش بعد تحريك العظام (مش من الهندسة
+     الساكنة) — الكاب والبيريه بيقعدوا على الراس بالظبط مهما كان مقاس يوسف */
+  const headBoxOf = (kid, fr) => {
+    let head = null;
+    kid.traverse((m) => {
+      if (!m.isMesh || !m.material) return;
+      const mats = Array.isArray(m.material) ? m.material : [m.material];
+      if (mats.some((mm) => mm && /head/i.test(mm.name || ''))) head = m;
+    });
+    const box = new THREE.Box3();
+    if (head && head.geometry && head.geometry.attributes.position) {
+      kid.updateWorldMatrix(true, true);
+      const pos = head.geometry.attributes.position;
+      const v = new THREE.Vector3();
+      const step = Math.max(1, Math.floor(pos.count / 1400));
+      const fn = head.applyBoneTransform ? 'applyBoneTransform' : (head.boneTransform ? 'boneTransform' : null);
+      for (let i = 0; i < pos.count; i += step) {
+        v.fromBufferAttribute(pos, i);
+        try { if (fn) head[fn](i, v); } catch (e) {}
+        v.applyMatrix4(head.matrixWorld);
+        box.expandByPoint(v);
+      }
+    }
+    if (!box.isEmpty() && box.max.y - box.min.y > 1e-3) return box;
+    const w = (fr.eyeSep || 0.07) / 0.39, c = fr.ref.clone();
+    return new THREE.Box3(
+      new THREE.Vector3(c.x - w * 0.5, c.y - w * 0.60, c.z - w * 0.55),
+      new THREE.Vector3(c.x + w * 0.5, c.y + w * 0.72, c.z + w * 0.55));
+  };
+  /* لوح منحني (حرف الكاب / حرف القبعة): سطح بيتولّد من دالة ارتفاع، وله سماكة */
+  const plateGeom = (r0, r1, halfAng, NR, NA, yFn, th) => {
+    const pos = [], idx = [], top = [], bot = [];
+    const at = (arr, i, j) => arr[i * (NA + 1) + j];
+    for (let i = 0; i <= NR; i++) {
+      const t = i / NR, r = r0 + (r1 - r0) * t;
+      for (let j = 0; j <= NA; j++) {
+        const a = -halfAng + 2 * halfAng * j / NA;
+        const y = yFn(r, a, t);
+        const x = Math.sin(a) * r, z = Math.cos(a) * r;
+        top.push(pos.length / 3); pos.push(x, y + th / 2, z);
+        bot.push(pos.length / 3); pos.push(x, y - th / 2, z);
+      }
+    }
+    for (let i = 0; i < NR; i++) for (let j = 0; j < NA; j++) {
+      idx.push(at(top, i, j), at(top, i + 1, j), at(top, i, j + 1));
+      idx.push(at(top, i + 1, j), at(top, i + 1, j + 1), at(top, i, j + 1));
+      idx.push(at(bot, i, j), at(bot, i, j + 1), at(bot, i + 1, j));
+      idx.push(at(bot, i + 1, j), at(bot, i, j + 1), at(bot, i + 1, j + 1));
+    }
+    for (let i = 0; i < NR; i++) {
+      idx.push(at(top, i, 0), at(bot, i, 0), at(top, i + 1, 0));
+      idx.push(at(top, i + 1, 0), at(bot, i, 0), at(bot, i + 1, 0));
+      idx.push(at(top, i, NA), at(top, i + 1, NA), at(bot, i, NA));
+      idx.push(at(top, i + 1, NA), at(bot, i + 1, NA), at(bot, i, NA));
+    }
+    for (let j = 0; j < NA; j++) {
+      idx.push(at(top, NR, j), at(top, NR, j + 1), at(bot, NR, j));
+      idx.push(at(top, NR, j + 1), at(bot, NR, j + 1), at(bot, NR, j));
+      idx.push(at(top, 0, j), at(bot, 0, j), at(top, 0, j + 1));
+      idx.push(at(top, 0, j + 1), at(bot, 0, j), at(bot, 0, j + 1));
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setIndex(idx);
+    g.computeVertexNormals();
+    return g;
+  };
+  /* إطار موحّد للقبعات: عرض الوش من مسافة العينين، وقمة الراس من صندوق الميش،
+     والحرف بيقعد فوق الحواجب مباشرة عشان القبعة تلبس الجمجمة مش تتحط فوق الشعر */
+  const hatFrame = (kid, fr, lift) => {
+    const hb = headBoxOf(kid, fr);
+    const size = new THREE.Vector3(), ctr = new THREE.Vector3();
+    hb.getSize(size); hb.getCenter(ctr);
+    const WF = fr.headW || Math.max(size.x, size.z) * 0.41;
+    const top = hb.max.y, eyeY = fr.ref.y;
+    /* lift: قد إيه الحرف يطلع فوق الحواجب — القبعات الواسعة محتاجة تطلع أكتر
+       عشان كاميرا اللعبة بتبص من فوق فالحرف الواسع بيغطي العين */
+    const rimY = Math.max(top - WF * 0.50, eyeY + WF * (0.34 + (lift || 0)));
+    return { ctr: ctr, top: top, WF: WF, HF: WF * 1.12, rimY: rimY, eyeY: eyeY };
+  };
+  /* كاب بيسبول: تاج كورة بيقعد على الجمجمة + حرف منحني من قدام بس */
+  const buildCap = (kid, fr, c1, c2) => {
+    const F = hatFrame(kid, fr);
+    const RX = F.WF * 0.60, RZ = F.WF * 0.63;
+    const CH = Math.max(F.top + F.WF * 0.07 - F.rimY, F.WF * 0.30);
+    const mat = charMat(c1, .90);
+    const g = new THREE.Group();
+    const inner = new THREE.Group();
+    g.add(inner);
+    /* تاج نص كورة: خط الاستواء على الحرف بالظبط، فبيغطي الجمجمة من الحرف لفوق */
+    const th0 = Math.PI * 0.5;
+    const dome = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 20, 0, Math.PI * 2, 0, th0), mat);
+    dome.scale.set(RX, CH, RZ);
+    dome.position.y = 0;
+    inner.add(dome);
+    /* الحرف: قوس قدام بس، خارج من الحرف وطالع لقدام */
+    const HA = 0.92;
+    const brim = new THREE.Mesh(plateGeom(RX * 0.92, RX + F.WF * 0.30, HA, 8, 26,
+      (r, a, t) => -F.WF * 0.015 - F.WF * 0.05 * Math.pow(t, 1.7) - F.WF * 0.035 * Math.pow(Math.abs(a) / HA, 2) * t,
+      Math.max(F.WF * 0.022, 0.003)), mat);
+    inner.add(brim);
+    /* شريط عرق حوالين الحرف + زرار فوق */
+    const bandMat = charMat(c2 || c1, .85);
+    const band = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, F.WF * 0.10, 32, 1, true), bandMat);
+    band.scale.set(RX * 1.01, 1, RZ * 1.01);
+    band.position.y = F.WF * 0.045;
+    inner.add(band);
+    const btn = new THREE.Mesh(new THREE.SphereGeometry(F.WF * 0.045, 12, 10), bandMat);
+    btn.position.y = CH;
+    inner.add(btn);
+    g.position.set(F.ctr.x, F.rimY, F.ctr.z);
+    faceFwd(g, fr);
+    inner.rotation.x = -0.05;
+    return g;
+  };
+
+  const buildBeret = (kid, fr, c1) => {
+    const F = hatFrame(kid, fr, 0.02);
+    /* بيريه: كورة مضغوطة قافلة على قمة الراس — مش أسطوانة واقفة فوق الشعر */
+    const R = F.WF * 0.70, H = (F.top + F.WF * 0.06 - F.rimY) * 0.60;
+    const mat = charMat(c1, .97);
+    const g = new THREE.Group();
+    const inner = new THREE.Group();
+    g.add(inner);
+    const dome = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 18), mat);
+    dome.scale.set(R, H, R * 1.02);
+    dome.position.y = H * 0.80;
+    inner.add(dome);
+    const stem = new THREE.Mesh(new THREE.CylinderGeometry(R * 0.035, R * 0.05, H * 0.22, 8), mat);
+    stem.position.y = H * 1.72;
+    inner.add(stem);
+    g.position.set(F.ctr.x, F.rimY, F.ctr.z);
+    faceFwd(g, fr);
+    g.position.addScaledVector(fr.fwd, -F.WF * 0.03);
+    inner.rotation.z = -0.16;
+    inner.rotation.x = -0.16;
+    return g;
+  };
+  /* قبعة المستكشف: تاج أسطواني بحزام وحرف واسع مايل لتحت */
+  const buildSafari = (kid, fr, c1, c2) => {
+    const F = hatFrame(kid, fr, 0.04);
+    const RC = F.WF * 0.60;
+    const CH = Math.max(F.top + F.WF * 0.06 - F.rimY, F.WF * 0.34);
+    const mat = charMat(c1, .95);
+    const g = new THREE.Group();
+    const inner = new THREE.Group();
+    g.add(inner);
+    const crown = new THREE.Mesh(new THREE.CylinderGeometry(RC * 0.86, RC, CH, 30, 1, false), mat);
+    crown.position.y = CH * 0.5;
+    inner.add(crown);
+    const capTop = new THREE.Mesh(new THREE.SphereGeometry(RC * 0.86, 24, 12, 0, Math.PI * 2, 0, Math.PI * 0.5), mat);
+    capTop.scale.y = 0.22;
+    capTop.position.y = CH;
+    inner.add(capTop);
+    const band = new THREE.Mesh(new THREE.CylinderGeometry(RC * 1.02, RC * 1.02, CH * 0.20, 30, 1, true), charMat(c2 || c1, .95));
+    band.position.y = CH * 0.12;
+    inner.add(band);
+    const brim = new THREE.Mesh(plateGeom(RC * 0.96, RC * 1.40, Math.PI, 8, 44,
+      (r, a, t) => -0.10 * CH * Math.pow(t, 1.9), Math.max(CH * 0.06, 0.004)), mat);
+    inner.add(brim);
+    g.position.set(F.ctr.x, F.rimY, F.ctr.z);
+    faceFwd(g, fr);
+    inner.rotation.x = -0.30;
+    return g;
+  };
+
+  /* نضارة */
+  const buildGlasses = (fr, c1) => {
+    const g = new THREE.Group();
+    const lensR = fr.eyeSep * 0.36;
+    const tube = fr.headW * 0.020;
+    const mat = charMat(c1, .55);
+    const sep = fr.eyeSep * 0.5;
+    [-1, 1].forEach((s) => {
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(lensR, tube, 8, 22), mat);
+      ring.position.set(s * sep, 0, 0);
+      g.add(ring);
+      /* ساق النضارة على الجنب */
+      const arm = new THREE.Mesh(new THREE.BoxGeometry(tube * 1.5, tube * 1.5, fr.headW * 0.55), mat);
+      arm.position.set(s * (sep + lensR * 0.92), lensR * 0.10, -fr.headW * 0.27);
+      g.add(arm);
+    });
+    const bridge = new THREE.Mesh(new THREE.BoxGeometry(Math.max(fr.eyeSep - lensR * 1.5, lensR * 0.6), tube * 1.5, tube * 1.5), mat);
+    bridge.position.set(0, lensR * 0.18, 0);
+    g.add(bridge);
+    faceFwd(g, fr);
+    g.position.copy(fr.ref).addScaledVector(fr.fwd, fr.headW * 0.30);
+    return g;
+  };
+  /* شنطة ضهر */
+  const buildBackpack = (fr, c1) => {
+    const g = new THREE.Group();
+    const W = fr.headW * 1.30, H = fr.headW * 1.15, D = fr.headW * 0.62;
+    const body = new THREE.Mesh(new THREE.BoxGeometry(W, H, D, 1, 1, 1), charMat(c1, .95));
+    g.add(body);
+    const pocket = new THREE.Mesh(new THREE.BoxGeometry(W * 0.72, H * 0.34, D * 0.28), charMat(c1, .95));
+    pocket.position.set(0, -H * 0.18, -D * 0.56);
+    g.add(pocket);
+    const flap = new THREE.Mesh(new THREE.BoxGeometry(W * 0.80, H * 0.14, D * 0.34), charMat('#3a3226', .95));
+    flap.position.set(0, H * 0.36, -D * 0.52);
+    g.add(flap);
+    /* الحمّالات على الكتف */
+    [-1, 1].forEach((s) => {
+      const strap = new THREE.Mesh(new THREE.BoxGeometry(W * 0.11, H * 0.70, D * 0.14), charMat('#3a3226', .95));
+      strap.position.set(s * W * 0.30, H * 0.10, D * 0.55);
+      g.add(strap);
+    });
+    /* الشنطة ورا الضهر: بتتعلّق على عظمة النص وتفضل ورا الجسم */
+    const spinePos = new THREE.Vector3();
+    if (fr.spine) fr.spine.getWorldPosition(spinePos); else spinePos.copy(fr.ref).setY(fr.ref.y - fr.headW * 1.1);
+    faceFwd(g, fr);
+    g.position.copy(spinePos)
+      .addScaledVector(fr.fwd, -fr.headW * 0.62)
+      .addScaledVector(fr.up, fr.headW * 0.02);
+    return { obj: g, bone: fr.spine || fr.bone };
+  };
+  const applyCharAccessories = (kid, ch, made) => {
+    const fr = headFrame(kid);
+    if (!fr) return;
+    try {
+      if (ch.acc === 'cap') {
+        const cap = buildCap(kid, fr, ch.c1, ch.c2);
+        made.push(addToBone(kid, fr.bone, cap));
+      } else if (ch.acc === 'beret') {
+        const b = buildBeret(kid, fr, ch.c1);
+        made.push(addToBone(kid, fr.bone, b));
+      } else if (ch.acc === 'safari') {
+        const s = buildSafari(kid, fr, ch.c1, ch.c2);
+        made.push(addToBone(kid, fr.bone, s));
+      } else if (ch.acc === 'glasses') {
+        const gl = buildGlasses(fr, ch.c1);
+        made.push(addToBone(kid, fr.bone, gl));
+      }
+      if (ch.bag) {
+        const bp = buildBackpack(fr, '#6d5f36');
+        made.push(addToBone(kid, bp.bone, bp.obj));
+      }
+    } catch (e) {}
+  };
+
   const applyOutfit = () => {
     const t = window.__house3d && window.__house3d._test; if (!t || !t.kid) return;
-    const kid = t.kid, o = outfitOf();
+    const kid = t.kid, o = outfitOf(), ch = activeChar();
+    /* بنية كل شخصية: طول/عرض مختلف شوية — ولازم ترجع للأصل لما الشخصية تتشال */
+    if (kid.userData.__baseScale == null) kid.userData.__baseScale = kid.scale.x || 1;
+    kid.scale.setScalar(kid.userData.__baseScale * (ch && ch.build ? ch.build : 1));
     clearOutfitMeshes();
-    if (!o.shirt && !o.cap && !o.shoes) return;
+    if (!o.shirt && !o.cap && !o.shoes && !ch) return;
     let yMin = 1e9, yMax = -1e9;
     kid.traverse((m) => { if (!m.isMesh) return; yMin = Math.min(yMin, m.position.y); yMax = Math.max(yMax, m.position.y); });
     const H = Math.max(.001, yMax - yMin);
@@ -3757,12 +4117,12 @@ export async function initHouse3D(container, opts = {}) {
       if (g.type === 'SphereGeometry' && pr.radius && pr.radius > headR && pr.radius < .7 && rel > .7) { headR = pr.radius; head = m; }
     });
     const made = [];
-    if (o.shirt) {
+    if (o.shirt || ch) {
       /* بنلوّن قميص الشخصية نفسه — وبنعلّم قطع القميص مرة واحدة، عشان بعد ما
          لونه يتغيّر (أخضر/أزرق) نفضل عارفينها وما يرجعش للون قديم */
       const SHIRT_HEX = ['#f2704d', '#d97a4e', '#3f8f6b', '#3b6ea5', '#e2b33c',
         '#e4572e', '#3f6fb5', '#3f9b5e', '#f2c14e', '#7a4fb5', '#49b6d6'];
-      kid.traverse((m) => {
+      if (!ch) kid.traverse((m) => {
         if (!m.isMesh || !m.material || !m.material.color) return;
         const hx = '#' + m.material.color.getHexString();
         const rel = (m.position.y - yMin) / H;
@@ -3776,7 +4136,7 @@ export async function initHouse3D(container, opts = {}) {
         made.push(m);
       });
       /* موديل يوسف الحقيقي (fam/boy.glb): نبدّل خريطة لون القميص */
-      const shirtTex = shirtMapFor(o.shirt);
+      const shirtTex = ch ? charTexFor(ch.tex) : shirtMapFor(o.shirt);
       if (shirtTex) {
         bodyMeshes(kid).forEach((m) => {
           try {
@@ -3785,6 +4145,20 @@ export async function initHouse3D(container, opts = {}) {
             nm.map = shirtTex;
             nm.roughness = 0.95;
             nm.metalness = 0;
+            nm.needsUpdate = true;
+            m.material = nm;
+            made.push(m);
+          } catch (e) {}
+        });
+      }
+      /* تكسترة الراس: لون شعر مختلف لكل شخصية (الوش نفسه ما بيتلمسش) */
+      if (ch && ch.head) {
+        const ht = charTexFor(ch.head);
+        if (ht) headMeshes(kid).forEach((m) => {
+          try {
+            if (!m.userData.__origMat) m.userData.__origMat = m.material;
+            const nm = m.material.clone();
+            nm.map = ht;
             nm.needsUpdate = true;
             m.material = nm;
             made.push(m);
@@ -3862,6 +4236,7 @@ export async function initHouse3D(container, opts = {}) {
         m.parent.add(sh); made.push(sh);
       });
     }
+    if (ch) { try { applyCharAccessories(kid, ch, made); } catch (e) {} }
     outfitMeshes = made;
   };
   try { window.__applyOutfit = applyOutfit; } catch (e) {}
@@ -3885,6 +4260,80 @@ export async function initHouse3D(container, opts = {}) {
         '</button>';
     }).join('');
   };
+  /* ---- كروت الشخصيات في الدكان ---- */
+  const charList = ui.querySelector('[data-role="char-list"]');
+  const paintShopCoins = () => { if (shopCoins) shopCoins.textContent = 'معاك 🪙 ' + coins() + ' عملة'; };
+  const renderChars = () => {
+    if (!charList) return;
+    const st = charState();
+    const card = (id, name, price, owned, on, img) => {
+      const border = on ? '#2e6f5e' : (owned ? '#9fd0b2' : '#eadfc6');
+      const bg = on ? '#e6f4ec' : (owned ? '#f4fbf7' : '#fff');
+      const my = coins();
+      const pct = price > 0 ? Math.max(0, Math.min(100, Math.round((my / price) * 100))) : 100;
+      const enough = my >= price;
+      const tag = on ? '<span style="color:#2e6f5e">عليك ✅</span>'
+        : owned ? '<span style="color:#2e6f5e">عندك — البسه</span>'
+        : '<span style="color:' + (enough ? '#1f5136' : '#b3423a') + '">🪙 ' + Math.min(my, price) + ' / ' + price + '</span>' +
+          '<span style="display:block;width:100%;height:6px;border-radius:999px;background:#eee3cc;overflow:hidden;margin-top:2px">' +
+          '<span style="display:block;height:100%;width:' + pct + '%;background:' + (enough ? '#2e6f5e' : '#c9a24a') + '"></span></span>';
+      return '<button data-char="' + id + '" style="display:flex;flex-direction:column;align-items:center;gap:2px;' +
+        'border-radius:16px;padding:6px 6px 7px;background:' + bg + ';border:2px solid ' + border + ';cursor:pointer;font-family:inherit">' +
+        '<img src="' + img + '" alt="" style="width:100%;height:104px;object-fit:cover;object-position:50% 40%;border-radius:12px;background:#f7f3ea">' +
+        '<span style="font-weight:700;color:#2e3a59;font-size:13.5px">' + name + '</span>' +
+        '<span style="font-size:11.5px;font-weight:700">' + tag + '</span></button>';
+    };
+    charList.innerHTML = card('none', 'زيوسف الأصلي', 0, true, !st.active, './fam/kid_yusuf.png' + V) +
+      SHOP_CHARS.map((c) => card(c.id, c.name, c.price, st.owned.indexOf(c.id) >= 0, st.active === c.id,
+        c.thumb)).join('');
+  };
+  const wearChar = (id) => {
+    setCharState({ active: id === 'none' ? null : id });
+    shopParts = null;
+    applyOutfit();
+    renderChars();
+    paintShopCoins();
+    playVoice('sh_ok');
+    if (id !== 'none') {
+      const c = SHOP_CHARS.find((x) => x.id === id);
+      try { toast(c ? (c.name + ' بقى عليك ✨') : 'اتغيّر الشكل'); } catch (e) {}
+    } else {
+      try { toast('رجعت زيوسف الأصلي'); } catch (e) {}
+    }
+  };
+  const buyChar = (id) => {
+    const c = SHOP_CHARS.find((x) => x.id === id);
+    if (!c) return;
+    const st = charState();
+    if (st.owned.indexOf(id) >= 0) { wearChar(id); return; }
+    const now = getSave().coins || 0;
+    if (now < c.price) {
+      playVoice('sh_no');
+      try { toast('محتاج 🪙 ' + c.price + ' عملة — فاضل ' + (c.price - now)); } catch (e) {}
+      return;
+    }
+    const sv = getSave();
+    sv.coins = now - c.price;
+    sv.chars = Object.assign({ owned: [], active: null }, sv.chars || {});
+    if (sv.chars.owned.indexOf(id) < 0) sv.chars.owned.push(id);
+    sv.chars.active = id;
+    putSave(sv);
+    shopParts = null;
+    applyOutfit();
+    addXP('values', 2);
+    renderChars();
+    renderShop();
+    paintCoins();
+    paintShopCoins();
+    playVoice('sh_ok');
+    try { toast(c.name + ' بقى بتاعك 🎉'); } catch (e) {}
+  };
+  if (charList) charList.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-char]'); if (!b) return;
+    const id = b.getAttribute('data-char');
+    if (id === 'none') { wearChar('none'); return; }
+    buyChar(id);
+  });
   /* ---- أشكال الأيقونات: الشكل الأساسي مجاني والباقي بالعملات ---- */
   const SKINS = [
     { id: 'line', name: 'خط غامق', price: 0 },
@@ -3951,7 +4400,7 @@ export async function initHouse3D(container, opts = {}) {
     const b = e.target.closest('[data-skin]'); if (!b) return;
     pickSkin(b.getAttribute('data-skin'));
   });
-  ui.querySelector('[data-act="shop"]').onclick = () => { closeAllSheets(shopEl); shopEl.style.display = 'flex'; { const h = ui.querySelector('[data-role="hint"]'); if (h) h.style.display = 'none'; } renderShop(); renderSkins(); playVoice('sh_open'); };
+  ui.querySelector('[data-act="shop"]').onclick = () => { closeAllSheets(shopEl); shopEl.style.display = 'flex'; { const h = ui.querySelector('[data-role="hint"]'); if (h) h.style.display = 'none'; } renderShop(); renderSkins(); renderChars(); { shopEl.scrollTop = 0; const inr = shopEl.firstElementChild; if (inr) inr.scrollTop = 0; } playVoice('sh_open'); };
   /* الألعاب: زرار ظاهر في الشريط — قبل كده الكتالوج كان موجود بس مفيش طريقة توصله */
   const gamesBtn = ui.querySelector('[data-act="games"]');
   if (gamesBtn) gamesBtn.onclick = () => {
@@ -4801,6 +5250,8 @@ export async function initHouse3D(container, opts = {}) {
   const celEmoji = ui.querySelector('[data-role="celebrate-emoji"]');
   const celTitle = ui.querySelector('[data-role="celebrate-title"]');
   const celSub = ui.querySelector('[data-role="celebrate-sub"]');
+  const celBtn = ui.querySelector('[data-role="celebrate-btn"]');
+  const celX = ui.querySelector('[data-role="celebrate-x"]');
   let celTimer = null, celHide = null;
   const celImgWrap = ui.querySelector('[data-role="celebrate-imgwrap"]');
   const celImg = ui.querySelector('[data-role="celebrate-img"]');
