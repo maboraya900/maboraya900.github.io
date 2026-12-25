@@ -18,216 +18,58 @@
    - كل أوضة ليها دالة لوحدها: buildLiving / buildKitchen / ... إلخ.
    ===================================================================== */
 import { getLearn, getSave, DOMAINS, DOMAIN_AR, levelOf, badgesOf, onChange as progressOnChange, addXP, addCoins, coins, totalXP, saveMath, STICKERS, stickerList, addSticker, getMission, saveMission, putSave, CHILDREN, activeChild, setActiveChild, childChosen, SAVE_KEY, LEARN_KEY } from './progress.js';
-/* ===== التحديث: أيقونة صغيرة + لوحة «فيه تحديث جديد» =====
-   الرقم اللي تحت بيتغيّر مع كل نشر. أول ما اللعبة تفتح بنجيب build.txt من غير
-   كاش ونقارنه بالرقم ده. لو مختلف: أيقونة صغيرة (🔄) فى الركن — مفيش بانر
-   ولا ريفريش لوحده. الدوسة على الأيقونة بتفتح لوحة فيها «فيه تحديث جديد»
-   وقايمة الجديد من whatsnew.json وزرارين: «حدّث دلوقتى» و«بعدين».
-   بعد التحديث تظهر رسالة مرة واحدة «✅ اتحدثت — الجديد: …» وتختفي لوحدها.
-   لو مفيش نت أو الملفات مش موجودة: مفيش أي حاجة تظهر واللعبة تكمل عادى. */
+/* ===== تحديث تلقائي أول ما الصفحة تفتح =====
+   الرقم ده بيتغيّر مع كل نشر. أول ما اللعبة تفتح، بنجيب build.txt من غير كاش
+   ونقارن. لو فيه نسخة أحدث: **البانر الأول** «بننزّله…» وبعد ٥ ثواني ريفريش
+   واحد بس. وبعد الريفريش رسالة صغيرة «اتحدثت لآخر نسخة» تختفي لوحدها.
+   لو الرقم مطابق: مفيش أي حاجة تظهر خالص. */
 const BAYTI_BUILD_ID = '20261225h';
-(function baytiUpdateUI() {
-  const FONT = 'var(--bayti-ar, system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif)';
-  const NEWS_URL = './whatsnew.json';
-  const GENERIC = ['تحسينات وإصلاحات'];
-  const DONE_KEY = 'bayti.updatedTo';
-  const PICKED_KEY = 'bayti.updateLater';
-  let iconEl = null;
-  let overlayEl = null;
-  let newsCache;
-  let currentBuild = '';
-
-  const fetchJSON = (url, ms) => new Promise((resolve) => {
+(function autoUpdateOnOpen() {
+  const KEY = 'bayti.autoReload';
+  const showBanner = (text) => {
     try {
-      const ctl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
-      const t = setTimeout(() => { try { if (ctl) ctl.abort(); } catch (e) {} resolve(null); }, ms || 2500);
-      fetch(url, ctl ? { cache: 'no-store', signal: ctl.signal } : { cache: 'no-store' })
-        .then((r) => (r && r.ok ? r.json() : null))
-        .then((j) => { clearTimeout(t); resolve(j || null); })
-        .catch(() => { clearTimeout(t); resolve(null); });
-    } catch (e) { resolve(null); }
-  });
-
-  async function changelog(build) {
-    if (newsCache === undefined) newsCache = await fetchJSON(NEWS_URL + '?ts=' + Date.now(), 2500);
-    const list = newsCache && Array.isArray(newsCache[build]) ? newsCache[build] : null;
-    return (list && list.length) ? list.slice(0, 8) : GENERIC.slice();
-  }
-
-  function makeIcon() {
-    if (iconEl || !document.body) return iconEl;
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.id = 'bayti-update-icon';
-    b.setAttribute('data-role', 'update-icon');
-    b.setAttribute('aria-label', 'فيه تحديث جديد للعبة');
-    b.title = 'فيه تحديث جديد';
-    b.innerHTML = '<span style="font-size:21px;line-height:1">🔄</span>' +
-      '<span style="position:absolute;top:2px;right:2px;width:10px;height:10px;border-radius:50%;' +
-      'background:#e2574c;border:2px solid #fff"></span>';
-    b.style.cssText = 'position:fixed;bottom:18px;right:14px;z-index:99997;width:46px;height:46px;' +
-      'border-radius:50%;border:1px solid rgba(255,255,255,.55);background:#2e6f5e;color:#fff;' +
-      'display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0;' +
-      'box-shadow:0 6px 18px rgba(0,0,0,.35);font-family:' + FONT + ';' +
-      '-webkit-tap-highlight-color:transparent';
-    b.addEventListener('click', (ev) => { try { ev.preventDefault(); ev.stopPropagation(); } catch (e) {} openPanel(currentBuild); });
-    document.body.appendChild(b);
-    iconEl = b;
-    return b;
-  }
-
-  function hideIcon() { try { if (iconEl) iconEl.remove(); } catch (e) {} iconEl = null; }
-
-  function applyUpdate(build) {
-    try {
-      sessionStorage.setItem(DONE_KEY, build || currentBuild || '');
-      sessionStorage.removeItem(PICKED_KEY);
-    } catch (e) {}
-    try {
-      const u = new URL(location.href);
-      u.searchParams.set('v', build || currentBuild || String(Date.now()));
-      u.searchParams.set('upd', String(Date.now()));
-      location.replace(u.toString());
-    } catch (e) { try { location.reload(); } catch (e2) {} }
-  }
-
-  async function openPanel(build) {
-    try {
-      if (overlayEl) return;
-      const items = await changelog(build);
-      const wrap = document.createElement('div');
-      wrap.setAttribute('data-role', 'update-panel');
-      wrap.style.cssText = 'position:fixed;inset:0;z-index:99998;background:rgba(8,16,28,.55);' +
-        'display:flex;align-items:center;justify-content:center;padding:18px;direction:rtl;font-family:' + FONT;
-
-      const card = document.createElement('div');
-      card.style.cssText = 'background:#fffdf7;color:#22303f;border-radius:20px;max-width:340px;width:100%;' +
-        'padding:18px 18px 14px;box-shadow:0 20px 50px rgba(0,0,0,.45);border:1px solid #e6dcc8';
-
-      const title = document.createElement('div');
-      title.textContent = '✨ فيه تحديث جديد';
-      title.style.cssText = 'font-weight:800;font-size:18px;margin-bottom:4px';
-
-      const sub = document.createElement('div');
-      sub.textContent = build ? ('الجديد فى النسخة ' + build) : 'الجديد فى النسخة الجديدة';
-      sub.style.cssText = 'font-size:12px;color:#6b7a8a;margin-bottom:10px;direction:ltr;text-align:right';
-
-      const ul = document.createElement('ul');
-      ul.style.cssText = 'margin:0 0 14px;padding:0 0 0 0;list-style:none';
-      items.forEach((line) => {
-        const li = document.createElement('li');
-        li.textContent = '• ' + line;
-        li.style.cssText = 'font-size:14.5px;line-height:1.65;padding:2px 0;color:#2c3a48';
-        ul.appendChild(li);
-      });
-
-      const row = document.createElement('div');
-      row.style.cssText = 'display:flex;gap:8px';
-
-      const go = document.createElement('button');
-      go.type = 'button';
-      go.textContent = 'حدّث دلوقتى';
-      go.style.cssText = 'flex:1;border:0;border-radius:14px;padding:13px 10px;background:#2e6f5e;color:#fff;' +
-        'font:800 15px ' + FONT + ';cursor:pointer';
-      go.addEventListener('click', () => applyUpdate(build));
-
-      const later = document.createElement('button');
-      later.type = 'button';
-      later.textContent = 'بعدين';
-      later.style.cssText = 'flex:0 0 auto;border:1px solid #d9cfba;border-radius:14px;padding:13px 16px;' +
-        'background:#f4eee0;color:#3d4b58;font:700 15px ' + FONT + ';cursor:pointer';
-      later.addEventListener('click', () => { try { sessionStorage.setItem(PICKED_KEY, build || '1'); } catch (e) {} closePanel(); });
-
-      row.appendChild(go);
-      row.appendChild(later);
-      card.appendChild(title);
-      card.appendChild(sub);
-      card.appendChild(ul);
-      card.appendChild(row);
-      wrap.appendChild(card);
-      wrap.addEventListener('click', (ev) => { if (ev.target === wrap) { try { sessionStorage.setItem(PICKED_KEY, build || '1'); } catch (e) {} closePanel(); } });
-      document.body.appendChild(wrap);
-      overlayEl = wrap;
-    } catch (e) {}
-  }
-
-  function closePanel() { try { if (overlayEl) overlayEl.remove(); } catch (e) {} overlayEl = null; }
-
-  function toast(text, ms) {
-    try {
-      if (!document.body) return;
-      const t = document.createElement('div');
-      t.setAttribute('data-role', 'update-toast');
-      t.textContent = text;
-      t.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);bottom:84px;z-index:99999;' +
-        'background:#2e6f5e;color:#fff;font:700 14.5px/1.6 ' + FONT + ';border-radius:16px;' +
-        'padding:11px 16px;max-width:88vw;text-align:center;box-shadow:0 10px 30px rgba(0,0,0,.4);' +
-        'direction:rtl;pointer-events:none';
-      document.body.appendChild(t);
-      setTimeout(() => { try { t.remove(); } catch (e) {} }, ms || 7000);
-    } catch (e) {}
-  }
-
-  /* تظهر الأيقونة (بدون ما تزعج اللعب) لو فيه نسخة أحدث فعلاً */
-  function show(build) {
-    try {
-      const b = String(build || '').trim();
-      if (!b || b === BAYTI_BUILD_ID) return;
-      currentBuild = b;
-      makeIcon();
-    } catch (e) {}
-  }
-
-  window.__baytiUpdate = { show: show, open: openPanel, apply: applyUpdate, icon: () => iconEl };
-
-  /* (١) رجعنا من تحديث: رسالة مرة واحدة بالقايمة، وبعدها مفيش أي حاجة */
-  (async function afterUpdateToast() {
-    let done = '';
-    try { done = sessionStorage.getItem(DONE_KEY) || ''; } catch (e) {}
-    if (!done) return;
-    try { sessionStorage.removeItem(DONE_KEY); } catch (e) {}
-    if (done !== BAYTI_BUILD_ID) return;
-    try {
-      const items = await changelog(done);
-      toast('✅ اتحدثت — الجديد: ' + items.join(' · '));
-    } catch (e) {}
-  })();
-
-  (function readBuildTxt() {
-    try {
-      if (typeof sessionStorage === 'undefined' || !window.fetch) return;
-      let done = '';
-      try { done = sessionStorage.getItem(DONE_KEY) || ''; } catch (e) {}
-      const ctl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
-      const timer = setTimeout(() => { try { if (ctl) ctl.abort(); } catch (e) {} }, 2500);
-      fetch('./build.txt?ts=' + Date.now(), ctl ? { cache: 'no-store', signal: ctl.signal } : { cache: 'no-store' })
-        .then((r) => (r && r.ok ? r.text() : ''))
-        .then((txt) => {
-          clearTimeout(timer);
-          const v = String(txt || '').trim();
-          if (!v || v === BAYTI_BUILD_ID) return;
-          /* لو المستخدم داس «بعدين» على نفس النسخة قبل كده، نسيبه فى حاله */
-          try { if (sessionStorage.getItem(PICKED_KEY) === v) return; } catch (e) {}
-          show(v);
-        })
-        .catch(() => { clearTimeout(timer); });
-    } catch (e) {}
-  })();
-
-  /* (٢) وكل ١٠ دقايق كمان، لو الصفحة مفتوحة */
-  setTimeout(() => {
-    try {
-      const check = () => {
-        if (document.hidden) return;
-        fetch('./build.txt?ts=' + Date.now(), { cache: 'no-store' })
-          .then((r) => (r && r.ok ? r.text() : ''))
-          .then((txt) => { const v = String(txt || '').trim(); if (v && v !== BAYTI_BUILD_ID) show(v); })
-          .catch(() => {});
-      };
-      setInterval(check, 10 * 60 * 1000);
-      window.__baytiUpdateCheck = check;
-    } catch (e) {}
-  }, 4000);
+      if (!document.body) return null;
+      const b = document.createElement('div');
+      b.setAttribute('data-role', 'auto-update-banner');
+      b.textContent = text;
+      b.style.cssText = 'position:fixed;top:calc(122px + env(safe-area-inset-top,0px));left:50%;' +
+        'transform:translateX(-50%);z-index:99999;white-space:nowrap;' +
+        'background:#2e6f5e;color:#fff;font:700 15px/1.3 var(--bayti-ar,system-ui);' +
+        'border-radius:999px;padding:12px 20px;box-shadow:0 10px 30px rgba(0,0,0,.4);' +
+        'max-width:94vw;overflow:hidden;text-overflow:ellipsis;pointer-events:none';
+      document.body.appendChild(b);
+      return b;
+    } catch (e) { return null; }
+  };
+  try {
+    if (typeof sessionStorage === 'undefined') return;
+    /* (ب) رجعنا من ريفريش تحديث: رسالة صغيرة تختفي لوحدها */
+    const cameFromUpdate = sessionStorage.getItem(KEY);
+    if (cameFromUpdate) {
+      try { sessionStorage.removeItem(KEY); } catch (e) {}
+      const ok = showBanner('✅ اتحدثت لآخر نسخة');
+      if (ok) setTimeout(() => { try { ok.remove(); } catch (e) {} }, 4000);
+      return;                                   // مفيش فحص تاني في نفس الفتحة
+    }
+    const ctl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+    const timer = setTimeout(() => { try { if (ctl) ctl.abort(); } catch (e) {} }, 2500);
+    fetch('build.txt?ts=' + Date.now(), ctl ? { cache: 'no-store', signal: ctl.signal } : { cache: 'no-store' })
+      .then((r) => (r && r.ok ? r.text() : ''))
+      .then((txt) => {
+        clearTimeout(timer);
+        const v = String(txt || '').trim();
+        if (!v || v === BAYTI_BUILD_ID) return;   // مطابق: مفيش أي حاجة
+        /* (أ) فيه جديد: البانر الأول، وبعد ٥ ثواني ريفريش لوحده */
+        showBanner('✨ في تحديث جديد! بننزّله…');
+        setTimeout(() => {
+          try { sessionStorage.setItem(KEY, v); } catch (e) {}
+          const u = new URL(location.href);
+          u.searchParams.set('v', v);
+          location.replace(u.toString());
+        }, 5000);
+      })
+      .catch(() => { clearTimeout(timer); });
+  } catch (e) {}
 })();
 import * as THREE from './3d/three.module.min.js';
 import { GLTFLoader } from './3d/GLTFLoader.js';
@@ -270,8 +112,24 @@ try { window.__baytiBuild = BAYTI_BUILD; } catch (e) {}
       try { localStorage.setItem(KEY, JSON.stringify({ etag, ver: loadedVer })); } catch (e) {}
     };
     const showBanner = (etag) => {
-      /* بقى أيقونة صغيرة بدل البانر العايم — نفس المنطق، شكل أهدى */
-      try { if (window.__baytiUpdate) window.__baytiUpdate.show(etag); } catch (e) {}
+      if (bannerShown || !document.body) return;
+      bannerShown = true;
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.setAttribute('data-role', 'update-banner');
+      b.textContent = '🎉 في تحديث جديد! دوس هنا عشان تنزّله';
+      b.style.cssText = 'position:fixed;top:calc(122px + env(safe-area-inset-top,0px));left:50%;' +
+        'transform:translateX(-50%);z-index:99999;border:0;cursor:pointer;white-space:nowrap;' +
+        'background:#2e6f5e;color:#fff;font:700 15px/1.3 var(--bayti-ar,system-ui);' +
+        'border-radius:999px;padding:12px 20px;box-shadow:0 10px 30px rgba(0,0,0,.4);' +
+        'max-width:94vw;overflow:hidden;text-overflow:ellipsis';
+      b.onclick = () => {
+        store(etag);
+        const u = new URL(location.href);
+        u.searchParams.set('upd', String(Date.now()));
+        location.replace(u.toString());
+      };
+      document.body.appendChild(b);
     };
     const check = async () => {
       try {
@@ -2388,10 +2246,10 @@ export const CHARACTERS = [
     x: -4.5, y: 4.42, z: .5, ry: 2.4, rooms: ['parents'] },
   { id: 'sister', name: 'ليان', type: 'model', src: './fam/girl.glb?v=20261225', units: 1.92, child: true,
     dress: true, hijab: 0xf2b8c6, shirt: 0xe56aa0,
-    x: 7.7, y: 4.42, z: 2.9, ry: 3.0, rooms: ['play'] },
+    x: 7.7, y: 4.42, z: 2.9, ry: 3.0, rooms: ['playRoom'] },
   { id: 'anas', name: 'أنس', type: 'model', src: './fam/boy.glb?v=20261225', units: 1.96, child: true,
     cap: 0x2e8f86, shirt: 0x2e9e8f,
-    x: 7.5, y: 4.42, z: .2, ry: 2.9, rooms: ['guest'] },
+    x: 7.5, y: 4.42, z: .2, ry: 2.9, rooms: ['guestRoom'] },
   { id: 'grandpa', name: 'الجد', type: 'model', src: './models/grandpa.glb?v=20261225', units: 3.24, adult: true,
     beard: true, shirt: 0x8a6a4a, hair: 0xd8d8d8,
     x: -6.5, y: .26, z: 3.0, ry: 2.2, rooms: ['guestRoom'] },
@@ -3336,6 +3194,15 @@ export async function initHouse3D(container, opts = {}) {
   const kidOuter = .74 * SY;
   const kid = buildCharacter(world, { ...heroDef, bird: true }, { x: 1, y: 1, z: 1 }, kidOuter);
   world.remove(kid); scene.add(kid); kid.scale.setScalar(kidOuter);
+  /* قياس ثابت: أصل الموديل فوق رجله بكام — بيتقاس مرة واحدة في وضع الوقوف
+     قبل ما الحركة تبدأ، عشان ما يتغيّرش مع الأنيميشن */
+  let modelFootOff = 0;
+  try {
+    kid.updateWorldMatrix(true, true);
+    const _kv = new THREE.Vector3(); kid.getWorldPosition(_kv);
+    modelFootOff = _kv.y - new THREE.Box3().setFromObject(kid).min.y;
+    if (!(modelFootOff > 0.02 && modelFootOff < 0.6)) modelFootOff = 0.172;
+  } catch (e) { modelFootOff = 0.172; }
   /* ---- الزائر اللي بيخبط على الباب: نسخة من يوسف واقفة برّه الباب ---- */
   try {
     visitorG = kid.clone(true);
@@ -3429,6 +3296,80 @@ export async function initHouse3D(container, opts = {}) {
     if (rooms) f.rooms = rooms;
     f.g.visible = true;
     return { id: f.id, local: [+v.x.toFixed(2), +v.y.toFixed(2), +v.z.toFixed(2)] };
+  }
+  /* ---- رجل يوسف على الأرض بالظبط ----
+     الموديل أصله فوق رجله بـ١٧سم، وgroundY مش دقيق جوّه الأوض (بيرجّع ٠.٢٤
+     والأرض الحقيقية ٠.٣٣ مثلاً). فبنقيس بالراي على أرض الأوضة نفسها وبعدين
+     نظبط الارتفاع بالفرق المقاس. مفيش تخمين. */
+  let footFix = 0, footFixRoom = null, floorAbs = NaN;
+  const _footV = new THREE.Vector3();
+  /* أرض الأوضة الحقيقية: أكبر سطح أفقي في جروب الأوضة (مش تخمين، ومش راي
+     ممكن يخبط في كنبة). النتيجة بتتخزن لكل أوضة. */
+  const floorTopCache = new Map();
+  function floorUnder(x, z, refY) {
+    const key = state.room + '@' + x.toFixed(1) + ',' + z.toFixed(1);
+    if (floorTopCache.has(key)) return floorTopCache.get(key);
+    let best = NaN;
+    const bb = new THREE.Box3(), sz = new THREE.Vector3();
+    const consider = (root) => {
+      root.traverse((o) => {
+        if (!o.isMesh || !o.geometry) return;
+        let q = o; while (q) { if (!q.visible) return; q = q.parent; }
+        bb.setFromObject(o);
+        if (!isFinite(bb.min.y)) return;
+        bb.getSize(sz);
+        if (sz.y > 1.4) return;                       // مش بلاطة، ده جسم
+        if (sz.x * sz.z < 0.5) return;
+        if (x < bb.min.x || x > bb.max.x || z < bb.min.z || z > bb.max.z) return;  // النقطة مش فوقها
+        const top = bb.max.y;
+        if (top > refY + 0.45) return;                // أعلى من رجله = ترابيزة/سرير مش أرض
+        if (!isFinite(best) || top > best) best = top;  // أعلى سطح تحته = اللي واقف عليه
+      });
+    };
+    if (groups[state.room]) consider(groups[state.room]);
+    if (!isFinite(best)) consider(world);
+    floorTopCache.set(key, best);
+    return best;
+  }
+  const roomFloorTop = () => floorUnder(kidTarget.x, kidTarget.z, kidTarget.y + 0.25);
+  function measureFootFix() {
+    try {
+      const x = kidTarget.x, z = kidTarget.z;
+      const groundGuess = groundY(x, z, kidTarget.y);
+      let floorReal = roomFloorTop();
+      if (!isFinite(floorReal)) {
+        const grp = groups[state.room] || scene;
+        const ray = new THREE.Raycaster(new THREE.Vector3(x, kidTarget.y + 2.5, z),
+          new THREE.Vector3(0, -1, 0), 0, 6);
+        const hits = ray.intersectObject(grp, true).filter((h) => {
+          let q = h.object; while (q) { if (!q.visible) return false; q = q.parent; } return true;
+        });
+        if (hits.length) {
+          floorReal = hits[0].point.y;
+          for (const h of hits) if (Math.abs(h.point.y - groundGuess) < Math.abs(floorReal - groundGuess)) floorReal = h.point.y;
+        }
+      }
+      if (!isFinite(floorReal)) { floorAbs = NaN; return modelFootOff; }
+      floorAbs = floorReal;
+      return modelFootOff + (floorReal - groundGuess);
+    } catch (e) { return modelFootOff || 0; }
+  }
+  /* رجل كل فرد من العيلة على أرض أوضته */
+  function fixFamilyFeet() {
+    for (const f of anim.family) {
+      const g = f.g;
+      if (!g || !g.visible) continue;
+      try {
+        g.updateWorldMatrix(true, true);
+        const wp = new THREE.Vector3(); g.getWorldPosition(wp);
+        const ft = floorUnder(wp.x, wp.z, wp.y + 0.1);
+        if (!isFinite(ft)) continue;
+        /* بنقيس الرجل نفسها دلوقتي (مش إزاحة محفوظة) — القياس ده بيثبت على نفسه */
+        const feet = new THREE.Box3().setFromObject(g).min.y;
+        const d = ft - feet;
+        if (Math.abs(d) > 0.004) { f.baseY = g.position.y + d / SY; g.position.y = f.baseY; }
+      } catch (e) {}
+    }
   }
   const kidTarget = new THREE.Vector3(-.8 * SX, -.7 * SY, 16.5 * SZ);
   /* ---- واجهة التحكم ---- */
@@ -6521,6 +6462,8 @@ export async function initHouse3D(container, opts = {}) {
     refreshChips();
     const landNow = container.clientWidth > container.clientHeight * 1.15;
     kidTarget.set(...((landNow && room.kidLand) ? room.kidLand : room.kid));
+    try { footFix = measureFootFix(); } catch (e) { footFix = 0; }
+    try { setTimeout(() => { try { fixFamilyFeet(); } catch (e) {} }, 500); } catch (e) {}
     if (animate) {
       // لو يوسف واقف في مكان يدوي، يمشي الأول لأقرب نقطة تنقّل في نفس الدور
       let fromId = state.prevRoom || 'outside';
@@ -7580,7 +7523,12 @@ export async function initHouse3D(container, opts = {}) {
       if (kid.position.y > .9 * SY && kid.position.x > 8.85 * SX &&
           kid.position.x < 10.85 * SX && kid.position.z > -5.7 * SZ && kid.position.z < 6.1 * SZ)
         kid.position.x = THREE.MathUtils.clamp(kid.position.x, 9.32 * SX, 10.38 * SX);
-      const gy = groundY(kid.position.x, kid.position.z, kid.position.y);
+      if (footFixRoom !== state.room) { footFix = measureFootFix(); footFixRoom = state.room; }
+      /* على السلالم السطح بيتغيّر مع كل درجة، فبنستخدم أرضية groundY نفسها
+         (هي اللي بتحسب المنحدر) + فرق رجل الموديل، مش تصحيح الأوضة. */
+      const onStairs = kid.position.x > 8.85 * SX && kid.position.x < 10.85 * SX &&
+                       kid.position.z > -5.7 * SZ && kid.position.z < 6.1 * SZ && kid.position.y < 5.3 * SY;
+      const gy = groundY(kid.position.x, kid.position.z, kid.position.y) + (onStairs ? modelFootOff : footFix);
       kid.position.y += (gy - kid.position.y) * .55;
       if (Math.abs(gy - kid.position.y) < .015) kid.position.y = gy;
     }
@@ -7999,7 +7947,14 @@ export async function initHouse3D(container, opts = {}) {
         kid.userData.armR.rotation.x = -Math.sin(elapsed * 9) * .7;
       }
     } else if (!fp.on) {
-      kid.position.y = kidTarget.y + Math.sin(elapsed * 2.1) * .025;
+      if (footFixRoom !== state.room) { footFix = measureFootFix(); footFixRoom = state.room; }
+      /* على السلالم مفيش أرضية أوضة ثابتة: سطح الدرجة اللي تحته بيتقاس دلوقتي */
+      const stX = kid.position.x, stZ = kid.position.z;
+      const onStairNow = stX > 8.85 * SX && stX < 10.85 * SX &&
+                         stZ > -5.7 * SZ && stZ < 6.1 * SZ && kid.position.y < 5.3 * SY;
+      const standY = onStairNow ? (groundY(stX, stZ, kid.position.y) + modelFootOff)
+        : (isFinite(floorAbs) ? (floorAbs + modelFootOff) : (kidTarget.y + footFix));
+      kid.position.y = standY + Math.sin(elapsed * 2.1) * .010;   /* تمايل خفيف: ما يعوّمش الرجل */
       kid.userData.armL.rotation.x = Math.sin(elapsed * 2.1) * .12;
       kid.userData.armR.rotation.x = -2.5 + Math.sin(elapsed * 5.2) * .45; // بيلوّح
       const faceCam = Math.atan2(camera.position.x - kid.position.x, camera.position.z - kid.position.z);
@@ -10372,7 +10327,7 @@ export async function initHouse3D(container, opts = {}) {
 
   const api = {
     goRoom, setNight, setFP, prayerRoom,
-    _test: { THREE, placeCharacter, visitor: visitorG, family: anim.family, applyQualityMode, applyTier, getTier: () => tier, getTarget: () => targetFps, hzFromSamples, stableRate, collides, knock: () => knock(), anyOverlayOpen, groundY, moveWithCollision, fp, kid, camera, renderer, scene, COLLIDERS, doors, setDoor, nearDoor: () => nearDoor, interactives: anim.interactives, triggerInteractive, groups, applyCulling, camTo, PRAYER_CONTENT_CAM, storiesRoom, factsRoom, lianRoom, anasRoom, gardenRoom, balconyRoom, diningRoom, parentsRoom, guestRoomUI, playRoomUI, gameState: () => gm, ROOMS },
+    _test: { THREE, floorUnder, fixFamilyFeet, placeCharacter, visitor: visitorG, family: anim.family, applyQualityMode, applyTier, getTier: () => tier, getTarget: () => targetFps, hzFromSamples, stableRate, collides, knock: () => knock(), anyOverlayOpen, groundY, moveWithCollision, fp, kid, camera, renderer, scene, COLLIDERS, doors, setDoor, nearDoor: () => nearDoor, interactives: anim.interactives, triggerInteractive, groups, applyCulling, camTo, PRAYER_CONTENT_CAM, storiesRoom, factsRoom, lianRoom, anasRoom, gardenRoom, balconyRoom, diningRoom, parentsRoom, guestRoomUI, playRoomUI, gameState: () => gm, ROOMS },
     pause() { state.running = false; },
     resume() { if (!state.running) { state.running = true; clock.getDelta(); tick(); } },
     state: () => ({ room: state.room, night: state.night, nightMix, fp: fp.on, pathLeft: kidPath.length,
