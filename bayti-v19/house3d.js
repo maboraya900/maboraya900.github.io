@@ -520,17 +520,24 @@ function grassTexture() {
     }
   }, 24, 24);
 }
-function rugTexture(c1 = '#8c3b34', c2 = '#d9b878', c3 = '#33526b') {
-  return cachedTex('rug' + c1 + c2 + c3, () => canvasTex(256, (g, s) => {
+function rugTexture(c1 = '#8c3b34', c2 = '#d9b878', c3 = '#33526b', simple = false) {
+  return cachedTex('rug' + c1 + c2 + c3 + (simple ? 's' : ''), () => canvasTex(256, (g, s) => {
     g.fillStyle = c1; g.fillRect(0, 0, s, s);
     g.strokeStyle = c2; g.lineWidth = 7; g.strokeRect(24, 24, s - 48, s - 48);
     g.strokeStyle = c3; g.lineWidth = 6; g.strokeRect(58, 58, s - 116, s - 116);
-    g.save(); g.translate(s / 2, s / 2);
-    for (let k = 0; k < 3; k++) {
-      g.rotate(Math.PI / 4); g.strokeStyle = k % 2 ? c2 : c3; g.lineWidth = 4; g.globalAlpha = .75;
-      const r = 128 - k * 36; g.strokeRect(-r / 1.4, -r / 1.4, r * 1.42, r * 1.42);
+    if (simple) {
+      // نقش هادى: حدود + نقط صغيرة، من غير المربعات المايلة اللى كانت بتتقرى بلاط
+      g.strokeStyle = c3; g.lineWidth = 3; g.strokeRect(92, 92, s - 184, s - 184);
+      g.strokeStyle = c2; g.lineWidth = 1.5; g.globalAlpha = .8;
+      g.strokeRect(108, 108, s - 216, s - 216); g.globalAlpha = 1;
+    } else {
+      g.save(); g.translate(s / 2, s / 2);
+      for (let k = 0; k < 3; k++) {
+        g.rotate(Math.PI / 4); g.strokeStyle = k % 2 ? c2 : c3; g.lineWidth = 4; g.globalAlpha = .75;
+        const r = 128 - k * 36; g.strokeRect(-r / 1.4, -r / 1.4, r * 1.42, r * 1.42);
+      }
+      g.restore();
     }
-    g.restore();
     for (let i = 0; i < 5000; i++) {
       g.fillStyle = `rgba(0,0,0,${rnd(0, .12)})`; g.fillRect(rnd(0, s), rnd(0, s), 2, 2);
     }
@@ -707,11 +714,14 @@ function convertModelMats(gltf) {
     if (!o.isMesh) return;
     const conv = (m) => {
       if (!m || m.isMeshLambertMaterial) return m;
-      return cheapMat({ color: m.color ? m.color.clone() : 0xffffff,
+      const made = cheapMat({ color: m.color ? m.color.clone() : 0xffffff,
         map: m.map || null, emissive: m.emissive ? m.emissive.clone() : 0x000000,
         emissiveMap: m.emissiveMap || null, emissiveIntensity: m.emissiveIntensity ?? 1,
         transparent: !!m.transparent, opacity: m.opacity ?? 1,
         side: m.side, alphaTest: m.alphaTest || 0, vertexColors: !!m.vertexColors });
+      // اسم الخامة الأصلى بيفضل معانا عشان نصبغ القماش بس ونسيب الخشب
+      made.userData = Object.assign({}, made.userData, { srcMat: m.name || '' });
+      return made;
     };
     o.material = Array.isArray(o.material) ? o.material.map(conv) : conv(o.material);
   });
@@ -752,6 +762,7 @@ function swapPending(rec) {
       }
       for (const c of [...n.children]) { n.remove(c); g.add(c); }
       if (n.userData.modelSize) g.userData.modelSize = n.userData.modelSize;
+      applyTint(g);
       if (fresh && CUR_ANIM) {
         // التفاعل القديم (البديل) بيتشال، والجديد بيمسك نفس المجموعة
         fresh.group = g;
@@ -795,6 +806,30 @@ function model(parent, name, x, y, z, ry = 0, scale = 2.55, opts = {}) {
   o.traverse(m => { if (m.isMesh) { m.castShadow = opts.cast !== false; m.receiveShadow = true; } });
   g.userData.modelSize = size.multiplyScalar(scale * .88);
   if (opts.act) registerInteractive(g, opts);
+  return g;
+}
+/* صبغة قماش لقطعة واحدة: القماش بس بياخد اللون، خشب الموديل بيفضل زى ما هو.
+   اللون محفوظ على المجموعة (userData.tint) فلو الموديل وصل بعدين بيرجع يتصبغ. */
+function applyTint(g) {
+  const hex = g && g.userData && g.userData.tint;
+  if (!hex) return;
+  g.traverse(o => {
+    if (!o.isMesh || !o.material) return;
+    const one = (m) => {
+      if (!m || !m.color) return m;
+      const nm = m.clone();
+      const src = (m.userData && m.userData.srcMat) || '';
+      if (/wood|leg|metal/i.test(src)) return nm;
+      nm.color.setHex(hex);
+      return nm;
+    };
+    o.material = Array.isArray(o.material) ? o.material.map(one) : one(o.material);
+  });
+}
+function tintFurn(g, hex) {
+  if (!g) return g;
+  g.userData.tint = hex;
+  applyTint(g);
   return g;
 }
 // موديل لو اتحمّل، وإلا القطعة الإجرائية الاحتياطية
@@ -888,6 +923,26 @@ function procSofa(parent, x, y, z, ry, w = 3.4, mat = M.cream) {
   return g;
 }
 function procArmchair(parent, x, y, z, ry, mat = M.greenFab) { return procSofa(parent, x, y, z, ry, 1.25, mat); }
+/* وسائد الكنبة: البديل الإجرائى كان فيه ٣ وسائد ملونة، وموديل Kenney ملهوش وسائد
+   فبقت الكنبة لوح سلمونى فاضى. */
+function sofaPillows(parent, x, y, z, ry, w) {
+  const cols = [M.greenFab, M.blueFab, colorMat(0xc98a4b, .95)];
+  const g = G(parent, x, y, z, ry);
+  [-w * .29, 0, w * .29].forEach((px, i) => {
+    const p = B(g, cols[i % 3], .68, .62, .2, px, .7, -.32, { rx: -.34, ry: rnd(-.1, .1), rz: rnd(-.08, .08) });
+    p.userData.__deco = true;
+  });
+  return g;
+}
+/* كتابين على الترابيزة: موديل tableCoffee خشب فاضى تماماً */
+function tableBooks(g) {
+  if (!g) return;
+  // سطح موديل tableCoffee بمقياس ٢.٤ = ٠.٥٦ فوق أرضية المجموعة (مقيس بالراى كاست)
+  const top = .56;
+  const a = B(g, colorMat(0x7a3b34, .85), .42, .07, .3, -.18, top + .04, .06, { ry: .22 });
+  const b = B(g, colorMat(0x33526b, .85), .38, .06, .26, -.16, top + .1, .05, { ry: -.14 });
+  a.userData.__deco = true; b.userData.__deco = true;   // تفضل مكانها لما الموديل يبدّل البديل
+}
 function procCoffeeTable(parent, x, y, z, ry = 0) {
   const g = G(parent, x, y, z, ry);
   B(g, M.marble, 1.9, .09, 1.0, 0, .46, 0);
@@ -1060,9 +1115,9 @@ function painting(parent, x, y, z, ry, w = 1.5, h = 1.1, hue = 200) {
   p.position.z = .045; g.add(p);
   return g;
 }
-function rug(parent, x, y, z, w, d, c1, c2, c3, ry = 0) {
+function rug(parent, x, y, z, w, d, c1, c2, c3, ry = 0, simple = false) {
   const m = new THREE.Mesh(new THREE.BoxGeometry(w, .035, d),
-    cachedTex('rugmat' + c1 + c2 + c3, () => cheapMat({ map: rugTexture(c1, c2, c3), roughness: 1 })));
+    cachedTex('rugmat' + c1 + c2 + c3 + (simple ? 's' : ''), () => cheapMat({ map: rugTexture(c1, c2, c3, simple), roughness: 1 })));
   m.position.set(x, y + .02, z); m.rotation.y = ry; m.receiveShadow = true;
   parent.add(m); return m;
 }
@@ -1186,8 +1241,8 @@ function armchair(parent, x, y, z, ry, mat = M.greenFab) {
   return furn(parent, 'loungeChair', x, y, z, ry, 2.7,
     () => procArmchair(parent, x, y, z, ry, mat));
 }
-function coffeeTable(parent, x, y, z, ry = 0) {
-  return furn(parent, 'tableCoffee', x, y, z, ry, 2.9,
+function coffeeTable(parent, x, y, z, ry = 0, s = 2.9) {
+  return furn(parent, 'tableCoffee', x, y, z, ry, s,
     () => procCoffeeTable(parent, x, y, z, ry));
 }
 function chair(parent, x, y, z, ry, mat = M.cream) {
@@ -1696,12 +1751,21 @@ function buildShell(root, anim) {
 /* ============================ 6) الأوض من جوّه ============================ */
 function buildLiving(root, anim) {
   const g = G(root, 0, 0, 0);
-  rug(g, -6.2, .24, .4, 6.4, 4.6, '#9a5f4d', '#d9c39a', '#5a6b7a');
+  rug(g, -6.2, .24, .4, 6.4, 4.6, '#9a5f4d', '#d9c39a', '#5a6b7a', 0, true);
   fireplace(g, -10.55, .2, .4, Math.PI / 2, anim);
-  sofa(g, -5.6, .24, .4, -Math.PI / 2, 3.8, M.cream, { act: 'rest', label: 'استريح شوية 🛋️' });
-  armchair(g, -8.75, .24, -2.0, -Math.PI / 2 + .4);
-  armchair(g, -7.6, .24, -2.3, -Math.PI / 2 + .5, M.blueFab);
-  coffeeTable(g, -7.5, .24, .4, Math.PI / 2);
+  const livSofa = sofa(g, -5.6, .24, .4, -Math.PI / 2, 3.8, M.cream, { act: 'rest', label: 'استريح شوية 🛋️' });
+  // الكرسيين كانوا متداخلين (المسافة بينهم ١.١٩ والكرسى عرضه ١.٥) وواقفين بره السجادة
+  // (z = -2.0 و -2.3 وحرف السجادة -1.9) ومش بيبصوا للترابيزة.
+  // دلوقتى: على طرفى الترابيزة، جوه السجادة، والاتنين قبال بعض بمسافة ٣.١.
+  const livChair1 = armchair(g, -7.5, .24, -1.15, .22);
+  const livChair2 = armchair(g, -7.5, .24, 1.95, Math.PI - .22, M.blueFab);
+  const livTable = coffeeTable(g, -7.5, .24, .4, Math.PI / 2, 2.4);
+  // قماش كحلى للكنبة والكرسيين عشان يبانوا على السجادة الطينى
+  tintFurn(livSofa, 0x3f5b7a);
+  tintFurn(livChair1, 0x3f5b7a);
+  tintFurn(livChair2, 0x3f5b7a);
+  sofaPillows(g, -5.6, .24, .4, -Math.PI / 2, 3.8);
+  tableBooks(livTable);
   floorLamp(g, -4.35, .24, 2.1); floorLamp(g, -4.35, .24, -1.5);
   chandelier(g, -6.4, 3.7, .4, .82);
   const livingLib = bookshelf(g, -8.6, .2, -6.35, 0, 3.4, 3.5);
