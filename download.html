@@ -1,134 +1,36 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>بَلْيَة — نزّل اللعبة</title>
-<meta name="theme-color" content="#22304f">
-<link rel="apple-touch-icon" href="bayti-v19/icons/apple-touch-icon-180.png">
-<link rel="icon" href="bayti-v19/icons/favicon-32.png">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>تنزيل لعبة بليّة</title>
 <style>
-  :root{
-    --navy:#22304f; --teal:#2f9e8f; --yellow:#ffc23c; --yellow2:#ffd23f;
-    --cream:#fffdf3; --sand:#f6ead3; --ink:#1b2740;
-  }
-  *{box-sizing:border-box}
-  html,body{margin:0;padding:0}
-  body{
-    min-height:100dvh; display:flex; flex-direction:column; align-items:center; justify-content:center;
-    gap:18px; padding:24px 18px calc(24px + env(safe-area-inset-bottom,0px));
-    font-family:var(--bayti-ar,"HeroAr",system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif);
-    background:
-      radial-gradient(120% 80% at 50% 0%, #2e3f66 0%, var(--navy) 55%, #182338 100%);
-    color:var(--cream); text-align:center;
-  }
-  .card{
-    width:min(420px,100%); background:var(--cream); color:var(--ink);
-    border-radius:28px; padding:26px 20px 22px;
-    box-shadow:0 24px 60px rgba(0,0,0,.45), 0 0 0 3px rgba(255,194,60,.55) inset;
-    display:flex; flex-direction:column; align-items:center; gap:14px;
-  }
-  .logo{width:104px;height:104px;border-radius:26px;background:#fff;padding:6px;
-    box-shadow:0 10px 26px rgba(34,48,79,.25)}
-  h1{margin:0;font-size:30px;font-weight:900;color:var(--navy);letter-spacing:.5px}
-  .tag{margin:-6px 0 0;font-size:14.5px;font-weight:700;color:#6b7a99}
-  .ver{
-    display:inline-flex;align-items:center;gap:8px;border-radius:999px;
-    background:var(--sand);color:var(--navy);font-weight:900;font-size:15px;
-    padding:8px 16px;min-height:38px;
-  }
-  .ver .dot{width:9px;height:9px;border-radius:50%;background:var(--teal)}
-  .ver.loading .dot{background:#c9a24b}
-  .ver.err .dot{background:#c0392b}
-  .btn{
-    display:flex;align-items:center;justify-content:center;gap:10px;
-    width:100%;min-height:64px;border:0;border-radius:20px;cursor:pointer;
-    font-family:inherit;font-size:21px;font-weight:900;color:var(--navy);
-    background:linear-gradient(180deg,var(--yellow2),var(--yellow));
-    box-shadow:0 12px 26px rgba(255,194,60,.45);
-    text-decoration:none; transition:transform .12s ease, box-shadow .12s ease;
-  }
-  .btn:active{transform:scale(.98);box-shadow:0 6px 14px rgba(255,194,60,.4)}
-  .btn[aria-disabled="true"]{opacity:.55;pointer-events:none;box-shadow:none}
-  .btn .ic{font-size:24px}
-  .note{font-size:13px;font-weight:700;color:#7b88a3;line-height:1.7;margin:2px 0 0}
-  .hint{font-size:13px;font-weight:700;color:#9aa6bd}
-  a.back{color:#cfd8ea;font-size:14px;font-weight:700;text-decoration:none;border-bottom:1px dashed rgba(255,255,255,.35);padding-bottom:2px}
+body{font-family:system-ui,sans-serif;background:#fff8ec;color:#123;text-align:center;padding:48px 20px}
+a{display:inline-block;background:#0f766e;color:#fff;text-decoration:none;font-size:22px;font-weight:700;padding:16px 34px;border-radius:999px}
+p{font-size:17px}
 </style>
 </head>
 <body>
-  <main class="card">
-    <img class="logo" src="bayti-v19/icons/icon-192.png" alt="بَلْيَة" onerror="this.style.display='none'">
-    <h1>بَلْيَة</h1>
-    <p class="tag">طفولة بتتلعب، مش بتتفرج</p>
-
-    <div class="ver loading" id="ver"><span class="dot"></span><span id="vertext">بندوّر على آخر نسخة…</span></div>
-
-    <a class="btn" id="dl" href="#" aria-disabled="true">
-      <span class="ic">⬇️</span><span>نزّل اللعبة</span>
-    </a>
-
-    <p class="note" id="note">التنزيل بيجيب آخر نسخة لوحده.</p>
-  </main>
-
-  <p class="hint">لو التحميل مفتحش، افتح الصفحة في Chrome.</p>
-  <a class="back" href="./index.html">← رجوع لبيتي</a>
-
+<h1>لعبة بليّة 🎮</h1>
+<p id="msg">بنجهّز أحدث نسخة من اللعبة…</p>
+<a id="dl" href="https://maboraya900.github.io/Bilya-1.7.apk" download>نزّلي اللعبة</a>
 <script>
-(function () {
-  'use strict';
-  var OWNER = 'maboraya900', REPO = 'maboraya900.github.io';
-  var FALLBACK = 'Bilya-1.7.apk';                 // لو الـAPI فشل
-  var API = 'https://api.github.com/repos/' + OWNER + '/' + REPO + '/contents/?ref=main';
-
-  var verEl = document.getElementById('ver');
-  var verTxt = document.getElementById('vertext');
-  var dl = document.getElementById('dl');
-  var note = document.getElementById('note');
-
-  function parseVer(name) {
-    var m = /^Bilya-(\d+(?:\.\d+)*)\.apk$/i.exec(name);
-    if (!m) return null;
-    return { name: name, parts: m[1].split('.').map(Number), text: m[1] };
-  }
-  function cmp(a, b) {
-    var n = Math.max(a.length, b.length);
-    for (var i = 0; i < n; i++) {
-      var x = a[i] || 0, y = b[i] || 0;
-      if (x !== y) return x - y;
-    }
-    return 0;
-  }
-  function setReady(name, text) {
-    verEl.className = 'ver';
-    verTxt.textContent = 'آخر نسخة: ' + text;
-    dl.href = './' + encodeURIComponent(name);
-    dl.setAttribute('aria-disabled', 'false');
-    note.textContent = 'لو التحميل مفتحش، اضغط مطوّل على الزرار واختار «تنزيل الرابط».';
-  }
-  function setFallback(why) {
-    var f = parseVer(FALLBACK);
-    setReady(FALLBACK, f ? f.text : '1.7');
-    verEl.className = 'ver err';
-    verTxt.textContent = 'آخر نسخة: ' + (f ? f.text : '1.7') + ' (التحقق التلقائي مش شغال دلوقتي)';
-    note.textContent = 'بنزّلك النسخة المعروفة. جرّب تحديث الصفحة بعد شوية لو عايز تتأكد.';
-  }
-
-  fetch(API, { cache: 'no-store', headers: { 'Accept': 'application/vnd.github+json' } })
-    .then(function (r) { if (!r.ok) throw new Error('http ' + r.status); return r.json(); })
-    .then(function (list) {
-      if (!Array.isArray(list)) throw new Error('bad list');
-      var best = null;
-      list.forEach(function (f) {
-        if (!f || f.type !== 'file') return;
-        var v = parseVer(f.name);
-        if (!v) return;
-        if (!best || cmp(v.parts, best.parts) > 0) best = v;
+(function(){
+  var btn=document.getElementById('dl'), msg=document.getElementById('msg');
+  fetch('https://api.github.com/repos/maboraya900/maboraya900.github.io/contents/')
+    .then(function(r){ if(!r.ok) throw 0; return r.json(); })
+    .then(function(files){
+      var best=null, bestVer=null;
+      files.forEach(function(f){
+        var m=/^Bilya-(\d+)\.(\d+)(?:\.(\d+))?\.apk$/.exec(f.name||'');
+        if(!m) return;
+        var v=[+m[1],+m[2],+(m[3]||0)];
+        if(!bestVer || v[0]>bestVer[0] || (v[0]===bestVer[0]&&(v[1]>bestVer[1]||(v[1]===bestVer[1]&&v[2]>bestVer[2])))){best=f.name;bestVer=v;}
       });
-      if (!best) throw new Error('no apk');
-      setReady(best.name, best.text);
+      if(best){ btn.href='https://maboraya900.github.io/'+best; }
+      msg.textContent='أحدث نسخة جاهزة، دوسي الزرار وهتنزل على طول.';
     })
-    .catch(function (e) { setFallback(e && e.message); });
+    .catch(function(){ msg.textContent='دوسي الزرار وهتنزل اللعبة على طول.'; });
 })();
 </script>
 </body>
