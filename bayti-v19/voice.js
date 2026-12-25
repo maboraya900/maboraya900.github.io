@@ -9,7 +9,7 @@
    واحد متولّد أو متغيّر هنا.
    ===================================================================== */
 
-const PACK_OF = { free: 'free', fam: 'fam', obj: 'obj', info: 'info', reading: 'reading', core: 'core', cons: 'cons', sits: 'sits', env: 'env', adhan: 'adhan', arkan_a: 'arkan_a', arkan_b: 'arkan_b', quiz: 'quiz', sadaqah: 'sadaqah', shop: 'shop', door: 'door', fs: 'fs', cs: 'cs', math: 'math', games: 'games', sounds: 'sounds', acts: 'acts', ui3d: 'ui3d'};
+const PACK_OF = { free: 'free', fam: 'fam', obj: 'obj', info: 'info', reading: 'reading', core: 'core', cons: 'cons', sits: 'sits', env: 'env', adhan: 'adhan', arkan_a: 'arkan_a', arkan_b: 'arkan_b', quiz: 'quiz', sadaqah: 'sadaqah', shop: 'shop', door: 'door', fs: 'fs', cs: 'cs', math: 'math', games: 'games', sounds: 'sounds', acts: 'acts', ui3d: 'ui3d', ui3d_hdr: 'ui3d_hdr', ui3d_tab: 'ui3d_tab', ui3d_games: 'ui3d_games', ui3d_rooms1: 'ui3d_rooms1', ui3d_rooms2: 'ui3d_rooms2', ui3d_rooms3: 'ui3d_rooms3', ui3d_rooms4: 'ui3d_rooms4'};
 /* مشاهد العائلة: أي مفتاح fs_/cs_ بيروح لباكه من غير ما نعدّده هنا */
 /* مشاهد العيلة: كل مشهد ليه باكه — fs_f01_salad_mama_open → audio/fs_f01_salad_mama.json
    ومفاتيح cs في باك واحد audio/cs.json */
@@ -477,56 +477,56 @@ const KEYS = {
   env_why12: 'env',
 
   /* أصوات الواجهة 3D: أسماء الأوض والأزرار والألعاب والصلوات */
-  room_dining: 'ui3d',
-  room_laundry: 'ui3d',
-  room_stairs: 'ui3d',
-  room_balcony: 'ui3d',
-  room_parents: 'ui3d',
-  room_parentsBalcony: 'ui3d',
-  room_bath: 'ui3d',
-  room_bath2: 'ui3d',
-  room_office: 'ui3d',
-  room_guest: 'ui3d',
-  room_guestRoom: 'ui3d',
-  room_playRoom: 'ui3d',
-  room_terrace: 'ui3d',
-  room_roof: 'ui3d',
-  room_pool: 'ui3d',
-  room_mosque: 'ui3d',
-  room_school: 'ui3d',
-  room_park: 'ui3d',
-  room_market: 'ui3d',
-  room_farm: 'ui3d',
-  room_beach: 'ui3d',
-  room_hospital: 'ui3d',
-  room_airport: 'ui3d',
-  room_outside: 'ui3d',
-  room_living: 'ui3d',
-  room_kitchen: 'ui3d',
-  room_bedroom: 'ui3d',
-  room_prayer: 'ui3d',
-  hdr_rooms: 'ui3d',
-  hdr_shop: 'ui3d',
-  hdr_prayer: 'ui3d',
-  hdr_stories: 'ui3d',
-  hdr_games: 'ui3d',
-  hdr_more: 'ui3d',
-  gname_01: 'ui3d',
-  gname_02: 'ui3d',
-  gname_03: 'ui3d',
-  gname_04: 'ui3d',
-  gname_05: 'ui3d',
-  gname_06: 'ui3d',
-  gname_07: 'ui3d',
-  gname_08: 'ui3d',
-  gname_09: 'ui3d',
-  gname_10: 'ui3d',
-  tab_prayer: 'ui3d',
-  tab_wudu: 'ui3d',
-  tab_quran: 'ui3d',
-  tab_islam: 'ui3d',
-  tab_arkan: 'ui3d',
-  mq_title: 'ui3d',
+  room_dining: 'ui3d_rooms1',
+  room_laundry: 'ui3d_rooms1',
+  room_stairs: 'ui3d_rooms1',
+  room_balcony: 'ui3d_rooms1',
+  room_parents: 'ui3d_rooms1',
+  room_parentsBalcony: 'ui3d_rooms1',
+  room_bath: 'ui3d_rooms1',
+  room_bath2: 'ui3d_rooms2',
+  room_office: 'ui3d_rooms2',
+  room_guest: 'ui3d_rooms2',
+  room_guestRoom: 'ui3d_rooms2',
+  room_playRoom: 'ui3d_rooms2',
+  room_terrace: 'ui3d_rooms2',
+  room_roof: 'ui3d_rooms2',
+  room_pool: 'ui3d_rooms3',
+  room_mosque: 'ui3d_rooms3',
+  room_school: 'ui3d_rooms3',
+  room_park: 'ui3d_rooms3',
+  room_market: 'ui3d_rooms3',
+  room_farm: 'ui3d_rooms3',
+  room_beach: 'ui3d_rooms3',
+  room_hospital: 'ui3d_rooms4',
+  room_airport: 'ui3d_rooms4',
+  room_outside: 'ui3d_rooms4',
+  room_living: 'ui3d_rooms4',
+  room_kitchen: 'ui3d_rooms4',
+  room_bedroom: 'ui3d_rooms4',
+  room_prayer: 'ui3d_rooms4',
+  hdr_rooms: 'ui3d_hdr',
+  hdr_shop: 'ui3d_hdr',
+  hdr_prayer: 'ui3d_hdr',
+  hdr_stories: 'ui3d_hdr',
+  hdr_games: 'ui3d_hdr',
+  hdr_more: 'ui3d_hdr',
+  gname_01: 'ui3d_games',
+  gname_02: 'ui3d_games',
+  gname_03: 'ui3d_games',
+  gname_04: 'ui3d_games',
+  gname_05: 'ui3d_games',
+  gname_06: 'ui3d_games',
+  gname_07: 'ui3d_games',
+  gname_08: 'ui3d_games',
+  gname_09: 'ui3d_games',
+  gname_10: 'ui3d_games',
+  tab_prayer: 'ui3d_tab',
+  tab_wudu: 'ui3d_tab',
+  tab_quran: 'ui3d_tab',
+  tab_islam: 'ui3d_tab',
+  tab_arkan: 'ui3d_tab',
+  mq_title: 'ui3d_hdr',
 };
 
 const packs = new Map();       // باك → { مفتاح: dataURL }
@@ -550,6 +550,19 @@ export async function packAvailable(pack) {
     const res = await fetch(new URL('./audio/' + pack + '.json', import.meta.url).href, { method: 'GET' });
     const ok = res.ok; packOk.set(pack, ok); return ok;
   } catch (e) { packOk.set(pack, false); return false; }
+}
+/* تحميل باك فى الخلفية قبل ما يحتاجه الطفل (نفس المخزن، فمش بيتحمّل مرتين) */
+const warming = new Set();
+export async function warmPack(pack) {
+  const p = PACK_OF[pack] || pack;
+  if (!p || packs.has(p) || warming.has(p)) return false;
+  warming.add(p);
+  try {
+    const res = await fetch(new URL('./audio/' + p + '.json', import.meta.url).href);
+    if (!res.ok) return false;
+    packs.set(p, await res.json());
+    return true;
+  } catch (e) { return false; }
 }
 export function currentKey() { return curKey; }
 export function onChange(fn) { subs.add(fn); return () => subs.delete(fn); }

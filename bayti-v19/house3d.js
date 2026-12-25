@@ -11351,3 +11351,25 @@ export async function initHouse3D(container, opts = {}) {
   window.__houseCharacters = charDefs; // سجلّ الشخصيات (جاهز لشخصيات محمود)
   return api;
 }
+
+/* ===== تحميل باكات أصوات الواجهة فى الخلفية =====
+   ui3d.json كان ١.٢ ميجا بيتحمّل كله أول ما الطفل يدوس أول زرار، فالصوت كان
+   بييجى بعد ١٨ ثانية على Slow 4G. اتقسم لـ٧ باكات صغيرة، وده بيحمّلهم واحد
+   ورا التانى بعد ما اللعبة تبقى جاهزة — أول باك (٧٤ كيلو) بيبقى جاهز فى ~٢ ثانية. */
+(function warmUiAudio() {
+  try {
+    const LIST = ['ui3d_hdr', 'ui3d_tab', 'ui3d_rooms1', 'ui3d_rooms2', 'ui3d_rooms3', 'ui3d_rooms4', 'ui3d_games'];
+    let i = 0;
+    const step = () => {
+      if (i >= LIST.length) return;
+      const pack = LIST[i++];
+      import('./voice.js')
+        .then((v) => (v.warmPack ? v.warmPack(pack) : false))
+        .catch(() => false)
+        .then(() => setTimeout(step, 700));
+    };
+    const go = () => setTimeout(step, 1200);
+    if (document.readyState === 'complete') go();
+    else window.addEventListener('load', go, { once: true });
+  } catch (e) {}
+})();
