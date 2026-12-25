@@ -3270,7 +3270,7 @@ try {
   }, false);
 } catch (e) {}
 const ROOM_VOICE = { outside:'room_outside', living:'room_living', dining:'room_dining', kitchen:'room_kitchen', laundry:'room_laundry', stairs:'room_stairs', bedroom:'room_bedroom', balcony:'room_balcony', parents:'room_parents', parentsBalcony:'room_parentsBalcony', bath:'room_bath', bath2:'room_bath2', office:'room_office', prayer:'room_prayer', guest:'room_guest', play:'room_playRoom', guestRoom:'room_guestRoom', playRoom:'room_playRoom', terrace:'room_terrace', roof:'room_roof', pool:'room_pool' };
-const ACT_VOICE = { map:'hdr_rooms', rooms:'hdr_rooms', shop:'hdr_shop', family:'hdr_stories', stories:'hdr_stories', games:'hdr_games', more:'hdr_more', prayertimes:'mq_title', prayerbar:'tab_prayer', wudubar:'tab_wudu', quranbar:'tab_quran', islam:'tab_islam', arkan:'tab_arkan' };
+const ACT_VOICE = { map:'hdr_rooms', rooms:'hdr_rooms', shop:'hdr_shop', family:'hdr_stories', stories:'hdr_stories', games:'hdr_games', more:'hdr_more', prayertimes:'hdr_prayer', prayerbar:'tab_prayer', wudubar:'tab_wudu', quranbar:'tab_quran', islam:'tab_islam', arkan:'tab_arkan' };
 function ui3dSay(key){ if (!key) return; try { (window.__ui3dLog = window.__ui3dLog || []).push(key); } catch (e) {}
   try { const r = playVoice(key); if (r && r.catch) r.catch(function(){}); } catch (e) {} }
 function ui3dRoomSay(id){ ui3dSay(ROOM_VOICE[id]); }
@@ -4267,9 +4267,13 @@ export async function initHouse3D(container, opts = {}) {
   nightBtn.onclick = () => setNight(!state.night, true);
   /* ---- الصوت: كتم/تشغيل ---- */
   const soundBtn = ui.querySelector('[data-act="sound"]');
+  /* الحالة المحفوظة (adv.muted) بتتقرا بعد تعريف muted تحت (سطر ~٦٩٠٣) —
+     هنا بنرسم الزرار بس، والقيمة بتتظبط فى mutedRestore بعد التعريف */
+  const paintSound = () => { if (soundBtn) soundBtn.textContent = muted ? '🔇 مقفول' : '🔊 الصوت'; };
   soundBtn.onclick = () => {
     muted = !muted;
-    soundBtn.textContent = muted ? '🔇 مقفول' : '🔊 الصوت';
+    paintSound();
+    try { localStorage.setItem('adv.muted', muted ? '1' : '0'); } catch (e) {}
     if (muted) { try { document.querySelectorAll('audio').forEach(a => a.pause()); } catch (e) {} }
     else tone(660, .12, 'sine', .12);
   };
@@ -6896,6 +6900,10 @@ export async function initHouse3D(container, opts = {}) {
   /* ---- أصوات صغيرة مبهجة بالكود (من غير ملفات صوت) ---- */
   let audioCtx = null;
   let muted = false;   // زرار الصوت في الشريط السفلي
+  /* استرجاع الكتم المحفوظ (adv.muted) — كان بيتنسى بعد الريفريش */
+  try { if (localStorage.getItem('adv.muted') === '1') muted = true; } catch (e) {}
+  if (muted) { try { document.querySelectorAll('audio').forEach(a => a.pause()); } catch (e) {} }
+  try { const sb0 = ui.querySelector('[data-act="sound"]'); if (sb0) sb0.textContent = muted ? '🔇 مقفول' : '🔊 الصوت'; } catch (e) {}
   function tone(freq, dur = .18, type = 'sine', vol = .16, when = 0) {
     if (muted) return;
     try {
