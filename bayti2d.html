@@ -9574,7 +9574,7 @@ window.S = S;
 (function () {
   'use strict';
 
-  var BAYTI2D_BUILD = '20261225b';                 /* ← رقم النسخة المخبوزة */
+  var BAYTI2D_BUILD = '20261225c';                 /* ← رقم النسخة المخبوزة */
   var BUILD_URL = './build2d.txt';                 /* ← آخر رقم منشور */
   var NEWS_URLS = ['./whatsnew2d.json', './whatsnew.json', './bayti-v19/whatsnew.json'];
   var GENERIC = ['تحسينات وإصلاحات'];
@@ -10079,7 +10079,8 @@ window.S = S;
         '<div style="font-size:11px;color:#6b7a99;margin-top:4px">الزيادة دي للنهاردة بس</div></div>' +
       row('⏰', 'لعب النهاردة', fmtMin(rep.secToday)) +
       row('📅', 'لعب الأسبوع ده', fmtMin(rep.secWeek)) +
-      '<button data-p="close" style="' + BIG + ';background:#2e3a59;color:#ffe9b0;margin-top:14px">اقفل</button>');
+      '<button data-p="close" style="' + BIG + ';background:#2e3a59;color:#ffe9b0;margin:16px auto 4px;display:block;' +
+        'width:60%;height:48px;min-height:48px;padding:0 10px;font-size:15px;border-radius:16px">اقفل</button>');
     wrap.style.display = 'flex';
     if (!titleSpoken) { titleSpoken = true; setTimeout(function () { playClip('pl_par'); }, 300); }
 
