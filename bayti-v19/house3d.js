@@ -10459,15 +10459,62 @@ export async function initHouse3D(container, opts = {}) {
      ===================================================================== */
   const PARENT_KEY = 'bayti.parent';
   const parentLoad = () => {
-    try {
-      const d = JSON.parse(localStorage.getItem(PARENT_KEY) || '{}') || {};
-      d.limitMin = Math.max(0, Math.min(240, d.limitMin | 0));
-      d.play = d.play && typeof d.play === 'object' ? d.play : {};
-      d.extra = d.extra && typeof d.extra === 'object' ? d.extra : {};
-      return d;
-    } catch (e) { return { limitMin: 0, play: {}, extra: {} }; }
+    let d;
+    try { d = JSON.parse(localStorage.getItem(PARENT_KEY) || '{}') || {}; } catch (e) { d = {}; }
+    d.limitMin = Math.max(0, Math.min(1440, d.limitMin | 0));
+    d.limitBy = (d.limitBy && typeof d.limitBy === 'object') ? d.limitBy : {};
+    /* ترحيل الحد القديم (رقم واحد للكل) لحد لكل طفل — مرة واحدة بس */
+    if (!d.limitMigrated) {
+      for (const c of CHILDREN) if (!(c.id in d.limitBy)) d.limitBy[c.id] = d.limitMin;
+      d.limitMigrated = 1;
+    }
+    for (const c of CHILDREN) d.limitBy[c.id] = Math.max(0, Math.min(1440, d.limitBy[c.id] | 0));
+    d.play = d.play && typeof d.play === 'object' ? d.play : {};
+    d.extra = d.extra && typeof d.extra === 'object' ? d.extra : {};
+    return d;
   };
   const parentSave = (d) => { try { localStorage.setItem(PARENT_KEY, JSON.stringify(d)); } catch (e) {} };
+
+  /* ---- صوت شاشة الأهل: باك صغير خاص بالحد (audio/plimit.json) ----
+     مفاتيحه من بره فهرس الصوت العام، عشان شاشة الأهل تفضل مستقلة. */
+  const PL_PACK = { data: null, req: null };
+  const plLoad = () => {
+    if (PL_PACK.data) return Promise.resolve(PL_PACK.data);
+    if (!PL_PACK.req) {
+      PL_PACK.req = fetch(new URL('./audio/plimit.json', import.meta.url).href)
+        .then((r) => (r.ok ? r.json() : {}))
+        .then((j) => { PL_PACK.data = (j && typeof j === 'object') ? j : {}; return PL_PACK.data; })
+        .catch(() => { PL_PACK.data = {}; return PL_PACK.data; });
+    }
+    return PL_PACK.req;
+  };
+  let plAudio = null;
+  let plTitleTimer = null;
+  const speakLimit = (key) => {
+    try {
+      if (plTitleTimer) { clearTimeout(plTitleTimer); plTitleTimer = null; }
+      const sb = document.querySelector('[data-act="sound"]');
+      if (sb && /مقفول/.test(sb.textContent || '')) return;
+      plLoad().then((pack) => {
+        const src = pack && pack[key];
+        if (!src) return;                       /* المقطع لسه ماوصلش: نسكت من غير ما نكسر */
+        try { stopVoice(); } catch (e) {}
+        if (plAudio) { try { plAudio.pause(); plAudio.remove(); } catch (e) {} }
+        const a = new Audio();
+        a.src = src;
+        a.preload = 'auto';
+        a.setAttribute('data-bayti-voice', key);
+        a.style.display = 'none';
+        document.body.appendChild(a);
+        a.onended = () => { try { a.remove(); } catch (e) {} if (plAudio === a) plAudio = null; };
+        a.onerror = () => { try { a.remove(); } catch (e) {} if (plAudio === a) plAudio = null; };
+        plAudio = a;
+        const p = a.play();
+        if (p && p.catch) p.catch(() => {});
+      });
+    } catch (e) {}
+  };
+
   const playRec = (d, id) => {
     const today = devDayKey(), wk = devWeekKey();
     d.play[id] = d.play[id] || {};
@@ -10478,17 +10525,53 @@ export async function initHouse3D(container, opts = {}) {
     r.secWeek = Math.max(0, Math.min(604800, r.secWeek | 0));
     return r;
   };
-  const limitFor = (d, id) => {
-    if (!d.limitMin) return 0;
+
+  /* ---- حد وقت اللعب: لكل طفل لوحده (٢٥-١٢) ---- */
+  const LIMIT_CHIPS = [
+    { min: 30, label: 'نص ساعة' },
+    { min: 60, label: 'ساعة' },
+    { min: 90, label: 'ساعة ونص' },
+    { min: 120, label: 'ساعتين' },
+    { min: 180, label: '٣ ساعات' },
+    { min: 240, label: '٤ ساعات' },
+    { min: 0, label: 'بدون حد' },
+  ];
+  const arNum = (n) => String(n).replace(/[0-9]/g, (x) => '٠١٢٣٤٥٦٧٨٩'[+x]);
+  const timeWords = (min) => {
+    const m = Math.round(min);
+    if (!m) return 'بدون حد';
+    if (m < 60) return arNum(m) + ' دقيقة';
+    const h = Math.floor(m / 60), r = m % 60;
+    const hw = h === 1 ? 'ساعة' : h === 2 ? 'ساعتين' : arNum(h) + ' ساعات';
+    if (!r) return hw;
+    if (r === 30) return hw + ' ونص';
+    return hw + ' و' + arNum(r) + ' دقيقة';
+  };
+  const kidNameOf = (id) => (CHILDREN.find((c) => c.id === id) || {}).name || '';
+  /* عنوان نهاية الوقت: بيقول الوقت اللي ولي الأمر حدده بالظبط */
+  const endHead = (min) => {
+    const m = Math.round(min);
+    if (!m) return 'خلص وقت اللعب النهاردة!';
+    if (m === 30) return 'خلصت نص الساعة!';
+    if (m === 60) return 'خلصت الساعة!';
+    if (m === 90) return 'خلصت الساعة ونص!';
+    if (m === 120) return 'خلصت الساعتين!';
+    return 'خلصت الـ' + timeWords(m) + '!';
+  };
+  const limitOf = (d, id) => Math.max(0, Math.min(1440, (d.limitBy && d.limitBy[id]) | 0));
+  const extraOf = (d, id) => {
     const ex = d.extra[id];
-    const extra = (ex && ex.day === devDayKey()) ? Math.max(0, Math.min(240, ex.min | 0)) : 0;
-    return (d.limitMin + extra) * 60;
+    return (ex && ex.day === devDayKey()) ? Math.max(0, Math.min(240, ex.min | 0)) : 0;
+  };
+  const limitFor = (d, id) => {
+    const base = limitOf(d, id);
+    if (!base) return 0;
+    return (base + extraOf(d, id)) * 60;
   };
   const fmtMin = (sec) => {
     const m = Math.round(sec / 60);
     if (m < 1) return 'أقل من دقيقة';
-    if (m < 60) return m + ' دقيقة';
-    return Math.floor(m / 60) + ' ساعة و' + (m % 60) + ' دقيقة';
+    return timeWords(m);
   };
   const OFFSCREEN = [
     { icon: '🧹', text: 'ساعد ماما في حاجة صغيرة في البيت' },
@@ -10516,12 +10599,20 @@ export async function initHouse3D(container, opts = {}) {
     if (dayEnded) return;
     dayEnded = true;
     const a = offscreenOfDay();
+    const cid = activeChild();
+    const pd = parentLoad();
+    const setMin = limitOf(pd, cid) + extraOf(pd, cid);
+    const kid = kidNameOf(cid);
     endEl.innerHTML =
       '<div style="background:#fffbf2;border-radius:26px;padding:22px 18px;width:min(92vw,400px);text-align:center;' +
       'box-shadow:0 18px 50px rgba(0,0,0,.45);max-height:92%;overflow-y:auto;box-sizing:border-box">' +
       '<div style="font-size:52px;line-height:1.1">🌙</div>' +
-      '<div style="font-size:23px;font-weight:800;color:#2e3a59;margin:6px 0">خلصنا النهاردة يا بطل!</div>' +
-      '<div style="font-size:15px;color:#5b6b8c;line-height:1.7">لعبت واتعلمت كتير النهاردة، برافو عليك 👏<br>دلوقتي وقت اللعب الحقيقي بره الشاشة.</div>' +
+      '<div style="font-size:23px;font-weight:800;color:#2e3a59;margin:6px 0">' + endHead(setMin) + '</div>' +
+      '<div style="font-size:15px;color:#5b6b8c;line-height:1.7">' +
+        (setMin
+          ? 'ده حد وقت اللعب اللي ولي الأمر حدده' + (kid ? ' لـ' + kid : '') + ' النهاردة: <b>' + timeWords(setMin) + '</b><br>'
+          : '') +
+        'لعبت واتعلمت كتير النهاردة، برافو عليك 👏 دلوقتي وقت اللعب الحقيقي بره الشاشة.</div>' +
       '<div style="background:#eef7f1;border:2px solid #bfe3cd;border-radius:18px;padding:14px;margin:14px 0">' +
       '<div style="font-size:34px">' + a.icon + '</div>' +
       '<div style="font-weight:800;color:#1d7a4d;font-size:16px;line-height:1.6">نشاط النهاردة:<br>' + a.text + '</div></div>' +
@@ -10530,6 +10621,7 @@ export async function initHouse3D(container, opts = {}) {
     endEl.style.display = 'flex';
     try { stopVoice(); } catch (e) {}
     try { tone(523, .25, 'sine', .1); tone(659, .25, 'sine', .1, .18); tone(784, .35, 'sine', .1, .36); } catch (e) {}
+    try { setTimeout(() => speakLimit('pl_end'), 700); } catch (e) {}
     endEl.querySelector('[data-end="parent"]').onclick = () => openParentGate(true);
   };
   const hideDayEnd = () => { dayEnded = false; endEl.style.display = 'none'; };
@@ -10584,6 +10676,7 @@ export async function initHouse3D(container, opts = {}) {
   ui.appendChild(parentEl);
   let parentChild = activeChild();
   let gateAnswer = 0;
+  let parentTitleSpoken = false;
   const parentCard = (inner) =>
     '<div style="background:#fffbf2;border-radius:24px;padding:16px 16px calc(24px + env(safe-area-inset-bottom,0px));width:min(94vw,440px);max-height:calc(100vh - 30px);overflow-y:auto;' +
     'box-shadow:0 18px 50px rgba(0,0,0,.45);box-sizing:border-box;position:relative">' + inner + '</div>';
@@ -10617,7 +10710,8 @@ export async function initHouse3D(container, opts = {}) {
   function renderParent() {
     const d = parentLoad();
     const rep = childReport(parentChild);
-    const lim = d.limitMin;
+    const lim = limitOf(d, parentChild);
+    const kidSel = kidNameOf(parentChild);
     const row = (icon, label, val) =>
       '<div style="display:flex;justify-content:space-between;padding:8px 4px;border-bottom:1px solid #f0e6cf;font-size:14.5px">' +
       '<span style="color:#5b6b8c;font-weight:700">' + icon + ' ' + label + '</span>' +
@@ -10634,11 +10728,22 @@ export async function initHouse3D(container, opts = {}) {
       row('💛', 'مواقف وحكايات', rep.stories ? rep.stories : 'لسه مفيش') +
       row('🕋', 'أركان خلصها', rep.pillars + ' من ٥') +
       row('🪙', 'عملات ونجوم', rep.coins + ' عملة · ' + rep.stars + ' نجمة') +
-      '<div style="font-weight:800;color:#2e3a59;margin:14px 0 6px">⏳ حد وقت اللعب في اليوم</div>' +
-      '<div style="display:grid;grid-template-columns:repeat(5,1fr);gap:6px">' +
-      [0, 15, 30, 45, 60].map(m => '<button data-plimit="' + m + '" style="' +
-        pBtn(lim === m ? '#eef7f1' : '#fff') + ';font-size:13px">' + (m ? m + ' د' : 'بدون حد') + '</button>').join('') + '</div>' +
-      '<button data-p="extend" style="' + pBtn('#fff5dc') + ';margin-top:8px">➕ زوّد ١٠ دقايق النهاردة</button>' +
+      '<div style="display:flex;align-items:center;gap:6px;margin:14px 0 4px">' +
+        '<div style="font-weight:800;color:#2e3a59">⏳ حد وقت اللعب في اليوم</div>' +
+        '<button data-p="saytitle" style="flex:0 0 auto;width:34px;height:34px;border-radius:50%;border:2px solid #d8c9a6;' +
+          'background:#fff;color:#22304f;font-size:16px;cursor:pointer;padding:0">🔊</button></div>' +
+      '<div style="font-size:12.5px;color:#6b7a99;margin-bottom:7px">' +
+        (kidSel ? 'الحد ده لـ' + kidSel + ' لوحده' : 'الحد ده للطفل المختار لوحده') +
+        ' · بيتحفظ ويفضل بعد ما تقفل اللعبة</div>' +
+      '<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px">' +
+      LIMIT_CHIPS.map(ch => '<button data-plimit="' + ch.min + '" style="' +
+        pBtn(lim === ch.min ? '#eef7f1' : '#fff') + ';font-size:13.5px' +
+        (lim === ch.min ? ';border-color:#2e6f5e;border-width:3px' : '') + '">' +
+        (lim === ch.min ? '✅ ' : '') + ch.label + '</button>').join('') + '</div>' +
+      '<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:8px">' +
+      [10, 15, 30].map(m => '<button data-pext="' + m + '" style="' + pBtn('#fff5dc') + ';font-size:13px">' +
+        '➕ ' + arNum(m) + ' دقايق</button>').join('') + '</div>' +
+      '<div style="font-size:12px;color:#6b7a99;margin-top:5px">الزيادة دي للنهاردة بس</div>' +
       '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px">' +
       '<button data-p="music" style="' + pBtn(musicOff ? '#eef7f1' : '#fff') + '">' +
       (musicOff ? '🔇 بدون موسيقى ✅' : '🎵 الموسيقى شغالة') + '</button>' +
@@ -10649,24 +10754,36 @@ export async function initHouse3D(container, opts = {}) {
       (CHILDREN.find(c => c.id === parentChild) || {}).name + '</button>' +
       '<button data-p="close" style="' + pBtn('#2e3a59', '#ffe9b0') + ';margin:16px auto 4px;display:block;width:60%;height:48px;min-height:48px;padding:0 10px;font-size:15px;border-radius:16px">اقفل</button>');
     parentEl.style.display = 'flex';
+    if (!parentTitleSpoken) { parentTitleSpoken = true; try { plTitleTimer = setTimeout(() => { plTitleTimer = null; speakLimit('pl_par'); }, 300); } catch (e) {} }
     parentEl.querySelectorAll('[data-pchild]').forEach(b => b.onclick = () => { parentChild = b.getAttribute('data-pchild'); renderParent(); });
     parentEl.querySelectorAll('[data-plimit]').forEach(b => b.onclick = () => {
       const dd = parentLoad();
-      dd.limitMin = parseInt(b.getAttribute('data-plimit'), 10) || 0;
+      const m = parseInt(b.getAttribute('data-plimit'), 10) || 0;
+      dd.limitBy[parentChild] = m;
+      dd.limitMin = m;                       /* توافق مع الحفظ القديم */
       parentSave(dd);
-      toast(dd.limitMin ? 'حد اللعب بقى ' + dd.limitMin + ' دقيقة في اليوم ⏳' : 'شلت حد وقت اللعب');
+      try { speakLimit('pl_' + m); } catch (e) {}
+      if (parentChild === activeChild()) {
+        const r = playRec(dd, parentChild);
+        const lf = limitFor(dd, parentChild);
+        parentSave(dd);
+        if (lf && r.secToday >= lf) showDayEnd(); else hideDayEnd();
+      }
+      toast(m ? 'حد اللعب بقى ' + timeWords(m) + ' في اليوم' + (kidNameOf(parentChild) ? ' لـ' + kidNameOf(parentChild) : '') + ' ⏳'
+              : 'شلت حد وقت اللعب' + (kidNameOf(parentChild) ? ' عن ' + kidNameOf(parentChild) : ''));
       renderParent();
     });
-    parentEl.querySelector('[data-p="extend"]').onclick = () => {
+    parentEl.querySelectorAll('[data-pext]').forEach(b => b.onclick = () => {
+      const add = parseInt(b.getAttribute('data-pext'), 10) || 10;
       const dd = parentLoad();
-      const ex = dd.extra[activeChild()];
-      const cur = (ex && ex.day === devDayKey()) ? (ex.min | 0) : 0;
-      dd.extra[activeChild()] = { day: devDayKey(), min: cur + 10 };
+      dd.extra[parentChild] = { day: devDayKey(), min: Math.max(0, Math.min(240, extraOf(dd, parentChild) + add)) };
       parentSave(dd);
-      hideDayEnd();
+      try { speakLimit('pl_add' + add); } catch (e) {}
+      if (parentChild === activeChild()) hideDayEnd();
       parentEl.style.display = 'none';
-      toast('زوّدنا ١٠ دقايق لعب النهاردة 🎈');
-    };
+      toast('زوّدنا ' + arNum(add) + ' دقايق لعب النهاردة 🎈');
+    });
+    parentEl.querySelector('[data-p="saytitle"]').onclick = () => { try { speakLimit('pl_par'); } catch (e) {} };
     parentEl.querySelector('[data-p="music"]').onclick = () => { setMusicOff(!musicOff, true); renderParent(); };
     parentEl.querySelector('[data-p="sfx"]').onclick = () => {
       muted = !muted;
@@ -10696,11 +10813,22 @@ export async function initHouse3D(container, opts = {}) {
       toast('اتصفّر التقدّم، هنبدأ من الأول 🌱');
       setTimeout(() => location.reload(), 900);
     };
-    parentEl.querySelector('[data-p="close"]').onclick = () => { parentEl.style.display = 'none'; };
+    parentEl.querySelector('[data-p="close"]').onclick = () => { parentEl.style.display = 'none'; parentTitleSpoken = false; };
   }
   if (typeof window !== 'undefined') window.__parent = {
     open: openParentGate, showEnd: showDayEnd,
-    state: () => ({ limitMin: parentLoad().limitMin, ended: dayEnded, musicOff }),
+    state: () => {
+      const d = parentLoad();
+      return { limitMin: limitOf(d, activeChild()), limitBy: d.limitBy, extra: d.extra, ended: dayEnded, musicOff };
+    },
+    limitOf: (id) => limitOf(parentLoad(), id),
+    setLimit: (id, min) => {
+      const d = parentLoad();
+      d.limitBy[id || activeChild()] = Math.max(0, Math.min(1440, min | 0));
+      d.limitMin = d.limitBy[id || activeChild()];
+      parentSave(d);
+      return d.limitBy;
+    },
   };
 
   /* ---- 🌸 حديقة التحفيظ (بالعملات، بتكبر مع الحفظ) ---- */
