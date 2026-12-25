@@ -18,6 +18,32 @@
    - كل أوضة ليها دالة لوحدها: buildLiving / buildKitchen / ... إلخ.
    ===================================================================== */
 import { getLearn, getSave, DOMAINS, DOMAIN_AR, levelOf, badgesOf, onChange as progressOnChange, addXP, addCoins, coins, totalXP, saveMath, STICKERS, stickerList, addSticker, getMission, saveMission, putSave, CHILDREN, activeChild, setActiveChild, childChosen, SAVE_KEY, LEARN_KEY } from './progress.js';
+/* ===== تحديث تلقائي أول ما الصفحة تفتح =====
+   الرقم ده بيتغيّر مع كل نشر. أول ما اللعبة تفتح، بنجيب build.txt من غير كاش
+   ونقارن. لو فيه نسخة أحدث، بنعيد التحميل مرة واحدة بس بالرقم الجديد.
+   الحماية من اللوب: علم في sessionStorage + مهلة قصيرة + كل حاجة في try/catch
+   عشان ما تأخرش اللعبة ولا تعلّقها لو مفيش نت. */
+const BAYTI_BUILD_ID = '20261225d';
+(function autoUpdateOnOpen() {
+  try {
+    if (typeof sessionStorage === 'undefined') return;
+    if (sessionStorage.getItem('bayti.autoReload')) return;      // مرة واحدة في الجلسة
+    const ctl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+    const timer = setTimeout(() => { try { if (ctl) ctl.abort(); } catch (e) {} }, 2500);
+    fetch('build.txt?ts=' + Date.now(), ctl ? { cache: 'no-store', signal: ctl.signal } : { cache: 'no-store' })
+      .then((r) => (r && r.ok ? r.text() : ''))
+      .then((txt) => {
+        clearTimeout(timer);
+        const v = String(txt || '').trim();
+        if (!v || v === BAYTI_BUILD_ID) return;
+        try { sessionStorage.setItem('bayti.autoReload', v); } catch (e) {}
+        const u = new URL(location.href);
+        u.searchParams.set('v', v);
+        location.replace(u.toString());
+      })
+      .catch(() => { clearTimeout(timer); });
+  } catch (e) {}
+})();
 import * as THREE from './3d/three.module.min.js';
 import { GLTFLoader } from './3d/GLTFLoader.js';
 import { createPrayerRoomUI } from './prayerRoom.js';
