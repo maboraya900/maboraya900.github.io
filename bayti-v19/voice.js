@@ -16,6 +16,9 @@ const PACK_OF = { free: 'free', fam: 'fam', obj: 'obj', info: 'info', reading: '
 const FS_SUFFIX = /_(open|o\d+|t\d+|rk|ru|rh|rs|rr)$/;
 /* حزمة اللعب الحر والهدية: free_on/find_get/gift_open/music_off … كلها في audio/free.json */
 const FREE_RE = /^(free_|find_|gift_|music_)/;
+/* باكات أصوات الواجهة المقسمة (ui3d_*) اتحطت فى جذر bayti-v19 جنب voice.js،
+   والباقى فى audio/ — المسار بيتحدد هنا فى مكان واحد. */
+const packUrl = (p) => new URL((p.indexOf('ui3d_') === 0 ? './' : './audio/') + p + '.json', import.meta.url).href;
 const packOfKey = (key) => {
   if (!key) return null;
   if (key.indexOf('fs_') === 0) return 'fs_' + key.slice(3).replace(FS_SUFFIX, '');
@@ -547,7 +550,7 @@ const packOk = new Map();
 export async function packAvailable(pack) {
   if (packOk.has(pack)) return packOk.get(pack);
   try {
-    const res = await fetch(new URL('./audio/' + pack + '.json', import.meta.url).href, { method: 'GET' });
+    const res = await fetch(packUrl(pack), { method: 'GET' });
     const ok = res.ok; packOk.set(pack, ok); return ok;
   } catch (e) { packOk.set(pack, false); return false; }
 }
@@ -558,7 +561,7 @@ export async function warmPack(pack) {
   if (!p || packs.has(p) || warming.has(p)) return false;
   warming.add(p);
   try {
-    const res = await fetch(new URL('./audio/' + p + '.json', import.meta.url).href);
+    const res = await fetch(packUrl(p));
     if (!res.ok) return false;
     packs.set(p, await res.json());
     return true;
@@ -580,7 +583,7 @@ async function load(key) {
   if (!pack) throw new Error('no pack');
   let data = packs.get(pack);
   if (!data) {
-    const url = new URL('./audio/' + pack + '.json', import.meta.url).href;
+    const url = packUrl(pack);
     const res = await fetch(url);
     if (!res.ok) throw new Error('audio ' + pack + ' ' + res.status);
     data = await res.json();
