@@ -175,8 +175,8 @@ function markApplied(build) { try { if (build) localStorage.setItem(APPLIED_KEY,
       title.style.cssText = 'font-weight:800;font-size:18px;margin-bottom:4px';
 
       const sub = document.createElement('div');
-      sub.textContent = upToDate ? ('إنت على أحدث نسخة — ' + BAYTI_BUILD_ID) : (build ? ('الجديد فى النسخة ' + build) : 'الجديد فى النسخة الجديدة');
-      sub.style.cssText = 'font-size:12px;color:#6b7a8a;margin-bottom:10px;direction:ltr;text-align:right';
+      sub.textContent = upToDate ? ('إنت على أحدث نسخة — \u2066' + appliedBuild() + '\u2069') : (build ? ('الجديد فى النسخة \u2066' + build + '\u2069') : 'الجديد فى النسخة الجديدة');
+      sub.style.cssText = 'font-size:12px;color:#6b7a8a;margin-bottom:10px;direction:rtl;text-align:right;unicode-bidi:isolate'
 
       const ul = document.createElement('ul');
       ul.style.cssText = 'margin:0 0 14px;padding:0 0 0 0;list-style:none';
