@@ -311,7 +311,7 @@ function markApplied(build) { try { if (build) localStorage.setItem(APPLIED_KEY,
 })();
 import * as THREE from './3d/three.module.min.js';
 import { GLTFLoader } from './3d/GLTFLoader.js';
-import { createPrayerRoomUI } from './prayerRoom.js';
+import { createPrayerRoomUI } from './prayerRoom.js?v=20261225a';
 import { createStoriesRoomUI } from './storiesRoom.js';
 import { createFactsRoomUI } from './factsRoom.js';
 import { createLianRoomUI } from './lianRoom.js';
@@ -6724,6 +6724,7 @@ export async function initHouse3D(container, opts = {}) {
     anasRoom, gardenRoom, balconyRoom, parentsBalconyRoom, bathRoom, bath2Room,
     roofRoom, poolRoom, outsideRoom, terraceRoom, gardenQ, stairsRoom,
     diningRoom, parentsRoom, guestRoomUI, playRoomUI];
+  try { window.__rooms = roomUIs; } catch (e) {}
   for (const api2 of roomUIs) {
     const origOpen = api2.open.bind(api2);
     api2.open = (...args) => { closeAllSheets(api2); return origOpen(...args); };

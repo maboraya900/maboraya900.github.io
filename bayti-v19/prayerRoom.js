@@ -9,7 +9,7 @@
    ===================================================================== */
 
 import { quranLevel, setQuranLevel, addXP, addCoins, getLearn } from './progress.js';
-import { playVoice } from './voice.js?v=20261224d';
+import { playVoice, currentKey, onChange } from './voice.js?v=20261224d';
 import { PRAYER_SRC as P, WUDU_SRC as W } from './prayerRoomData.js';
 
 const NAVY = '#22304f', NAVY2 = '#2e3a59', CREAM = '#fffbf2', CREAM2 = '#f6ead3', GOLD = '#ffc23c';
@@ -464,7 +464,10 @@ export function createPrayerRoomUI(host, opts = {}) {
             </span>
             <span class="go">🔊</span>
           </button>`).join('') +
-        `<div class="pr-src">${esc(A.orderNote || '')}</div>`;
+        `<div class="pr-src">${esc(A.orderNote || '')}</div>` +
+        `<button class="pr-card" data-arkannext="1"><span class="ic">➡️</span>
+           <span class="tx"><span class="t1">وبعدين؟</span>
+           <span class="t2">نكمّل لشروط الصلاة وأركانها</span></span><span class="go">🔊</span></button>`;
       return;
     }
     // arkan
@@ -629,7 +632,11 @@ export function createPrayerRoomUI(host, opts = {}) {
     if (act === 'again') { stopAudio(); S.step = 0; S.view = S.tab === 'wudu' ? 'wudu' : 'prayer'; render(); return; }
     if (act === 'list') { stopAudio(); S.view = 'list'; render(); return; }
     const tab = t.getAttribute('data-tab');
-    if (tab) { stopAudio(); S.tab = tab; S.view = 'list'; S.step = 0; render(); return; }
+    if (tab) {
+      stopAudio(); S.tab = tab; S.view = 'list'; S.step = 0; render();
+      if (tab === 'islam') playVoice('ar_open');
+      return;
+    }
     const pi = t.getAttribute('data-pray');
     if (pi != null) { stopAudio(); S.prayer = +pi; S.step = 0; S.view = 'prayer'; S.tab = 'prayer'; render(); return; }
     const wi = t.getAttribute('data-wudu');
@@ -644,10 +651,13 @@ export function createPrayerRoomUI(host, opts = {}) {
         try { localStorage.setItem('bayti.learning', JSON.stringify(l)); } catch (e) {}
         addXP('values', 2); addCoins(1);
       }
-      playVoice(pl.key);
+      const allDone = A.pillars.length > 0 && A.pillars.every((x) => l.pillars[x.key]);
+      if (allDone) speakThen(pl.key, 'ar_close'); else playVoice(pl.key);
       render();
       return;
     }
+    const an = t.getAttribute('data-arkannext');
+    if (an != null) { playVoice('ar_q_more'); S.tab = 'arkan'; S.view = 'list'; S.step = 0; render(); return; }
     if (wi != null) { stopAudio(); S.step = +wi; S.view = 'wudu'; S.tab = 'wudu'; render(); return; }
     const pk = t.getAttribute('data-picksurah');
     if (pk) { stopAudio(); S.pick = pk; render(); return; }
@@ -659,6 +669,20 @@ export function createPrayerRoomUI(host, opts = {}) {
     if (su) { stopAudio(); S.surah = su; S.tab = 'quran'; S.view = 'list'; render(); return; }
   });
 
+  /* مقطع وبعده مقطع تاني: بنستنى الأول يخلص (voice.js بينضّف curKey عند ended) */
+  function speakThen(first, next) {
+    playVoice(first);
+    let done = false;
+    const fire = () => {
+      if (done) return; done = true;
+      try { off(); } catch (e) {}
+      clearTimeout(guard);
+      setTimeout(() => { playVoice(next); }, 300);
+    };
+    const off = onChange(() => { if (currentKey() === null) fire(); });
+    const guard = setTimeout(fire, 15000);
+  }
+
   /* ---------------- الواجهة البرمجية ---------------- */
   const api = {
     el: root,
@@ -667,6 +691,7 @@ export function createPrayerRoomUI(host, opts = {}) {
       S.open = true;
       root.classList.add('pr-on');
       render();
+      if (S.tab === 'islam') playVoice('ar_open');
       if (opts.onOpen) opts.onOpen(S.tab);
     },
     close() {
