@@ -9178,5 +9178,283 @@ window.__bayti = {
 })();
 </script>
 <script>(function(){try{if('serviceWorker' in navigator){navigator.serviceWorker.getRegistrations().then(function(rs){for(var i=0;i<rs.length;i++){rs[i].unregister();}}).catch(function(){});}if(window.caches&&caches.keys){caches.keys().then(function(ks){for(var i=0;i<ks.length;i++){caches.delete(ks[i]);}}).catch(function(){});}}catch(e){}})();</script>
+
+<!-- ============================================================
+     زرار التحديث فى بَلْيَة (2D) — كتلة واحدة بتتحط قبل </body> مباشرة
+     مفيش أى تعديل تانى فى اللعبة. الكتلة بتحقن الزرار والبانل بنفسها.
+     ------------------------------------------------------------
+     الرقم المخبوز BAYTI2D_BUILD لازم يتغيّر مع كل نشر للعبة 2D،
+     ويكون نفسه اللى فى build2d.txt على الموقع.
+     whatsnew2d.json: مفاتيح بأرقام النسخ، وقيمة كل مفتاح لستة كلام.
+     ============================================================ -->
+<script>
+(function () {
+  'use strict';
+
+  var BAYTI2D_BUILD = '20261225a';                 /* ← رقم النسخة المخبوزة */
+  var BUILD_URL = './build2d.txt';                 /* ← آخر رقم منشور */
+  var NEWS_URLS = ['./whatsnew2d.json', './whatsnew.json', './bayti-v19/whatsnew.json'];
+  var GENERIC = ['تحسينات وإصلاحات'];
+  var LATER_KEY = 'bayti2d.updateLater';
+  var DONE_KEY = 'bayti2d.updatedTo';
+  var CHECK_MS = 10 * 60 * 1000;
+  var FONT = "system-ui,'Segoe UI',Tahoma,'Noto Kufi Arabic',sans-serif";
+
+  var btnEl = null, dotEl = null, overlayEl = null, newsCache, pending = '', lastSize = 0;
+
+  function store(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+  function readStore(k) { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } }
+  function sStore(k, v) { try { sessionStorage.setItem(k, v); } catch (e) {} }
+  function sRead(k) { try { return sessionStorage.getItem(k) || ''; } catch (e) { return ''; } }
+  function sRemove(k) { try { sessionStorage.removeItem(k); } catch (e) {} }
+
+  function fetchText(url, ms) {
+    return new Promise(function (resolve) {
+      try {
+        var ctl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+        var t = setTimeout(function () { try { if (ctl) ctl.abort(); } catch (e) {} resolve(''); }, ms || 2500);
+        fetch(url + (url.indexOf('?') < 0 ? ('?ts=' + Date.now()) : ''), ctl ? { cache: 'no-store', signal: ctl.signal } : { cache: 'no-store' })
+          .then(function (r) { return (r && r.ok) ? r.text() : ''; })
+          .then(function (txt) { clearTimeout(t); resolve(String(txt || '')); })
+          .catch(function () { clearTimeout(t); resolve(''); });
+      } catch (e) { resolve(''); }
+    });
+  }
+
+  function pick(news, build) {
+    var list = news && Array.isArray(news[build]) ? news[build] : null;
+    return (list && list.length) ? list.slice(0, 8) : GENERIC.slice();
+  }
+
+  function changelog(build) {
+    if (newsCache !== undefined) return Promise.resolve(pick(newsCache, build));
+    return NEWS_URLS.reduce(function (p, url) {
+      return p.then(function (found) {
+        if (found !== undefined) return found;
+        return fetchText(url, 2500).then(function (txt) {
+          if (!txt) return undefined;
+          var j = null;
+          try { j = JSON.parse(txt); } catch (e) { return undefined; }
+          if (j && typeof j === 'object' && Array.isArray(j[build])) { newsCache = j; return pick(j, build); }
+          return undefined;
+        });
+      });
+    }, Promise.resolve(undefined)).then(function (res) {
+      if (newsCache === undefined) newsCache = null;
+      return res === undefined ? GENERIC.slice() : res;
+    });
+  }
+
+  /* ---------- الزرار: دايرة زى زراير الهيدر، بتتظبط على مقاس الكانفس ---------- */
+  function makeButton() {
+    if (btnEl || !document.body) return;
+    var b = document.createElement('button');
+    b.id = 'bayti2d-update-topbtn';
+    b.type = 'button';
+    b.setAttribute('aria-label', 'تحديثات اللعبة');
+    b.style.cssText = 'position:fixed;left:0;top:0;z-index:99990;display:none;padding:0;margin:0;' +
+      'border:0;background:transparent;cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation;' +
+      'align-items:center;justify-content:center';
+    b.innerHTML =
+      '<span data-part="ring" style="display:flex;align-items:center;justify-content:center;flex:0 0 auto;' +
+        'border-radius:50%;background:#FFFDF3;border:2px solid #E6DCC8;' +
+        'box-shadow:0 2px 6px rgba(46,58,89,.18);box-sizing:border-box">' +
+        '<svg viewBox="0 0 24 24" width="60%" height="60%" aria-hidden="true">' +
+          '<path d="M20 12a8 8 0 1 1-2.4-5.7" fill="none" stroke="#2E9E8F" stroke-width="2.6" ' +
+            'stroke-linecap="round"/>' +
+          '<path d="M20.6 3.4v5.2h-5.2" fill="none" stroke="#2E9E8F" stroke-width="2.6" ' +
+            'stroke-linecap="round" stroke-linejoin="round"/>' +
+        '</svg>' +
+      '</span>' +
+      '<span data-part="dot" style="display:none;position:absolute;top:-1px;right:-1px;width:11px;height:11px;' +
+        'border-radius:50%;background:#E2574C;border:2px solid #fff;box-sizing:content-box"></span>';
+    b.addEventListener('pointerdown', function (e) { try { e.stopPropagation(); } catch (err) {} });
+    b.addEventListener('pointerup', function (e) { try { e.stopPropagation(); } catch (err) {} });
+    b.addEventListener('click', function (e) {
+      try { e.preventDefault(); e.stopPropagation(); } catch (err) {}
+      openPanel();
+    });
+    document.body.appendChild(b);
+    btnEl = b;
+    dotEl = b.querySelector('[data-part="dot"]');
+  }
+
+  /* المكان والمقاس من اللعبة نفسها: بنقرا rect() و btns() كل فريم */
+  function sync() {
+    try {
+      if (!btnEl) return;
+      var B = window.__bayti;
+      var cv = document.getElementById('game');
+      if (!B || !B.rect || !cv) { btnEl.style.display = 'none'; return; }
+      var r = B.rect(), g = cv.getBoundingClientRect();
+      if (!r.cw || !r.ch || !g.width) { btnEl.style.display = 'none'; return; }
+      var sx = g.width / r.cw, sy = g.height / r.ch;
+      var list = (B.btns ? B.btns() : []) || [], more = null, i;
+      for (i = 0; i < list.length; i++) { if (list[i].id === 'hdr_more') { more = list[i]; break; } }
+      var cx, cy;
+      if (more) { cx = more.x + more.w / 2 - 52; cy = more.y + more.h / 2; }   /* خانة جنب «زيادة» */
+      else { cx = r.cw - 40 - 6 * 52; cy = 28; }                               /* نفس مكانها لو الشريط مخفى */
+      var d = Math.max(24, Math.round(42 * sx));        /* مقاس الأيقونة: زى زراير الهيدر */
+      var hit = Math.max(44, d + 14);                    /* مساحة اللمس: ٤٤px على الأقل */
+      var ring = btnEl.querySelector('[data-part="ring"]');
+      btnEl.style.width = hit + 'px';
+      btnEl.style.height = hit + 'px';
+      btnEl.style.left = Math.max(0, Math.round(g.left + cx * sx - hit / 2)) + 'px';
+      btnEl.style.top = Math.max(0, Math.round(g.top + cy * sy - hit / 2)) + 'px';
+      btnEl.style.display = 'flex';
+      if (d !== lastSize) { lastSize = d; ring.style.width = d + 'px'; ring.style.height = d + 'px'; }
+    } catch (e) {}
+  }
+
+  /* ---------- البانل ---------- */
+  function el(tag, css, text) {
+    var n = document.createElement(tag);
+    if (css) n.style.cssText = css;
+    if (text != null) n.textContent = text;
+    return n;
+  }
+
+  function closePanel() { try { if (overlayEl) overlayEl.remove(); } catch (e) {} overlayEl = null; }
+
+  function postpone() { store(LATER_KEY, pending || '1'); setPending(''); closePanel(); }
+
+  function applyUpdate(build) {
+    var b = build || pending || '';
+    sStore(DONE_KEY, b);
+    try { localStorage.removeItem(LATER_KEY); } catch (e) {}
+    try {
+      var u = new URL(location.href);
+      u.searchParams.set('v', b || String(Date.now()));
+      u.searchParams.set('upd', String(Date.now()));
+      location.replace(u.toString());
+    } catch (e) { try { location.reload(); } catch (e2) {} }
+  }
+
+  function openPanel() {
+    if (overlayEl) return;
+    var openedAt = Date.now();
+    var build = pending || BAYTI2D_BUILD;
+    var isNew = !!pending;
+
+    var wrap = el('div', 'position:fixed;inset:0;z-index:99998;background:rgba(16,26,46,.58);display:flex;' +
+      'align-items:center;justify-content:center;padding:18px;direction:rtl;font-family:' + FONT);
+    wrap.setAttribute('data-role', 'update-panel');
+    ['pointerdown', 'pointerup', 'touchstart', 'touchend'].forEach(function (ev) {
+      wrap.addEventListener(ev, function (e) { try { e.stopPropagation(); } catch (err) {} }, { passive: true });
+    });
+
+    var card = el('div', 'position:relative;background:#FFFDF3;color:#22304F;border-radius:22px;max-width:340px;' +
+      'width:100%;padding:18px 18px 14px;box-shadow:0 20px 50px rgba(0,0,0,.45);border:3px solid #FFD23F');
+
+    var x = el('button', 'position:absolute;top:10px;left:10px;width:34px;height:34px;border-radius:50%;' +
+      'border:2px solid #E8DCC2;background:#F4EEE0;color:#3D4B58;font:900 17px ' + FONT + ';line-height:1;' +
+      'cursor:pointer;padding:0', '✕');
+    x.type = 'button';
+    x.setAttribute('aria-label', 'قفل');
+    x.addEventListener('click', closePanel);
+
+    var title = el('div', 'font-weight:900;font-size:19px;margin:0 30px 4px 0',
+      isNew ? 'فيه تحديث جديد' : 'الجديد فى النسخة');
+    var sub = el('div', 'font-size:13px;color:#6B7A99;margin-bottom:10px;font-weight:700',
+      build ? (isNew ? 'الجديد فى النسخة ' : 'النسخة ') : '');
+    if (build) sub.appendChild(el('span', 'font-family:ui-monospace,Menlo,monospace;direction:ltr;unicode-bidi:isolate', build));
+
+    var ul = el('ul', 'margin:0 0 14px;padding:0;list-style:none;min-height:20px');
+    var loading = el('li', 'font-size:14px;line-height:1.7;color:#8A99B5;font-weight:700', '…');
+    ul.appendChild(loading);
+
+    var row = el('div', 'display:flex;gap:8px');
+    var later = el('button', 'flex:0 0 auto;border:2px solid #E8DCC2;border-radius:14px;padding:13px 16px;' +
+      'background:#F4EEE0;color:#3D4B58;font:800 16px ' + FONT + ';cursor:pointer', isNew ? 'بعدين' : 'تمام');
+    later.type = 'button';
+    later.addEventListener('click', isNew ? postpone : closePanel);
+    row.appendChild(later);
+    if (isNew) {
+      var go = el('button', 'flex:1;border:0;border-radius:14px;padding:13px 10px;background:#2E9E8F;color:#fff;' +
+        'font:900 16px ' + FONT + ';cursor:pointer', 'حدّث دلوقتى');
+      go.type = 'button';
+      go.addEventListener('click', function () { applyUpdate(build); });
+      row.insertBefore(go, later);
+    }
+
+    card.appendChild(x);
+    card.appendChild(title);
+    card.appendChild(sub);
+    card.appendChild(ul);
+    card.appendChild(row);
+    wrap.appendChild(card);
+    wrap.addEventListener('click', function (ev) {
+      if (ev.target === wrap && Date.now() - openedAt > 450) closePanel();
+    });
+    document.body.appendChild(wrap);
+    overlayEl = wrap;
+
+    changelog(build).then(function (items) {
+      if (!overlayEl) return;
+      try { ul.removeChild(loading); } catch (e) {}
+      items.forEach(function (line) {
+        ul.appendChild(el('li', 'font-size:15px;line-height:1.7;padding:2px 0;color:#2C3A48;font-weight:700', '• ' + line));
+      });
+    });
+  }
+
+  function toast(text, ms) {
+    try {
+      var t = el('div', 'position:fixed;left:50%;transform:translateX(-50%);top:calc(60px + env(safe-area-inset-top,0px));' +
+        'z-index:99999;background:#2E9E8F;color:#fff;font:800 14.5px/1.6 ' + FONT + ';border-radius:16px;' +
+        'padding:11px 16px;max-width:88vw;text-align:center;box-shadow:0 10px 30px rgba(0,0,0,.35);' +
+        'direction:rtl;pointer-events:none', text);
+      t.setAttribute('data-role', 'update-toast');
+      document.body.appendChild(t);
+      setTimeout(function () { try { t.remove(); } catch (e) {} }, ms || 7000);
+    } catch (e) {}
+  }
+
+  function setPending(build) {
+    var b = String(build || '').trim();
+    pending = (!b || b === BAYTI2D_BUILD || readStore(LATER_KEY) === b) ? '' : b;
+    try {
+      if (dotEl) dotEl.style.display = pending ? 'block' : 'none';
+      if (btnEl) btnEl.setAttribute('aria-label', pending ? 'فيه تحديث جديد للعبة' : 'تحديثات اللعبة');
+    } catch (e) {}
+  }
+
+  function check() {
+    if (typeof document !== 'undefined' && document.hidden) return Promise.resolve('');
+    return fetchText(BUILD_URL, 2500).then(function (txt) {
+      var v = String(txt || '').trim();
+      if (v) setPending(v);
+      return v;
+    });
+  }
+
+  /* ---------- التشغيل ---------- */
+  function start() {
+    makeButton();
+    (function loop() {
+      sync();
+      try { requestAnimationFrame(loop); } catch (e) {}
+    })();
+
+    var done = sRead(DONE_KEY);
+    if (done) {
+      sRemove(DONE_KEY);
+      if (done === BAYTI2D_BUILD) changelog(done).then(function (items) { toast('تم التحديث — الجديد: ' + items.join(' · ')); });
+    }
+    setTimeout(function () { check(); }, 1200);
+    setInterval(function () { check(); }, CHECK_MS);
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
+  else start();
+
+  /* للاختبار */
+  window.__bayti2dUpdate = {
+    build: BAYTI2D_BUILD, open: openPanel, close: closePanel, check: check, show: setPending,
+    pending: function () { return pending; }, button: function () { return btnEl; }, panel: function () { return overlayEl; }
+  };
+})();
+</script>
+
 </body>
 </html>
