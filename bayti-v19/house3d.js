@@ -3139,7 +3139,9 @@ let REMERGE = null;
 /* ===== التلميح: فوق الشريط السفلى ويختفى بعد ٤ ثوانى (كان بيغطى زرار «هدية») ===== */
 try {
   const stEl = document.createElement('style');
-  stEl.textContent = '.h3d-hint{max-width:56vw !important;bottom:calc(118px + env(safe-area-inset-bottom,0px)) !important;transition:opacity .35s ease}';
+  stEl.textContent = '.h3d-hint{max-width:56vw !important;bottom:calc(118px + env(safe-area-inset-bottom,0px)) !important;transition:opacity .35s ease}' +
+  '[data-role="toast"]{max-width:64vw !important;bottom:calc(200px + env(safe-area-inset-bottom,0px)) !important;font-size:15px !important;line-height:1.45 !important;padding:8px 14px !important}' +
+  '[data-role="birdtalk"]{left:50% !important;right:auto !important;transform:translateX(-50%) !important;bottom:calc(152px + env(safe-area-inset-bottom,0px)) !important;max-width:min(60vw,300px) !important;transition:opacity .35s ease}';
   document.head.appendChild(stEl);
   const bindHint = () => {
     const h = document.querySelector('[data-role="hint"]');
@@ -3155,6 +3157,22 @@ try {
   };
   if (!bindHint()) { let n = 0; const iv = setInterval(() => { if (bindHint() || ++n > 40) clearInterval(iv); }, 250); }
 } catch (e) {}
+/* تلميح العصفورة: يختفى بعد ٤ ثوانى من آخر تغيير */
+try {
+  const bindBird = () => {
+    const bt = document.querySelector('[data-role="birdtalk"]');
+    if (!bt) return false;
+    if (bt.__ui3dBound) return true;
+    bt.__ui3dBound = true;
+    let tmr = 0;
+    const hide = () => { bt.style.opacity = '0'; };
+    const show = () => { bt.style.opacity = '1'; clearTimeout(tmr); tmr = setTimeout(hide, 4000); };
+    try { new MutationObserver(show).observe(bt, { childList: true, characterData: true, subtree: true }); } catch (e) {}
+    return true;
+  };
+  if (!bindBird()) { let n = 0; const iv = setInterval(() => { if (bindBird() || ++n > 40) clearInterval(iv); }, 250); }
+} catch (e) {}
+
 /* ===== أصوات الواجهة (ui3d): أسماء الأوض وزراير الهيدر وتابات الصلاة ===== */
 const GAME_VOICE = { sallat_alghaseel:'gname_01', meen_yakol_eh:'gname_02', feen_sahbo:'gname_03', eh_elle_etghayyar:'gname_04', bel_tarteeb:'gname_05', elharf_elnakes:'gname_06', elshakl_elle_ynfa:'gname_07', sot_meen_dah:'gname_08', negnma3_w_natrah:'gname_09', elle_ba3doh_eh:'gname_10' };
 try {
