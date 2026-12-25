@@ -4904,14 +4904,18 @@ export async function initHouse3D(container, opts = {}) {
       const equipped = (it.kind === 'shirt' && o.shirt === it.color) || (it.kind === 'shoes' && o.shoes === it.color) || (it.kind === 'cap' && o.cap === it.color);
       const owned = equipped || (Array.isArray(o.owned) && o.owned.indexOf(it.id) >= 0);
       const can = coins() >= it.price;
-      return '<button data-buy="' + it.id + '" style="display:flex;align-items:center;gap:9px;border-radius:16px;padding:10px 12px;' +
+      return '<div style="display:flex;gap:6px;align-items:stretch">' +
+        '<button data-buy="' + it.id + '" style="flex:1;display:flex;align-items:center;gap:9px;border-radius:16px;padding:10px 12px;' +
         'background:' + (owned ? '#eaf6ee' : '#fff') + ';border:2px solid ' + (owned ? '#9fd0b2' : '#eadfc6') + ';cursor:pointer;font-family:inherit;text-align:right">' +
         '<img src="./fam/shop_' + it.id + '.png?v=20261225" alt="" style="width:38px;height:38px;flex:0 0 38px;object-fit:contain;border-radius:9px;background:#f7f3ea">' +
         '<span style="flex:1;font-weight:700;color:#2e3a59;font-size:15px">' + it.name + '</span>' +
         (equipped ? '<span style="font-weight:700;color:#2e6f5e;font-size:13px">عليك ✅</span>'
                : owned ? '<span style="font-weight:700;color:#2e6f5e;font-size:13px">عندك — البسه</span>'
                : '<span style="font-weight:700;color:' + (can ? '#1f5136' : '#b3423a') + ';font-size:14px">🪙 ' + it.price + '</span>') +
-        '</button>';
+        '</button>' +
+        '<button data-say="' + it.id + '" aria-label="اسمع الاسم" title="اسمع الاسم" style="flex:0 0 46px;border-radius:16px;' +
+          'border:2px solid #eadfc6;background:#fff;color:#22304f;font-size:18px;cursor:pointer;padding:0">🔊</button>' +
+        '</div>';
     }).join('');
   };
   /* ---- كروت الشخصيات في الدكان ---- */
@@ -5086,6 +5090,9 @@ export async function initHouse3D(container, opts = {}) {
   };
   ui.querySelector('[data-act="shop-close"]').onclick = () => { shopEl.style.display = 'none'; { const h = ui.querySelector('[data-role="hint"]'); if (h) h.style.display = ''; } };
   shopList.addEventListener('click', (e) => {
+    /* زرار 🔊 جنب القميص: يقول اسمه من غير ما يشتريه */
+    const say = e.target.closest('[data-say]');
+    if (say) { e.preventDefault(); e.stopPropagation(); playClip('shopnames', say.getAttribute('data-say')); return; }
     const b = e.target.closest('[data-buy]'); if (!b) return;
     const it = SHOP_ITEMS.find((x) => x.id === b.getAttribute('data-buy')); if (!it) return;
     const cur = outfitOf();
@@ -6053,13 +6060,31 @@ export async function initHouse3D(container, opts = {}) {
     };
     if (TIPS[room]) return TIPS[room];
     if (c < 3) return freePlay
-      ? 'معاك ' + c + ' عملة بس 🪙 اعمل حاجة في البيت واجمع فلوس'
-      : 'معاك ' + c + ' عملة بس 🪙 اعمل حاجة في البيت واجمع فلوس، وبعدين روح الدكان';
+      ? 'معاك فلوس قليلة 🪙 اعمل حاجة في البيت واجمع فلوس'
+      : 'معاك فلوس قليلة 🪙 اعمل حاجة في البيت واجمع فلوس، وبعدين روح الدكان';
     const lbl = (ROOMS.find(r => r.id === room) || {}).label || 'البيت';
     return 'إنت في ' + lbl + ' — دوس على أي حاجة جوّه وشوف هي بتعمل إيه ✨';
   };
   let birdHideT = 0;
+  /* صوت العصفورة: لكل أوضة مقطع مسجّل (audio/bird.json)، ولو مفيش نستخدم مقطع اسم الأوضة */
+  const BIRD_KEYS = new Set(['bird_outside_help','bird_outside_free','bird_outside','bird_prayer','bird_living','bird_kitchen','bird_bedroom','bird_play','bird_garden','bird_dining','bird_laundry','bird_stairs','bird_balcony','bird_parents','bird_parentsBalcony','bird_bath','bird_bath2','bird_office','bird_guest','bird_guestRoom','bird_playRoom','bird_terrace','bird_roof','bird_pool','bird_mosque','bird_school','bird_park','bird_market','bird_farm','bird_beach','bird_hospital','bird_airport']);
+  const birdKeyFor = (text, room) => {
+    if (room === 'outside') {
+      if (/مساعدة/.test(text)) return 'bird_outside_help';
+      if (/امشي ناحية البيت/.test(text)) return 'bird_outside_free';
+      if (/الأوض/.test(text)) return 'bird_outside';
+    }
+    const k = 'bird_' + room;
+    return BIRD_KEYS.has(k) ? k : null;
+  };
   const birdSay = (text) => {
+    try {
+      const st = window.__house3d && window.__house3d.state ? window.__house3d.state() : { room: 'outside' };
+      const room = (st && st.room) || 'outside';
+      const k = birdKeyFor(text, room);
+      if (k) playClip('bird', k);
+      else { try { playVoice('room_' + room); } catch (e) {} }
+    } catch (e) {}
     birdTalkEl.textContent = '🦜 ' + text;
     birdTalkEl.style.opacity = '1';
     birdTalkEl.style.transform = 'translateY(0) scale(1)';
@@ -10477,42 +10502,47 @@ export async function initHouse3D(container, opts = {}) {
 
   /* ---- صوت شاشة الأهل: باك صغير خاص بالحد (audio/plimit.json) ----
      مفاتيحه من بره فهرس الصوت العام، عشان شاشة الأهل تفضل مستقلة. */
-  const PL_PACK = { data: null, req: null };
-  const plLoad = () => {
-    if (PL_PACK.data) return Promise.resolve(PL_PACK.data);
-    if (!PL_PACK.req) {
-      PL_PACK.req = fetch(new URL('./audio/plimit.json', import.meta.url).href)
+  /* باكات صوت صغيرة خاصة بالشاشات الجديدة (نفس شكل باقى الباكات: مفتاح → data URL) */
+  const CLIP_PACKS = { plimit: { data: null, req: null }, shopnames: { data: null, req: null }, bird: { data: null, req: null } };
+  const clipLoad = (pack) => {
+    const P = CLIP_PACKS[pack] || (CLIP_PACKS[pack] = { data: null, req: null });
+    if (P.data) return Promise.resolve(P.data);
+    if (!P.req) {
+      P.req = fetch(new URL('./audio/' + pack + '.json', import.meta.url).href)
         .then((r) => (r.ok ? r.json() : {}))
-        .then((j) => { PL_PACK.data = (j && typeof j === 'object') ? j : {}; return PL_PACK.data; })
-        .catch(() => { PL_PACK.data = {}; return PL_PACK.data; });
+        .then((j) => { P.data = (j && typeof j === 'object') ? j : {}; return P.data; })
+        .catch(() => { P.data = {}; return P.data; });
     }
-    return PL_PACK.req;
+    return P.req;
   };
-  let plAudio = null;
+  let clipAudio = null;
   let plTitleTimer = null;
-  const speakLimit = (key) => {
+  const playClip = (pack, key) => {
     try {
-      if (plTitleTimer) { clearTimeout(plTitleTimer); plTitleTimer = null; }
       const sb = document.querySelector('[data-act="sound"]');
       if (sb && /مقفول/.test(sb.textContent || '')) return;
-      plLoad().then((pack) => {
-        const src = pack && pack[key];
+      clipLoad(pack).then((pk) => {
+        const src = pk && pk[key];
         if (!src) return;                       /* المقطع لسه ماوصلش: نسكت من غير ما نكسر */
         try { stopVoice(); } catch (e) {}
-        if (plAudio) { try { plAudio.pause(); plAudio.remove(); } catch (e) {} }
+        if (clipAudio) { try { clipAudio.pause(); clipAudio.remove(); } catch (e) {} }
         const a = new Audio();
         a.src = src;
         a.preload = 'auto';
         a.setAttribute('data-bayti-voice', key);
         a.style.display = 'none';
         document.body.appendChild(a);
-        a.onended = () => { try { a.remove(); } catch (e) {} if (plAudio === a) plAudio = null; };
-        a.onerror = () => { try { a.remove(); } catch (e) {} if (plAudio === a) plAudio = null; };
-        plAudio = a;
+        a.onended = () => { try { a.remove(); } catch (e) {} if (clipAudio === a) clipAudio = null; };
+        a.onerror = () => { try { a.remove(); } catch (e) {} if (clipAudio === a) clipAudio = null; };
+        clipAudio = a;
         const p = a.play();
         if (p && p.catch) p.catch(() => {});
       });
     } catch (e) {}
+  };
+  const speakLimit = (key) => {
+    if (plTitleTimer) { clearTimeout(plTitleTimer); plTitleTimer = null; }
+    playClip('plimit', key);
   };
 
   const playRec = (d, id) => {
