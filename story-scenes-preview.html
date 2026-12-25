@@ -1,0 +1,3477 @@
+<!doctype html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>قصص الأنبياء — الرسومات الجديدة</title>
+<style>
+:root{--ink:#3B2C1F;--soft:#8A6B4F;--line:#EADBC4;--bg:#FBF3E4;--card:#FFFDF7}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Noto Kufi Arabic","Tajawal","Segoe UI",Tahoma,system-ui,sans-serif;line-height:1.8;padding:22px 14px 70px}
+.wrap{max-width:1080px;margin:0 auto}
+h1{font-size:28px;margin:0 0 6px}
+.sub{color:var(--soft);font-size:15px}
+.note{background:#FFF8EC;border:1px solid #E6D3B6;border-radius:14px;padding:12px 16px;margin:16px 0 8px;font-size:14.5px}
+.note b{color:#7A4A2A}
+h2{font-size:21px;margin:34px 0 6px;color:#7A4A2A;border-bottom:2px solid var(--line);padding-bottom:6px}
+h3{font-size:17px;margin:22px 0 4px;color:#8A5A2E}
+.count{color:var(--soft);font-size:13px;margin:4px 0 12px}
+.grid{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(290px,1fr))}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden}
+.card canvas{display:block;width:100%;height:auto;background:#EEE3CE}
+.cap{padding:8px 12px 10px;font-size:13.5px;color:var(--soft)}
+.cap b{color:#5E4128;font-size:14.5px;display:block;margin-bottom:2px}
+.pg{font-size:12.5px;color:#A97B52}
+footer{margin-top:40px;color:var(--soft);font-size:13px;border-top:1px solid var(--line);padding-top:14px}
+</style></head><body><div class="wrap">
+<h1>قصص الأنبياء — الرسومات الجديدة</h1>
+<div class="sub">35 مشهد · 94 صفحة فى القصص الحالية · 142 صفحة فى النسخة الطويلة</div>
+<div class="note"><b>قاعدة دينية:</b> مفيش أى صورة لنبى ولا لصحابى — لا وشوش ولا أجساد. المشهد بيتكلم بالمكان والأشياء والنور والظل.
+ولو محتاج بشر (عوام/جيش/ناس مدينة) بيبقوا ظلال بعيدة بلا ملامح، ومش فى مشاهد الأنبياء نفسها.<br>
+<b>مجانى ١٠٠٪:</b> كل حاجة مرسومة كود Canvas بإيدينا — مفيش صور ولا أصول مدفوعة ولا مجهولة الترخيص.<br>
+<b>أداء:</b> كل مشهد بيترسم مرة واحدة ويتحفظ، فالصفحة بتفتح بسرعة على موبايل ضعيف.</div>
+<h2>١) المشاهد</h2>
+<div class="count">35 مشهد — كل واحد بشكل مختلف عشان مفيش تكرار</div>
+<div class="grid" id="scenes"></div>
+<h2>٢) صفحات القصص الحالية</h2>
+<div class="count">94 صفحة — كل صفحة بمشهدها</div>
+<div id="current"></div>
+<h2>٣) النسخة الطويلة (تحت المراجعة)</h2>
+<div class="count">142 صفحة — النص لسه بيراجَع، الرسومات جاهزة ومظبوطة على كل صفحة</div>
+<div id="expanded"></div>
+<footer>الرسومات: Canvas 2D خالص، بدون مكتبات ولا صور.</footer>
+</div>
+<script>/* ============================================================
+   story-scenes.js  —  نظام رسم مشاهد قصص الأنبياء لبيتي
+   ------------------------------------------------------------
+   • كل مشهد بيترسم على مساحة 1000×640 وبعدها بيتظبط على أى مقاس.
+   • مفيش أى صورة أو ملف خارجى: كود Canvas خالص، مجانى 100%.
+   • مفيش أى شخصية لنبى ولا للصحابة — بيئة وأشياء ونور وظلال بس.
+     لو فيه بشر (عوام/جيش/ناس مدينة) بيبقوا ظلال بعيدة بلا ملامح.
+   • كل مشهد بيتحفظ مرة واحدة فى canvas مخفى (cache) وبعدها بيتنسخ،
+     عشان يشتغل على موبايل ضعيف من غير ما يعيد الرسم كل فريم.
+   ============================================================ */
+(function (global) {
+  'use strict';
+
+  var SW = 1000, SH = 640;          // مساحة تصميم المشهد
+  var TAU = Math.PI * 2;
+
+  /* ---------- أدوات أساسية ---------- */
+
+  function lg(c, x0, y0, x1, y1, stops) {
+    var g = c.createLinearGradient(x0, y0, x1, y1);
+    for (var i = 0; i < stops.length; i++) g.addColorStop(stops[i][0], stops[i][1]);
+    return g;
+  }
+  function rg(c, cx, cy, r0, r1, stops) {
+    var g = c.createRadialGradient(cx, cy, Math.max(0.01, r0), cx, cy, Math.max(0.02, r1));
+    for (var i = 0; i < stops.length; i++) g.addColorStop(stops[i][0], stops[i][1]);
+    return g;
+  }
+  function rect(c, x, y, w, h, fill) { c.fillStyle = fill; c.fillRect(x, y, w, h); }
+  function rr(c, x, y, w, h, r, fill) {
+    r = Math.min(r, Math.abs(w) / 2, Math.abs(h) / 2);
+    c.beginPath();
+    c.moveTo(x + r, y);
+    c.arcTo(x + w, y, x + w, y + h, r);
+    c.arcTo(x + w, y + h, x, y + h, r);
+    c.arcTo(x, y + h, x, y, r);
+    c.arcTo(x, y, x + w, y, r);
+    c.closePath();
+    if (fill) { c.fillStyle = fill; c.fill(); }
+  }
+  function ell(c, x, y, rx, ry, fill) {
+    c.beginPath(); c.ellipse(x, y, Math.max(0.1, rx), Math.max(0.1, ry), 0, 0, TAU);
+    if (fill) { c.fillStyle = fill; c.fill(); }
+  }
+  function circle(c, x, y, r, fill) {
+    c.beginPath(); c.arc(x, y, Math.max(0.1, r), 0, TAU);
+    if (fill) { c.fillStyle = fill; c.fill(); }
+  }
+  function poly(c, pts, fill) {
+    c.beginPath(); c.moveTo(pts[0][0], pts[0][1]);
+    for (var i = 1; i < pts.length; i++) c.lineTo(pts[i][0], pts[i][1]);
+    c.closePath(); if (fill) { c.fillStyle = fill; c.fill(); }
+  }
+  function line(c, x0, y0, x1, y1, col, w, cap) {
+    c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1, y1);
+    c.strokeStyle = col; c.lineWidth = w || 2; c.lineCap = cap || 'round'; c.stroke();
+  }
+  function star4(c, x, y, r, fill) {
+    c.beginPath();
+    c.moveTo(x, y - r);
+    c.quadraticCurveTo(x + r * 0.22, y - r * 0.22, x + r, y);
+    c.quadraticCurveTo(x + r * 0.22, y + r * 0.22, x, y + r);
+    c.quadraticCurveTo(x - r * 0.22, y + r * 0.22, x - r, y);
+    c.quadraticCurveTo(x - r * 0.22, y - r * 0.22, x, y - r);
+    c.closePath(); c.fillStyle = fill; c.fill();
+  }
+  // مولّد أرقام ثابت: نفس المشهد كل مرة (مفيش وميض بين الفريمات)
+  function rng(seed) {
+    var s = (seed | 0) || 7;
+    return function () {
+      s = (s * 1103515245 + 12345) & 0x7fffffff;
+      return s / 0x7fffffff;
+    };
+  }
+  function mix(a, b, t) {
+    var A = parseInt(a.slice(1), 16), B = parseInt(b.slice(1), 16);
+    var ar = A >> 16, ag = (A >> 8) & 255, ab = A & 255;
+    var br = B >> 16, bg = (B >> 8) & 255, bb = B & 255;
+    var r = Math.round(ar + (br - ar) * t), g = Math.round(ag + (bg - ag) * t), bl = Math.round(ab + (bb - ab) * t);
+    return 'rgb(' + r + ',' + g + ',' + bl + ')';
+  }
+
+  /* ---------- طبقات مساعدة ---------- */
+
+  // حبيبات خفيفة بتدّى إحساس بالخام (رمل/حجر/خشب)
+  function grain(c, x, y, w, h, n, col, seed, size) {
+    var R = rng(seed || 3);
+    c.save();
+    for (var i = 0; i < n; i++) {
+      var px = x + R() * w, py = y + R() * h, s = (0.5 + R() * 1.6) * (size || 1);
+      c.globalAlpha = 0.10 + R() * 0.35;
+      c.fillStyle = col;
+      c.fillRect(px, py, s, s);
+    }
+    c.restore();
+  }
+  // تدرّج جوّى (هوايز) فوق الأفق
+  function haze(c, y, h, col, alpha) {
+    c.save(); c.globalAlpha = alpha == null ? 1 : alpha;
+    var g = lg(c, 0, y - h, 0, y + h, [[0, 'rgba(255,255,255,0)'], [0.55, col], [1, 'rgba(255,255,255,0)']]);
+    c.fillStyle = g; c.fillRect(0, y - h, SW, h * 2);
+    c.restore();
+  }
+  // سحابة: النسخة الأساسية (بتتبدل من بلوك المراجعة)
+  var IMPL = {};
+  function cloud(c, x, y, w, h, col, alpha) { return IMPL.cloud.apply(null, arguments); }
+  IMPL.cloud = function (c, x, y, w, h, col, alpha) {
+    c.save(); c.globalAlpha = alpha == null ? 0.9 : alpha;
+    c.fillStyle = col;
+    var n = 5;
+    for (var i = 0; i < n; i++) {
+      var t = i / (n - 1);
+      var cx = x + (t - 0.5) * w;
+      var r = h * (0.45 + 0.55 * Math.sin(Math.PI * t));
+      c.beginPath(); c.arc(cx, y + Math.sin(t * 3.1) * h * 0.12, r, 0, TAU); c.fill();
+    }
+    c.restore();
+  }
+  // ضوء إضافى (نور) — بيستخدم lighter عشان يبان مشبع
+  function glow(c, x, y, r, col, alpha) {
+    c.save();
+    c.globalCompositeOperation = 'lighter';
+    c.globalAlpha = alpha == null ? 0.55 : alpha;
+    c.fillStyle = rg(c, x, y, 0, r, [[0, col], [0.45, col], [1, 'rgba(255,255,255,0)']]);
+    c.beginPath(); c.arc(x, y, r, 0, TAU); c.fill();
+    c.restore();
+  }
+  // أشعة نور مايلة
+  function rays(c, x, y, n, spread, len, col, alpha) {
+    c.save();
+    c.globalCompositeOperation = 'lighter';
+    c.globalAlpha = alpha == null ? 0.16 : alpha;
+    for (var i = 0; i < n; i++) {
+      var a = -Math.PI / 2 - spread / 2 + (spread * i) / Math.max(1, n - 1);
+      var wdt = 10 + (i % 3) * 9;
+      c.beginPath();
+      c.moveTo(x, y);
+      c.lineTo(x + Math.cos(a) * len + wdt, y + Math.sin(a) * len + wdt);
+      c.lineTo(x + Math.cos(a) * len - wdt, y + Math.sin(a) * len - wdt);
+      c.closePath();
+      c.fillStyle = col; c.fill();
+    }
+    c.restore();
+  }
+  // تظليل أطراف المشهد
+  function vignette(c, a) {
+    c.save();
+    var g = rg(c, SW / 2, SH * 0.45, SH * 0.35, SH * 0.95,
+      [[0, 'rgba(0,0,0,0)'], [1, 'rgba(24,16,10,' + (a == null ? 0.22 : a) + ')']]);
+    c.fillStyle = g; c.fillRect(0, 0, SW, SH);
+    c.restore();
+  }
+  // أرضية بتدرّج وظل قريب
+  function ground(c, y, top, bottom, seed) {
+    rect(c, 0, y, SW, SH - y, lg(c, 0, y, 0, SH, [[0, top], [1, bottom]]));
+    grain(c, 0, y, SW, SH - y, 900, '#000000', seed || 11, 1.4);
+  }
+  // تلال ورا بعضها بعمق
+  function hills(c, baseY, layers) {
+    for (var i = 0; i < layers.length; i++) {
+      var L = layers[i], pts = [[0, baseY + L.dy]];
+      for (var x = 0; x <= SW; x += 50) {
+        var yy = baseY + L.dy - Math.sin((x / SW) * Math.PI * L.waves + L.ph) * L.h
+          - Math.sin((x / SW) * Math.PI * L.waves * 2.3 + L.ph * 1.7) * L.h * 0.35;
+        pts.push([x, yy]);
+      }
+      pts.push([SW, SH]); pts.push([0, SH]);
+      poly(c, pts, L.col);
+    }
+  }
+  // رمل: كتل ناعمة
+  function dune(c, x, y, w, h, col, light) {
+    c.beginPath();
+    c.moveTo(x - w / 2, y + h / 2);
+    c.bezierCurveTo(x - w * 0.25, y - h * 0.55, x + w * 0.18, y - h * 0.6, x + w / 2, y + h / 2);
+    c.closePath(); c.fillStyle = col; c.fill();
+    if (light) {
+      c.save(); c.globalAlpha = 0.35; c.clip();
+      c.fillStyle = lg(c, x - w / 2, y, x + w / 2, y + h, [[0, light], [1, 'rgba(255,255,255,0)']]);
+      c.fillRect(x - w / 2, y - h, w, h * 2);
+      c.restore();
+    }
+  }
+  // نخلة
+  function palm(c, x, y, h, lean, colTrunk, colLeaf, seed) {
+    var R = rng(seed || 5);
+    var topX = x + lean, topY = y - h;
+    c.save();
+    c.strokeStyle = colTrunk; c.lineCap = 'round';
+    c.lineWidth = h * 0.075;
+    c.beginPath(); c.moveTo(x, y);
+    c.quadraticCurveTo(x + lean * 0.25, y - h * 0.6, topX, topY);
+    c.stroke();
+    // حلقات النخلة
+    c.strokeStyle = 'rgba(0,0,0,.18)'; c.lineWidth = h * 0.018;
+    for (var i = 1; i < 9; i++) {
+      var t = i / 9;
+      var px = x + lean * t * t, py = y - h * t;
+      c.beginPath(); c.moveTo(px - h * 0.035, py); c.lineTo(px + h * 0.035, py - h * 0.01); c.stroke();
+    }
+    // السعف
+    for (var k = 0; k < 9; k++) {
+      var a = -Math.PI * 0.92 + (k / 8) * Math.PI * 0.84 + (R() - 0.5) * 0.12;
+      var len = h * (0.34 + R() * 0.12);
+      var ex = topX + Math.cos(a) * len, ey = topY + Math.sin(a) * len * 0.75 + len * 0.22;
+      c.beginPath();
+      c.moveTo(topX, topY);
+      c.quadraticCurveTo(topX + Math.cos(a) * len * 0.55, topY + Math.sin(a) * len * 0.55 - len * 0.12, ex, ey);
+      c.strokeStyle = colLeaf; c.lineWidth = h * 0.028; c.stroke();
+      // وريقات صغيرة
+      c.strokeStyle = 'rgba(0,0,0,.12)'; c.lineWidth = h * 0.01;
+      for (var q = 1; q < 4; q++) {
+        var tq = q / 4;
+        var bx = topX + (ex - topX) * tq, by = topY + (ey - topY) * tq - len * 0.08 * Math.sin(Math.PI * tq);
+        c.beginPath(); c.moveTo(bx, by); c.lineTo(bx + 8, by + 16); c.stroke();
+      }
+    }
+    c.restore();
+  }
+  // صخرة بحجم وحدّة
+  function rock(c, x, y, w, h, col, hi, seed) {
+    var R = rng(seed || 9), pts = [];
+    var n = 7;
+    for (var i = 0; i < n; i++) {
+      var a = Math.PI + (i / (n - 1)) * Math.PI;
+      var rad = 0.75 + R() * 0.35;
+      pts.push([x + Math.cos(a) * w * 0.5 * rad, y + Math.sin(a) * h * rad]);
+    }
+    pts.push([x + w * 0.5, y]); pts.push([x - w * 0.5, y]);
+    poly(c, pts, col);
+    c.save();
+    c.beginPath(); c.moveTo(x - w * 0.34, y - h * 0.1);
+    c.quadraticCurveTo(x - w * 0.1, y - h * 0.72, x + w * 0.22, y - h * 0.3);
+    c.quadraticCurveTo(x + w * 0.02, y - h * 0.12, x - w * 0.34, y - h * 0.1);
+    c.closePath(); c.fillStyle = hi; c.globalAlpha = 0.6; c.fill();
+    c.restore();
+    grain(c, x - w / 2, y - h, w, h, 120, '#000', (seed || 3) + 5, 1.2);
+  }
+  // عشب/حشيش قصير
+  function grass(c, x0, x1, y, n, col, seed, hMax) {
+    var R = rng(seed || 17);
+    c.save(); c.strokeStyle = col; c.lineWidth = 2.4; c.lineCap = 'round';
+    for (var i = 0; i < n; i++) {
+      var x = x0 + R() * (x1 - x0), hh = (0.5 + R()) * (hMax || 14);
+      var bend = (R() - 0.5) * hh * 0.7;
+      c.beginPath(); c.moveTo(x, y);
+      c.quadraticCurveTo(x + bend * 0.5, y - hh * 0.6, x + bend, y - hh);
+      c.stroke();
+    }
+    c.restore();
+  }
+  // سطح ميه متحرك بموج
+  function water(c, y, colTop, colBot, amp, rows, seed) {
+    rect(c, 0, y, SW, SH - y, lg(c, 0, y, 0, SH, [[0, colTop], [1, colBot]]));
+    var R = rng(seed || 21);
+    for (var r = 0; r < rows; r++) {
+      var yy = y + (r / rows) * (SH - y) + 6;
+      var a = amp * (0.4 + r * 0.16);
+      c.beginPath(); c.moveTo(0, yy);
+      for (var x = 0; x <= SW; x += 25) {
+        c.lineTo(x, yy + Math.sin((x / 90) + r * 1.3) * a);
+      }
+      c.strokeStyle = 'rgba(255,255,255,' + (0.10 + R() * 0.10) + ')';
+      c.lineWidth = 2 + r * 0.4; c.stroke();
+    }
+  }
+  // ظل إنسان بعيد بلا ملامح (للعوام فقط، مش للأنبياء)
+  function farShadow(c, x, y, h, col) {
+    c.save(); c.globalAlpha = 0.55; c.fillStyle = col;
+    c.beginPath();
+    c.arc(x, y - h * 0.86, h * 0.1, 0, TAU);
+    c.fill();
+    rr(c, x - h * 0.12, y - h * 0.74, h * 0.24, h * 0.5, h * 0.1, col);
+    rr(c, x - h * 0.14, y - h * 0.3, h * 0.1, h * 0.32, h * 0.05, col);
+    rr(c, x + h * 0.04, y - h * 0.3, h * 0.1, h * 0.32, h * 0.05, col);
+    c.restore();
+  }
+  // لهب واحد
+  function flame(c, x, y, w, h, t, inner) {
+    c.save();
+    c.beginPath();
+    c.moveTo(x, y - h);
+    c.bezierCurveTo(x + w * 0.85, y - h * 0.45, x + w * 0.55, y + h * 0.05, x, y + h * 0.12);
+    c.bezierCurveTo(x - w * 0.6, y + h * 0.05, x - w * 0.8, y - h * 0.42, x, y - h);
+    c.closePath();
+    c.fillStyle = lg(c, x, y - h, x, y + h * 0.1, [[0, '#FFF3C4'], [0.35, '#FFC23C'], [0.75, '#F2792B'], [1, '#C2410C']]);
+    c.fill();
+    if (inner) {
+      c.beginPath();
+      c.moveTo(x, y - h * 0.6);
+      c.bezierCurveTo(x + w * 0.4, y - h * 0.25, x + w * 0.28, y + h * 0.02, x, y + h * 0.06);
+      c.bezierCurveTo(x - w * 0.3, y + h * 0.02, x - w * 0.36, y - h * 0.22, x, y - h * 0.6);
+      c.closePath(); c.fillStyle = 'rgba(255,248,214,.85)'; c.fill();
+    }
+    c.restore();
+  }
+
+  /* ============================================================
+     المشاهد
+     ============================================================ */
+  var SCENES = {};
+
+  /* 1) نور — فجر واسع وأشعة من ورا سحاب */
+  SCENES.light_rays = function (c) {
+    rect(c, 0, 0, SW, SH, lg(c, 0, 0, 0, SH, [[0, '#20365C'], [0.32, '#4E6A96'], [0.55, '#C79A78'], [0.72, '#F3C98B'], [1, '#FBE7BE']]));
+    // نجوم خفيفة فوق
+    var R = rng(4);
+    for (var i = 0; i < 40; i++) {
+      var x = R() * SW, y = R() * SH * 0.35;
+      c.globalAlpha = 0.15 + R() * 0.5; star4(c, x, y, 2 + R() * 3, '#FFFFFF');
+    }
+    c.globalAlpha = 1;
+    cloud(c, 210, 210, 360, 46, '#E9D6C4', 0.45);
+    cloud(c, 720, 175, 300, 40, '#D9C6BC', 0.4);
+    glow(c, 500, 430, 340, 'rgba(255,214,140,0.55)', 0.55);
+    rays(c, 500, 470, 9, Math.PI * 0.55, 620, '#FFE6A8', 0.13);
+    // تلال بعيدة
+    hills(c, 470, [
+      { dy: 0, h: 44, waves: 1.4, ph: 0.4, col: 'rgba(120,104,120,.55)' },
+      { dy: 26, h: 30, waves: 2.1, ph: 1.1, col: 'rgba(96,82,96,.62)' }
+    ]);
+    haze(c, 486, 60, 'rgba(255,224,178,.85)', 0.75);
+    ground(c, 520, '#B08A63', '#6B4E36', 5);
+    dune(c, 250, 600, 620, 190, '#C9A57A', 'rgba(255,236,196,.55)');
+    dune(c, 800, 615, 560, 170, '#B8926A', 'rgba(255,226,180,.4)');
+    vignette(c, 0.26);
+  };
+
+  /* 2) سما الفجر — هدوء ونور على الآخر */
+  SCENES.sky_dawn = function (c) {
+    rect(c, 0, 0, SW, SH, lg(c, 0, 0, 0, SH, [[0, '#8FB6D9'], [0.4, '#CFDDE8'], [0.66, '#F7D9AE'], [1, '#F6E4C4']]));
+    glow(c, 760, 150, 190, 'rgba(255,240,200,.5)', 0.35);
+    ell(c, 760, 150, 48, 48, '#FFF3CC');
+    cloud(c, 300, 170, 420, 44, '#FFFFFF', 0.75);
+    cloud(c, 640, 260, 380, 36, '#FFF6EA', 0.55);
+    cloud(c, 170, 320, 300, 28, '#FFFFFF', 0.4);
+    // طيور بعيدة
+    c.save(); c.strokeStyle = 'rgba(60,60,80,.5)'; c.lineWidth = 2.2;
+    var B = [[560, 210, 9], [600, 196, 7], [630, 222, 6]];
+    for (var i = 0; i < B.length; i++) {
+      var b = B[i];
+      c.beginPath(); c.moveTo(b[0] - b[2], b[1]); c.quadraticCurveTo(b[0] - b[2] * 0.4, b[1] - b[2] * 0.8, b[0], b[1]);
+      c.quadraticCurveTo(b[0] + b[2] * 0.4, b[1] - b[2] * 0.8, b[0] + b[2], b[1]); c.stroke();
+    }
+    c.restore();
+    hills(c, 470, [
+      { dy: 0, h: 60, waves: 1.2, ph: 2.1, col: 'rgba(150,170,180,.55)' },
+      { dy: 30, h: 44, waves: 1.9, ph: 0.2, col: 'rgba(110,132,142,.65)' }
+    ]);
+    haze(c, 500, 70, 'rgba(255,244,214,.9)', 0.8);
+    ground(c, 545, '#9DAE86', '#5D6A4A', 7);
+    grass(c, 0, SW, 600, 90, 'rgba(58,78,44,.55)', 12, 20);
+    vignette(c, 0.2);
+  };
+
+  /* 3) نور من السحاب — رحمة وهدى */
+  SCENES.cloud_light = function (c) {
+    rect(c, 0, 0, SW, SH, lg(c, 0, 0, 0, SH, [[0, '#5D7FA8'], [0.45, '#A9BFCE'], [0.75, '#EBD9BE'], [1, '#F6E7CE']]));
+    var R = rng(31);
+    for (var i = 0; i < 7; i++) {
+      cloud(c, 120 + R() * 760, 90 + R() * 150, 240 + R() * 200, 34 + R() * 22, '#F3F6F8', 0.35 + R() * 0.3);
+    }
+    glow(c, 500, 200, 250, 'rgba(255,247,220,0.45)', 0.35);
+    rays(c, 500, 230, 11, Math.PI * 0.7, 560, '#FFF3CC', 0.10);
+    cloud(c, 500, 205, 420, 50, '#FFFFFF', 0.42);
+    cloud(c, 300, 150, 300, 34, '#FFFFFF', 0.5);
+    cloud(c, 720, 240, 320, 30, '#F6FAFF', 0.4);
+    hills(c, 500, [
+      { dy: 0, h: 52, waves: 1.6, ph: 0.9, col: 'rgba(140,146,132,.5)' },
+      { dy: 28, h: 38, waves: 2.4, ph: 2.6, col: 'rgba(104,110,96,.62)' }
+    ]);
+    haze(c, 520, 64, 'rgba(255,248,224,.9)', 0.8);
+    ground(c, 560, '#A8B18A', '#636B4C', 13);
+    grass(c, 0, SW, 620, 70, 'rgba(62,80,48,.5)', 23, 18);
+    vignette(c, 0.2);
+  };
+
+  /* 4) ليل ونجوم */
+  SCENES.stars_night = function (c) {
+    rect(c, 0, 0, SW, SH, lg(c, 0, 0, 0, SH, [[0, '#0B1533'], [0.45, '#1B2A52'], [0.72, '#3A4A72'], [1, '#6E7392']]));
+    var R = rng(77);
+    for (var i = 0; i < 150; i++) {
+      var x = R() * SW, y = R() * SH * 0.62;
+      var big = R() > 0.86;
+      c.globalAlpha = 0.25 + R() * 0.7;
+      if (big) star4(c, x, y, 3 + R() * 4, '#FFFFFF'); else { c.fillStyle = '#FFFFFF'; c.beginPath(); c.arc(x, y, 0.8 + R() * 1.4, 0, TAU); c.fill(); }
+    }
+    c.globalAlpha = 1;
+    // هلال
+    glow(c, 790, 150, 130, 'rgba(200,220,255,.35)', 0.5);
+    ell(c, 790, 150, 46, 46, '#F7F3E2');
+    ell(c, 812, 138, 42, 42, '#12203F');
+    // غيم رفيع
+    cloud(c, 300, 300, 460, 26, 'rgba(180,196,230,.35)', 0.7);
+    cloud(c, 760, 360, 380, 22, 'rgba(170,188,222,.3)', 0.6);
+    hills(c, 470, [
+      { dy: 0, h: 58, waves: 1.3, ph: 1.4, col: '#1A2542' },
+      { dy: 34, h: 40, waves: 2.2, ph: 0.3, col: '#111A31' }
+    ]);
+    ground(c, 520, '#2A2F45', '#151A28', 29);
+    dune(c, 300, 610, 660, 200, '#2F3550', 'rgba(150,170,220,.12)');
+    dune(c, 780, 640, 560, 180, '#272C44', 'rgba(150,170,220,.08)');
+    vignette(c, 0.3);
+  };
+
+  /* 5) حلم يوسف: حداشر كوكب والشمس والقمر */
+  SCENES.stars_dream = function (c) {
+    rect(c, 0, 0, SW, SH, lg(c, 0, 0, 0, SH, [[0, '#101A3C'], [0.4, '#27335E'], [0.68, '#5E5A7E'], [1, '#C08A72']]));
+    var R = rng(91);
+    for (var i = 0; i < 90; i++) {
+      var x = R() * SW, y = R() * SH * 0.55;
+      c.globalAlpha = 0.2 + R() * 0.6; star4(c, x, y, 2 + R() * 3.5, '#FFFFFF');
+    }
+    c.globalAlpha = 1;
+    // الشمس والقمر عاليين
+    glow(c, 810, 120, 170, 'rgba(255,214,140,.5)', 0.55);
+    ell(c, 810, 120, 40, 40, '#FFE7A8');
+    glow(c, 660, 175, 120, 'rgba(210,225,255,.45)', 0.5);
+    ell(c, 660, 175, 30, 30, '#F2F4FF');
+    ell(c, 673, 168, 27, 27, '#1B2545');
+    // حداشر كوكب على قوس
+    for (var k = 0; k < 11; k++) {
+      var a = Math.PI * (1.06 + 0.88 * (k / 10));
+      var rx = 500 + Math.cos(a) * 330, ry = 470 + Math.sin(a) * 250;
+      glow(c, rx, ry, 34, 'rgba(255,236,190,.5)', 0.5);
+      star4(c, rx, ry, 11, '#FFF6D2');
+      c.globalAlpha = 0.9; star4(c, rx, ry, 6, '#FFFFFF'); c.globalAlpha = 1;
+    }
+    hills(c, 500, [
+      { dy: 0, h: 50, waves: 1.5, ph: 0.7, col: 'rgba(60,52,84,.75)' },
+      { dy: 30, h: 34, waves: 2.3, ph: 2.2, col: 'rgba(38,32,58,.85)' }
+    ]);
+    ground(c, 545, '#3A3050', '#1B1730', 37);
+    dune(c, 340, 625, 620, 180, '#453A5C', 'rgba(255,214,170,.15)');
+    vignette(c, 0.3);
+  };
+
+  /* 6) أرض وجبال رمل */
+  SCENES.dunes = function (c) {
+    rect(c, 0, 0, SW, SH, lg(c, 0, 0, 0, SH, [[0, '#7FB3D5'], [0.4, '#C9DCE6'], [0.62, '#F0D9B8'], [1, '#EFD5AE']]));
+    glow(c, 820, 130, 190, 'rgba(255,240,200,.7)', 0.5);
+    ell(c, 820, 130, 44, 44, '#FFF7DE');
+    cloud(c, 250, 160, 380, 34, '#FFFFFF', 0.55);
+    cloud(c, 640, 230, 300, 26, '#FFFFFF', 0.35);
+    hills(c, 420, [
+      { dy: 0, h: 46, waves: 1.7, ph: 1.2, col: 'rgba(178,152,140,.45)' },
+      { dy: 26, h: 34, waves: 2.5, ph: 2.9, col: 'rgba(146,118,108,.5)' }
+    ]);
+    haze(c, 440, 60, 'rgba(255,238,206,.9)', 0.8);
+    ground(c, 470, '#D9B98D', '#A87B4F', 41);
+    dune(c, 200, 560, 700, 210, '#E2C49A', 'rgba(255,246,214,.6)');
+    dune(c, 760, 590, 620, 200, '#CBA678', 'rgba(255,236,196,.45)');
+    dune(c, 460, 650, 900, 190, '#B98F60', 'rgba(255,226,180,.3)');
+    // حصى وأعشاب ناشفة
+    var R = rng(43);
+    for (var i = 0; i < 26; i++) {
+      var x = R() * SW, y = 540 + R() * 90;
+      ell(c, x, y, 3 + R() * 6, 2 + R() * 4, R() > 0.5 ? '#8C6642' : '#E7D0AE');
+    }
+    grass(c, 0, SW, 620, 40, 'rgba(140,118,70,.45)', 47, 22);
+    vignette(c, 0.24);
+  };
+
+  /* 7) طين أرضى — بداية الخلق من صلصال */
+  SCENES.clay = function (c) {
+    rect(c, 0, 0, SW, SH, lg(c, 0, 0, 0, SH, [[0, '#3E4A5C'], [0.4, '#7A7C74'], [0.7, '#A98A64'], [1, '#C6A377']]));
+    glow(c, 500, 120, 380, 'rgba(255,240,206,.35)', 0.45);
+    rays(c, 500, 60, 7, Math.PI * 0.6, 520, '#FFF1CC', 0.09);
+    hills(c, 430, [{ dy: 0, h: 40, waves: 1.6, ph: 1.8, col: 'rgba(90,86,80,.5)' }]);
+    haze(c, 450, 50, 'rgba(238,222,196,.7)', 0.7);
+    ground(c, 460, '#A8825A', '#5F432C', 53);
+    // كومة الطين المبلول
+    ell(c, 500, 560, 250, 60, 'rgba(50,32,20,.35)');
+    c.beginPath();
+    c.moveTo(280, 560);
+    c.bezierCurveTo(300, 430, 420, 400, 500, 400);
+    c.bezierCurveTo(600, 400, 700, 440, 720, 560);
+    c.closePath();
+    c.fillStyle = lg(c, 0, 400, 0, 570, [[0, '#8B6746'], [0.5, '#6E4F34'], [1, '#4B3320']]);
+    c.fill();
+    c.save(); c.globalAlpha = 0.5;
+    ell(c, 430, 460, 70, 34, 'rgba(255,226,180,.35)');
+    ell(c, 580, 430, 44, 20, 'rgba(255,226,180,.25)');
+    c.restore();
+    grain(c, 280, 400, 460, 170, 420, '#000', 59, 1.6);
+    // خطوط أصابع الطين
+    c.save(); c.strokeStyle = 'rgba(30,18,10,.35)'; c.lineWidth = 3;
+    for (var i = 0; i < 7; i++) {
+      var yy = 470 + i * 12;
+      c.beginPath(); c.moveTo(330 + i * 6, yy); c.quadraticCurveTo(500, yy - 14, 690 - i * 4, yy + 4); c.stroke();
+    }
+    c.restore();
+    // قطرات ميه وبركة صغيرة
+    ell(c, 700, 580, 130, 26, 'rgba(120,150,160,.35)');
+    ell(c, 690, 574, 70, 12, 'rgba(190,220,230,.35)');
+    rock(c, 210, 570, 130, 90, '#6B6156', '#948879', 61);
+    rock(c, 810, 580, 150, 70, '#5E554B', '#8A7F71', 67);
+    vignette(c, 0.28);
+  };
+
+  /* 8) جنة — روضة فيها نهر وفاكهة ونور */
+  SCENES.garden = function (c) {
+    rect(c, 0, 0, SW, SH, lg(c, 0, 0, 0, SH, [[0, '#8FC7E8'], [0.3, '#CFE6EC'], [0.55, '#EFF3D8'], [1, '#CFE0A8']]));
+    glow(c, 780, 110, 210, 'rgba(255,248,206,.8)', 0.5);
+    ell(c, 780, 110, 46, 46, '#FFFBE4');
+    cloud(c, 260, 130, 380, 32, '#FFFFFF', 0.7);
+    cloud(c, 620, 200, 320, 24, '#FFFFFF', 0.45);
+    // جبال خضرا بعيدة
+    hills(c, 380, [
+      { dy: 0, h: 64, waves: 1.4, ph: 0.6, col: 'rgba(150,186,158,.55)' },
+      { dy: 30, h: 44, waves: 2.2, ph: 2.4, col: 'rgba(112,158,120,.6)' }
+    ]);
+    haze(c, 400, 56, 'rgba(255,255,224,.85)', 0.8);
+    ground(c, 430, '#9CC46E', '#5F8A44', 71);
+    // النهر
+    c.save();
+    c.beginPath();
+    c.moveTo(0, 520); c.bezierCurveTo(240, 470, 420, 600, 640, 540);
+    c.bezierCurveTo(800, 500, 900, 520, SW, 500);
+    c.lineTo(SW, 620); c.lineTo(0, 620); c.closePath();
+    c.fillStyle = lg(c, 0, 480, 0, 620, [[0, '#8FD8E8'], [1, '#3E9FB8']]);
+    c.fill();
+    c.restore();
+    c.save(); c.globalAlpha = 0.55;
+    for (var i = 0; i < 12; i++) {
+      var yy = 500 + i * 10;
+      c.beginPath(); c.moveTo(20 + (i % 3) * 40, yy);
+      c.quadraticCurveTo(300, yy - 8, 620, yy + 4);
+      c.strokeStyle = 'rgba(255,255,255,.5)'; c.lineWidth = 2.5; c.stroke();
+    }
+    c.restore();
+    // أشجار مثمرة
+    function fruitTree(x, y, h, s) {
+      c.save();
+      c.fillStyle = '#6B4A2E';
+      rr(c, x - 12 * s, y - h * 0.55, 24 * s, h * 0.55, 8 * s, '#6B4A2E');
+      c.strokeStyle = '#5A3E26'; c.lineWidth = 8 * s; c.lineCap = 'round';
+      c.beginPath(); c.moveTo(x, y - h * 0.5); c.quadraticCurveTo(x - 40 * s, y - h * 0.7, x - 60 * s, y - h * 0.95); c.stroke();
+      c.beginPath(); c.moveTo(x, y - h * 0.55); c.quadraticCurveTo(x + 44 * s, y - h * 0.72, x + 66 * s, y - h * 0.98); c.stroke();
+      // أوراق
+      var blobs = [[0, -1.02, 66], [-52, -0.9, 46], [54, -0.92, 48], [-24, -1.12, 40], [26, -1.14, 42]];
+      for (var i = 0; i < blobs.length; i++) {
+        var b = blobs[i];
+        ell(c, x + b[0] * s, y + b[1] * h, b[2] * s, b[2] * 0.78 * s, i % 2 ? '#4E9B52' : '#5FAE5C');
+      }
+      c.save(); c.globalAlpha = 0.45;
+      ell(c, x + 6 * s, y - h * 1.08, 40 * s, 26 * s, '#9BD98E');
+      c.restore();
+      // فاكهة
+      var R2 = rng(Math.round(x));
+      for (var k = 0; k < 7; k++) {
+        var fx = x + (R2() - 0.5) * 120 * s, fy = y - h * (0.85 + R2() * 0.28);
+        c.beginPath(); c.arc(fx, fy, 7 * s, 0, TAU);
+        c.fillStyle = k % 3 === 0 ? '#E0553D' : '#F0A63C'; c.fill();
+        c.save(); c.globalAlpha = 0.5; c.beginPath(); c.arc(fx - 2 * s, fy - 2 * s, 2.4 * s, 0, TAU); c.fillStyle = '#FFF3C4'; c.fill(); c.restore();
+      }
+      c.restore();
+    }
+    fruitTree(150, 500, 200, 1.05);
+    fruitTree(860, 512, 180, 0.92);
+    fruitTree(360, 470, 130, 0.7);
+    // زهور
+    var R = rng(73);
+    for (var i = 0; i < 60; i++) {
+      var x = R() * SW, y = 450 + R() * 160;
+      if (y > 495 && y < 600) continue;
+      var col = ['#F27C8D', '#FFD54F', '#FFFFFF', '#C77DFF'][Math.floor(R() * 4)];
+      for (var p = 0; p < 5; p++) {
+        var a = (p / 5) * TAU;
+        c.beginPath(); c.arc(x + Math.cos(a) * 4, y + Math.sin(a) * 4, 3.2, 0, TAU); c.fillStyle = col; c.fill();
+      }
+      c.beginPath(); c.arc(x, y, 2, 0, TAU); c.fillStyle = '#F2A600'; c.fill();
+    }
+    grass(c, 0, SW, 640, 120, 'rgba(64,110,50,.45)', 79, 24);
+    glow(c, 500, 300, 420, 'rgba(255,250,210,.22)', 0.4);
+    vignette(c, 0.2);
+  };
+
+  /* 9) الشجرة — شجرة كبيرة وفاكهة ونور متخلل */
+  SCENES.tree = function (c) {
+    rect(c, 0, 0, SW, SH, lg(c, 0, 0, 0, SH, [[0, '#3F6E52'], [0.35, '#6E9A62'], [0.62, '#A9B96C'], [1, '#8A9A56']]));
+    glow(c, 500, 60, 420, 'rgba(255,250,200,.35)', 0.5);
+    rays(c, 500, -40, 9, Math.PI * 0.75, 640, '#FFF6C8', 0.1);
+    // خلفية أشجار
+    var R = rng(83);
+    for (var i = 0; i < 9; i++) {
+      var x = R() * SW;
+      ell(c, x, 430 + R() * 30, 90 + R() * 60, 60 + R() * 30, 'rgba(46,84,56,.45)');
+    }
+    haze(c, 420, 60, 'rgba(220,240,200,.5)', 0.6);
+    ground(c, 460, '#7E9550', '#43552F', 89);
+    // الجذع
+    c.save();
+    c.beginPath();
+    c.moveTo(452, 540); c.bezierCurveTo(468, 420, 462, 330, 470, 240);
+    c.lineTo(534, 240); c.bezierCurveTo(542, 340, 536, 430, 552, 540);
+    c.closePath();
+    c.fillStyle = lg(c, 440, 240, 560, 540, [[0, '#7A5636'], [0.5, '#5E4029'], [1, '#3E2A1B']]);
+    c.fill();
+    c.strokeStyle = 'rgba(30,18,10,.35)'; c.lineWidth = 3;
+    for (var i = 0; i < 5; i++) {
+      var xx = 468 + i * 14;
+      c.beginPath(); c.moveTo(xx, 250 + i * 8); c.bezierCurveTo(xx + 6, 340, xx - 8, 440, xx + 4, 536); c.stroke();
+    }
+    c.restore();
+    // أغصان
+    c.strokeStyle = '#5E4029'; c.lineCap = 'round';
+    var br = [[500, 260, 340, 150, 18], [500, 270, 690, 140, 20], [500, 300, 260, 300, 13], [500, 310, 760, 290, 14], [500, 250, 520, 90, 15]];
+    for (var i = 0; i < br.length; i++) {
+      c.lineWidth = br[i][4];
+      c.beginPath(); c.moveTo(br[i][0], br[i][1]); c.quadraticCurveTo((br[i][0] + br[i][2]) / 2, br[i][1] - 60, br[i][2], br[i][3]); c.stroke();
+    }
+    // ورق كثيف
+    var canopy = [[500, 140, 230, 120], [330, 190, 150, 100], [670, 180, 160, 105], [230, 270, 110, 76], [770, 265, 115, 78], [500, 90, 170, 80], [420, 215, 120, 80], [590, 225, 120, 80]];
+    for (var i = 0; i < canopy.length; i++) {
+      var k = canopy[i];
+      ell(c, k[0], k[1], k[2], k[3], i % 3 === 0 ? '#2F6B3E' : (i % 3 === 1 ? '#3C7F49' : '#4C9257'));
+    }
+    // إضاءة على الورق
+    c.save(); c.globalAlpha = 0.35;
+    ell(c, 430, 110, 120, 60, '#A8E08C'); ell(c, 600, 150, 80, 40, '#8FD07E');
+    c.restore();
+    // فاكهة
+    var R2 = rng(97);
+    for (var k = 0; k < 16; k++) {
+      var fx = 250 + R2() * 500, fy = 110 + R2() * 200;
+      c.beginPath(); c.arc(fx, fy, 11 + R2() * 4, 0, TAU);
+      c.fillStyle = k % 4 === 0 ? '#D9482F' : (k % 4 === 1 ? '#F0A63C' : '#C0392B'); c.fill();
+      c.save(); c.globalAlpha = 0.45; c.beginPath(); c.arc(fx - 3, fy - 4, 3.4, 0, TAU); c.fillStyle = '#FFE9B0'; c.fill(); c.restore();
+    }
+    // جذور وظل
+    ell(c, 500, 552, 190, 30, 'rgba(30,44,22,.45)');
+    c.strokeStyle = '#4E3521'; c.lineWidth = 12; c.lineCap = 'round';
+    c.beginPath(); c.moveTo(470, 540); c.quadraticCurveTo(410, 560, 360, 566); c.stroke();
+    c.beginPath(); c.moveTo(530, 540); c.quadraticCurveTo(600, 562, 650, 568); c.stroke();
+    grass(c, 0, SW, 620, 80, 'rgba(56,86,42,.5)', 101, 20);
+    vignette(c, 0.26);
+  };
+
+  /* 10) ورق — ورق كبير على الأرض ونور */
+  SCENES.leaves = function (c) {
+    rect(c, 0, 0, SW, SH, lg(c, 0, 0, 0, SH, [[0, '#6E9A62'], [0.4, '#93B96A'], [0.7, '#C3C77A'], [1, '#8E9A56']]));
+    glow(c, 700, 80, 320, 'rgba(255,250,200,.45)', 0.5);
+    rays(c, 700, -20, 7, Math.PI * 0.7, 560, '#FFF8CE', 0.1);
+    ground(c, 300, '#8FA860', '#4C5C33', 103);
+    var R = rng(107);
+    function leaf(cx, cy, rot, sc, col, vein) {
+      c.save(); c.translate(cx, cy); c.rotate(rot); c.scale(sc, sc);
+      c.beginPath();
+      c.moveTo(0, 0);
+      c.bezierCurveTo(60, -70, 170, -50, 210, 0);
+      c.bezierCurveTo(170, 50, 60, 70, 0, 0);
+      c.closePath();
+      c.fillStyle = col; c.fill();
+      c.strokeStyle = vein; c.lineWidth = 4;
+      c.beginPath(); c.moveTo(6, 0); c.lineTo(198, 0); c.stroke();
+      for (var i = 1; i < 7; i++) {
+        var x = 20 + i * 26;
+        c.lineWidth = 2;
+        c.beginPath(); c.moveTo(x, 0); c.lineTo(x + 22, -26); c.stroke();
+        c.beginPath(); c.moveTo(x, 0); c.lineTo(x + 22, 26); c.stroke();
+      }
+      c.restore();
+    }
+    leaf(250, 300, -0.4, 1.15, '#4E8F4A', '#2F6B32');
+    leaf(560, 250, 0.22, 0.95, '#5DA356', '#2F6B32');
+    leaf(390, 420, -0.1, 1.35, '#6FB463', '#3A7A3C');
+    leaf(760, 400, 0.5, 1.0, '#4B8A48', '#2F6B32');
+    leaf(150, 470, 0.3, 0.85, '#67AA5C', '#3A7A3C');
+    // ورق صغير مبعثر
+    for (var i = 0; i < 18; i++) {
+      var x = R() * SW, y = 360 + R() * 260;
+      leaf(x, y, R() * TAU, 0.18 + R() * 0.14, R() > 0.5 ? '#78B96A' : '#5C9E52', '#3A7A3C');
+    }
+    // ضوء متخلل
+    c.save(); c.globalCompositeOperation = 'lighter'; c.globalAlpha = 0.18;
+    for (var i = 0; i < 22; i++) {
+      var x = R() * SW, y = R() * SH;
+      ell(c, x, y, 30 + R() * 40, 18 + R() * 20, '#FFF6C0');
+    }
+    c.restore();
+    vignette(c, 0.26);
+  };
+
+  /* 11) مطر — سحاب وموج مطر وأرض مبلولة */
+  SCENES.rain = function (c) {
+    rect(c, 0, 0, SW, SH, lg(c, 0, 0, 0, SH, [[0, '#3C4A5C'], [0.4, '#6C7B8C'], [0.68, '#8E9AA4'], [1, '#5E6A5C']]));
+    var R = rng(109);
+    for (var i = 0; i < 6; i++) {
+      cloud(c, 120 + R() * 760, 70 + R() * 110, 300 + R() * 220, 60 + R() * 30, '#4A5666', 0.85);
+    }
+    cloud(c, 500, 60, 620, 70, '#39434F', 0.7);
+    glow(c, 500, 180, 300, 'rgba(190,205,220,.28)', 0.4);
+    hills(c, 430, [
+      { dy: 0, h: 52, waves: 1.5, ph: 0.5, col: 'rgba(70,84,80,.7)' },
+      { dy: 28, h: 38, waves: 2.3, ph: 2.0, col: 'rgba(52,64,58,.8)' }
+    ]);
+    haze(c, 450, 50, 'rgba(200,212,220,.5)', 0.6);
+    ground(c, 470, '#6E7A5E', '#3A4232', 113);
+    // برك ميه
+    ell(c, 260, 580, 150, 26, 'rgba(150,180,200,.35)');
+    ell(c, 640, 610, 190, 30, 'rgba(150,180,200,.3)');
+    ell(c, 260, 574, 90, 14, 'rgba(210,230,240,.3)');
+    // مطر
+    c.save(); c.lineCap = 'round';
+    for (var i = 0; i < 260; i++) {
+      var x = R() * (SW + 200) - 100, y = R() * SH;
+      var len = 18 + R() * 30;
+      c.strokeStyle = 'rgba(210,230,245,' + (0.16 + R() * 0.34) + ')';
+      c.lineWidth = 1.4 + R() * 1.8;
+      c.beginPath(); c.moveTo(x, y); c.lineTo(x - len * 0.28, y + len); c.stroke();
+    }
+    c.restore();
+    // رشاش على الأرض
+    c.save(); c.globalAlpha = 0.3;
+    for (var i = 0; i < 40; i++) {
+      var x = R() * SW, y = 520 + R() * 110;
+      ell(c, x, y, 6 + R() * 10, 3 + R() * 4, 'rgba(220,235,245,.6)');
+    }
+    c.restore();
+    vignette(c, 0.3);
+  };
+
+  /* 12) دخان — رمادى ورماد وجمر */
+  SCENES.smoke = function (c) {
+    rect(c, 0, 0, SW, SH, lg(c, 0, 0, 0, SH, [[0, '#2B2733'], [0.42, '#4A4148'], [0.7, '#6E5E55'], [1, '#3A322C']]));
+    glow(c, 500, 600, 320, 'rgba(255,140,60,.35)', 0.4);
+    // أعمدة دخان
+    c.save();
+    for (var k = 0; k < 4; k++) {
+      var bx = 260 + k * 160;
+      for (var i = 0; i < 12; i++) {
+        var t = i / 11;
+        var y = 560 - t * 520;
+        var x = bx + Math.sin(t * 5 + k) * (30 + t * 90);
+        var r = 26 + t * 90;
+        c.globalAlpha = (0.30 - t * 0.2) * (1 - k * 0.1);
+        ell(c, x, y, r, r * 0.86, k % 2 ? '#6C6470' : '#807681');
+      }
+    }
+    c.restore();
+    // رماد وأرض محروقة
+    ground(c, 520, '#4A3F36', '#241E1A', 127);
+    var R = rng(131);
+    for (var i = 0; i < 60; i++) {
+      var x = R() * SW, y = 540 + R() * 100;
+      ell(c, x, y, 4 + R() * 12, 2 + R() * 5, R() > 0.5 ? 'rgba(30,26,24,.8)' : 'rgba(120,110,100,.5)');
+    }
+    // جمر متوهج
+    for (var i = 0; i < 16; i++) {
+      var x = 120 + R() * 760, y = 560 + R() * 70;
+      c.globalAlpha = 0.5 + R() * 0.4;
+      c.beginPath(); c.arc(x, y, 2 + R() * 4, 0, TAU); c.fillStyle = '#FF8A3D'; c.fill();
+    }
+    c.globalAlpha = 1;
+    // شرارات طايرة
+    for (var i = 0; i < 30; i++) {
+      var x = R() * SW, y = 100 + R() * 420;
+      c.globalAlpha = 0.2 + R() * 0.6;
+      c.beginPath(); c.arc(x, y, 1.4 + R() * 2.2, 0, TAU); c.fillStyle = '#FFB347'; c.fill();
+    }
+    c.globalAlpha = 1;
+    vignette(c, 0.34);
+  };
+
+  /* 13) نار — نار كبيرة فى الليل */
+  SCENES.fire = function (c) {
+    rect(c, 0, 0, SW, SH, lg(c, 0, 0, 0, SH, [[0, '#141024'], [0.45, '#2C1F33'], [0.72, '#5A3328'], [1, '#2A1A14']]));
+    var R = rng(137);
+    for (var i = 0; i < 60; i++) {
+      c.globalAlpha = 0.2 + R() * 0.5;
+      c.beginPath(); c.arc(R() * SW, R() * SH * 0.4, 1 + R() * 1.8, 0, TAU); c.fillStyle = '#FFF1C4'; c.fill();
+    }
+    c.globalAlpha = 1;
+    glow(c, 500, 470, 460, 'rgba(255,140,50,.55)', 0.55);
+    ground(c, 520, '#3A2A20', '#191210', 139);
+    // حطب
+    c.save();
+    c.strokeStyle = '#4A3222'; c.lineWidth = 26; c.lineCap = 'round';
+    c.beginPath(); c.moveTo(330, 590); c.lineTo(690, 545); c.stroke();
+    c.beginPath(); c.moveTo(350, 548); c.lineTo(660, 596); c.stroke();
+    c.strokeStyle = '#2E1F16'; c.lineWidth = 8;
+    c.beginPath(); c.moveTo(340, 590); c.lineTo(690, 546); c.stroke();
+    c.restore();
+    // ألسنة اللهب
+    flame(c, 500, 560, 190, 330, 0, true);
+    flame(c, 400, 570, 120, 230, 0, true);
+    flame(c, 600, 572, 130, 250, 0, true);
+    flame(c, 500, 545, 300, 200, 0, false);
+    c.save(); c.globalAlpha = 0.5; flame(c, 460, 555, 90, 170, 0, true); flame(c, 552, 556, 80, 150, 0, true); c.restore();
+    // شرر
+    for (var i = 0; i < 40; i++) {
+      var x = 380 + R() * 240, y = 200 + R() * 320;
+      c.globalAlpha = 0.3 + R() * 0.6;
+      c.beginPath(); c.arc(x, y, 1.5 + R() * 3, 0, TAU); c.fillStyle = '#FFC65C'; c.fill();
+    }
+    c.globalAlpha = 1;
+    // حجارة حوالين النار
+    for (var i = 0; i < 9; i++) {
+      var a = Math.PI * (0.05 + i / 9);
+      rock(c, 500 + Math.cos(a) * 230, 590 + Math.sin(a) * 40, 52, 30, '#4A423C', '#6E645B', 149 + i);
+    }
+    vignette(c, 0.4);
+  };
+
+  /* 14) تماثيل — فناء معبد فيه أصنام حجرية (مكسورة) */
+  SCENES.idols = function (c) {
+    rect(c, 0, 0, SW, SH, lg(c, 0, 0, 0, SH, [[0, '#3A3448'], [0.4, '#6B5F63'], [0.72, '#A08B72'], [1, '#6B5A48']]));
+    glow(c, 500, 130, 340, 'rgba(255,236,196,.3)', 0.4);
+    rays(c, 500, 40, 7, Math.PI * 0.6, 520, '#FFF0C8', 0.08);
+    // أعمدة المعبد فى الخلف
+    c.save();
+    for (var i = 0; i < 5; i++) {
+      var x = 120 + i * 190;
+      c.fillStyle = lg(c, x - 30, 0, x + 30, 0, [[0, '#8A7C6C'], [0.5, '#C0B29C'], [1, '#7A6C5C']]);
+      c.fillRect(x - 30, 120, 60, 330);
+      c.fillStyle = '#B0A28C'; c.fillRect(x - 42, 108, 84, 22);
+      c.fillStyle = 'rgba(0,0,0,.12)';
+      for (var q = 0; q < 6; q++) c.fillRect(x - 30 + q * 10, 140, 2, 300);
+    }
+    c.restore();
+    // سقف مظلم
+    c.fillStyle = lg(c, 0, 0, 0, 130, [[0, '#241E2A'], [1, 'rgba(36,30,42,.2)']]);
+    c.fillRect(0, 0, SW, 130);
+    ground(c, 450, '#B9A183', '#6E5844', 151);
+    // أرضية حجرية
+    c.save(); c.strokeStyle = 'rgba(80,64,48,.35)'; c.lineWidth = 2;
+    for (var i = 0; i < 8; i++) { c.beginPath(); c.moveTo(0, 470 + i * 22); c.lineTo(SW, 470 + i * 22); c.stroke(); }
+    for (var i = 0; i < 14; i++) { var x = i * 76; c.beginPath(); c.moveTo(x, 450); c.lineTo(x + 40, SH); c.stroke(); }
+    c.restore();
+    // الصنم الكبير فى النص
+    function idol(x, baseY, w, h, col, hi, tilt, broken) {
+      c.save(); c.translate(x, baseY); c.rotate(tilt || 0);
+      rr(c, -w / 2, -h, w, h, w * 0.18, col);
+      // وش بلا ملامح: حجر أملس
+      ell(c, 0, -h - w * 0.34, w * 0.44, w * 0.48, col);
+      c.save(); c.globalAlpha = 0.5;
+      rr(c, -w / 2 + 4, -h + 8, w * 0.3, h - 20, w * 0.14, hi);
+      c.restore();
+      // نقش
+      c.strokeStyle = 'rgba(40,32,24,.35)'; c.lineWidth = 3;
+      c.beginPath(); c.moveTo(-w * 0.2, -h * 0.7); c.lineTo(w * 0.2, -h * 0.7); c.stroke();
+      c.beginPath(); c.moveTo(-w * 0.2, -h * 0.55); c.lineTo(w * 0.2, -h * 0.55); c.stroke();
+      if (broken) {
+        c.save(); c.beginPath(); c.rect(-w, -h * 0.62, w * 2, h * 0.62); c.clip();
+        c.fillStyle = 'rgba(0,0,0,.35)'; c.fillRect(-w, -h, w * 2, h * 0.4);
+        c.restore();
+      }
+      c.restore();
+    }
+    ell(c, 500, 560, 120, 22, 'rgba(40,30,20,.4)');
+    idol(500, 560, 92, 210, '#B7A992', '#D6C9B0', 0, false);
+    idol(300, 566, 70, 150, '#A89A85', '#C8BAA2', -0.16, true);
+    idol(700, 570, 76, 160, '#A2947F', '#C2B49C', 0.2, true);
+    idol(160, 578, 56, 110, '#9A8C77', '#B8AA92', 0.28, true);
+    idol(850, 580, 52, 104, '#9A8C77', '#B8AA92', -0.24, true);
+    // شظايا حجر على الأرض
+    var R = rng(157);
+    for (var i = 0; i < 22; i++) {
+      var x = R() * SW, y = 540 + R() * 90;
+      poly(c, [[x, y], [x + 14 + R() * 16, y - 6], [x + 20 + R() * 14, y + 8], [x + 4, y + 10]], '#8E8070');
+    }
+    vignette(c, 0.32);
+  };
+
+  /* 15) تاج وعرش — قاعة عرش ذهبية */
+  SCENES.throne = function (c) {
+    rect(c, 0, 0, SW, SH, lg(c, 0, 0, 0, SH, [[0, '#2A1B2E'], [0.4, '#4E2E33'], [0.7, '#7A4A34'], [1, '#3A2418']]));
+    glow(c, 500, 180, 420, 'rgba(255,210,120,.45)', 0.5);
+    // ستارة خلفية
+    c.save();
+    for (var i = 0; i < 9; i++) {
+      var x = i * 118;
+      c.fillStyle = i % 2 ? 'rgba(120,40,50,.55)' : 'rgba(96,32,42,.5)';
+      c.beginPath(); c.moveTo(x, 0); c.lineTo(x + 118, 0); c.lineTo(x + 118, 430);
+      c.quadraticCurveTo(x + 60, 400, x, 430); c.closePath(); c.fill();
+    }
+    c.restore();
+    // أعمدة ذهبية
+    for (var i = 0; i < 2; i++) {
+      var x = i ? 850 : 150;
+      c.fillStyle = lg(c, x - 34, 0, x + 34, 0, [[0, '#8A6A28'], [0.4, '#E8C56A'], [0.7, '#B08A34'], [1, '#7A5A20']]);
+      c.fillRect(x - 34, 90, 68, 400);
+      c.fillStyle = '#D9B45C'; c.fillRect(x - 48, 70, 96, 26); c.fillRect(x - 48, 470, 96, 24);
+    }
+    ground(c, 470, '#5A3A2A', '#2A1810', 163);
+    // سجادة
+    c.save();
+    poly(c, [[300, 640], [700, 640], [640, 500], [360, 500]], '#7A2436');
+    poly(c, [[330, 640], [670, 640], [620, 512], [380, 512]], '#8E2E42');
+    c.strokeStyle = 'rgba(255,214,140,.5)'; c.lineWidth = 3;
+    c.beginPath(); c.moveTo(360, 500); c.lineTo(640, 500); c.stroke();
+    c.restore();
+    // العرش
+    c.save();
+    c.fillStyle = lg(c, 0, 300, 0, 520, [[0, '#E8C56A'], [0.5, '#C9A24A'], [1, '#8A6A28']]);
+    rr(c, 400, 300, 200, 220, 16, c.fillStyle);
+    // مسند عالى
+    c.beginPath();
+    c.moveTo(400, 330);
+    c.quadraticCurveTo(500, 210, 600, 330);
+    c.lineTo(600, 380); c.lineTo(400, 380); c.closePath();
+    c.fillStyle = '#D9B45C'; c.fill();
+    c.restore();
+    // التاج
+    c.save();
+    c.translate(500, 250);
+    c.fillStyle = lg(c, 460, 200, 540, 300, [[0, '#FFF0B8'], [0.5, '#E8B04B'], [1, '#A8791F']]);
+    c.beginPath();
+    c.moveTo(-62, 20); c.lineTo(-62, -18); c.lineTo(-34, 4); c.lineTo(-16, -44);
+    c.lineTo(2, 2); c.lineTo(20, -44); c.lineTo(38, 4); c.lineTo(62, -18); c.lineTo(62, 20);
+    c.closePath(); c.fill();
+    rr(c, -62, 20, 124, 18, 6, '#C9A24A');
+    circle(c, 0, -6, 7, '#D9482F'); circle(c, -30, 6, 5, '#3E7CB1'); circle(c, 30, 6, 5, '#3E9F6A');
+    c.restore();
+    glow(c, 500, 250, 160, 'rgba(255,226,150,.5)', 0.45);
+    vignette(c, 0.34);
+  };
+
+  /* 16) قصر — واجهة قصر بمداخل وأقواس */
+  SCENES.palace = function (c) {
+    rect(c, 0, 0, SW, SH, lg(c, 0, 0, 0, SH, [[0, '#5E8AB8'], [0.4, '#A8C4D8'], [0.7, '#E8D8B8'], [1, '#C9AE84']]));
+    glow(c, 810, 110, 200, 'rgba(255,246,206,.7)', 0.45);
+    ell(c, 810, 110, 40, 40, '#FFF8DC');
+    cloud(c, 240, 130, 340, 28, '#FFFFFF', 0.6);
+    hills(c, 420, [{ dy: 0, h: 40, waves: 1.8, ph: 1.1, col: 'rgba(180,164,150,.5)' }]);
+    haze(c, 430, 50, 'rgba(255,240,214,.8)', 0.7);
+    ground(c, 440, '#D9C49A', '#8A7452', 167);
+    // البناء
+    c.save();
+    c.fillStyle = lg(c, 0, 250, 0, 560, [[0, '#F3E6CC'], [0.6, '#DFCBA6'], [1, '#BFA47A']]);
+    c.fillRect(150, 260, 700, 300);
+    // أبراج
+    c.fillRect(120, 200, 110, 360); c.fillRect(770, 200, 110, 360);
+    c.fillStyle = '#E8D6B4';
+    c.fillRect(110, 186, 130, 20); c.fillRect(760, 186, 130, 20);
+    // سور علوى
+    c.fillStyle = '#D6C09A';
+    for (var i = 0; i < 14; i++) c.fillRect(150 + i * 50, 244, 30, 18);
+    c.restore();
+    // أقواس ومدخل
+    function arch(x, y, w, h, col) {
+      c.save();
+      c.beginPath();
+      c.moveTo(x - w / 2, y + h);
+      c.lineTo(x - w / 2, y + h * 0.35);
+      c.quadraticCurveTo(x, y - h * 0.12, x + w / 2, y + h * 0.35);
+      c.lineTo(x + w / 2, y + h);
+      c.closePath();
+      c.fillStyle = col; c.fill();
+      c.restore();
+    }
+    arch(500, 380, 150, 180, '#2E2018');
+    arch(330, 400, 90, 140, '#3A2A20');
+    arch(670, 400, 90, 140, '#3A2A20');
+    arch(230, 420, 60, 100, '#46342A');
+    arch(770, 420, 60, 100, '#46342A');
+    // نور جوّه المدخل
+    glow(c, 500, 470, 130, 'rgba(255,206,120,.5)', 0.4);
+    // سلم
+    c.save(); c.fillStyle = '#CDB68E';
+    for (var i = 0; i < 4; i++) c.fillRect(420 - i * 12, 540 + i * 12, 160 + i * 24, 12);
+    c.restore();
+    // نخيل وأعلام
+    palm(c, 60, 560, 230, 24, '#7A5A34', '#3E8E4E', 173);
+    palm(c, 940, 566, 210, -20, '#7A5A34', '#3E8E4E', 179);
+    c.save(); c.strokeStyle = '#8A6A3E'; c.lineWidth = 6;
+    for (var i = 0; i < 2; i++) {
+      var x = i ? 700 : 300;
+      c.beginPath(); c.moveTo(x, 300); c.lineTo(x, 200); c.stroke();
+      c.fillStyle = '#B0424E';
+      c.beginPath(); c.moveTo(x, 200); c.quadraticCurveTo(x + 46, 214, x + 10, 236); c.closePath(); c.fill();
+    }
+    c.restore();
+    grain(c, 150, 260, 700, 300, 260, '#8A7452', 181, 1.4);
+    vignette(c, 0.26);
+  };
+
+  /* 17) بيت طينى — قرية */
+  SCENES.home = function (c) {
+    rect(c, 0, 0, SW, SH, lg(c, 0, 0, 0, SH, [[0, '#6E9BC4'], [0.35, '#B9D0DC'], [0.6, '#EFD9B4'], [1, '#D9BC90']]));
+    glow(c, 220, 120, 220, 'rgba(255,244,200,.6)', 0.45);
+    ell(c, 220, 120, 42, 42, '#FFF8DE');
+    cloud(c, 640, 140, 360, 30, '#FFFFFF', 0.5);
+    hills(c, 380, [
+      { dy: 0, h: 44, waves: 1.6, ph: 0.9, col: 'rgba(190,170,150,.45)' },
+      { dy: 26, h: 30, waves: 2.4, ph: 2.2, col: 'rgba(160,138,118,.5)' }
+    ]);
+    haze(c, 400, 50, 'rgba(255,242,214,.8)', 0.7);
+    ground(c, 420, '#D9BE94', '#96794F', 191);
+    // بيوت طينية
+    function house(x, baseY, w, h, tone, lit) {
+      c.save();
+      c.fillStyle = lg(c, x - w / 2, 0, x + w / 2, 0, [[0, tone[0]], [0.55, tone[1]], [1, tone[2]]]);
+      c.fillRect(x - w / 2, baseY - h, w, h);
+      // سطح مستدير
+      c.beginPath(); c.moveTo(x - w / 2, baseY - h);
+      c.quadraticCurveTo(x, baseY - h - w * 0.16, x + w / 2, baseY - h); c.closePath(); c.fill();
+      // باب
+      c.fillStyle = '#3A2418';
+      rr(c, x - w * 0.12, baseY - h * 0.55, w * 0.24, h * 0.55, 6, '#3A2418');
+      // شباك بنور
+      if (lit) {
+        rr(c, x + w * 0.2, baseY - h * 0.7, w * 0.16, w * 0.16, 4, '#FFD98A');
+        c.save(); c.globalAlpha = 0.35; glow(c, x + w * 0.28, baseY - h * 0.62, w * 0.4, 'rgba(255,214,130,.7)', 0.5); c.restore();
+      }
+      c.restore();
+      grain(c, x - w / 2, baseY - h, w, h, 120, '#8A6A44', Math.round(x), 1.4);
+    }
+    house(300, 520, 240, 180, ['#C9A472', '#E0C094', '#B08A5E'], true);
+    house(680, 530, 200, 150, ['#BFA078', '#D8BC94', '#A8865E'], false);
+    house(500, 505, 150, 120, ['#C6A87E', '#DEC49A', '#AE8C62'], true);
+    // سور وأشجار
+    c.save(); c.strokeStyle = '#A8865E'; c.lineWidth = 8;
+    c.beginPath(); c.moveTo(120, 540); c.lineTo(120, 500); c.lineTo(240, 500); c.stroke();
+    c.restore();
+    palm(c, 90, 540, 220, 20, '#7A5A34', '#3E8E4E', 197);
+    palm(c, 900, 546, 200, -18, '#7A5A34', '#3E8E4E', 199);
+    // حيطة وبتكوين ظل
+    ell(c, 300, 524, 150, 18, 'rgba(60,42,26,.35)');
+    ell(c, 680, 534, 120, 14, 'rgba(60,42,26,.3)');
+    grass(c, 0, SW, 620, 60, 'rgba(120,104,58,.4)', 211, 18);
+    // قِلة/جرار عند الباب
+    ell(c, 420, 560, 16, 22, '#B0653A');
+    ell(c, 420, 540, 12, 8, '#8A4A2A');
+    ell(c, 452, 566, 13, 18, '#C07A4A');
+    vignette(c, 0.26);
+  };
+
+  /* 18) بير — بئر حجرى وحبل ودلو وظل نخلة */
+  SCENES.well = function (c) {
+    rect(c, 0, 0, SW, SH, lg(c, 0, 0, 0, SH, [[0, '#7FA8CC'], [0.38, '#CBD9DA'], [0.66, '#EBD3AA'], [1, '#C9A878']]));
+    glow(c, 760, 110, 200, 'rgba(255,246,206,.6)', 0.45);
+    ell(c, 760, 110, 40, 40, '#FFF8DE');
+    cloud(c, 260, 150, 320, 26, '#FFFFFF', 0.5);
+    hills(c, 400, [{ dy: 0, h: 44, waves: 1.7, ph: 1.3, col: 'rgba(186,164,140,.45)' }]);
+    haze(c, 420, 50, 'rgba(255,240,210,.8)', 0.7);
+    ground(c, 430, '#D9BC90', '#94764C', 223);
+    palm(c, 860, 560, 260, -26, '#7A5A34', '#3E8E4E', 227);
+    // ظل النخلة
+    c.save(); c.globalAlpha = 0.22;
+    ell(c, 640, 600, 240, 40, '#2A1A0E');
+    c.restore();
+    // حجارة البئر
+    var R = rng(229);
+    for (var row = 0; row < 5; row++) {
+      for (var i = 0; i < 9; i++) {
+        var x = 340 + i * 38 + (row % 2 ? 18 : 0);
+        var y = 470 + row * 30;
+        var col = ['#A89A88', '#B8A894', '#98897A'][Math.floor(R() * 3)];
+        rr(c, x - 18, y - 14, 36 + R() * 6, 26, 6, col);
+        c.save(); c.globalAlpha = 0.4; rr(c, x - 14, y - 12, 20, 8, 4, '#E4D8C4'); c.restore();
+      }
+    }
+    // فوهة البئر
+    ell(c, 500, 468, 180, 44, '#8A7A66');
+    ell(c, 500, 468, 148, 32, '#2A2622');
+    ell(c, 500, 476, 130, 24, '#14110E');
+    // ميه لامعة فى القاع
+    c.save(); c.globalAlpha = 0.5; ell(c, 500, 486, 96, 14, '#3E6E86'); c.restore();
+    // خشبة وحبل ودلو
+    c.save();
+    c.strokeStyle = '#6B4A2E'; c.lineWidth = 14; c.lineCap = 'round';
+    c.beginPath(); c.moveTo(360, 300); c.lineTo(360, 470); c.stroke();
+    c.beginPath(); c.moveTo(640, 300); c.lineTo(640, 470); c.stroke();
+    c.lineWidth = 12;
+    c.beginPath(); c.moveTo(350, 306); c.lineTo(650, 306); c.stroke();
+    // بكرة
+    c.beginPath(); c.arc(500, 320, 22, 0, TAU); c.fillStyle = '#8A6A3E'; c.fill();
+    c.strokeStyle = '#3A2A18'; c.lineWidth = 5; c.beginPath(); c.arc(500, 320, 22, 0, TAU); c.stroke();
+    // حبل
+    c.strokeStyle = '#C9A878'; c.lineWidth = 4;
+    c.beginPath(); c.moveTo(500, 342); c.lineTo(500, 420); c.stroke();
+    c.restore();
+    // دلو
+    c.save();
+    c.beginPath(); c.moveTo(476, 420); c.lineTo(524, 420); c.lineTo(518, 466); c.lineTo(482, 466); c.closePath();
+    c.fillStyle = '#A9744F'; c.fill();
+    c.strokeStyle = '#6B4A2E'; c.lineWidth = 4; c.stroke();
+    c.beginPath(); c.arc(500, 420, 24, Math.PI, 0); c.stroke();
+    c.restore();
+    grass(c, 0, SW, 640, 70, 'rgba(120,104,58,.4)', 233, 18);
+    rock(c, 180, 590, 150, 80, '#8A7C6C', '#B0A28E', 239);
+    rock(c, 810, 610, 120, 60, '#8A7C6C', '#B0A28E', 241);
+    vignette(c, 0.26);
+  };
+
+  /* 19) سفينة — سفينة خشب كبيرة على الميه */
+  SCENES.ark = function (c) {
+    rect(c, 0, 0, SW, SH, lg(c, 0, 0, 0, SH, [[0, '#4A6E8E'], [0.36, '#8FAEC0'], [0.6, '#C9D6D8'], [1, '#6E8A96']]));
+    cloud(c, 200, 90, 380, 40, '#E8EEF2', 0.8);
+    cloud(c, 720, 130, 340, 34, '#DDE6EC', 0.7);
+    cloud(c, 480, 60, 300, 30, '#F2F6F8', 0.5);
+    glow(c, 500, 300, 380, 'rgba(255,246,214,.3)', 0.35);
+    water(c, 430, '#5E8FA6', '#2A4A5C', 7, 8, 251);
+    // ظل السفينة
+    c.save(); c.globalAlpha = 0.3; ell(c, 500, 596, 300, 30, '#0A1A22'); c.restore();
+    // البدن
+    c.save();
+    c.beginPath();
+    c.moveTo(200, 430);
+    c.quadraticCurveTo(500, 560, 800, 430);
+    c.lineTo(770, 500);
+    c.quadraticCurveTo(500, 590, 230, 500);
+    c.closePath();
+    c.fillStyle = lg(c, 0, 430, 0, 580, [[0, '#B98756'], [0.5, '#96683E'], [1, '#5E3E24']]);
+    c.fill();
+    c.strokeStyle = '#4A3018'; c.lineWidth = 5; c.stroke();
+    // ألواح
+    c.strokeStyle = 'rgba(58,36,20,.45)'; c.lineWidth = 3;
+    for (var i = 1; i < 6; i++) {
+      c.beginPath(); c.moveTo(220 + i * 10, 440 + i * 14); c.quadraticCurveTo(500, 520 + i * 8, 780 - i * 10, 440 + i * 14); c.stroke();
+    }
+    c.restore();
+    // الكابينة
+    c.save();
+    c.fillStyle = lg(c, 0, 300, 0, 440, [[0, '#C9986A'], [1, '#8A5E38']]);
+    rr(c, 340, 300, 320, 140, 10, c.fillStyle);
+    c.strokeStyle = '#4A3018'; c.lineWidth = 5; rr(c, 340, 300, 320, 140, 10); c.stroke();
+    // شبابيك
+    for (var i = 0; i < 4; i++) rr(c, 372 + i * 76, 336, 48, 44, 6, '#3E5A6A');
+    for (var i = 0; i < 4; i++) { c.save(); c.globalAlpha = 0.4; rr(c, 376 + i * 76, 340, 40, 18, 4, '#CFE6F2'); c.restore(); }
+    // سقف
+    c.fillStyle = '#6B4A2E';
+    c.beginPath(); c.moveTo(320, 300); c.lineTo(500, 250); c.lineTo(680, 300); c.closePath(); c.fill();
+    c.restore();
+    // صارى
+    c.save(); c.strokeStyle = '#5E3E24'; c.lineWidth = 12; c.lineCap = 'round';
+    c.beginPath(); c.moveTo(500, 260); c.lineTo(500, 120); c.stroke();
+    c.fillStyle = '#E8DCC0';
+    c.beginPath(); c.moveTo(500, 130); c.quadraticCurveTo(590, 160, 500, 210); c.closePath(); c.fill();
+    c.restore();
+    // موج أمامى
+    c.save();
+    c.beginPath(); c.moveTo(0, 590);
+    c.bezierCurveTo(180, 560, 300, 620, 500, 596);
+    c.bezierCurveTo(700, 572, 820, 620, SW, 588);
+    c.lineTo(SW, SH); c.lineTo(0, SH); c.closePath();
+    c.fillStyle = lg(c, 0, 570, 0, SH, [[0, 'rgba(120,180,200,.85)'], [1, 'rgba(40,80,100,.9)']]);
+    c.fill();
+    c.strokeStyle = 'rgba(255,255,255,.5)'; c.lineWidth = 4;
+    c.beginPath(); c.moveTo(0, 590); c.bezierCurveTo(180, 560, 300, 620, 500, 596); c.stroke();
+    c.restore();
+    vignette(c, 0.24);
+  };
+
+  /* 20) خشب — ألواح ونجارة وعدة */
+  SCENES.planks = function (c) {
+    rect(c, 0, 0, SW, SH, lg(c, 0, 0, 0, SH, [[0, '#5E4632'], [0.45, '#7A5A3E'], [0.75, '#A07A52'], [1, '#5E4229']]));
+    glow(c, 780, 100, 300, 'rgba(255,236,190,.35)', 0.4);
+    rays(c, 780, 20, 6, Math.PI * 0.5, 480, '#FFEEC0', 0.08);
+    ground(c, 420, '#8A6440', '#4A3020', 257);
+    // كومة ألواح
+    function plank(x, y, w, h, tone, rot) {
+      c.save(); c.translate(x, y); c.rotate(rot || 0);
+      rr(c, -w / 2, -h / 2, w, h, 6, tone);
+      c.strokeStyle = 'rgba(50,30,16,.4)'; c.lineWidth = 3;
+      c.beginPath(); c.moveTo(-w / 2 + 8, -h / 2 + 8); c.lineTo(w / 2 - 8, -h / 2 + 8); c.stroke();
+      // عروق الخشب
+      c.strokeStyle = 'rgba(60,36,18,.28)'; c.lineWidth = 2;
+      for (var i = 1; i < 4; i++) {
+        c.beginPath(); c.moveTo(-w / 2 + 12, -h / 2 + i * (h / 4));
+        c.bezierCurveTo(-w * 0.1, -h / 2 + i * (h / 4) + 4, w * 0.1, -h / 2 + i * (h / 4) - 4, w / 2 - 12, -h / 2 + i * (h / 4));
+        c.stroke();
+      }
+      c.restore();
+    }
+    plank(500, 560, 620, 56, '#C08B52', 0.02);
+    plank(470, 500, 560, 48, '#B07C46', -0.03);
+    plank(520, 446, 500, 44, '#C99A62', 0.05);
+    plank(300, 400, 300, 40, '#B8863E', -0.12);
+    // لوح واقف
+    plank(820, 330, 46, 340, '#A9744F', 0.14);
+    // منشار
+    c.save();
+    c.translate(260, 500); c.rotate(-0.35);
+    c.beginPath(); c.moveTo(-80, 0); c.lineTo(70, -14); c.lineTo(70, 16); c.closePath();
+    c.fillStyle = '#B9C0C6'; c.fill();
+    c.strokeStyle = '#7A8288'; c.lineWidth = 3; c.stroke();
+    for (var i = 0; i < 12; i++) { c.beginPath(); c.moveTo(-70 + i * 12, 4); c.lineTo(-64 + i * 12, 14); c.lineTo(-58 + i * 12, 4); c.stroke(); }
+    rr(c, 60, -20, 60, 26, 8, '#6B4A2E');
+    c.restore();
+    // مطرقة
+    c.save(); c.translate(660, 470); c.rotate(0.5);
+    rr(c, -8, 0, 16, 120, 6, '#8A6A3E');
+    rr(c, -34, -30, 68, 34, 8, '#6E7378');
+    c.restore();
+    // نجارة على الأرض
+    var R = rng(263);
+    c.save();
+    for (var i = 0; i < 90; i++) {
+      var x = R() * SW, y = 560 + R() * 70;
+      c.save(); c.translate(x, y); c.rotate(R() * TAU);
+      c.strokeStyle = 'rgba(214,176,120,' + (0.4 + R() * 0.4) + ')'; c.lineWidth = 2.5;
+      c.beginPath(); c.moveTo(0, 0); c.quadraticCurveTo(10, -6, 22, 0); c.stroke();
+      c.restore();
+    }
+    c.restore();
+    // غبار فى النور
+    c.save(); c.globalAlpha = 0.35;
+    for (var i = 0; i < 40; i++) { var x = R() * SW, y = R() * SH * 0.7; c.beginPath(); c.arc(x, y, 1 + R() * 2, 0, TAU); c.fillStyle = '#FFEEC0'; c.fill(); }
+    c.restore();
+    vignette(c, 0.3);
+  };
+
+  /* 21) موج — بحر هائج */
+  SCENES.waves = function (c) {
+    rect(c, 0, 0, SW, SH, lg(c, 0, 0, 0, SH, [[0, '#2A3A52'], [0.34, '#4E6478'], [0.58, '#6E8A96'], [1, '#1E3A4A']]));
+    var R = rng(269);
+    for (var i = 0; i < 5; i++) cloud(c, 120 + R() * 760, 60 + R() * 90, 340 + R() * 200, 54 + R() * 24, '#39465A', 0.9);
+    glow(c, 700, 240, 300, 'rgba(220,230,240,.22)', 0.4);
+    water(c, 300, '#4E7A8E', '#16303E', 12, 10, 271);
+    // موج كبير
+    function bigWave(x, y, w, h, a) {
+      c.save(); c.globalAlpha = a == null ? 1 : a;
+      c.beginPath();
+      c.moveTo(x - w / 2, y + h);
+      c.bezierCurveTo(x - w * 0.4, y - h * 0.9, x + w * 0.1, y - h * 1.15, x + w * 0.5, y - h * 0.2);
+      c.bezierCurveTo(x + w * 0.24, y - h * 0.1, x + w * 0.18, y + h * 0.3, x + w / 2, y + h);
+      c.closePath();
+      c.fillStyle = lg(c, 0, y - h, 0, y + h, [[0, '#8FC0CE'], [0.45, '#3E7A92'], [1, '#1A3A4A']]);
+      c.fill();
+      // رغوة
+      c.strokeStyle = 'rgba(255,255,255,.75)'; c.lineWidth = 5; c.lineCap = 'round';
+      c.beginPath(); c.moveTo(x - w * 0.34, y - h * 0.42);
+      c.bezierCurveTo(x - w * 0.1, y - h * 0.86, x + w * 0.16, y - h * 0.92, x + w * 0.42, y - h * 0.26);
+      c.stroke();
+      c.restore();
+    }
+    bigWave(280, 520, 460, 220, 1);
+    bigWave(760, 560, 420, 200, 0.95);
+    bigWave(520, 620, 620, 240, 1);
+    // رشاش
+    c.save();
+    for (var i = 0; i < 60; i++) {
+      var x = R() * SW, y = 300 + R() * 300;
+      c.globalAlpha = 0.2 + R() * 0.5;
+      c.beginPath(); c.arc(x, y, 1.6 + R() * 3, 0, TAU); c.fillStyle = '#FFFFFF'; c.fill();
+    }
+    c.restore();
+    vignette(c, 0.34);
+  };
+
+  /* 22) البحر المشقوق — طريق يابس بين حيطتين ميه */
+  SCENES.seasplit = function (c) {
+    rect(c, 0, 0, SW, SH, lg(c, 0, 0, 0, SH, [[0, '#1E2A44'], [0.3, '#3A4E6A'], [0.55, '#6E7E8E'], [1, '#2A4450']]));
+    glow(c, 500, 120, 320, 'rgba(255,246,214,.45)', 0.45);
+    rays(c, 500, 20, 9, Math.PI * 0.7, 620, '#FFF6D2', 0.12);
+    cloud(c, 200, 90, 320, 30, 'rgba(200,214,228,.5)', 0.7);
+    cloud(c, 800, 110, 300, 26, 'rgba(200,214,228,.45)', 0.6);
+    // حيطتين ميه
+    function wall(side) {
+      var dir = side;
+      c.save();
+      c.beginPath();
+      c.moveTo(500 + dir * 90, 620);
+      c.lineTo(500 + dir * 150, 250);
+      c.bezierCurveTo(500 + dir * 300, 220, 500 + dir * 430, 300, 500 + dir * 520, 640);
+      c.closePath();
+      c.fillStyle = lg(c, 500 + dir * 90, 300, 500 + dir * 520, 600, [[0, '#4E8CA0'], [0.5, '#2A6076'], [1, '#143A4C']]);
+      c.fill();
+      // طبقات
+      c.strokeStyle = 'rgba(255,255,255,.18)'; c.lineWidth = 3;
+      for (var i = 0; i < 9; i++) {
+        var y = 280 + i * 38;
+        c.beginPath(); c.moveTo(500 + dir * (120 + i * 14), y);
+        c.quadraticCurveTo(500 + dir * (280 + i * 18), y - 12, 500 + dir * (500), y + 16); c.stroke();
+      }
+      // حافة لامعة
+      c.strokeStyle = 'rgba(230,250,255,.6)'; c.lineWidth = 5;
+      c.beginPath(); c.moveTo(500 + dir * 92, 618); c.lineTo(500 + dir * 150, 252); c.stroke();
+      c.restore();
+    }
+    wall(-1); wall(1);
+    // الطريق اليابس
+    c.save();
+    c.beginPath();
+    c.moveTo(430, 640); c.lineTo(470, 300); c.lineTo(530, 300); c.lineTo(570, 640);
+    c.closePath();
+    c.fillStyle = lg(c, 0, 300, 0, 640, [[0, '#D9C094'], [0.5, '#C0A070'], [1, '#8A6A44']]);
+    c.fill();
+    // حصى وطين متشقق
+    var R = rng(277);
+    for (var i = 0; i < 40; i++) {
+      var t = R(), y = 310 + t * 320;
+      var x = 500 + (R() - 0.5) * (40 + t * 90);
+      ell(c, x, y, 3 + R() * 9, 2 + R() * 4, R() > 0.5 ? 'rgba(120,94,60,.5)' : 'rgba(230,214,180,.5)');
+    }
+    c.strokeStyle = 'rgba(90,66,40,.3)'; c.lineWidth = 2;
+    for (var i = 0; i < 7; i++) {
+      var y = 360 + i * 40;
+      c.beginPath(); c.moveTo(470 + i * 2, y); c.lineTo(530 - i * 2, y); c.stroke();
+    }
+    c.restore();
+    // قاع البحر/الرمل حوالين
+    c.save();
+    poly(c, [[0, 640], [430, 640], [470, 300], [0, 260]], 'rgba(30,60,74,.55)');
+    poly(c, [[1000, 640], [570, 640], [530, 300], [1000, 260]], 'rgba(30,60,74,.55)');
+    c.restore();
+    vignette(c, 0.34);
+  };
+
+  /* 23) جبل — سلسلة جبال بضباب */
+  SCENES.mountain = function (c) {
+    rect(c, 0, 0, SW, SH, lg(c, 0, 0, 0, SH, [[0, '#6E90B4'], [0.34, '#B4C8D4'], [0.58, '#EBD8BC'], [1, '#C9A87C']]));
+    glow(c, 240, 130, 240, 'rgba(255,246,206,.55)', 0.45);
+    ell(c, 240, 130, 44, 44, '#FFF8DE');
+    cloud(c, 700, 120, 340, 28, '#FFFFFF', 0.5);
+    // جبال بعيدة
+    function mount(x, baseY, w, h, col, snow) {
+      c.save();
+      c.beginPath(); c.moveTo(x - w / 2, baseY); c.lineTo(x, baseY - h); c.lineTo(x + w / 2, baseY); c.closePath();
+      c.fillStyle = col; c.fill();
+      // وجه مضاء
+      c.beginPath(); c.moveTo(x, baseY - h); c.lineTo(x + w / 2, baseY); c.lineTo(x + w * 0.1, baseY); c.closePath();
+      c.fillStyle = 'rgba(255,255,255,.14)'; c.fill();
+      if (snow) {
+        c.beginPath(); c.moveTo(x, baseY - h); c.lineTo(x + w * 0.12, baseY - h * 0.78);
+        c.lineTo(x + w * 0.04, baseY - h * 0.72); c.lineTo(x - w * 0.03, baseY - h * 0.8);
+        c.lineTo(x - w * 0.12, baseY - h * 0.76); c.closePath();
+        c.fillStyle = 'rgba(255,255,255,.85)'; c.fill();
+      }
+      c.restore();
+    }
+    mount(200, 470, 520, 300, 'rgba(140,158,176,.85)', true);
+    mount(760, 470, 560, 340, 'rgba(120,138,158,.9)', true);
+    mount(500, 480, 420, 200, 'rgba(160,176,190,.8)', false);
+    haze(c, 440, 60, 'rgba(255,246,226,.85)', 0.85);
+    mount(120, 560, 420, 220, '#8A9AA8', false);
+    mount(900, 560, 420, 240, '#7A8A98', false);
+    ground(c, 520, '#B49A70', '#6E5638', 281);
+    dune(c, 300, 620, 640, 170, '#C4A87A', 'rgba(255,240,206,.4)');
+    dune(c, 800, 630, 560, 150, '#B0946A', 'rgba(255,236,196,.3)');
+    grass(c, 0, SW, 640, 50, 'rgba(120,104,58,.35)', 283, 16);
+    vignette(c, 0.24);
+  };
+
+  /* 24) شجرة النار — شجرة خضرا فيها نور بيقدح */
+  SCENES.bush_fire = function (c) {
+    rect(c, 0, 0, SW, SH, lg(c, 0, 0, 0, SH, [[0, '#141B2E'], [0.34, '#2E3448'], [0.62, '#4E4238'], [1, '#221A16']]));
+    var R = rng(293);
+    for (var i = 0; i < 50; i++) { c.globalAlpha = 0.2 + R() * 0.5; c.beginPath(); c.arc(R() * SW, R() * SH * 0.35, 1 + R() * 2, 0, TAU); c.fillStyle = '#E8F0FF'; c.fill(); }
+    c.globalAlpha = 1;
+    // الوادى
+    hills(c, 430, [
+      { dy: 0, h: 60, waves: 1.4, ph: 0.8, col: '#1E2438' },
+      { dy: 34, h: 40, waves: 2.2, ph: 2.4, col: '#141A28' }
+    ]);
+    ground(c, 470, '#3A3226', '#171310', 307);
+    // نور قوى من الشجرة
+    glow(c, 500, 400, 460, 'rgba(255,196,90,.55)', 0.55);
+    rays(c, 500, 400, 10, Math.PI * 1.1, 520, '#FFD98A', 0.10);
+    // الشجرة
+    c.save();
+    c.strokeStyle = '#3E2A1B'; c.lineWidth = 22; c.lineCap = 'round';
+    c.beginPath(); c.moveTo(500, 590); c.quadraticCurveTo(494, 520, 500, 470); c.stroke();
+    c.lineWidth = 12;
+    c.beginPath(); c.moveTo(500, 500); c.quadraticCurveTo(440, 470, 400, 430); c.stroke();
+    c.beginPath(); c.moveTo(500, 500); c.quadraticCurveTo(560, 470, 600, 430); c.stroke();
+    c.restore();
+    // ورق مضيء
+    var blobs = [[500, 400, 110, 76], [410, 420, 74, 54], [590, 418, 78, 56], [500, 340, 78, 52], [450, 360, 60, 44], [556, 356, 58, 42]];
+    for (var i = 0; i < blobs.length; i++) {
+      var b = blobs[i];
+      ell(c, b[0], b[1], b[2], b[3], i % 2 ? '#2F6B3E' : '#3A7C46');
+    }
+    c.save(); c.globalAlpha = 0.6;
+    for (var i = 0; i < blobs.length; i++) {
+      var b = blobs[i];
+      ell(c, b[0] - 10, b[1] - 10, b[2] * 0.6, b[3] * 0.55, 'rgba(255,224,140,.55)');
+    }
+    c.restore();
+    // لهب صغير وسط الورق
+    flame(c, 500, 430, 90, 150, 0, true);
+    flame(c, 448, 440, 60, 100, 0, true);
+    flame(c, 556, 438, 66, 110, 0, true);
+    // شرر
+    for (var i = 0; i < 36; i++) {
+      var x = 400 + R() * 200, y = 220 + R() * 220;
+      c.globalAlpha = 0.3 + R() * 0.6;
+      c.beginPath(); c.arc(x, y, 1.4 + R() * 2.6, 0, TAU); c.fillStyle = '#FFD98A'; c.fill();
+    }
+    c.globalAlpha = 1;
+    // حجارة الوادى
+    rock(c, 180, 600, 190, 90, '#2A2620', '#4A4238', 311);
+    rock(c, 830, 610, 170, 80, '#2A2620', '#4A4238', 313);
+    // نباتات شوك
+    c.save(); c.strokeStyle = 'rgba(120,130,90,.5)'; c.lineWidth = 3; c.lineCap = 'round';
+    for (var i = 0; i < 22; i++) {
+      var x = R() * SW, y = 600 + R() * 40;
+      c.beginPath(); c.moveTo(x, y); c.lineTo(x + (R() - 0.5) * 20, y - 14 - R() * 16); c.stroke();
+    }
+    c.restore();
+    vignette(c, 0.42);
+  };
+
+  /* 25) عصا — عصا خشب على صخرة ونور */
+  SCENES.staff = function (c) {
+    rect(c, 0, 0, SW, SH, lg(c, 0, 0, 0, SH, [[0, '#3A4E68'], [0.35, '#7E8C96'], [0.62, '#C6B190'], [1, '#8A7452']]));
+    glow(c, 560, 160, 300, 'rgba(255,244,206,.4)', 0.42);
+    rays(c, 560, 60, 7, Math.PI * 0.6, 560, '#FFF4CC', 0.09);
+    hills(c, 420, [{ dy: 0, h: 46, waves: 1.7, ph: 1.1, col: 'rgba(120,124,124,.5)' }]);
+    haze(c, 440, 50, 'rgba(255,240,214,.8)', 0.75);
+    ground(c, 460, '#B49A72', '#5E4A32', 317);
+    // صخرة كبيرة
+    rock(c, 520, 600, 460, 200, '#7A6E60', '#A89A88', 319);
+    // العصا
+    c.save();
+    c.strokeStyle = '#8A6134'; c.lineWidth = 20; c.lineCap = 'round';
+    c.beginPath(); c.moveTo(430, 590); c.quadraticCurveTo(470, 420, 520, 300); c.stroke();
+    c.strokeStyle = '#6B4A24'; c.lineWidth = 8;
+    c.beginPath(); c.moveTo(432, 588); c.quadraticCurveTo(472, 420, 522, 302); c.stroke();
+    // التفافة فى الأعلى
+    c.strokeStyle = '#8A6134'; c.lineWidth = 16;
+    c.beginPath(); c.arc(534, 286, 22, Math.PI * 0.2, Math.PI * 1.7); c.stroke();
+    // عقد
+    c.fillStyle = '#6B4A24';
+    c.beginPath(); c.ellipse(486, 470, 14, 9, -0.4, 0, TAU); c.fill();
+    c.restore();
+    // نور على العصا
+    glow(c, 520, 320, 150, 'rgba(255,226,150,.4)', 0.4);
+    // حشيش وصخور صغيرة
+    rock(c, 180, 620, 140, 70, '#6E6255', '#948878', 331);
+    rock(c, 850, 630, 120, 60, '#6E6255', '#948878', 337);
+    grass(c, 0, SW, 640, 60, 'rgba(110,96,54,.4)', 347, 18);
+    vignette(c, 0.28);
+  };
+
+  /* 26) الكهف — فتحة كهف ونور جوه */
+  SCENES.cave = function (c) {
+    rect(c, 0, 0, SW, SH, lg(c, 0, 0, 0, SH, [[0, '#2A3348'], [0.4, '#4E4A50'], [0.7, '#7A6A56'], [1, '#3A3026']]));
+    // صخور الجبل
+    var R = rng(349);
+    for (var i = 0; i < 14; i++) {
+      var x = R() * SW, y = 120 + R() * 420, w = 120 + R() * 220, h = 90 + R() * 160;
+      rock(c, x, y, w, h, i % 2 ? '#3E3A34' : '#4A443C', '#6E6558', 353 + i);
+    }
+    ground(c, 540, '#4A4036', '#221C16', 359);
+    // فتحة الكهف
+    c.save();
+    c.beginPath();
+    c.moveTo(340, 640);
+    c.bezierCurveTo(320, 420, 380, 300, 500, 296);
+    c.bezierCurveTo(620, 300, 690, 420, 670, 640);
+    c.closePath();
+    c.fillStyle = lg(c, 0, 300, 0, 640, [[0, '#120E0C'], [1, '#241C16']]);
+    c.fill();
+    c.restore();
+    // نور جوه
+    glow(c, 500, 470, 210, 'rgba(255,214,140,.45)', 0.5);
+    c.save(); c.globalAlpha = 0.35;
+    ell(c, 500, 500, 110, 90, '#FFE0A0');
+    c.restore();
+    // حجارة الفتحة
+    rock(c, 330, 470, 190, 160, '#4E463C', '#786C5C', 367);
+    rock(c, 690, 460, 200, 170, '#4E463C', '#786C5C', 373);
+    rock(c, 500, 300, 240, 90, '#57503F', '#82765F', 379);
+    // حبل/خيوط عنكبوت رقيقة
+    c.save(); c.strokeStyle = 'rgba(200,200,190,.18)'; c.lineWidth = 2;
+    for (var i = 0; i < 6; i++) {
+      c.beginPath(); c.moveTo(430 + i * 24, 320); c.quadraticCurveTo(460 + i * 24, 400, 440 + i * 26, 470); c.stroke();
+    }
+    c.restore();
+    // غبار فى النور
+    for (var i = 0; i < 40; i++) {
+      var x = 420 + R() * 160, y = 340 + R() * 260;
+      c.globalAlpha = 0.2 + R() * 0.5;
+      c.beginPath(); c.arc(x, y, 1 + R() * 2, 0, TAU); c.fillStyle = '#FFE8B8'; c.fill();
+    }
+    c.globalAlpha = 1;
+    vignette(c, 0.4);
+  };
+
+  /* 27) كتاب — مصحف/كتاب مفتوح ونور */
+  SCENES.book = function (c) {
+    rect(c, 0, 0, SW, SH, lg(c, 0, 0, 0, SH, [[0, '#2A2036'], [0.4, '#4A3A44'], [0.7, '#7A5E48'], [1, '#33241C']]));
+    glow(c, 500, 300, 400, 'rgba(255,226,160,.45)', 0.5);
+    rays(c, 500, 120, 9, Math.PI * 0.9, 560, '#FFE9B8', 0.1);
+    // طاولة/سجادة
+    ground(c, 470, '#6B4A30', '#2E1E14', 383);
+    // هالة
+    c.save(); c.globalAlpha = 0.35;
+    ell(c, 500, 430, 300, 90, '#FFDFA8');
+    c.restore();
+    // الكتاب
+    c.save();
+    c.translate(500, 420);
+    // غلاف
+    c.fillStyle = '#5E2A2A';
+    c.beginPath(); c.moveTo(-270, -40); c.quadraticCurveTo(0, -80, 270, -40);
+    c.lineTo(270, 70); c.quadraticCurveTo(0, 30, -270, 70); c.closePath(); c.fill();
+    // صفحات
+    c.fillStyle = '#FBF3DE';
+    c.beginPath(); c.moveTo(-250, -46); c.quadraticCurveTo(0, -84, 250, -46);
+    c.lineTo(250, 52); c.quadraticCurveTo(0, 14, -250, 52); c.closePath(); c.fill();
+    // انحناء الصفحات
+    c.strokeStyle = 'rgba(160,140,110,.5)'; c.lineWidth = 3;
+    c.beginPath(); c.moveTo(0, -64); c.lineTo(0, 32); c.stroke();
+    // سطور
+    c.strokeStyle = 'rgba(120,96,70,.5)'; c.lineWidth = 4; c.lineCap = 'round';
+    for (var i = 0; i < 6; i++) {
+      var y = -46 + i * 16;
+      c.beginPath(); c.moveTo(-220, y); c.quadraticCurveTo(-110, y - 8, -22, y + 2); c.stroke();
+      c.beginPath(); c.moveTo(22, y + 2); c.quadraticCurveTo(110, y - 8, 220, y); c.stroke();
+    }
+    c.restore();
+    // نور من الكتاب
+    glow(c, 500, 350, 240, 'rgba(255,236,170,.5)', 0.5);
+    // قلم ومحبرة
+    c.save();
+    c.strokeStyle = '#C9A878'; c.lineWidth = 7; c.lineCap = 'round';
+    c.beginPath(); c.moveTo(720, 470); c.lineTo(800, 380); c.stroke();
+    c.fillStyle = '#8A6A3E';
+    c.beginPath(); c.moveTo(800, 380); c.lineTo(812, 360); c.lineTo(806, 392); c.closePath(); c.fill();
+    ell(c, 260, 480, 34, 26, '#2E3A46');
+    ell(c, 260, 470, 26, 16, '#1A2430');
+    c.restore();
+    vignette(c, 0.32);
+  };
+
+  /* 28) ألواح — ألواح حجرية مكتوبة ونور */
+  SCENES.tablets = function (c) {
+    rect(c, 0, 0, SW, SH, lg(c, 0, 0, 0, SH, [[0, '#3A3448'], [0.35, '#6E6258'], [0.65, '#A08A6A'], [1, '#4A3A2A']]));
+    glow(c, 500, 260, 400, 'rgba(255,236,180,.4)', 0.45);
+    rays(c, 500, 60, 8, Math.PI * 0.7, 560, '#FFF0C8', 0.1);
+    ground(c, 460, '#8A7050', '#3E2E20', 389);
+    rock(c, 500, 620, 620, 160, '#6B5E4E', '#94856E', 397);
+    function tablet(x, y, w, h, rot) {
+      c.save(); c.translate(x, y); c.rotate(rot);
+      c.beginPath();
+      c.moveTo(-w / 2, -h / 2 + 20);
+      c.quadraticCurveTo(0, -h / 2 - 24, w / 2, -h / 2 + 20);
+      c.lineTo(w / 2, h / 2 - 14);
+      c.quadraticCurveTo(0, h / 2 + 18, -w / 2, h / 2 - 14);
+      c.closePath();
+      c.fillStyle = lg(c, -w / 2, 0, w / 2, 0, [[0, '#B8A98E'], [0.5, '#DED0B4'], [1, '#A8987E']]);
+      c.fill();
+      c.strokeStyle = 'rgba(90,74,54,.6)'; c.lineWidth = 4; c.stroke();
+      // سطور محفورة
+      c.strokeStyle = 'rgba(80,62,42,.55)'; c.lineWidth = 4; c.lineCap = 'round';
+      for (var i = 0; i < 7; i++) {
+        var yy = -h / 2 + 40 + i * (h - 70) / 7;
+        c.beginPath(); c.moveTo(-w / 2 + 22, yy);
+        for (var k = 1; k <= 4; k++) c.lineTo(-w / 2 + 22 + k * (w - 44) / 4, yy + (k % 2 ? 3 : -3));
+        c.stroke();
+      }
+      grain(c, -w / 2, -h / 2, w, h, 160, '#6B5A44', Math.round(x), 1.3);
+      c.restore();
+    }
+    tablet(400, 400, 230, 300, -0.08);
+    tablet(600, 410, 220, 290, 0.07);
+    glow(c, 500, 400, 220, 'rgba(255,236,180,.35)', 0.4);
+    rock(c, 180, 600, 150, 80, '#6E6252', '#988A74', 401);
+    rock(c, 840, 610, 130, 70, '#6E6252', '#988A74', 409);
+    vignette(c, 0.34);
+  };
+
+  /* 29) الكعبة — وادى مكة والبيت */
+  SCENES.kaaba = function (c) {
+    rect(c, 0, 0, SW, SH, lg(c, 0, 0, 0, SH, [[0, '#20304E'], [0.3, '#4E6084'], [0.58, '#B08A6A'], [1, '#6E4E34']]));
+    var R = rng(419);
+    for (var i = 0; i < 40; i++) { c.globalAlpha = 0.2 + R() * 0.5; star4(c, R() * SW, R() * SH * 0.25, 1.6 + R() * 2.4, '#FFFFFF'); }
+    c.globalAlpha = 1;
+    glow(c, 500, 300, 420, 'rgba(255,224,160,.35)', 0.4);
+    // جبال مكة
+    hills(c, 420, [
+      { dy: 0, h: 90, waves: 1.2, ph: 0.6, col: 'rgba(70,62,64,.85)' },
+      { dy: 40, h: 60, waves: 1.9, ph: 2.2, col: 'rgba(50,44,46,.9)' }
+    ]);
+    haze(c, 440, 50, 'rgba(255,220,170,.5)', 0.7);
+    ground(c, 470, '#B08A60', '#5E4229', 421);
+    // ساحة
+    ell(c, 500, 560, 420, 90, '#C9A878');
+    ell(c, 500, 556, 360, 70, '#D9BC90');
+    // الكعبة
+    c.save();
+    c.fillStyle = lg(c, 380, 0, 620, 0, [[0, '#1A1714'], [0.5, '#332E28'], [1, '#141110']]);
+    c.fillRect(390, 330, 220, 240);
+    // الحجر/الشاذروان
+    c.fillStyle = '#4A423A'; c.fillRect(380, 556, 240, 18);
+    // الحزام الذهبى
+    c.fillStyle = '#C9A24A'; c.fillRect(390, 400, 220, 22);
+    c.fillStyle = '#E8C56A'; c.fillRect(390, 404, 220, 8);
+    // باب ذهبى
+    c.fillStyle = '#B8862E'; c.fillRect(560, 470, 34, 86);
+    c.fillStyle = '#E8C56A'; c.fillRect(566, 476, 22, 74);
+    // خطوط الحرير
+    c.strokeStyle = 'rgba(200,170,110,.35)'; c.lineWidth = 2;
+    for (var i = 0; i < 6; i++) { c.beginPath(); c.moveTo(392, 440 + i * 18); c.lineTo(608, 440 + i * 18); c.stroke(); }
+    c.restore();
+    // نور فوق الكعبة
+    glow(c, 500, 300, 200, 'rgba(255,236,180,.4)', 0.4);
+    // مشاعل/نور حوالين
+    for (var i = 0; i < 2; i++) {
+      var x = i ? 790 : 210;
+      c.save(); c.strokeStyle = '#5E4229'; c.lineWidth = 8;
+      c.beginPath(); c.moveTo(x, 580); c.lineTo(x, 500); c.stroke();
+      flame(c, x, 496, 26, 46, 0, true);
+      c.restore();
+      glow(c, x, 480, 90, 'rgba(255,180,90,.45)', 0.45);
+    }
+    rock(c, 120, 610, 160, 80, '#5E5048', '#8A7A6C', 431);
+    rock(c, 890, 615, 140, 70, '#5E5048', '#8A7A6C', 433);
+    vignette(c, 0.34);
+  };
+
+  /* 30) قميص — قميص مرمى على الأرض */
+  SCENES.shirt = function (c) {
+    rect(c, 0, 0, SW, SH, lg(c, 0, 0, 0, SH, [[0, '#8A9EB4'], [0.4, '#C4C8C0'], [0.66, '#E0C9A0'], [1, '#A88A5E']]));
+    glow(c, 760, 120, 220, 'rgba(255,246,206,.45)', 0.4);
+    hills(c, 420, [{ dy: 0, h: 40, waves: 1.8, ph: 1.4, col: 'rgba(170,158,140,.45)' }]);
+    haze(c, 440, 46, 'rgba(255,240,214,.8)', 0.7);
+    ground(c, 450, '#CDB086', '#7E6444', 439);
+    // ظل
+    c.save(); c.globalAlpha = 0.3; ell(c, 500, 560, 250, 60, '#3A2A18'); c.restore();
+    // القميص
+    c.save();
+    c.translate(500, 470);
+    c.rotate(-0.06);
+    c.beginPath();
+    c.moveTo(-150, -60);
+    c.quadraticCurveTo(-90, -110, -40, -84);
+    c.quadraticCurveTo(0, -40, 40, -84);
+    c.quadraticCurveTo(90, -110, 150, -60);
+    c.lineTo(120, 10);
+    c.quadraticCurveTo(96, 40, 110, 120);
+    c.quadraticCurveTo(0, 156, -110, 120);
+    c.quadraticCurveTo(-96, 40, -120, 10);
+    c.closePath();
+    c.fillStyle = lg(c, -150, -80, 150, 140, [[0, '#FBF6E8'], [0.5, '#EDE3CE'], [1, '#CFC2A6']]);
+    c.fill();
+    c.strokeStyle = 'rgba(150,136,110,.7)'; c.lineWidth = 3; c.stroke();
+    // تجاعيد
+    c.strokeStyle = 'rgba(160,146,118,.45)'; c.lineWidth = 3; c.lineCap = 'round';
+    for (var i = 0; i < 5; i++) {
+      c.beginPath(); c.moveTo(-100 + i * 50, -40); c.quadraticCurveTo(-80 + i * 50, 30, -100 + i * 50, 100); c.stroke();
+    }
+    // أثر (بقعة بنّية)
+    c.save();
+    c.globalAlpha = 0.55;
+    c.beginPath(); c.ellipse(30, 20, 46, 34, 0.3, 0, TAU); c.fillStyle = '#8A3A2A'; c.fill();
+    c.beginPath(); c.ellipse(66, 52, 22, 16, 0.5, 0, TAU); c.fill();
+    c.restore();
+    c.restore();
+    // حصى ونبات
+    var R = rng(443);
+    for (var i = 0; i < 24; i++) ell(c, R() * SW, 570 + R() * 60, 3 + R() * 8, 2 + R() * 4, 'rgba(120,96,60,.45)');
+    grass(c, 0, SW, 640, 50, 'rgba(120,104,58,.35)', 449, 16);
+    vignette(c, 0.26);
+  };
+
+  /* 31) سنابل — حقل قمح فى الشمس */
+  SCENES.wheat = function (c) {
+    rect(c, 0, 0, SW, SH, lg(c, 0, 0, 0, SH, [[0, '#7EB0D4'], [0.35, '#CFDCD8'], [0.6, '#F3DFA8'], [1, '#C9A85E']]));
+    glow(c, 780, 110, 260, 'rgba(255,246,190,.7)', 0.5);
+    ell(c, 780, 110, 46, 46, '#FFF8D8');
+    cloud(c, 220, 140, 340, 26, '#FFFFFF', 0.55);
+    hills(c, 380, [
+      { dy: 0, h: 40, waves: 1.6, ph: 0.7, col: 'rgba(190,180,140,.45)' },
+      { dy: 24, h: 28, waves: 2.4, ph: 2.1, col: 'rgba(160,146,110,.5)' }
+    ]);
+    haze(c, 400, 46, 'rgba(255,248,214,.8)', 0.7);
+    ground(c, 410, '#D9BE6E', '#8A6E32', 457);
+    // سنابل بطبقات
+    function stalk(x, y, h, col, seed) {
+      var R = rng(seed);
+      c.save();
+      c.strokeStyle = col; c.lineWidth = 4; c.lineCap = 'round';
+      c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x + (R() - 0.5) * 12, y - h * 0.6, x + (R() - 0.5) * 20, y - h); c.stroke();
+      var tipX = x + (R() - 0.5) * 20, tipY = y - h;
+      for (var i = 0; i < 7; i++) {
+        var t = i / 7;
+        var gx = tipX + (R() - 0.5) * 3, gy = tipY + t * h * 0.34;
+        c.fillStyle = i % 2 ? '#E8C45E' : '#D9AE44';
+        c.beginPath(); c.ellipse(gx - 7, gy, 7, 4, -0.6, 0, TAU); c.fill();
+        c.beginPath(); c.ellipse(gx + 7, gy, 7, 4, 0.6, 0, TAU); c.fill();
+      }
+      c.restore();
+    }
+    for (var layer = 0; layer < 3; layer++) {
+      var R2 = rng(461 + layer);
+      var count = 26 - layer * 4;
+      for (var i = 0; i < count; i++) {
+        var x = R2() * SW;
+        var y = 470 + layer * 60 + R2() * 30;
+        var h = 130 + layer * 70 + R2() * 50;
+        var col = layer === 0 ? 'rgba(150,130,60,.75)' : (layer === 1 ? 'rgba(190,164,74,.85)' : '#C9A24A');
+        stalk(x, y, h, col, 467 + i + layer * 31);
+      }
+    }
+    // نور على الحقل
+    c.save(); c.globalCompositeOperation = 'lighter'; c.globalAlpha = 0.18;
+    ell(c, 700, 460, 300, 120, '#FFF6C0');
+    c.restore();
+    vignette(c, 0.26);
+  };
+
+  /* 32) نهر وقصب — سلة على الميه (موسى رضيع) */
+  SCENES.river_reeds = function (c) {
+    rect(c, 0, 0, SW, SH, lg(c, 0, 0, 0, SH, [[0, '#8FB4CC'], [0.35, '#CBDDD8'], [0.6, '#E8D8AE'], [1, '#7EA08A']]));
+    glow(c, 760, 120, 240, 'rgba(255,246,200,.55)', 0.45);
+    ell(c, 760, 120, 42, 42, '#FFF8DE');
+    hills(c, 360, [
+      { dy: 0, h: 44, waves: 1.5, ph: 0.9, col: 'rgba(180,178,150,.45)' },
+      { dy: 26, h: 30, waves: 2.3, ph: 2.3, col: 'rgba(150,150,120,.5)' }
+    ]);
+    haze(c, 380, 50, 'rgba(255,246,214,.8)', 0.7);
+    ground(c, 400, '#9EB07A', '#5E7042', 479);
+    // النهر
+    water(c, 430, '#8FD0D8', '#2E7A86', 5, 7, 487);
+    // قصب على الجناب
+    function reeds(x, y, n, seed) {
+      var R = rng(seed);
+      c.save();
+      for (var i = 0; i < n; i++) {
+        var bx = x + (R() - 0.5) * 130;
+        var h = 130 + R() * 140;
+        c.strokeStyle = R() > 0.5 ? '#3E7A46' : '#4E8E50';
+        c.lineWidth = 5; c.lineCap = 'round';
+        c.beginPath(); c.moveTo(bx, y); c.quadraticCurveTo(bx + (R() - 0.5) * 30, y - h * 0.6, bx + (R() - 0.5) * 60, y - h); c.stroke();
+        // سنبلة القصب
+        c.fillStyle = '#6B4A2E';
+        c.beginPath(); c.ellipse(bx + (R() - 0.5) * 50, y - h - 8, 5, 16, (R() - 0.5) * 0.4, 0, TAU); c.fill();
+      }
+      c.restore();
+    }
+    reeds(120, 470, 16, 491);
+    reeds(880, 480, 14, 499);
+    // السلة
+    c.save();
+    c.translate(500, 520);
+    c.beginPath(); c.ellipse(0, 0, 110, 30, 0, 0, TAU); c.fillStyle = 'rgba(20,60,70,.35)'; c.fill();
+    // جسم السلة
+    c.beginPath();
+    c.moveTo(-96, -34); c.lineTo(96, -34);
+    c.quadraticCurveTo(70, 26, 0, 26); c.quadraticCurveTo(-70, 26, -96, -34);
+    c.closePath();
+    c.fillStyle = lg(c, 0, -34, 0, 26, [[0, '#D9B478'], [0.5, '#C0985A'], [1, '#8A6A38']]);
+    c.fill();
+    // جدل السلة
+    c.strokeStyle = 'rgba(90,66,34,.5)'; c.lineWidth = 3;
+    for (var i = 0; i < 5; i++) { c.beginPath(); c.moveTo(-92 + i * 4, -28 + i * 12); c.quadraticCurveTo(0, -18 + i * 12, 92 - i * 4, -28 + i * 12); c.stroke(); }
+    for (var i = 0; i < 9; i++) { c.beginPath(); c.moveTo(-88 + i * 22, -34); c.lineTo(-70 + i * 20, 22); c.stroke(); }
+    // حافة
+    c.strokeStyle = '#8A6A38'; c.lineWidth = 8;
+    c.beginPath(); c.ellipse(0, -34, 96, 16, 0, 0, TAU); c.stroke();
+    c.restore();
+    // قطرات وميه حوالين
+    var R = rng(503);
+    for (var i = 0; i < 26; i++) {
+      var x = R() * SW, y = 470 + R() * 160;
+      ell(c, x, y, 10 + R() * 24, 2 + R() * 3, 'rgba(255,255,255,.35)');
+    }
+    vignette(c, 0.24);
+  };
+
+  /* 33) غنم وظل — مرعى */
+  SCENES.flock = function (c) {
+    rect(c, 0, 0, SW, SH, lg(c, 0, 0, 0, SH, [[0, '#7EB2D0'], [0.34, '#C9DAD8'], [0.6, '#E8D8B4'], [1, '#9EB072']]));
+    glow(c, 800, 110, 230, 'rgba(255,246,206,.55)', 0.45);
+    ell(c, 800, 110, 42, 42, '#FFF8DE');
+    cloud(c, 240, 140, 320, 26, '#FFFFFF', 0.5);
+    hills(c, 380, [
+      { dy: 0, h: 46, waves: 1.5, ph: 1.2, col: 'rgba(180,186,150,.45)' },
+      { dy: 26, h: 30, waves: 2.2, ph: 2.6, col: 'rgba(150,158,120,.5)' }
+    ]);
+    haze(c, 400, 50, 'rgba(255,248,214,.8)', 0.7);
+    ground(c, 420, '#A8BE78', '#5E7038', 509);
+    grass(c, 0, SW, 640, 140, 'rgba(70,100,46,.45)', 521, 26);
+    // غنمة بسيطة (ظل حيوان، مش بشر)
+    function sheep(x, y, s, wool, dark) {
+      c.save(); c.translate(x, y); c.scale(s, s);
+      c.save(); c.globalAlpha = 0.25; ell(c, 0, 6, 52, 10, '#2A2A18'); c.restore();
+      // رجلين
+      c.strokeStyle = dark; c.lineWidth = 6; c.lineCap = 'round';
+      c.beginPath(); c.moveTo(-20, -14); c.lineTo(-22, 4); c.stroke();
+      c.beginPath(); c.moveTo(18, -14); c.lineTo(20, 4); c.stroke();
+      // جسم صوف
+      ell(c, 0, -34, 44, 30, wool);
+      ell(c, -24, -44, 20, 18, wool); ell(c, 20, -46, 22, 18, wool);
+      ell(c, 4, -58, 18, 15, wool);
+      // راس
+      ell(c, -46, -40, 16, 13, dark);
+      c.beginPath(); c.ellipse(-58, -44, 8, 6, 0.3, 0, TAU); c.fillStyle = dark; c.fill();
+      c.beginPath(); c.arc(-52, -46, 2.2, 0, TAU); c.fillStyle = '#1A1A12'; c.fill();
+      c.restore();
+    }
+    sheep(300, 560, 1.15, '#F2EEE2', '#4A3E30');
+    sheep(520, 600, 1.3, '#EDE8DA', '#3E3428');
+    sheep(700, 570, 0.95, '#F6F2E6', '#4A3E30');
+    sheep(180, 620, 1.0, '#E8E2D2', '#3E3428');
+    // شجرة ظل
+    c.save();
+    c.fillStyle = '#5E4029';
+    rr(c, 850, 470, 22, 150, 8, '#5E4029');
+    ell(c, 860, 440, 120, 76, '#3E7A46');
+    ell(c, 800, 470, 80, 50, '#4A8A50');
+    c.restore();
+    c.save(); c.globalAlpha = 0.22; ell(c, 840, 620, 170, 34, '#1E2A14'); c.restore();
+    vignette(c, 0.24);
+  };
+
+  /* 34) الطور — جبل والنور عليه */
+  SCENES.mount_tur = function (c) {
+    rect(c, 0, 0, SW, SH, lg(c, 0, 0, 0, SH, [[0, '#141C32'], [0.32, '#2E3C56'], [0.58, '#6E5A50'], [1, '#2A1E18']]));
+    var R = rng(523);
+    for (var i = 0; i < 70; i++) { c.globalAlpha = 0.2 + R() * 0.6; star4(c, R() * SW, R() * SH * 0.3, 1.6 + R() * 2.6, '#FFFFFF'); }
+    c.globalAlpha = 1;
+    // نور على القمة
+    glow(c, 500, 180, 340, 'rgba(255,214,140,.55)', 0.55);
+    rays(c, 500, 190, 12, Math.PI * 1.2, 520, '#FFE4A8', 0.11);
+    // الجبل
+    c.save();
+    c.beginPath();
+    c.moveTo(120, 640); c.lineTo(420, 210); c.lineTo(500, 180); c.lineTo(580, 210); c.lineTo(880, 640);
+    c.closePath();
+    c.fillStyle = lg(c, 0, 180, 0, 640, [[0, '#4A4A56'], [0.4, '#3A3630'], [1, '#1A1612']]);
+    c.fill();
+    // وجه مضاء
+    c.beginPath(); c.moveTo(500, 180); c.lineTo(580, 210); c.lineTo(880, 640); c.lineTo(520, 640); c.closePath();
+    c.fillStyle = 'rgba(255,220,160,.12)'; c.fill();
+    // شقوق
+    c.strokeStyle = 'rgba(0,0,0,.35)'; c.lineWidth = 3;
+    for (var i = 0; i < 8; i++) {
+      c.beginPath(); c.moveTo(460 + i * 40, 250 + i * 30); c.lineTo(420 + i * 46, 640); c.stroke();
+    }
+    c.restore();
+    ground(c, 600, '#3A2E24', '#171310', 541);
+    rock(c, 160, 630, 190, 90, '#2A2620', '#4A4238', 547);
+    rock(c, 850, 640, 170, 80, '#2A2620', '#4A4238', 557);
+    vignette(c, 0.42);
+  };
+
+  /* 35) مدينة — سوق وأزقة (ظلال ناس بعيدة) */
+  SCENES.city = function (c) {
+    rect(c, 0, 0, SW, SH, lg(c, 0, 0, 0, SH, [[0, '#5E86AE'], [0.3, '#AFC4CE'], [0.6, '#E0C9A4'], [1, '#8A6E4C']]));
+    glow(c, 500, 120, 300, 'rgba(255,246,206,.5)', 0.4);
+    hills(c, 380, [{ dy: 0, h: 40, waves: 1.7, ph: 1.0, col: 'rgba(180,164,144,.45)' }]);
+    haze(c, 400, 50, 'rgba(255,240,214,.8)', 0.7);
+    ground(c, 420, '#C9AE84', '#6E5638', 563);
+    // بيوت المدينة على الجناب
+    function block(x, y, w, h, tone) {
+      c.fillStyle = lg(c, x, 0, x + w, 0, [[0, tone[0]], [1, tone[1]]]);
+      c.fillRect(x, y - h, w, h);
+      c.fillStyle = 'rgba(255,255,255,.12)'; c.fillRect(x, y - h, w * 0.4, h);
+      c.fillStyle = 'rgba(0,0,0,.18)';
+      for (var i = 0; i < 3; i++) c.fillRect(x + 14 + i * 34, y - h * 0.6, 16, 22);
+    }
+    block(0, 560, 200, 260, ['#D9C4A0', '#B09876']);
+    block(160, 560, 150, 200, ['#CDB894', '#A89070']);
+    block(700, 560, 180, 230, ['#D9C4A0', '#B09876']);
+    block(860, 560, 140, 270, ['#CDB894', '#A89070']);
+    // ممر السوق
+    c.save();
+    poly(c, [[310, 640], [690, 640], [610, 470], [390, 470]], '#C9A878');
+    c.restore();
+    // أقمشة مظللة فوق السوق
+    c.save();
+    var cols = ['#B0424E', '#3E7CB1', '#D9A02E', '#3E9F6A'];
+    for (var i = 0; i < 6; i++) {
+      var x = 350 + i * 52;
+      c.fillStyle = cols[i % 4];
+      c.beginPath(); c.moveTo(x, 440); c.lineTo(x + 52, 440); c.lineTo(x + 44, 486); c.quadraticCurveTo(x + 26, 496, x + 8, 486); c.closePath(); c.fill();
+    }
+    c.restore();
+    // ظلال ناس بعيدة بلا ملامح
+    farShadow(c, 430, 610, 120, '#3A2A1E');
+    farShadow(c, 560, 600, 110, '#3A2A1E');
+    farShadow(c, 640, 618, 100, '#3A2A1E');
+    // جرار وتوابل
+    ell(c, 250, 590, 26, 34, '#B0653A');
+    ell(c, 300, 600, 20, 26, '#C07A4A');
+    ell(c, 760, 596, 22, 30, '#B0653A');
+    vignette(c, 0.26);
+  };
+
+  /* ============================================================
+     خرائط الصفحات
+     ============================================================ */
+
+  // مشاهد الصفحات القديمة (٩٤ صفحة) — مفتاح الصفحة → اسم المشهد الجديد
+  var PAGE_SCENE_NEW = {
+    st_adam_1: 'dunes', st_adam_2: 'cloud_light', st_adam_3: 'cloud_light', st_adam_4: 'light_rays',
+    st_adam_5: 'smoke', st_adam_6: 'garden', st_adam_7: 'tree', st_adam_8: 'tree',
+    st_adam_9: 'tree', st_adam_10: 'leaves', st_adam_11: 'rain', st_adam_12: 'cloud_light',
+    st_adam_13: 'dunes', st_adam_14: 'dunes',
+    st_nuh_1: 'home', st_nuh_2: 'home', st_nuh_3: 'sky_dawn', st_nuh_4: 'light_rays',
+    st_nuh_5: 'rain', st_nuh_6: 'rain', st_nuh_7: 'planks', st_nuh_8: 'planks',
+    st_nuh_9: 'ark', st_nuh_10: 'ark', st_nuh_11: 'waves', st_nuh_12: 'ark',
+    st_nuh_13: 'mount_tur', st_nuh_14: 'waves', st_nuh_15: 'mountain', st_nuh_16: 'ark',
+    st_ibrahim_1: 'idols', st_ibrahim_2: 'cloud_light', st_ibrahim_3: 'idols', st_ibrahim_4: 'stars_night',
+    st_ibrahim_5: 'idols', st_ibrahim_6: 'cloud_light', st_ibrahim_7: 'idols', st_ibrahim_8: 'sky_dawn',
+    st_ibrahim_9: 'cloud_light', st_ibrahim_10: 'light_rays', st_ibrahim_11: 'idols', st_ibrahim_12: 'idols',
+    st_ibrahim_13: 'fire', st_ibrahim_14: 'fire', st_ibrahim_15: 'smoke', st_ibrahim_16: 'kaaba',
+    st_yusuf_1: 'stars_dream', st_yusuf_2: 'stars_dream', st_yusuf_3: 'well', st_yusuf_4: 'well',
+    st_yusuf_5: 'well', st_yusuf_6: 'shirt', st_yusuf_7: 'shirt', st_yusuf_8: 'well',
+    st_yusuf_9: 'wheat', st_yusuf_10: 'wheat', st_yusuf_11: 'throne', st_yusuf_12: 'palace',
+    st_yusuf_13: 'palace', st_yusuf_14: 'palace', st_yusuf_15: 'shirt', st_yusuf_16: 'palace',
+    st_mousa_1: 'throne', st_mousa_2: 'bush_fire', st_mousa_3: 'bush_fire', st_mousa_4: 'staff',
+    st_mousa_5: 'flock', st_mousa_6: 'staff', st_mousa_7: 'mount_tur', st_mousa_8: 'mount_tur',
+    st_mousa_9: 'throne', st_mousa_10: 'cloud_light', st_mousa_11: 'throne', st_mousa_12: 'staff',
+    st_mousa_13: 'staff', st_mousa_14: 'mount_tur', st_mousa_15: 'seasplit', st_mousa_16: 'seasplit',
+    st_muhammad_1: 'cave', st_muhammad_2: 'book', st_muhammad_3: 'mount_tur', st_muhammad_4: 'shirt',
+    st_muhammad_5: 'home', st_muhammad_6: 'cloud_light', st_muhammad_7: 'wheat', st_muhammad_8: 'home',
+    st_muhammad_9: 'home', st_muhammad_10: 'cloud_light', st_muhammad_11: 'cloud_light', st_muhammad_12: 'light_rays',
+    st_muhammad_13: 'home', st_muhammad_14: 'cloud_light', st_muhammad_15: 'cave', st_muhammad_16: 'kaaba'
+  };
+
+  // مشهد كارت كل قصة فى المكتبة
+  var STORY_CARD = {
+    adam: 'garden', nuh: 'ark', ibrahim: 'kaaba',
+    yusuf: 'stars_dream', mousa: 'seasplit', muhammad: 'cave'
+  };
+
+  // أسماء المشاهد بالعربى (للمعاينة والنسخ الطويلة)
+  var LABELS = {
+    'نور': 'light_rays', 'أرض': 'dunes', 'طين': 'clay', 'دخان': 'smoke', 'بيت': 'home',
+    'مطر': 'rain', 'تاج وعرش': 'throne', 'عصا': 'staff', 'جنة': 'garden', 'جبل': 'mountain',
+    'موج': 'waves', 'شجرة': 'tree', 'سفينة': 'ark', 'بئر': 'well', 'نجوم': 'stars_night',
+    'قصر': 'palace', 'الكعبة': 'kaaba', 'نار': 'fire', 'خشب': 'planks', 'ورق': 'leaves',
+    'شجرة النار': 'bush_fire', 'البحر المشقوق': 'seasplit', 'ألواح': 'tablets',
+    'تماثيل': 'idols', 'كتاب': 'book', 'قميص': 'shirt', 'سنابل': 'wheat', 'نهر': 'river_reeds',
+    'غنم': 'flock', 'مدينة': 'city', 'الطور': 'mount_tur', 'حلم': 'stars_dream', 'سحاب': 'cloud_light'
+  };
+
+  // أسماء عربية للعرض فى صفحة المعاينة
+  var NAMES = {
+    light_rays: 'نور وأشعة', sky_dawn: 'سما الفجر', cloud_light: 'نور من السحاب',
+    stars_night: 'ليل ونجوم', stars_dream: 'حلم الكواكب', dunes: 'أرض ورمل', clay: 'طين وصلصال',
+    garden: 'جنة وروضة', tree: 'شجرة وفاكهة', leaves: 'ورق الجنة', rain: 'مطر',
+    smoke: 'دخان ورماد', fire: 'نار', idols: 'تماثيل وأصنام', throne: 'تاج وعرش',
+    palace: 'قصر', home: 'بيت طينى', well: 'بئر', ark: 'سفينة', planks: 'خشب وعدة',
+    waves: 'بحر وموج', seasplit: 'البحر المشقوق', mountain: 'جبال', bush_fire: 'شجرة النار',
+    staff: 'عصا', cave: 'كهف', book: 'كتاب ونور', tablets: 'ألواح', kaaba: 'الكعبة',
+    shirt: 'قميص', wheat: 'سنابل', river_reeds: 'نهر وقصب', flock: 'غنم ومرعى',
+    mount_tur: 'الطور والنور', city: 'مدينة وسوق'
+  };
+
+  /* ============================================================
+     الرسم والتخزين المؤقت (cache)
+     ============================================================ */
+
+  var cache = {};          // name|w|h → canvas
+  var cacheKeys = [];
+  var CACHE_MAX = 90;
+
+  function renderTo(c, name, w, h) {
+    var fn = SCENES[name];
+    if (!fn) fn = SCENES.light_rays;
+    var sc = Math.max(w / SW, h / SH);
+    c.save();
+    c.translate(w / 2, h / 2);
+    c.scale(sc, sc);
+    c.translate(-SW / 2, -SH / 2);
+    fn(c);
+    finish(c, name);
+    c.restore();
+  }
+
+  function getTile(name, w, h) {
+    w = Math.max(24, Math.round(w / 6) * 6);
+    h = Math.max(16, Math.round(h / 6) * 6);
+    var key = name + '|' + w + '|' + h;
+    if (cache[key]) return cache[key];
+    var cv = document.createElement('canvas');
+    var dpr = Math.min(2, (global.devicePixelRatio || 1));
+    cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
+    var c = cv.getContext('2d');
+    c.scale(dpr, dpr);
+    var AR = SW / SH;
+    if (h / w > 1 / AR - 0.02) {
+      // مستطيل طويل: نرسم المشهد بعرضه كامل (مفيش قص من الجناب)
+      // وبعدها نمدد أول صف وآخر صف فوق وتحت — سما وأرض، مش بشر
+      // نسمح بقص بسيط من الجناب (١.٣×) عشان الشرائط تبقى صغيرة
+      var sc2 = Math.min(h / SH, (w / SW) * 1.3);
+      var rw = SW * sc2, fh = SH * sc2;
+      var tmp = document.createElement('canvas');
+      tmp.width = Math.round(rw * dpr); tmp.height = Math.round(fh * dpr);
+      var tc = tmp.getContext('2d');
+      tc.scale(dpr, dpr);
+      renderTo(tc, name, rw, fh);
+      var extra = (h - fh) / 2;
+      // لون حافة المشهد: نملأ فوقه وتحته بتدرّج ناعم (مفيش خطوط ممدودة)
+      // نمطّ الألوان من صفين قريبين من الحافة ونكمل نفس الميل — تدرّج طبيعى
+      function rowAvg(y) {
+        try {
+          var d = tc.getImageData(0, Math.max(0, Math.min(tmp.height - 1, y)), Math.max(1, tmp.width), 1).data;
+          var r = 0, g = 0, b = 0, n = d.length / 4;
+          for (var q = 0; q < n; q++) { r += d[q * 4]; g += d[q * 4 + 1]; b += d[q * 4 + 2]; }
+          return [r / n, g / n, b / n];
+        } catch (e) { return [150, 170, 190]; }
+      }
+      function mixCol(a, b, t) {
+        return 'rgb(' + Math.round(Math.max(0, Math.min(255, a[0] + (b[0] - a[0]) * t))) + ',' +
+          Math.round(Math.max(0, Math.min(255, a[1] + (b[1] - a[1]) * t))) + ',' +
+          Math.round(Math.max(0, Math.min(255, a[2] + (b[2] - a[2]) * t))) + ')';
+      }
+      var t0 = rowAvg(0), t1 = rowAvg(Math.round(26 * dpr)), b0 = rowAvg(tmp.height - 1), b1 = rowAvg(tmp.height - 1 - Math.round(26 * dpr));
+      var tOut = [t0[0] * 2 - t1[0], t0[1] * 2 - t1[1], t0[2] * 2 - t1[2]];
+      var bOut = [b0[0] * 2 - b1[0], b0[1] * 2 - b1[1], b0[2] * 2 - b1[2]];
+      c.fillStyle = lg(c, 0, 0, 0, extra + 1, [[0, mixCol(t0, tOut, 0.85)], [1, mixCol(t0, t1, 0)]]);
+      c.fillRect(0, 0, w, extra + 1);
+      c.fillStyle = lg(c, 0, fh + extra - 1, 0, h, [[0, mixCol(b0, b1, 0)], [1, mixCol(b0, bOut, 0.85)]]);
+      c.fillRect(0, fh + extra - 1, w, extra + 1);
+      c.drawImage(tmp, 0, 0, tmp.width, tmp.height, (w - rw) / 2, extra, rw, fh);
+    } else {
+      renderTo(c, name, w, h);
+    }
+    cache[key] = cv; cacheKeys.push(key);
+    if (cacheKeys.length > CACHE_MAX) { delete cache[cacheKeys.shift()]; }
+    return cv;
+  }
+
+  // رسم مشهد داخل مستطيل (بحدود مدوّرة اختيارية)
+  function draw(ctx, name, x, y, w, h, radius) {
+    var cv = getTile(name, w, h);
+    ctx.save();
+    if (radius) {
+      rr(ctx, x, y, w, h, radius);
+      ctx.clip();
+    } else {
+      ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip();
+    }
+    ctx.drawImage(cv, x, y, w, h);
+    ctx.restore();
+    // حد داخلى خفيف يخلى الرسمة تبان كصورة مطبوعة
+    if (radius) {
+      ctx.save();
+      rr(ctx, x + 0.5, y + 0.5, w - 1, h - 1, radius);
+      ctx.strokeStyle = 'rgba(120,92,60,.28)'; ctx.lineWidth = 1.5; ctx.stroke();
+      ctx.restore();
+    }
+  }
+
+  // توافق مع الكود القديم: PIC_SCENES[name](x, y, s) — مساحة 220×141
+  function legacy(name, x, y, s) {
+    var w = 220 * s, h = 141 * s;
+    var ctx = global.__storyCtx;
+    if (!ctx) return;
+    draw(ctx, name, x - w / 2, y - h / 2, w, h, Math.min(14, h * 0.12));
+  }
+
+  var API = {
+    SW: SW, SH: SH,
+    scenes: SCENES, labels: LABELS, names: NAMES,
+    pageScene: PAGE_SCENE_NEW, storyCard: STORY_CARD,
+    impl: IMPL,
+    draw: draw, renderTo: renderTo, list: function () { var a = []; for (var k in SCENES) a.push(k); return a; },
+    has: function (n) { return !!SCENES[n]; },
+    clearCache: function () { cache = {}; cacheKeys = []; }
+  };
+
+  global.StoryScenes = API;
+
+  /* ============================================================
+     لو اتحمّل جوه اللعبة: نستبدل الرسومات القديمة بالجديدة
+     ============================================================ */
+  global.patchStoryScenes = function (gameCtx) {
+    if (!gameCtx) return false;
+    global.__storyCtx = gameCtx;
+    if (global.PIC_SCENES) {
+      for (var name in SCENES) {
+        (function (nm) {
+          global.PIC_SCENES[nm] = function (x, y, s) { legacy(nm, x, y, s); };
+        })(name);
+      }
+      // أسماء المشاهد القديمة → الجديدة
+      var alias = {
+        garden: 'garden', tree: 'tree', light: 'light_rays', smoke: 'smoke', leaf: 'leaves',
+        earth: 'dunes', rain: 'rain', ark: 'ark', planks: 'planks', waves: 'waves',
+        mountain: 'mountain', stars: 'stars_dream', well: 'well', palace: 'palace',
+        wheat: 'wheat', shirt: 'shirt', bush: 'bush_fire', staff: 'staff',
+        seasplit: 'seasplit', crown: 'throne', cave: 'cave', book: 'book',
+        idols: 'idols', fire: 'fire', kaaba: 'kaaba', home: 'home'
+      };
+      for (var old in alias) {
+        (function (nm) {
+          global.PIC_SCENES[old] = function (x, y, s) { legacy(nm, x, y, s); };
+        })(alias[old]);
+      }
+    }
+    if (global.PAGE_PIC && global.PAGE_SCENE) {
+      for (var key in PAGE_SCENE_NEW) {
+        (function (nm) {
+          global.PAGE_PIC[key] = function (x, y, s) { legacy(nm, x, y, s); };
+        })(PAGE_SCENE_NEW[key]);
+      }
+    }
+    if (global.STORY_PIC) {
+      for (var id in STORY_CARD) {
+        (function (nm) {
+          global.STORY_PIC[id] = function (x, y, s) { legacy(nm, x, y, s); };
+        })(STORY_CARD[id]);
+      }
+    }
+    return true;
+  };
+
+  /* ============================================================
+     مراجعة الرسم: نسخ محسّنة من الأدوات والمشاهد الضعيفة
+     (نفس النطاق — التعريف الأخير بيغلب)
+     ============================================================ */
+
+  // سحابة ناعمة: كتل متراكبة بألفا خفيفة، مش دوائر منفصلة
+  var cloud2 = function (c, x, y, w, h, col, alpha) {
+    var R = rng(Math.round(x * 7 + y * 13 + w));
+    c.save();
+    c.globalAlpha = alpha == null ? 0.9 : alpha;
+    c.fillStyle = col;
+    // قاعدة مسطحة
+    ell(c, x, y + h * 0.35, w * 0.46, h * 0.34, col);
+    var n = 16;
+    for (var i = 0; i < n; i++) {
+      var t = i / (n - 1);
+      var cx = x + (t - 0.5) * w * 0.92 + (R() - 0.5) * w * 0.06;
+      var cy = y + (R() - 0.5) * h * 0.5 - Math.sin(Math.PI * t) * h * 0.28;
+      var rx = w * (0.09 + R() * 0.09);
+      var ry = h * (0.34 + R() * 0.34) * (0.6 + 0.6 * Math.sin(Math.PI * t));
+      c.globalAlpha = (alpha == null ? 0.9 : alpha) * (0.22 + R() * 0.18);
+      ell(c, cx, cy, rx, ry, col);
+    }
+    // ظل سفلى خفيف
+    c.globalAlpha = (alpha == null ? 0.9 : alpha) * 0.16;
+    ell(c, x, y + h * 0.5, w * 0.4, h * 0.22, '#7A8494');
+    c.restore();
+  };
+  global.StoryScenes.impl.cloud = cloud2;   // بيستبدل النسخة القديمة لكل المشاهد
+
+  // كتلة ورق/شجر: كتل صغيرة متراكبة = ملمس مش بلوبات
+  function canopy(c, cx, cy, rx, ry, tones, seed, lightCol) {
+    var R = rng(seed || 5);
+    ell(c, cx, cy, rx, ry, tones[0]);
+    c.save(); c.globalAlpha = 0.55; ell(c, cx, cy + ry * 0.55, rx * 0.9, ry * 0.45, tones[2]); c.restore();
+    for (var i = 0; i < 90; i++) {
+      var a = R() * TAU, rad = Math.sqrt(R());
+      var x = cx + Math.cos(a) * rx * 0.92 * rad, y = cy + Math.sin(a) * ry * 0.88 * rad;
+      var s = (5 + R() * 13) * (0.6 + rx / 220);
+      var tone = R() > 0.55 ? tones[1] : (R() > 0.5 ? tones[3] : tones[0]);
+      ell(c, x, y, s, s * 0.78, tone);
+    }
+    if (lightCol) {
+      c.save(); c.globalCompositeOperation = 'lighter'; c.globalAlpha = 0.16;
+      ell(c, cx - rx * 0.22, cy - ry * 0.5, rx * 0.55, ry * 0.4, lightCol);
+      c.restore();
+    }
+    c.save(); c.globalAlpha = 0.3;
+    c.beginPath(); c.ellipse(cx, cy + ry * 0.22, rx * 0.95, ry * 0.72, 0, 0, Math.PI);
+    c.fillStyle = 'rgba(14,34,18,.75)'; c.fill(); c.restore();
+  }
+
+  var SS = global.StoryScenes, SC = SS.scenes;
+
+  /* ---- دخان: كتل ناعمة متصاعدة ---- */
+  SC.smoke = function (c) {
+    rect(c, 0, 0, SW, SH, lg(c, 0, 0, 0, SH, [[0, '#231F2A'], [0.4, '#3E3840'], [0.7, '#5E5048'], [1, '#2E2620']]));
+    glow(c, 500, 600, 340, 'rgba(255,132,50,.4)', 0.45);
+    var R = rng(131);
+    // أعمدة دخان: بوفات بتدرّج شفاف
+    for (var k = 0; k < 3; k++) {
+      var bx = 320 + k * 180;
+      for (var i = 0; i < 16; i++) {
+        var t = i / 15;
+        var y = 590 - t * 560;
+        var x = bx + Math.sin(t * 4.4 + k * 2) * (26 + t * 96);
+        var r = 44 + t * 110;
+        var g = rg(c, x, y, 0, r, [[0, 'rgba(140,132,142,' + (0.30 - t * 0.22) + ')'], [0.6, 'rgba(120,112,124,' + (0.18 - t * 0.13) + ')'], [1, 'rgba(110,104,116,0)']]);
+        c.fillStyle = g; c.beginPath(); c.arc(x, y, r, 0, TAU); c.fill();
+      }
+    }
+    // جدار دخان فى الخلف
+    for (var i = 0; i < 10; i++) {
+      var x = R() * SW, y = 120 + R() * 380, r = 90 + R() * 120;
+      var g2 = rg(c, x, y, 0, r, [[0, 'rgba(90,84,96,.20)'], [1, 'rgba(90,84,96,0)']]);
+      c.fillStyle = g2; c.beginPath(); c.arc(x, y, r, 0, TAU); c.fill();
+    }
+    ground(c, 520, '#463C34', '#201A16', 127);
+    for (var i = 0; i < 60; i++) {
+      var x = R() * SW, y = 540 + R() * 100;
+      ell(c, x, y, 4 + R() * 12, 2 + R() * 5, R() > 0.5 ? 'rgba(28,24,22,.8)' : 'rgba(118,108,98,.5)');
+    }
+    for (var i = 0; i < 22; i++) {
+      var x = 120 + R() * 760, y = 560 + R() * 70;
+      c.globalAlpha = 0.45 + R() * 0.45;
+      c.beginPath(); c.arc(x, y, 2 + R() * 4, 0, TAU); c.fillStyle = '#FF8A3D'; c.fill();
+    }
+    c.globalAlpha = 1;
+    for (var i = 0; i < 34; i++) {
+      var x = R() * SW, y = 100 + R() * 420;
+      c.globalAlpha = 0.2 + R() * 0.6;
+      c.beginPath(); c.arc(x, y, 1.4 + R() * 2.2, 0, TAU); c.fillStyle = '#FFB347'; c.fill();
+    }
+    c.globalAlpha = 1;
+    vignette(c, 0.34);
+  };
+
+  /* ---- نار: ألسنة غير متماثلة ---- */
+  SC.fire = function (c) {
+    rect(c, 0, 0, SW, SH, lg(c, 0, 0, 0, SH, [[0, '#120E1E'], [0.42, '#2A1C2E'], [0.7, '#5A3024'], [1, '#241410']]));
+    var R = rng(137);
+    for (var i = 0; i < 60; i++) {
+      c.globalAlpha = 0.18 + R() * 0.45;
+      c.beginPath(); c.arc(R() * SW, R() * SH * 0.4, 1 + R() * 1.8, 0, TAU); c.fillStyle = '#FFF1C4'; c.fill();
+    }
+    c.globalAlpha = 1;
+    glow(c, 500, 470, 480, 'rgba(255,130,40,.5)', 0.55);
+    ground(c, 520, '#3A2A20', '#171110', 139);
+    c.save();
+    c.strokeStyle = '#4A3222'; c.lineWidth = 26; c.lineCap = 'round';
+    c.beginPath(); c.moveTo(330, 592); c.lineTo(690, 546); c.stroke();
+    c.beginPath(); c.moveTo(350, 548); c.lineTo(660, 598); c.stroke();
+    c.strokeStyle = '#241810'; c.lineWidth = 7;
+    c.beginPath(); c.moveTo(340, 592); c.lineTo(690, 547); c.stroke();
+    c.restore();
+    // ألسنة كتير بأطوال مختلفة
+    var tongues = [
+      [500, 566, 150, 300], [420, 570, 100, 210], [578, 572, 108, 230],
+      [462, 566, 84, 260], [536, 568, 78, 250], [382, 574, 62, 150],
+      [620, 574, 66, 160], [500, 560, 210, 170]
+    ];
+    for (var i = 0; i < tongues.length; i++) {
+      var t = tongues[i];
+      var wob = (i % 2 ? 1 : -1) * 8;
+      c.save(); c.globalAlpha = i === tongues.length - 1 ? 0.85 : 1;
+      c.beginPath();
+      c.moveTo(t[0] + wob, t[1] - t[3]);
+      c.bezierCurveTo(t[0] + t[2] * 0.9, t[1] - t[3] * 0.4, t[0] + t[2] * 0.62, t[1] + t[3] * 0.02, t[0], t[1] + t[3] * 0.1);
+      c.bezierCurveTo(t[0] - t[2] * 0.68, t[1] + t[3] * 0.02, t[0] - t[2] * 0.86, t[1] - t[3] * 0.36, t[0] + wob, t[1] - t[3]);
+      c.closePath();
+      c.fillStyle = lg(c, t[0], t[1] - t[3], t[0], t[1] + t[3] * 0.1, [[0, 'rgba(255,243,196,.95)'], [0.3, 'rgba(255,194,60,.95)'], [0.7, 'rgba(242,121,43,.92)'], [1, 'rgba(178,58,12,.9)']]);
+      c.fill();
+      c.restore();
+    }
+    // قلب النار
+    c.save(); c.globalAlpha = 0.85;
+    flame(c, 500, 556, 110, 190, 0, true);
+    c.restore();
+    for (var i = 0; i < 44; i++) {
+      var x = 370 + R() * 260, y = 180 + R() * 340;
+      c.globalAlpha = 0.25 + R() * 0.6;
+      c.beginPath(); c.arc(x, y, 1.5 + R() * 3, 0, TAU); c.fillStyle = '#FFC65C'; c.fill();
+    }
+    c.globalAlpha = 1;
+    for (var i = 0; i < 11; i++) {
+      var a = Math.PI * (0.02 + i / 11);
+      rock(c, 500 + Math.cos(a) * 240, 592 + Math.sin(a) * 44, 56, 32, '#463E38', '#6A6058', 149 + i);
+    }
+    vignette(c, 0.42);
+  };
+
+  /* ---- الشجرة: ورق بكثافة وملمس ---- */
+  SC.tree = function (c) {
+    rect(c, 0, 0, SW, SH, lg(c, 0, 0, 0, SH, [[0, '#4A7A56'], [0.32, '#79A469'], [0.6, '#AEBE72'], [1, '#7E9052']]));
+    glow(c, 520, 40, 460, 'rgba(255,250,200,.4)', 0.5);
+    rays(c, 520, -60, 10, Math.PI * 0.8, 700, '#FFF6C8', 0.1);
+    var R = rng(83);
+    for (var i = 0; i < 11; i++) {
+      var x = R() * SW;
+      canopy(c, x, 430 + R() * 30, 90 + R() * 70, 56 + R() * 26, ['#2F5E3E', '#3C7048', '#274E34', '#456F4C'], 600 + i, null);
+    }
+    haze(c, 420, 60, 'rgba(224,242,206,.55)', 0.6);
+    ground(c, 460, '#82994F', '#3E5029', 89);
+    // جذع
+    c.save();
+    c.beginPath();
+    c.moveTo(448, 546); c.bezierCurveTo(466, 420, 458, 330, 468, 236);
+    c.lineTo(536, 236); c.bezierCurveTo(544, 340, 536, 430, 556, 546);
+    c.closePath();
+    c.fillStyle = lg(c, 430, 236, 570, 546, [[0, '#8A6440'], [0.45, '#63452C'], [1, '#3A2618']]);
+    c.fill();
+    c.strokeStyle = 'rgba(26,16,8,.4)'; c.lineWidth = 3;
+    for (var i = 0; i < 6; i++) {
+      var xx = 464 + i * 13;
+      c.beginPath(); c.moveTo(xx, 246 + i * 6); c.bezierCurveTo(xx + 7, 340, xx - 9, 440, xx + 5, 542); c.stroke();
+    }
+    // لحاء مضيء على اليمين
+    c.save(); c.globalAlpha = 0.3; c.fillStyle = '#C9A276';
+    c.beginPath(); c.moveTo(536, 236); c.lineTo(556, 546); c.lineTo(534, 546); c.lineTo(518, 240); c.closePath(); c.fill(); c.restore();
+    c.restore();
+    // أغصان
+    c.strokeStyle = '#5A3E26'; c.lineCap = 'round';
+    var br = [[500, 250, 330, 150, 20], [500, 258, 700, 138, 22], [500, 292, 250, 296, 14], [500, 300, 768, 286, 15], [500, 244, 512, 86, 16], [500, 268, 620, 100, 12], [500, 268, 396, 104, 12]];
+    for (var i = 0; i < br.length; i++) {
+      c.lineWidth = br[i][4];
+      c.beginPath(); c.moveTo(br[i][0], br[i][1]);
+      c.quadraticCurveTo((br[i][0] + br[i][2]) / 2, br[i][1] - 70, br[i][2], br[i][3]); c.stroke();
+    }
+    // ورق
+    canopy(c, 500, 150, 250, 118, ['#2F6B3E', '#3F8249', '#24532F', '#4C9257'], 97, '#D6F0A0');
+    canopy(c, 330, 190, 148, 92, ['#2F6B3E', '#3F8249', '#24532F', '#4C9257'], 101, '#C8E89A');
+    canopy(c, 672, 182, 152, 94, ['#2F6B3E', '#3F8249', '#24532F', '#4C9257'], 103, '#C8E89A');
+    canopy(c, 236, 276, 108, 70, ['#2F6B3E', '#3F8249', '#24532F', '#4C9257'], 107, null);
+    canopy(c, 772, 268, 110, 72, ['#2F6B3E', '#3F8249', '#24532F', '#4C9257'], 109, null);
+    canopy(c, 430, 220, 120, 74, ['#357445', '#469052', '#2A5F38', '#54A05E'], 113, '#D6F0A0');
+    canopy(c, 580, 228, 118, 72, ['#357445', '#469052', '#2A5F38', '#54A05E'], 127, null);
+    // فاكهة
+    var R2 = rng(131);
+    for (var k = 0; k < 20; k++) {
+      var fx = 250 + R2() * 500, fy = 108 + R2() * 190;
+      c.beginPath(); c.arc(fx, fy, 10 + R2() * 5, 0, TAU);
+      c.fillStyle = k % 4 === 0 ? '#D9482F' : (k % 4 === 1 ? '#F0A63C' : '#C0392B'); c.fill();
+      c.save(); c.globalAlpha = 0.5; c.beginPath(); c.arc(fx - 3, fy - 4, 3.2, 0, TAU); c.fillStyle = '#FFE9B0'; c.fill(); c.restore();
+    }
+    ell(c, 500, 552, 200, 32, 'rgba(28,40,20,.45)');
+    c.strokeStyle = '#4E3521'; c.lineWidth = 13; c.lineCap = 'round';
+    c.beginPath(); c.moveTo(470, 540); c.quadraticCurveTo(406, 562, 356, 568); c.stroke();
+    c.beginPath(); c.moveTo(532, 540); c.quadraticCurveTo(602, 564, 652, 570); c.stroke();
+    grass(c, 0, SW, 620, 90, 'rgba(52,82,38,.5)', 137, 22);
+    vignette(c, 0.26);
+  };
+
+  /* ---- الجنة: أشجار بملمس ونهر بحواف ناعمة ---- */
+  SC.garden = function (c) {
+    rect(c, 0, 0, SW, SH, lg(c, 0, 0, 0, SH, [[0, '#8FC7E8'], [0.28, '#CFE6EC'], [0.52, '#EFF3D8'], [1, '#C6DCA0']]));
+    glow(c, 790, 108, 220, 'rgba(255,250,214,.75)', 0.5);
+    ell(c, 790, 108, 46, 46, '#FFFBE4');
+    cloud(c, 250, 128, 400, 40, '#FFFFFF', 0.75);
+    cloud(c, 630, 196, 340, 30, '#FFFFFF', 0.45);
+    hills(c, 380, [
+      { dy: 0, h: 66, waves: 1.4, ph: 0.6, col: 'rgba(150,186,158,.5)' },
+      { dy: 32, h: 44, waves: 2.2, ph: 2.4, col: 'rgba(110,156,118,.55)' }
+    ]);
+    haze(c, 400, 56, 'rgba(255,255,224,.85)', 0.8);
+    ground(c, 430, '#9CC46E', '#5F8A44', 71);
+    // نهر: حواف ناعمة
+    c.save();
+    c.beginPath();
+    c.moveTo(0, 508); c.bezierCurveTo(240, 462, 420, 592, 640, 532);
+    c.bezierCurveTo(800, 492, 900, 512, SW, 492);
+    c.lineTo(SW, 630); c.lineTo(0, 630); c.closePath();
+    c.fillStyle = lg(c, 0, 470, 0, 630, [[0, 'rgba(150,220,232,.95)'], [0.45, '#5FBDD0'], [1, '#2E8CA6']]);
+    c.fill();
+    c.restore();
+    c.save();
+    for (var i = 0; i < 14; i++) {
+      var yy = 496 + i * 10;
+      c.beginPath(); c.moveTo(10 + (i % 3) * 30, yy);
+      c.quadraticCurveTo(300, yy - 9, 640, yy + 5);
+      c.strokeStyle = 'rgba(255,255,255,' + (0.10 + (i % 3) * 0.05) + ')'; c.lineWidth = 2.5; c.stroke();
+    }
+    c.restore();
+    // ضفة ناعمة
+    c.save(); c.globalAlpha = 0.5;
+    c.beginPath(); c.moveTo(0, 508); c.bezierCurveTo(240, 462, 420, 592, 640, 532);
+    c.bezierCurveTo(800, 492, 900, 512, SW, 492);
+    c.strokeStyle = 'rgba(120,160,90,.9)'; c.lineWidth = 8; c.stroke(); c.restore();
+    // شجر مثمر
+    function tree(x, y, h, s, seed) {
+      c.save();
+      c.fillStyle = '#6B4A2E';
+      rr(c, x - 11 * s, y - h * 0.5, 22 * s, h * 0.5, 7 * s, '#6B4A2E');
+      c.strokeStyle = '#5A3E26'; c.lineWidth = 8 * s; c.lineCap = 'round';
+      c.beginPath(); c.moveTo(x, y - h * 0.45); c.quadraticCurveTo(x - 38 * s, y - h * 0.68, x - 56 * s, y - h * 0.9); c.stroke();
+      c.beginPath(); c.moveTo(x, y - h * 0.5); c.quadraticCurveTo(x + 42 * s, y - h * 0.7, 64 * s + x, y - h * 0.94); c.stroke();
+      canopy(c, x, y - h * 0.95, 78 * s, 46 * s, ['#3E8E4A', '#4FA35A', '#2F6E3A', '#5FB468'], seed, '#CDF0A0');
+      canopy(c, x - 52 * s, y - h * 0.84, 44 * s, 30 * s, ['#3E8E4A', '#4FA35A', '#2F6E3A', '#5FB468'], seed + 1, null);
+      canopy(c, x + 52 * s, y - h * 0.86, 46 * s, 31 * s, ['#3E8E4A', '#4FA35A', '#2F6E3A', '#5FB468'], seed + 2, null);
+      var R2 = rng(seed + 7);
+      for (var k = 0; k < 8; k++) {
+        var fx = x + (R2() - 0.5) * 130 * s, fy = y - h * (0.82 + R2() * 0.3);
+        c.beginPath(); c.arc(fx, fy, 6.5 * s, 0, TAU);
+        c.fillStyle = k % 3 === 0 ? '#E0553D' : '#F0A63C'; c.fill();
+        c.save(); c.globalAlpha = 0.5; c.beginPath(); c.arc(fx - 2 * s, fy - 2 * s, 2.2 * s, 0, TAU); c.fillStyle = '#FFF3C4'; c.fill(); c.restore();
+      }
+      c.restore();
+    }
+    tree(150, 500, 210, 1.05, 41);
+    tree(862, 512, 190, 0.92, 51);
+    tree(352, 474, 138, 0.72, 61);
+    tree(640, 466, 120, 0.62, 71);
+    var R = rng(73);
+    for (var i = 0; i < 70; i++) {
+      var x = R() * SW, y = 450 + R() * 170;
+      if (y > 490 && y < 620) continue;
+      var col = ['#F27C8D', '#FFD54F', '#FFFFFF', '#C77DFF'][Math.floor(R() * 4)];
+      for (var p = 0; p < 5; p++) {
+        var a = (p / 5) * TAU;
+        c.beginPath(); c.arc(x + Math.cos(a) * 4, y + Math.sin(a) * 4, 3.2, 0, TAU); c.fillStyle = col; c.fill();
+      }
+      c.beginPath(); c.arc(x, y, 2, 0, TAU); c.fillStyle = '#F2A600'; c.fill();
+    }
+    grass(c, 0, SW, 640, 130, 'rgba(60,106,46,.45)', 79, 26);
+    glow(c, 500, 280, 460, 'rgba(255,250,210,.2)', 0.4);
+    vignette(c, 0.2);
+  };
+
+  /* ============================================================
+     مراجعة تانية: مشاهد كانت ضعيفة
+     ============================================================ */
+
+  // ظل تلامس ناعم تحت أى جسم
+  function contact(c, x, y, rx, ry, a) {
+    c.save();
+    c.fillStyle = rg(c, x, y, 0, rx, [[0, 'rgba(24,16,10,' + (a == null ? 0.45 : a) + ')'], [1, 'rgba(24,16,10,0)']]);
+    c.beginPath(); c.ellipse(x, y, rx, ry, 0, 0, TAU); c.fill();
+    c.restore();
+  }
+
+  /* ---- طين: كتلة صلصال مبلولة فى نور ---- */
+  SC.clay = function (c) {
+    rect(c, 0, 0, SW, SH, lg(c, 0, 0, 0, SH, [[0, '#2E3648'], [0.34, '#5E5E62'], [0.62, '#8E7052'], [1, '#4A3524']]));
+    // عمود نور من فوق
+    c.save();
+    c.globalCompositeOperation = 'lighter'; c.globalAlpha = 0.16;
+    poly(c, [[430, -20], [570, -20], [700, 620], [300, 620]], '#FFE9B8');
+    c.restore();
+    glow(c, 500, 120, 300, 'rgba(255,238,190,.45)', 0.45);
+    hills(c, 420, [{ dy: 0, h: 36, waves: 1.7, ph: 1.6, col: 'rgba(70,66,64,.55)' }]);
+    haze(c, 440, 50, 'rgba(226,206,176,.6)', 0.7);
+    ground(c, 450, '#8A6A48', '#3E2C1C', 53);
+    // بلاطة حجر
+    ell(c, 500, 578, 300, 52, '#5A5248');
+    ell(c, 500, 568, 280, 44, '#6E6456');
+    grain(c, 220, 540, 560, 60, 400, '#2A241C', 57, 1.5);
+    contact(c, 500, 590, 250, 34, 0.5);
+    // كتلة الطين
+    c.save();
+    c.beginPath();
+    c.moveTo(300, 566);
+    c.bezierCurveTo(316, 452, 402, 400, 500, 398);
+    c.bezierCurveTo(606, 396, 690, 456, 706, 566);
+    c.closePath();
+    c.fillStyle = lg(c, 300, 400, 706, 570, [[0, '#8A6244'], [0.45, '#6B4830'], [1, '#3E2718']]);
+    c.fill();
+    // لمعة مبلولة
+    c.save(); c.globalAlpha = 0.45;
+    ell(c, 420, 452, 62, 30, 'rgba(255,226,178,.5)');
+    ell(c, 556, 424, 40, 18, 'rgba(255,226,178,.35)');
+    c.restore();
+    // خطوط دوّارة (أثر التشكيل)
+    c.strokeStyle = 'rgba(38,22,12,.35)'; c.lineWidth = 3.5; c.lineCap = 'round';
+    for (var i = 0; i < 6; i++) {
+      c.beginPath();
+      c.moveTo(340 + i * 8, 480 + i * 14);
+      c.bezierCurveTo(420, 466 + i * 12, 580, 466 + i * 12, 668 - i * 8, 484 + i * 14);
+      c.stroke();
+    }
+    c.restore();
+    grain(c, 300, 400, 406, 170, 500, '#20140A', 59, 1.4);
+    // طين سايل/بركة صغيرة
+    ell(c, 742, 566, 78, 20, 'rgba(96,62,38,.75)');
+    ell(c, 736, 562, 44, 10, 'rgba(196,150,104,.6)');
+    // جرة ميه وأدوات
+    c.save();
+    c.beginPath();
+    c.moveTo(186, 566); c.bezierCurveTo(160, 520, 176, 476, 200, 470);
+    c.lineTo(212, 470); c.bezierCurveTo(236, 476, 252, 520, 226, 566);
+    c.closePath(); c.fillStyle = '#8A5A34'; c.fill();
+    c.strokeStyle = 'rgba(40,24,12,.5)'; c.lineWidth = 3; c.stroke();
+    ell(c, 206, 470, 22, 8, '#5E3A20');
+    c.restore();
+    contact(c, 206, 570, 44, 10, 0.4);
+    rock(c, 830, 592, 130, 66, '#4E463C', '#6E6456', 61);
+    // قطرات ميه فى النور
+    var R = rng(67);
+    for (var i = 0; i < 30; i++) {
+      var x = 340 + R() * 340, y = 300 + R() * 260;
+      c.globalAlpha = 0.25 + R() * 0.5;
+      c.beginPath(); c.ellipse(x, y, 2, 4, 0, 0, TAU); c.fillStyle = '#DCE8EE'; c.fill();
+    }
+    c.globalAlpha = 1;
+    vignette(c, 0.3);
+  };
+
+  /* ---- ورق: أرضية غابة وورق كبير ونور متخلل ---- */
+  SC.leaves = function (c) {
+    rect(c, 0, 0, SW, SH, lg(c, 0, 0, 0, SH, [[0, '#24402C'], [0.3, '#3E6B44'], [0.6, '#6E9450'], [1, '#3A5228']]));
+    // ضوء من فوق
+    c.save(); c.globalCompositeOperation = 'lighter'; c.globalAlpha = 0.3;
+    poly(c, [[360, -20], [640, -20], [820, 640], [200, 640]], '#FFF6C0');
+    c.restore();
+    glow(c, 520, 60, 340, 'rgba(255,250,200,.5)', 0.5);
+    rays(c, 520, -30, 8, Math.PI * 0.6, 620, '#FFF6C8', 0.09);
+    // أرضية ترابية
+    c.save();
+    c.beginPath(); c.moveTo(0, 400);
+    c.bezierCurveTo(300, 370, 640, 420, SW, 386);
+    c.lineTo(SW, SH); c.lineTo(0, SH); c.closePath();
+    c.fillStyle = lg(c, 0, 380, 0, SH, [[0, '#6B5A38'], [0.5, '#4E4028'], [1, '#2E2416']]);
+    c.fill(); c.restore();
+    grain(c, 0, 380, SW, 260, 900, '#1E160C', 103, 1.6);
+    // جذور وأعشاب
+    c.save(); c.strokeStyle = 'rgba(120,96,60,.45)'; c.lineWidth = 5; c.lineCap = 'round';
+    var R0 = rng(105);
+    for (var i = 0; i < 12; i++) {
+      var x = R0() * SW;
+      c.beginPath(); c.moveTo(x, 640); c.quadraticCurveTo(x + 30, 560, x + 60 + R0() * 40, 500); c.stroke();
+    }
+    c.restore();
+    // ورق كبير بظل
+    function bigLeaf(cx, cy, rot, sc, col, dark, vein) {
+      c.save(); c.translate(cx, cy); c.rotate(rot); c.scale(sc, sc);
+      // ظل
+      c.save(); c.globalAlpha = 0.3; c.translate(10, 14);
+      c.beginPath(); c.moveTo(0, 0);
+      c.bezierCurveTo(60, -70, 170, -50, 210, 0);
+      c.bezierCurveTo(170, 50, 60, 70, 0, 0); c.closePath();
+      c.fillStyle = '#100E08'; c.fill(); c.restore();
+      // الجسم بتدرّج
+      c.beginPath(); c.moveTo(0, 0);
+      c.bezierCurveTo(60, -70, 170, -50, 210, 0);
+      c.bezierCurveTo(170, 50, 60, 70, 0, 0); c.closePath();
+      c.fillStyle = lg(c, 0, -60, 180, 60, [[0, col], [0.55, dark], [1, col]]); c.fill();
+      // عرق وسط
+      c.strokeStyle = vein; c.lineWidth = 4;
+      c.beginPath(); c.moveTo(6, 0); c.quadraticCurveTo(110, -3, 200, 0); c.stroke();
+      c.lineWidth = 2;
+      for (var i = 1; i < 7; i++) {
+        var x = 24 + i * 24;
+        c.beginPath(); c.moveTo(x, 0); c.lineTo(x + 24, -30); c.stroke();
+        c.beginPath(); c.moveTo(x, 0); c.lineTo(x + 24, 30); c.stroke();
+      }
+      // لمعة
+      c.save(); c.globalAlpha = 0.22;
+      c.beginPath(); c.moveTo(20, -12); c.bezierCurveTo(70, -50, 140, -40, 180, -12);
+      c.bezierCurveTo(140, -22, 70, -30, 20, -12); c.closePath(); c.fillStyle = '#EAF8C0'; c.fill();
+      c.restore();
+      c.restore();
+    }
+    bigLeaf(250, 320, -0.45, 1.15, '#5CA352', '#2F6B32', '#2A5C2C');
+    bigLeaf(600, 262, 0.2, 0.98, '#66B058', '#2F6B32', '#2A5C2C');
+    bigLeaf(420, 470, -0.12, 1.45, '#74BE64', '#3A7A3C', '#2A5C2C');
+    bigLeaf(790, 430, 0.55, 1.0, '#4E8F4A', '#2A5C2C', '#224C24');
+    bigLeaf(140, 500, 0.32, 0.9, '#6FB85E', '#3A7A3C', '#2A5C2C');
+    var R = rng(107);
+    for (var i = 0; i < 16; i++) {
+      bigLeaf(R() * SW, 420 + R() * 220, R() * TAU, 0.2 + R() * 0.16, '#78B96A', '#3E6E3A', '#2A5C2C');
+    }
+    // بقع نور متخلل
+    c.save(); c.globalCompositeOperation = 'lighter';
+    for (var i = 0; i < 26; i++) {
+      var x = R() * SW, y = 360 + R() * 280;
+      c.globalAlpha = 0.06 + R() * 0.12;
+      ell(c, x, y, 34 + R() * 50, 16 + R() * 24, '#FFF6C0');
+    }
+    c.restore();
+    // شرار غبار
+    for (var i = 0; i < 40; i++) {
+      c.globalAlpha = 0.15 + R() * 0.35;
+      c.beginPath(); c.arc(R() * SW, R() * SH, 1 + R() * 2, 0, TAU); c.fillStyle = '#FFF8D2'; c.fill();
+    }
+    c.globalAlpha = 1;
+    vignette(c, 0.3);
+  };
+
+  /* ---- تماثيل: أعمدة حجر منحوتة ومكسورة ---- */
+  SC.idols = function (c) {
+    rect(c, 0, 0, SW, SH, lg(c, 0, 0, 0, SH, [[0, '#2A2434'], [0.36, '#4E4448'], [0.68, '#7E6A54'], [1, '#3E3024']]));
+    // نور من فتحة سقف
+    c.save(); c.globalCompositeOperation = 'lighter'; c.globalAlpha = 0.14;
+    poly(c, [[420, -20], [580, -20], [720, 640], [280, 640]], '#FFF0C8');
+    c.restore();
+    glow(c, 500, 140, 300, 'rgba(255,238,196,.3)', 0.4);
+    // جدار خلفى بحجارة
+    c.fillStyle = lg(c, 0, 60, 0, 450, [[0, '#3E3630'], [1, '#6B5C4C']]);
+    c.fillRect(0, 60, SW, 400);
+    var Rb = rng(151);
+    for (var row = 0; row < 12; row++) {
+      for (var i = 0; i < 11; i++) {
+        var bx = i * 96 + (row % 2 ? 48 : 0), by = 70 + row * 32;
+        c.fillStyle = 'rgba(' + (110 + Math.floor(Rb() * 40)) + ',' + (98 + Math.floor(Rb() * 30)) + ',' + (80 + Math.floor(Rb() * 26)) + ',.45)';
+        c.fillRect(bx + 2, by + 2, 92, 28);
+        c.strokeStyle = 'rgba(30,24,18,.25)'; c.lineWidth = 2; c.strokeRect(bx + 2, by + 2, 92, 28);
+      }
+    }
+    // أعمدة
+    for (var i = 0; i < 4; i++) {
+      var x = 150 + i * 235;
+      c.fillStyle = lg(c, x - 30, 0, x + 30, 0, [[0, '#6E6250'], [0.35, '#B0A188'], [0.7, '#8A7A62'], [1, '#54483A']]);
+      c.fillRect(x - 28, 90, 56, 360);
+      c.fillStyle = '#A8987E'; c.fillRect(x - 40, 74, 80, 20); c.fillRect(x - 40, 440, 80, 22);
+      c.save(); c.globalAlpha = 0.25; c.fillStyle = '#2A2018';
+      for (var q = 0; q < 6; q++) c.fillRect(x - 28 + q * 10, 96, 2, 340);
+      c.restore();
+    }
+    ground(c, 450, '#9A866A', '#4E3E2E', 151);
+    // أرضية حجرية
+    c.save(); c.strokeStyle = 'rgba(60,46,32,.4)'; c.lineWidth = 2;
+    for (var i = 0; i < 9; i++) { c.beginPath(); c.moveTo(0, 462 + i * 20); c.lineTo(SW, 462 + i * 20); c.stroke(); }
+    for (var i = 0; i < 15; i++) { var x = i * 72; c.beginPath(); c.moveTo(x, 450); c.lineTo(x + 44, SH); c.stroke(); }
+    c.restore();
+    // صنم: لوح منحوت
+    function stele(x, baseY, w, h, tilt, broken, seed) {
+      c.save(); c.translate(x, baseY); c.rotate(tilt || 0);
+      contact(c, 0, 4, w * 0.85, w * 0.2, 0.45);
+      // قاعدة
+      rr(c, -w * 0.62, -14, w * 1.24, 20, 4, '#8A7A62');
+      // جسم
+      c.beginPath();
+      c.moveTo(-w / 2, 0); c.lineTo(-w / 2, -h * 0.78);
+      c.quadraticCurveTo(0, -h * (broken ? 0.86 : 1.02), w / 2, -h * 0.78);
+      c.lineTo(w / 2, 0); c.closePath();
+      c.fillStyle = lg(c, -w / 2, 0, w / 2, 0, [[0, '#7E705A'], [0.4, '#C0B096'], [0.75, '#9A8A72'], [1, '#5E5040']]);
+      c.fill();
+      c.strokeStyle = 'rgba(40,30,20,.4)'; c.lineWidth = 3; c.stroke();
+      // نقش: خطوط وأشكال هندسية
+      c.strokeStyle = 'rgba(52,40,26,.55)'; c.lineWidth = 3; c.lineCap = 'round';
+      for (var i = 0; i < 5; i++) {
+        var y = -h * 0.16 - i * h * 0.12;
+        c.beginPath(); c.moveTo(-w * 0.32, y); c.lineTo(w * 0.32, y); c.stroke();
+      }
+      c.beginPath(); c.arc(0, -h * 0.82, w * 0.16, 0, TAU); c.stroke();
+      if (broken) {
+        c.save(); c.beginPath();
+        c.moveTo(-w * 0.5, -h * 0.72); c.lineTo(-w * 0.1, -h * 0.66);
+        c.lineTo(w * 0.16, -h * 0.76); c.lineTo(w * 0.5, -h * 0.7);
+        c.lineTo(w * 0.5, -h * 0.6); c.lineTo(-w * 0.5, -h * 0.6); c.closePath();
+        c.fillStyle = 'rgba(30,24,18,.35)'; c.fill(); c.restore();
+      }
+      grain(c, -w / 2, -h, w, h, 200, '#3E3024', seed, 1.3);
+      c.restore();
+    }
+    stele(500, 566, 96, 240, 0, false, 161);
+    stele(300, 574, 74, 176, -0.17, true, 163);
+    stele(706, 578, 80, 186, 0.19, true, 167);
+    stele(150, 584, 58, 120, 0.3, true, 173);
+    stele(858, 586, 54, 116, -0.26, true, 179);
+    // شظايا
+    var R = rng(157);
+    for (var i = 0; i < 26; i++) {
+      var x = R() * SW, y = 540 + R() * 90;
+      poly(c, [[x, y], [x + 14 + R() * 18, y - 7], [x + 22 + R() * 16, y + 9], [x + 4, y + 11]], i % 2 ? '#8E8070' : '#6E6250');
+    }
+    vignette(c, 0.34);
+  };
+
+  /* ---- شجرة النار: ورق مضيء من جوّه ---- */
+  SC.bush_fire = function (c) {
+    rect(c, 0, 0, SW, SH, lg(c, 0, 0, 0, SH, [[0, '#0E1424'], [0.34, '#262A3E'], [0.62, '#4A3A2E'], [1, '#1E1612']]));
+    var R = rng(293);
+    for (var i = 0; i < 60; i++) { c.globalAlpha = 0.15 + R() * 0.5; c.beginPath(); c.arc(R() * SW, R() * SH * 0.34, 1 + R() * 2, 0, TAU); c.fillStyle = '#E8F0FF'; c.fill(); }
+    c.globalAlpha = 1;
+    hills(c, 430, [
+      { dy: 0, h: 62, waves: 1.4, ph: 0.8, col: '#1C2236' },
+      { dy: 34, h: 42, waves: 2.2, ph: 2.4, col: '#121828' }
+    ]);
+    ground(c, 470, '#3A3026', '#141010', 307);
+    glow(c, 500, 410, 470, 'rgba(255,186,80,.5)', 0.55);
+    rays(c, 500, 400, 11, Math.PI * 1.15, 520, '#FFD98A', 0.09);
+    // الشجرة: جذع وأغصان
+    c.save();
+    c.strokeStyle = '#33220F'; c.lineWidth = 24; c.lineCap = 'round';
+    c.beginPath(); c.moveTo(500, 600); c.quadraticCurveTo(492, 520, 500, 462); c.stroke();
+    c.lineWidth = 13;
+    c.beginPath(); c.moveTo(500, 500); c.quadraticCurveTo(438, 468, 396, 424); c.stroke();
+    c.beginPath(); c.moveTo(500, 500); c.quadraticCurveTo(562, 468, 604, 424); c.stroke();
+    c.beginPath(); c.moveTo(500, 470); c.quadraticCurveTo(500, 430, 504, 392); c.stroke();
+    c.restore();
+    // ورق كثيف
+    canopy(c, 500, 392, 132, 92, ['#24502E', '#2F6B3E', '#1C4026', '#3A7C46'], 311, null);
+    canopy(c, 398, 420, 82, 62, ['#24502E', '#2F6B3E', '#1C4026', '#3A7C46'], 313, null);
+    canopy(c, 604, 418, 84, 64, ['#24502E', '#2F6B3E', '#1C4026', '#3A7C46'], 317, null);
+    // ورق مضيء من جوّه
+    c.save(); c.globalCompositeOperation = 'lighter'; c.globalAlpha = 0.5;
+    ell(c, 500, 408, 96, 62, 'rgba(255,196,90,.75)');
+    ell(c, 430, 428, 44, 30, 'rgba(255,170,60,.55)');
+    ell(c, 576, 424, 46, 30, 'rgba(255,170,60,.55)');
+    c.restore();
+    // لهب بيطلع من الورق
+    for (var i = 0; i < 5; i++) {
+      var fx = 448 + i * 26, fh = 90 + (i % 3) * 40;
+      c.save(); c.globalAlpha = 0.9;
+      flame(c, fx, 400 - i % 2 * 14, 44 + (i % 3) * 12, fh, 0, true);
+      c.restore();
+    }
+    for (var i = 0; i < 40; i++) {
+      var x = 400 + R() * 200, y = 200 + R() * 220;
+      c.globalAlpha = 0.25 + R() * 0.6;
+      c.beginPath(); c.arc(x, y, 1.4 + R() * 2.8, 0, TAU); c.fillStyle = '#FFD98A'; c.fill();
+    }
+    c.globalAlpha = 1;
+    rock(c, 170, 606, 190, 86, '#28241E', '#463E34', 311);
+    rock(c, 838, 612, 170, 78, '#28241E', '#463E34', 313);
+    c.save(); c.strokeStyle = 'rgba(116,126,86,.45)'; c.lineWidth = 3; c.lineCap = 'round';
+    for (var i = 0; i < 24; i++) {
+      var x = R() * SW, y = 600 + R() * 40;
+      c.beginPath(); c.moveTo(x, y); c.lineTo(x + (R() - 0.5) * 22, y - 14 - R() * 18); c.stroke();
+    }
+    c.restore();
+    vignette(c, 0.42);
+  };
+
+
+  /* ---- سفينة: بدن أعمق وألواح وشراع مرفوع ---- */
+  SC.ark = function (c) {
+    rect(c, 0, 0, SW, SH, lg(c, 0, 0, 0, SH, [[0, '#3E6082'], [0.34, '#7E9CB0'], [0.56, '#BECFD2'], [1, '#4E6E7C']]));
+    cloud(c, 180, 86, 420, 44, '#E6EDF2', 0.85);
+    cloud(c, 720, 126, 360, 38, '#DCE6EC', 0.75);
+    cloud(c, 470, 54, 320, 34, '#F2F6F8', 0.5);
+    glow(c, 520, 240, 420, 'rgba(255,246,214,.32)', 0.4);
+    water(c, 440, '#5E8FA6', '#22414F', 8, 9, 251);
+    // انعكاس
+    c.save(); c.globalAlpha = 0.18;
+    poly(c, [[250, 560], [750, 560], [690, 640], [310, 640]], '#E8D8B0');
+    c.restore();
+    contact(c, 500, 600, 320, 26, 0.35);
+    // البدن
+    c.save();
+    c.beginPath();
+    c.moveTo(180, 404);
+    c.bezierCurveTo(300, 470, 700, 470, 820, 396);
+    c.bezierCurveTo(812, 470, 700, 560, 500, 562);
+    c.bezierCurveTo(300, 560, 188, 470, 180, 404);
+    c.closePath();
+    c.fillStyle = lg(c, 0, 396, 0, 562, [[0, '#C2915C'], [0.45, '#96683E'], [1, '#4E3018']]);
+    c.fill();
+    c.strokeStyle = '#3E2612'; c.lineWidth = 6; c.stroke();
+    // ألواح جانبى
+    c.save(); c.beginPath();
+    c.moveTo(180, 404); c.bezierCurveTo(300, 470, 700, 470, 820, 396);
+    c.bezierCurveTo(812, 470, 700, 560, 500, 562);
+    c.bezierCurveTo(300, 560, 188, 470, 180, 404); c.closePath(); c.clip();
+    c.strokeStyle = 'rgba(50,30,14,.35)'; c.lineWidth = 3;
+    for (var i = 0; i < 9; i++) {
+      c.beginPath(); c.moveTo(150, 410 + i * 18); c.bezierCurveTo(350, 470 + i * 12, 650, 470 + i * 12, 850, 402 + i * 18); c.stroke();
+    }
+    for (var i = 0; i < 14; i++) { c.beginPath(); c.moveTo(200 + i * 46, 400); c.lineTo(196 + i * 46, 566); c.stroke(); }
+    c.restore();
+    // حافة علوية
+    c.strokeStyle = '#E0B87E'; c.lineWidth = 9;
+    c.beginPath(); c.moveTo(184, 404); c.bezierCurveTo(300, 468, 700, 468, 816, 396); c.stroke();
+    c.restore();
+    // الكابينة
+    c.save();
+    c.fillStyle = lg(c, 0, 292, 0, 430, [[0, '#CFA070'], [1, '#8A5E38']]);
+    rr(c, 330, 292, 340, 130, 8, c.fillStyle);
+    c.strokeStyle = '#3E2612'; c.lineWidth = 5; rr(c, 330, 292, 340, 130, 8); c.stroke();
+    c.strokeStyle = 'rgba(50,30,14,.3)'; c.lineWidth = 3;
+    for (var i = 0; i < 4; i++) { c.beginPath(); c.moveTo(330, 320 + i * 26); c.lineTo(670, 320 + i * 26); c.stroke(); }
+    for (var i = 0; i < 4; i++) {
+      rr(c, 366 + i * 78, 322, 50, 46, 5, '#33505E');
+      c.save(); c.globalAlpha = 0.45; rr(c, 370 + i * 78, 326, 42, 16, 4, '#CFE6F2'); c.restore();
+    }
+    c.fillStyle = '#5E3E24';
+    c.beginPath(); c.moveTo(310, 292); c.lineTo(500, 240); c.lineTo(690, 292); c.closePath(); c.fill();
+    c.restore();
+    // صارى وشراع مرفوع
+    c.save();
+    c.strokeStyle = '#4E3018'; c.lineWidth = 13; c.lineCap = 'round';
+    c.beginPath(); c.moveTo(500, 250); c.lineTo(500, 96); c.stroke();
+    // شراع مرفوع على العارضة
+    c.strokeStyle = '#3E2612'; c.lineWidth = 8;
+    c.beginPath(); c.moveTo(392, 150); c.lineTo(608, 150); c.stroke();
+    c.fillStyle = lg(c, 0, 150, 0, 210, [[0, '#F6EFDA'], [1, '#D8C9A8']]);
+    c.beginPath(); c.moveTo(400, 156);
+    c.quadraticCurveTo(470, 196, 500, 200); c.quadraticCurveTo(540, 196, 600, 156);
+    c.quadraticCurveTo(540, 178, 500, 182); c.quadraticCurveTo(460, 178, 400, 156);
+    c.closePath(); c.fill();
+    // حبال
+    c.strokeStyle = 'rgba(60,42,24,.55)'; c.lineWidth = 2.5;
+    c.beginPath(); c.moveTo(500, 100); c.lineTo(360, 300); c.stroke();
+    c.beginPath(); c.moveTo(500, 100); c.lineTo(640, 300); c.stroke();
+    c.restore();
+    // طيور
+    c.save(); c.strokeStyle = 'rgba(40,50,60,.5)'; c.lineWidth = 2.4;
+    var B = [[180, 190, 11], [220, 172, 8], [140, 214, 7], [840, 200, 10], [880, 182, 7]];
+    for (var i = 0; i < B.length; i++) {
+      var b = B[i];
+      c.beginPath(); c.moveTo(b[0] - b[2], b[1]); c.quadraticCurveTo(b[0] - b[2] * 0.4, b[1] - b[2] * 0.9, b[0], b[1]);
+      c.quadraticCurveTo(b[0] + b[2] * 0.4, b[1] - b[2] * 0.9, b[0] + b[2], b[1]); c.stroke();
+    }
+    c.restore();
+    // موج أمامى
+    c.save();
+    c.beginPath(); c.moveTo(0, 588);
+    c.bezierCurveTo(170, 556, 300, 618, 500, 594);
+    c.bezierCurveTo(700, 570, 830, 618, SW, 586);
+    c.lineTo(SW, SH); c.lineTo(0, SH); c.closePath();
+    c.fillStyle = lg(c, 0, 566, 0, SH, [[0, 'rgba(126,186,204,.9)'], [1, 'rgba(28,62,78,.95)']]);
+    c.fill();
+    c.strokeStyle = 'rgba(255,255,255,.55)'; c.lineWidth = 4;
+    c.beginPath(); c.moveTo(0, 588); c.bezierCurveTo(170, 556, 300, 618, 500, 594); c.stroke();
+    c.restore();
+    vignette(c, 0.24);
+  };
+
+  /* ---- موج: قمم بتتقوس ورغوة ---- */
+  SC.waves = function (c) {
+    rect(c, 0, 0, SW, SH, lg(c, 0, 0, 0, SH, [[0, '#22314A'], [0.32, '#42586E'], [0.55, '#5E7C8A'], [1, '#142A38']]));
+    var R = rng(269);
+    for (var i = 0; i < 5; i++) cloud(c, 120 + R() * 760, 52 + R() * 90, 380 + R() * 220, 56 + R() * 26, '#33415A', 0.9);
+    glow(c, 700, 250, 320, 'rgba(216,228,240,.22)', 0.4);
+    // أفق بعيد
+    rect(c, 0, 300, SW, 340, lg(c, 0, 300, 0, SH, [[0, '#4E7A8E'], [1, '#0E2430']]));
+    for (var i = 0; i < 7; i++) {
+      var yy = 310 + i * 22;
+      c.beginPath(); c.moveTo(0, yy);
+      for (var x = 0; x <= SW; x += 30) c.lineTo(x, yy + Math.sin(x / 70 + i) * 5);
+      c.strokeStyle = 'rgba(255,255,255,' + (0.05 + i * 0.015) + ')'; c.lineWidth = 2 + i * 0.3; c.stroke();
+    }
+    // موجة بتتقوس (crest)
+    function crest(x, y, w, h, a) {
+      c.save(); c.globalAlpha = a == null ? 1 : a;
+      c.beginPath();
+      c.moveTo(x - w / 2, y + h);
+      c.bezierCurveTo(x - w * 0.42, y - h * 0.55, x - w * 0.02, y - h * 0.95, x + w * 0.34, y - h * 0.62);
+      c.bezierCurveTo(x + w * 0.5, y - h * 0.46, x + w * 0.44, y - h * 0.14, x + w * 0.3, y + h * 0.1);
+      c.bezierCurveTo(x + w * 0.2, y + h * 0.4, x + w * 0.36, y + h * 0.7, x + w / 2, y + h);
+      c.closePath();
+      c.fillStyle = lg(c, x - w * 0.4, y - h, x + w * 0.4, y + h, [[0, 'rgba(150,206,220,.95)'], [0.35, '#3E7E96'], [0.7, '#1E4A5E'], [1, '#0E2A36']]);
+      c.fill();
+      // رغوة على القمة
+      c.strokeStyle = 'rgba(255,255,255,.8)'; c.lineWidth = 6; c.lineCap = 'round';
+      c.beginPath();
+      c.moveTo(x - w * 0.34, y - h * 0.46);
+      c.bezierCurveTo(x - w * 0.16, y - h * 0.86, x + w * 0.04, y - h * 0.88, x + w * 0.3, y - h * 0.6);
+      c.stroke();
+      // خطوط داخليه
+      c.strokeStyle = 'rgba(180,225,240,.3)'; c.lineWidth = 3;
+      for (var i = 1; i < 4; i++) {
+        c.beginPath();
+        c.moveTo(x - w * 0.3 + i * 12, y - h * 0.34 + i * h * 0.16);
+        c.bezierCurveTo(x - w * 0.05, y - h * 0.5 + i * h * 0.16, x + w * 0.12, y - h * 0.3 + i * h * 0.16, x + w * 0.26, y - h * 0.06 + i * h * 0.16);
+        c.stroke();
+      }
+      c.restore();
+    }
+    crest(270, 520, 470, 240, 0.95);
+    crest(760, 566, 430, 220, 0.9);
+    crest(520, 640, 640, 260, 1);
+    // رشاش
+    c.save();
+    for (var i = 0; i < 80; i++) {
+      var x = R() * SW, y = 280 + R() * 320;
+      c.globalAlpha = 0.15 + R() * 0.45;
+      c.beginPath(); c.arc(x, y, 1.4 + R() * 3, 0, TAU); c.fillStyle = '#FFFFFF'; c.fill();
+    }
+    c.restore();
+    vignette(c, 0.36);
+  };
+
+  /* ---- البحر المشقوق: حيطان ميه بأعماق ونور فى الآخر ---- */
+  SC.seasplit = function (c) {
+    rect(c, 0, 0, SW, SH, lg(c, 0, 0, 0, SH, [[0, '#16203A'], [0.3, '#33435E'], [0.56, '#6E7C8A'], [1, '#223C46']]));
+    glow(c, 500, 150, 360, 'rgba(255,246,214,.5)', 0.5);
+    rays(c, 500, 30, 10, Math.PI * 0.7, 660, '#FFF6D2', 0.11);
+    cloud(c, 180, 80, 340, 34, 'rgba(196,210,226,.55)', 0.7);
+    cloud(c, 820, 100, 320, 30, 'rgba(196,210,226,.5)', 0.6);
+    // الطريق
+    c.save();
+    c.beginPath();
+    c.moveTo(400, 660); c.lineTo(462, 288); c.lineTo(538, 288); c.lineTo(600, 660);
+    c.closePath();
+    c.fillStyle = lg(c, 0, 288, 0, 660, [[0, '#E2CB9E'], [0.4, '#C9A878'], [1, '#7E5E3C']]);
+    c.fill();
+    c.restore();
+    // حيطان الميه
+    function wall(dir) {
+      c.save();
+      c.beginPath();
+      c.moveTo(500 + dir * 62, 660);
+      c.lineTo(500 + dir * 110, 288);
+      c.bezierCurveTo(500 + dir * 240, 250, 500 + dir * 420, 320, 500 + dir * 520, 660);
+      c.closePath();
+      c.fillStyle = lg(c, 500 + dir * 80, 300, 500 + dir * 480, 620, [[0, '#63A6B8'], [0.4, '#2E6C82'], [0.75, '#164050'], [1, '#0E2A36']]);
+      c.fill();
+      c.save(); c.clip();
+      // طبقات ميه
+      c.strokeStyle = 'rgba(255,255,255,.16)'; c.lineWidth = 3;
+      for (var i = 0; i < 12; i++) {
+        var y = 280 + i * 32;
+        c.beginPath(); c.moveTo(500 + dir * 100, y);
+        c.bezierCurveTo(500 + dir * 220, y - 14, 500 + dir * 380, y + 18, 500 + dir * 520, y - 6); c.stroke();
+      }
+      // عمق غامق تحت
+      c.fillStyle = lg(c, 0, 480, 0, 660, [[0, 'rgba(10,40,54,0)'], [1, 'rgba(6,26,36,.85)']]);
+      c.fillRect(0, 440, SW, 220);
+      // فقاعات
+      var R2 = rng(281 + dir);
+      for (var i = 0; i < 40; i++) {
+        var x = 500 + dir * (90 + R2() * 380), y = 300 + R2() * 340;
+        c.globalAlpha = 0.10 + R2() * 0.2;
+        c.beginPath(); c.arc(x, y, 2 + R2() * 6, 0, TAU); c.fillStyle = '#CFEFF8'; c.fill();
+      }
+      c.globalAlpha = 1;
+      c.restore();
+      // حافة لامعة
+      c.strokeStyle = 'rgba(226,248,255,.75)'; c.lineWidth = 6;
+      c.beginPath(); c.moveTo(500 + dir * 64, 656); c.lineTo(500 + dir * 110, 290); c.stroke();
+      // رغوة على الحافة
+      c.strokeStyle = 'rgba(255,255,255,.35)'; c.lineWidth = 14;
+      c.beginPath(); c.moveTo(500 + dir * 60, 656); c.lineTo(500 + dir * 106, 292); c.stroke();
+      c.restore();
+    }
+    wall(-1); wall(1);
+    // حصى وطين متشقق على الطريق
+    var R = rng(277);
+    for (var i = 0; i < 46; i++) {
+      var t = R(), y = 300 + t * 340;
+      var x = 500 + (R() - 0.5) * (36 + t * 110);
+      ell(c, x, y, 3 + R() * 9, 2 + R() * 4, R() > 0.5 ? 'rgba(110,84,52,.55)' : 'rgba(240,224,190,.6)');
+    }
+    c.strokeStyle = 'rgba(90,66,40,.3)'; c.lineWidth = 2;
+    for (var i = 0; i < 8; i++) {
+      var y = 360 + i * 38;
+      c.beginPath(); c.moveTo(468 + i * 2, y); c.lineTo(532 - i * 2, y); c.stroke();
+    }
+    // انعكاس ضوء على الطريق
+    c.save(); c.globalCompositeOperation = 'lighter'; c.globalAlpha = 0.18;
+    poly(c, [[480, 300], [520, 300], [560, 640], [440, 640]], '#FFF3CC');
+    c.restore();
+    vignette(c, 0.36);
+  };
+
+  /* ---- جبال: حجر بملمس وضباب ---- */
+  SC.mountain = function (c) {
+    rect(c, 0, 0, SW, SH, lg(c, 0, 0, 0, SH, [[0, '#5E82A8'], [0.32, '#A8C0D0'], [0.56, '#E4D3B6'], [1, '#C09E74']]));
+    glow(c, 250, 130, 250, 'rgba(255,246,206,.5)', 0.45);
+    ell(c, 250, 130, 44, 44, '#FFF6D8');
+    cloud(c, 720, 110, 360, 30, '#FFFFFF', 0.5);
+    function ridge(x, baseY, w, h, tone, seed, snow) {
+      c.save();
+      var R = rng(seed);
+      c.beginPath();
+      c.moveTo(x - w / 2, baseY);
+      var peaks = 3 + (seed % 2);
+      for (var i = 0; i <= peaks; i++) {
+        var px = x - w / 2 + (w * i) / peaks;
+        var py = baseY - h * (i === Math.floor(peaks / 2) ? 1 : (0.45 + R() * 0.35));
+        c.lineTo(px, py);
+      }
+      c.lineTo(x + w / 2, baseY);
+      c.closePath();
+      c.fillStyle = tone; c.fill();
+      c.save(); c.clip();
+      // وجه مضاء
+      c.globalAlpha = 0.22; c.fillStyle = '#FFF0D0';
+      poly(c, [[x, baseY - h], [x + w * 0.5, baseY], [x + w * 0.12, baseY], [x, baseY - h]], '#FFF0D0');
+      c.fill();
+      // شقوق
+      c.globalAlpha = 0.3; c.strokeStyle = '#3A3A44'; c.lineWidth = 2.5;
+      for (var i = 0; i < 12; i++) {
+        var sx = x - w / 2 + R() * w;
+        c.beginPath(); c.moveTo(sx, baseY - h * 0.9 * R()); c.lineTo(sx + (R() - 0.5) * 40, baseY); c.stroke();
+      }
+      if (snow) {
+        c.globalAlpha = 0.85; c.fillStyle = '#FFFFFF';
+        c.beginPath();
+        c.moveTo(x, baseY - h);
+        c.lineTo(x + w * 0.09, baseY - h * 0.82);
+        c.lineTo(x + w * 0.02, baseY - h * 0.78);
+        c.lineTo(x - w * 0.04, baseY - h * 0.86);
+        c.lineTo(x - w * 0.1, baseY - h * 0.8);
+        c.closePath(); c.fill();
+      }
+      c.restore();
+      c.restore();
+    }
+    ridge(180, 460, 520, 300, '#8E9CAE', 3, true);
+    ridge(780, 460, 560, 340, '#7E8CA0', 5, true);
+    ridge(500, 470, 420, 210, '#A0AABC', 7, false);
+    haze(c, 452, 60, 'rgba(255,246,226,.9)', 0.85);
+    ridge(120, 560, 460, 220, '#7A8798', 9, false);
+    ridge(900, 566, 440, 240, '#6E7B8C', 11, false);
+    ground(c, 520, '#B49A70', '#5E4A30', 281);
+    dune(c, 300, 624, 660, 170, '#C4A87A', 'rgba(255,240,206,.4)');
+    dune(c, 800, 632, 560, 150, '#AC9068', 'rgba(255,236,196,.3)');
+    grass(c, 0, SW, 640, 60, 'rgba(120,104,58,.35)', 283, 16);
+    vignette(c, 0.24);
+  };
+
+  /* ---- لمسة نهائية موحّدة: تدرّج لونى + حبيبات ---- */
+  function finish(c, name) {
+    c.save();
+    c.globalCompositeOperation = 'soft-light';
+    c.globalAlpha = 0.42;
+    c.fillStyle = lg(c, 0, 0, SW * 0.7, SH, [[0, '#FFE3B0'], [0.45, 'rgba(255,255,255,0)'], [1, '#26405E']]);
+    c.fillRect(0, 0, SW, SH);
+    c.restore();
+    // حبيبات ناعمة
+    c.save();
+    c.globalCompositeOperation = 'overlay';
+    c.globalAlpha = 0.08;
+    var R = rng(997);
+    for (var i = 0; i < 900; i++) {
+      var x = R() * SW, y = R() * SH;
+      c.fillStyle = R() > 0.5 ? '#FFFFFF' : '#000000';
+      c.fillRect(x, y, 1.6, 1.6);
+    }
+    c.restore();
+  }
+
+
+  /* ---- لهب محسّن: ألسنة مموّجة مش وردة ---- */
+  function flame2(c, x, baseY, w, h, seed, bright) {
+    var R = rng(seed || 11);
+    function tongue(cx, cy, tw, th, rot) {
+      c.save(); c.translate(cx, cy); c.rotate(rot || 0);
+      c.beginPath();
+      var n = 16, left = [], right = [];
+      for (var i = 0; i <= n; i++) {
+        var t = i / n;
+        var halfW = (tw / 2) * Math.pow(1 - t, 0.72) * (1 + 0.16 * Math.sin(t * 9 + seed));
+        var wob = Math.sin(t * 5.4 + seed * 1.7) * tw * 0.14 * t;
+        var y = -th * t;
+        left.push([wob - halfW, y]); right.push([wob + halfW, y]);
+      }
+      c.moveTo(left[0][0], left[0][1]);
+      for (var i = 1; i < left.length; i++) c.lineTo(left[i][0], left[i][1]);
+      // القمة بتتلوّى
+      c.quadraticCurveTo(tw * 0.16, -th * 1.14, Math.sin(seed) * tw * 0.2, -th * 1.22);
+      for (var i = right.length - 1; i >= 0; i--) c.lineTo(right[i][0], right[i][1]);
+      c.closePath();
+      c.fillStyle = lg(c, 0, 0, 0, -th, [[0, bright ? '#FFD98A' : '#FFB03A'], [0.35, '#FF8A24'], [0.75, '#E85A12'], [1, 'rgba(160,44,8,.75)']]);
+      c.fill();
+      c.restore();
+    }
+    // ألسنة خلفية
+    for (var i = 0; i < 5; i++) {
+      var off = (i - 2) * w * 0.22;
+      tongue(x + off, baseY, w * (0.5 + R() * 0.2), h * (0.55 + R() * 0.35), (R() - 0.5) * 0.16);
+    }
+    // اللسان الأساسى
+    tongue(x, baseY, w, h, 0);
+    // قلب مضيء
+    c.save(); c.globalAlpha = 0.75;
+    tongue(x, baseY, w * 0.42, h * 0.5, 0);
+    c.restore();
+    glow(c, x, baseY - h * 0.45, w * 1.1, 'rgba(255,170,60,.5)', 0.5);
+  }
+
+  SC.fire = function (c) {
+    rect(c, 0, 0, SW, SH, lg(c, 0, 0, 0, SH, [[0, '#0E0C18'], [0.42, '#26182A'], [0.7, '#57301F'], [1, '#20120E']]));
+    var R = rng(137);
+    for (var i = 0; i < 70; i++) {
+      c.globalAlpha = 0.14 + R() * 0.4;
+      c.beginPath(); c.arc(R() * SW, R() * SH * 0.42, 1 + R() * 1.8, 0, TAU); c.fillStyle = '#FFF1C4'; c.fill();
+    }
+    c.globalAlpha = 1;
+    glow(c, 500, 480, 500, 'rgba(255,120,30,.45)', 0.55);
+    ground(c, 520, '#38281E', '#150F0E', 139);
+    // حطب
+    c.save();
+    c.strokeStyle = '#3E2A1A'; c.lineWidth = 28; c.lineCap = 'round';
+    c.beginPath(); c.moveTo(320, 596); c.lineTo(700, 548); c.stroke();
+    c.beginPath(); c.moveTo(344, 550); c.lineTo(670, 600); c.stroke();
+    c.strokeStyle = '#6B4A2E'; c.lineWidth = 8;
+    c.beginPath(); c.moveTo(330, 594); c.lineTo(700, 549); c.stroke();
+    c.restore();
+    // نار
+    flame2(c, 500, 566, 190, 300, 7, true);
+    flame2(c, 404, 572, 110, 200, 13, false);
+    flame2(c, 596, 572, 120, 215, 19, false);
+    flame2(c, 500, 556, 280, 150, 23, false);
+    for (var i = 0; i < 50; i++) {
+      var x = 360 + R() * 280, y = 150 + R() * 360;
+      c.globalAlpha = 0.2 + R() * 0.6;
+      c.beginPath(); c.arc(x, y, 1.4 + R() * 3, 0, TAU); c.fillStyle = '#FFC65C'; c.fill();
+    }
+    c.globalAlpha = 1;
+    for (var i = 0; i < 11; i++) {
+      var a = Math.PI * (0.02 + i / 11);
+      rock(c, 500 + Math.cos(a) * 244, 594 + Math.sin(a) * 44, 56, 32, '#443C36', '#6A6058', 149 + i);
+    }
+    vignette(c, 0.42);
+  };
+
+  SC.bush_fire = function (c) {
+    rect(c, 0, 0, SW, SH, lg(c, 0, 0, 0, SH, [[0, '#0C1120'], [0.34, '#232839'], [0.62, '#463628'], [1, '#1A1310']]));
+    var R = rng(293);
+    for (var i = 0; i < 60; i++) { c.globalAlpha = 0.12 + R() * 0.45; c.beginPath(); c.arc(R() * SW, R() * SH * 0.34, 1 + R() * 2, 0, TAU); c.fillStyle = '#E8F0FF'; c.fill(); }
+    c.globalAlpha = 1;
+    hills(c, 430, [
+      { dy: 0, h: 62, waves: 1.4, ph: 0.8, col: '#1A2032' },
+      { dy: 34, h: 42, waves: 2.2, ph: 2.4, col: '#101624' }
+    ]);
+    ground(c, 470, '#382E24', '#120E0E', 307);
+    glow(c, 500, 410, 480, 'rgba(255,180,70,.5)', 0.55);
+    rays(c, 500, 400, 11, Math.PI * 1.15, 540, '#FFD98A', 0.085);
+    c.save();
+    c.strokeStyle = '#33220F'; c.lineWidth = 24; c.lineCap = 'round';
+    c.beginPath(); c.moveTo(500, 600); c.quadraticCurveTo(492, 520, 500, 462); c.stroke();
+    c.lineWidth = 13;
+    c.beginPath(); c.moveTo(500, 500); c.quadraticCurveTo(438, 468, 396, 424); c.stroke();
+    c.beginPath(); c.moveTo(500, 500); c.quadraticCurveTo(562, 468, 604, 424); c.stroke();
+    c.beginPath(); c.moveTo(500, 470); c.quadraticCurveTo(500, 430, 504, 392); c.stroke();
+    c.restore();
+    canopy(c, 500, 392, 132, 92, ['#224C2C', '#2C643A', '#1A3C24', '#367244'], 311, null);
+    canopy(c, 398, 420, 82, 62, ['#224C2C', '#2C643A', '#1A3C24', '#367244'], 313, null);
+    canopy(c, 604, 418, 84, 64, ['#224C2C', '#2C643A', '#1A3C24', '#367244'], 317, null);
+    c.save(); c.globalCompositeOperation = 'lighter'; c.globalAlpha = 0.45;
+    ell(c, 500, 408, 100, 64, 'rgba(255,196,90,.8)');
+    c.restore();
+    flame2(c, 500, 424, 130, 190, 41, true);
+    flame2(c, 436, 432, 74, 120, 43, false);
+    flame2(c, 566, 430, 78, 132, 47, false);
+    for (var i = 0; i < 44; i++) {
+      var x = 390 + R() * 220, y = 180 + R() * 240;
+      c.globalAlpha = 0.2 + R() * 0.6;
+      c.beginPath(); c.arc(x, y, 1.4 + R() * 2.8, 0, TAU); c.fillStyle = '#FFD98A'; c.fill();
+    }
+    c.globalAlpha = 1;
+    rock(c, 170, 606, 190, 86, '#26221C', '#443C32', 311);
+    rock(c, 838, 612, 170, 78, '#26221C', '#443C32', 313);
+    c.save(); c.strokeStyle = 'rgba(112,122,82,.42)'; c.lineWidth = 3; c.lineCap = 'round';
+    for (var i = 0; i < 24; i++) {
+      var x = R() * SW, y = 600 + R() * 40;
+      c.beginPath(); c.moveTo(x, y); c.lineTo(x + (R() - 0.5) * 22, y - 14 - R() * 18); c.stroke();
+    }
+    c.restore();
+    vignette(c, 0.42);
+  };
+
+  /* ---- عرش: كرسى ملك حقيقى بمسند وذراعين وستارة ---- */
+  SC.throne = function (c) {
+    rect(c, 0, 0, SW, SH, lg(c, 0, 0, 0, SH, [[0, '#241828'], [0.4, '#46282E'], [0.7, '#6E4230'], [1, '#2E1A12']]));
+    glow(c, 500, 200, 440, 'rgba(255,206,120,.4)', 0.5);
+    // ستارة
+    c.save();
+    for (var i = 0; i < 10; i++) {
+      var x = i * 104;
+      c.fillStyle = i % 2 ? 'rgba(104,30,42,.62)' : 'rgba(84,24,34,.55)';
+      c.beginPath(); c.moveTo(x, 0); c.lineTo(x + 104, 0); c.lineTo(x + 104, 420);
+      c.quadraticCurveTo(x + 52, 392, x, 420); c.closePath(); c.fill();
+    }
+    // حبل الستارة
+    c.strokeStyle = 'rgba(214,176,110,.5)'; c.lineWidth = 6;
+    c.beginPath(); c.moveTo(0, 60); c.quadraticCurveTo(500, 96, SW, 60); c.stroke();
+    c.restore();
+    // أعمدة
+    for (var i = 0; i < 2; i++) {
+      var x = i ? 866 : 134;
+      c.fillStyle = lg(c, x - 32, 0, x + 32, 0, [[0, '#6E5220'], [0.35, '#E0BC62'], [0.68, '#A8802C'], [1, '#5E4418']]);
+      c.fillRect(x - 32, 80, 64, 400);
+      c.fillStyle = '#D2AC54'; c.fillRect(x - 46, 62, 92, 24); c.fillRect(x - 46, 464, 92, 22);
+    }
+    ground(c, 470, '#553524', '#24140E', 163);
+    // سجادة
+    c.save();
+    poly(c, [[270, 660], [730, 660], [664, 486], [336, 486]], '#6E1F30');
+    poly(c, [[300, 660], [700, 660], [646, 500], [354, 500]], '#8A2A3E');
+    c.strokeStyle = 'rgba(232,186,110,.55)'; c.lineWidth = 4;
+    c.beginPath(); c.moveTo(354, 500); c.lineTo(646, 500); c.stroke();
+    c.beginPath(); c.moveTo(330, 600); c.lineTo(670, 600); c.stroke();
+    c.restore();
+    // العرش
+    c.save();
+    // ظهر
+    c.beginPath();
+    c.moveTo(392, 300); c.lineTo(392, 176);
+    c.quadraticCurveTo(500, 96, 608, 176);
+    c.lineTo(608, 300); c.closePath();
+    c.fillStyle = lg(c, 0, 96, 0, 300, [[0, '#8E1E2E'], [1, '#5E1220']]);
+    c.fill();
+    c.strokeStyle = '#C9A24A'; c.lineWidth = 10; c.stroke();
+    // ذراعين
+    rr(c, 356, 288, 40, 150, 12, '#C9A24A');
+    rr(c, 604, 288, 40, 150, 12, '#C9A24A');
+    rr(c, 348, 276, 56, 26, 12, '#E8C56A');
+    rr(c, 596, 276, 56, 26, 12, '#E8C56A');
+    // قاعدة المقعد
+    rr(c, 392, 300, 216, 46, 10, '#B08A34');
+    rr(c, 392, 300, 216, 20, 10, '#E8C56A');
+    // أرجل
+    rr(c, 400, 340, 26, 130, 8, '#8A6A28');
+    rr(c, 574, 340, 26, 130, 8, '#8A6A28');
+    // وسادة
+    rr(c, 408, 286, 184, 26, 12, '#A3202F');
+    c.restore();
+    // التاج على الوسادة
+    c.save();
+    c.translate(500, 250);
+    c.fillStyle = lg(c, 460, 200, 540, 290, [[0, '#FFF2BE'], [0.5, '#E8B04B'], [1, '#A8791F']]);
+    c.beginPath();
+    c.moveTo(-58, 18); c.lineTo(-58, -14); c.lineTo(-32, 6); c.lineTo(-14, -40);
+    c.lineTo(2, 2); c.lineTo(18, -40); c.lineTo(36, 6); c.lineTo(58, -14); c.lineTo(58, 18);
+    c.closePath(); c.fill();
+    rr(c, -58, 18, 116, 16, 5, '#C9A24A');
+    circle(c, 0, -4, 6, '#C0392B'); circle(c, -28, 6, 4, '#2E6C82'); circle(c, 28, 6, 4, '#2F6B52');
+    c.restore();
+    glow(c, 500, 240, 170, 'rgba(255,226,150,.45)', 0.4);
+    contact(c, 500, 470, 180, 26, 0.4);
+    vignette(c, 0.34);
+  };
+
+  /* ---- بيت طينى: وش وقَفيّة وظل ---- */
+  SC.home = function (c) {
+    rect(c, 0, 0, SW, SH, lg(c, 0, 0, 0, SH, [[0, '#6E9BC4'], [0.32, '#B9D0DC'], [0.56, '#EFD9B4'], [1, '#D9BC90']]));
+    glow(c, 200, 120, 240, 'rgba(255,244,200,.55)', 0.45);
+    ell(c, 200, 120, 40, 40, '#FFF8DE');
+    cloud(c, 660, 140, 380, 34, '#FFFFFF', 0.55);
+    hills(c, 372, [
+      { dy: 0, h: 46, waves: 1.6, ph: 0.9, col: 'rgba(188,168,148,.4)' },
+      { dy: 26, h: 32, waves: 2.4, ph: 2.2, col: 'rgba(158,136,116,.45)' }
+    ]);
+    haze(c, 396, 50, 'rgba(255,242,214,.8)', 0.7);
+    ground(c, 420, '#D9BE94', '#8A6E48', 191);
+    function house(x, baseY, w, h, lit, seed) {
+      var sideW = w * 0.22;
+      // وش جانبى (أغمق)
+      poly(c, [[x + w / 2, baseY - h], [x + w / 2 + sideW, baseY - h - sideW * 0.3], [x + w / 2 + sideW, baseY - sideW * 0.3], [x + w / 2, baseY]], '#9A7A54');
+      // وش أمامى
+      c.fillStyle = lg(c, x - w / 2, 0, x + w / 2, 0, [[0, '#CEAE7E'], [0.6, '#E2C698'], [1, '#B8925E']]);
+      c.fillRect(x - w / 2, baseY - h, w, h);
+      // سطح
+      c.fillStyle = '#B08A5E'; c.fillRect(x - w / 2 - 8, baseY - h - 12, w + 16, 14);
+      c.fillStyle = '#8A6A44';
+      for (var i = 0; i < 6; i++) c.fillRect(x - w / 2 + i * (w / 6) + 4, baseY - h - 24, w / 6 - 10, 12);
+      // باب
+      c.fillStyle = '#3A2418';
+      c.beginPath();
+      c.moveTo(x - w * 0.13, baseY);
+      c.lineTo(x - w * 0.13, baseY - h * 0.42);
+      c.quadraticCurveTo(x, baseY - h * 0.56, x + w * 0.13, baseY - h * 0.42);
+      c.lineTo(x + w * 0.13, baseY); c.closePath(); c.fill();
+      c.strokeStyle = '#6B4A2E'; c.lineWidth = 4; c.stroke();
+      // شباك بنور
+      if (lit) {
+        rr(c, x + w * 0.2, baseY - h * 0.66, w * 0.17, w * 0.17, 4, '#FFD98A');
+        c.strokeStyle = '#8A6A44'; c.lineWidth = 3;
+        c.strokeRect(x + w * 0.2, baseY - h * 0.66, w * 0.17, w * 0.17);
+        glow(c, x + w * 0.28, baseY - h * 0.6, w * 0.4, 'rgba(255,214,130,.45)', 0.4);
+      }
+      grain(c, x - w / 2, baseY - h, w, h, 140, '#8A6A44', seed, 1.4);
+      contact(c, x, baseY + 2, w * 0.62, 14, 0.35);
+    }
+    house(300, 540, 250, 190, true, 193);
+    house(690, 552, 210, 158, false, 197);
+    house(500, 522, 160, 128, true, 199);
+    // حيطة
+    c.fillStyle = '#C9A878'; c.fillRect(96, 500, 150, 46);
+    c.fillStyle = '#B08A5E'; c.fillRect(96, 492, 150, 12);
+    // نخيل
+    palm(c, 70, 556, 230, 22, '#7A5A34', '#3E8E4E', 197);
+    palm(c, 920, 560, 210, -20, '#7A5A34', '#3E8E4E', 199);
+    // جرار
+    ell(c, 424, 566, 15, 21, '#B0653A'); ell(c, 424, 546, 11, 7, '#8A4A2A');
+    ell(c, 452, 572, 12, 17, '#C07A4A');
+    contact(c, 438, 578, 40, 10, 0.3);
+    grass(c, 0, SW, 640, 70, 'rgba(118,102,56,.35)', 211, 18);
+    vignette(c, 0.26);
+  };
+
+})(typeof window !== 'undefined' ? window : this);
+</script>
+<script>/* stories-expanded.js — النسخ الطويلة (٤ قصص · ١٤٢ صفحة) بمراجعها ومشهد كل صفحة
+   مولّد من صفحة المراجعة stories-expanded-review.html — النصوص زى ما هى للمراجعة. */
+window.EXPANDED_STORIES = [
+ {id:'adam', title:'آدم عليه السلام', pages:[
+   {k:'x_adam_1', scene:'light_rays', t:'قبل ما يبقى في الأرض بشر خالص، قال ربنا للملائكة: إني جاعل في الأرض خليفة، يعني ناس هيعمّروها ويخلفوا بعض فيها، ويمشوا بأمر ربنا مش بهواهم.', ref:'البقرة: 30'},
+   {k:'x_adam_2', scene:'cloud_light', t:'فسألت الملائكة ربنا: أتجعل فيها من يفسد فيها ويسفك الدماء، ونحن نسبح بحمدك ونقدس لك؟ فردّ عليهم: إني أعلم ما لا تعلمون.', ref:'البقرة: 30'},
+   {k:'x_adam_3', scene:'clay', t:'وخلق ربنا البشر من صلصال، من حمأ مسنون، يعني طين أسود متغيّر اتعجن واستوى، وسواه ربنا سبحانه بيديه قبل ما ينفخ فيه الروح.', ref:'الحجر: 28 / ص: 75'},
+   {k:'x_adam_4', scene:'light_rays', t:'ولما سوى ربنا آدم ونفخ فيه من روحه، أمر الملائكة كلهم وقالهم: فقعوا له ساجدين، سجود بأمر ربنا.', ref:'الحجر: 29'},
+   {k:'x_adam_5', scene:'cloud_light', t:'فسجد الملائكة كلهم أجمعون، ما حدش منهم اتأخر ولا استثنى نفسه من الأمر.', ref:'الحجر: 30'},
+   {k:'x_adam_6', scene:'smoke', t:'إلا إبليس، أبى واستكبر ورفض إنه يكون مع الساجدين، وكان أول واحد يعصي ربنا بالكبر.', ref:'الحجر: 31'},
+   {k:'x_adam_7', scene:'smoke', t:'فسأله ربه: يا إبليس، ما لك ألا تكون مع الساجدين؟ قال: لم أكن لأسجد لبشر خلقتَه من صلصال من حمأ مسنون.', ref:'الحجر: 32-33'},
+   {k:'x_adam_8', scene:'smoke', t:'وفي موضع تاني ربنا حكى جوابه: قال أنا خير منه، خلقتني من نار وخلقته من طين، فحكم على نفسه بالكبر.', ref:'الأعراف: 12'},
+   {k:'x_adam_9', scene:'smoke', t:'فقال له ربه: فاهبط منها، فما يكون لك أن تتكبر فيها، فاخرج إنك من الصاغرين.', ref:'الأعراف: 13'},
+   {k:'x_adam_10', scene:'smoke', t:'فطلب إبليس أن يمهله، قال: أنظرني إلى يوم يبعثون، يعني ما تمتنيش لحد ما الناس تبعث.', ref:'الأعراف: 14'},
+   {k:'x_adam_11', scene:'smoke', t:'قال ربنا: إنك من المنظرين، فبقى مُمهَل له وقت، وخسر برضه وما نفعوش.', ref:'الأعراف: 15'},
+   {k:'x_adam_12', scene:'smoke', t:'وقال: فبما أغويتني لأقعدن لهم صراطك المستقيم، يعني هقعد على طريقك عشان أضلّهم.', ref:'الأعراف: 16'},
+   {k:'x_adam_13', scene:'smoke', t:'ثم لأتينهم من بين أيديهم ومن خلفهم وعن أيمانهم وعن شمائلهم، ولا تجد أكثرهم شاكرين.', ref:'الأعراف: 17'},
+   {k:'x_adam_14', scene:'smoke', t:'فقال له ربه: اخرج منها مذءومًا مدحورًا، لمن تبعك منهم لأملأن جهنم منكم أجمعين.', ref:'الأعراف: 18'},
+   {k:'x_adam_15', scene:'cloud_light', t:'وبعد كده علّم ربنا آدم الأسماء كلها، وعرضهم على الملائكة وقال: أنبئوني بأسماء هؤلاء إن كنتم صادقين.', ref:'البقرة: 31'},
+   {k:'x_adam_16', scene:'sky_dawn', t:'فقالت الملائكة: سبحانك، لا علم لنا إلا ما علّمتنا، إنك أنت العليم الحكيم.', ref:'البقرة: 32'},
+   {k:'x_adam_17', scene:'cloud_light', t:'فقال ربنا: يا آدم أنبئهم بأسمائهم، فلما أنبأهم قال: ألم أقل لكم إني أعلم غيب السماوات والأرض، وأعلم ما تبدون وما كنتم تكتمون.', ref:'البقرة: 33'},
+   {k:'x_adam_18', scene:'garden', t:'وقال ربنا: يا آدم، اسكن أنت وزوجك الجنة، وكلا منها رغدًا حيث شئتما، ولا تقربا هذه الشجرة فتكونا من الظالمين.', ref:'البقرة: 35'},
+   {k:'x_adam_19', scene:'garden', t:'وقال له: إن لك ألا تجوع فيها ولا تعرى، وأنك لا تظمأ فيها ولا تضحى.', ref:'طه: 118-119'},
+   {k:'x_adam_20', scene:'garden', t:'وحذّره من عدوه: يا آدم، إن هذا عدو لك ولزوجك، فلا يخرجنكما من الجنة فتشقى.', ref:'طه: 117'},
+   {k:'x_adam_21', scene:'tree', t:'فوسوس لهما الشيطان عشان يبيّن لهما اللي كان مستور عنهم، وقال: ما نهاكما ربكما عن هذه الشجرة إلا أن تكونا ملكين أو تكونا من الخالدين.', ref:'الأعراف: 20'},
+   {k:'x_adam_22', scene:'tree', t:'ورجع له تاني وقاله: يا آدم، هل أدلك على شجرة الخلد ومُلك لا يبلى؟', ref:'طه: 120'},
+   {k:'x_adam_23', scene:'tree', t:'وحلف لهما: إني لكما لمن الناصحين، وهو بيقسم لهما بالله وهو كاذب.', ref:'الأعراف: 21'},
+   {k:'x_adam_24', scene:'tree', t:'فدلاهما بغرور، فلما ذاقا الشجرة بدت لهما سوءاتهما، وطفقا يخصفان عليهما من ورق الجنة.', ref:'الأعراف: 22'},
+   {k:'x_adam_25', scene:'leaves', t:'وناداهما ربهما: ألم أنهكما عن تلكما الشجرة، وأقل لكما إن الشيطان لكما عدو مبين؟', ref:'الأعراف: 22'},
+   {k:'x_adam_26', scene:'rain', t:'فقالا: ربنا ظلمنا أنفسنا، وإن لم تغفر لنا وترحمنا لنكونن من الخاسرين.', ref:'الأعراف: 23'},
+   {k:'x_adam_27', scene:'rain', t:'وعصى آدم ربه فغوى، ثم اجتباه ربه فتاب عليه وهدى.', ref:'طه: 121-122'},
+   {k:'x_adam_28', scene:'rain', t:'فتلقّى آدم من ربه كلمات، فتاب عليه، إنه هو التواب الرحيم.', ref:'البقرة: 37'},
+   {k:'x_adam_29', scene:'dunes', t:'وقال ربنا: اهبطوا، بعضكم لبعض عدو، ولكم في الأرض مستقر ومتاع إلى حين.', ref:'الأعراف: 24'},
+   {k:'x_adam_30', scene:'dunes', t:'وقال: فيها تحيون وفيها تموتون ومنها تخرجون.', ref:'الأعراف: 25'},
+   {k:'x_adam_31', scene:'sky_dawn', t:'ووعدهم: فإما يأتينكم مني هدى، فمن تبع هداي فلا خوف عليهم ولا هم يحزنون.', ref:'البقرة: 38'},
+ ]},
+ {id:'nuh', title:'نوح عليه السلام', pages:[
+   {k:'x_nuh_1', scene:'home', t:'ربنا أرسل نوح لقومه، وقاله: أنذر قومك من قبل ما يأتيهم عذاب أليم، وكان نوح أول رسول يبعته ربنا لقومه، وقعد فيهم يدعوهم سنين طويلة.', ref:'نوح: 1'},
+   {k:'x_nuh_2', scene:'home', t:'فقال لهم: يا قوم، إني لكم نذير مبين، اعبدوا الله وحده واتقوه وأطيعون.', ref:'نوح: 2-3'},
+   {k:'x_nuh_3', scene:'sky_dawn', t:'ووعدهم لو أطاعوا: يغفر لكم من ذنوبكم ويؤخركم إلى أجل مسمى، إن أجل الله إذا جاء لا يُؤخَّر، لو كنتم تعلمون.', ref:'نوح: 4'},
+   {k:'x_nuh_4', scene:'cloud_light', t:'وقال: يا قوم، اعبدوا الله ما لكم من إله غيره، إني أخاف عليكم عذاب يوم أليم.', ref:'هود: 25-26'},
+   {k:'x_nuh_5', scene:'home', t:'فقال الملأ اللي كفروا من قومه: ما نراك إلا بشرًا مثلنا، وما اتبعك إلا أراذلنا بادي الرأي، وما نرى لكم علينا من فضل، بل نظنكم كاذبين.', ref:'هود: 27'},
+   {k:'x_nuh_6', scene:'cloud_light', t:'فردّ عليهم بهدوء: يا قوم، أرأيتم إن كنت على بينة من ربي وآتاني رحمة من عنده فعميت عليكم، أنُلزمكموها وأنتم لها كارهون؟', ref:'هود: 28'},
+   {k:'x_nuh_7', scene:'home', t:'وقال: يا قوم، ما أسألكم عليه مالًا، إن أجري إلا على الله، وما أنا بطارد الذين آمنوا، إنهم ملاقو ربهم.', ref:'هود: 29'},
+   {k:'x_nuh_8', scene:'cloud_light', t:'وقال: يا قوم، من ينصرني من الله إن طردتهم؟ أفلا تذكرون.', ref:'هود: 30'},
+   {k:'x_nuh_9', scene:'cloud_light', t:'وقال: لا أقول لكم عندي خزائن الله، ولا أعلم الغيب، ولا أقول إني ملك، ولا أقول للذين تزدري أعينكم لن يؤتيهم الله خيرًا.', ref:'هود: 31'},
+   {k:'x_nuh_10', scene:'home', t:'فلما عيّاهم الجدل قالوا: يا نوح، قد جادلتنا فأكثرت جدالنا، فأتنا بما تعدنا إن كنت من الصادقين.', ref:'هود: 32'},
+   {k:'x_nuh_11', scene:'cloud_light', t:'فقال: إنما يأتيكم به الله إن شاء، وما أنتم بمعجزين، وما نصحى ينفعكم لو أراد ربنا غير كده.', ref:'هود: 33-34'},
+   {k:'x_nuh_12', scene:'rain', t:'ودعا نوح ربه يشكيله: رب إني دعوت قومي ليلًا ونهارًا، فلم يزدهم دعائي إلا فرارًا.', ref:'نوح: 5-6'},
+   {k:'x_nuh_13', scene:'home', t:'وإني كلما دعوتهم لتغفر لهم جعلوا أصابعهم في آذانهم واستغشوا ثيابهم وأصروا واستكبروا استكبارًا.', ref:'نوح: 7'},
+   {k:'x_nuh_14', scene:'sky_dawn', t:'ثم إني دعوتهم جهارًا في وسطهم، ثم إني أعلنت لهم وأسررت لهم إسرارًا في الخاص.', ref:'نوح: 8-9'},
+   {k:'x_nuh_15', scene:'rain', t:'وقلت: استغفروا ربكم إنه كان غفارًا، يرسل السماء عليكم مدرارًا، ويمددكم بأموال وبنين، ويجعل لكم جنات وأنهارًا.', ref:'نوح: 10-12'},
+   {k:'x_nuh_16', scene:'smoke', t:'فكذبوه وقالوا: مجنون، وازدجروا، يعني زعّقوا عليه وطردوه.', ref:'القمر: 9'},
+   {k:'x_nuh_17', scene:'light_rays', t:'فلما يئس منهم دعا ربه وقال: إني مغلوب فانتصر.', ref:'القمر: 10'},
+   {k:'x_nuh_18', scene:'light_rays', t:'فأوحى ربنا له: إنه لن يؤمن من قومك إلا من قد آمن، فلا تبتئس بما كانوا يفعلون.', ref:'هود: 36'},
+   {k:'x_nuh_19', scene:'planks', t:'وقال له: واصنع الفلك بأعيننا ووحينا، ولا تخاطبني في الذين ظلموا، إنهم مغرقون.', ref:'هود: 37'},
+   {k:'x_nuh_20', scene:'planks', t:'فبقى يصنع السفينة، وكل ما يمر عليه ملأ من قومه يسخروا منه، فيقول: إن تسخروا منا فإنا نسخر منكم كما تسخرون.', ref:'هود: 38'},
+   {k:'x_nuh_21', scene:'ark', t:'فسوف تعلمون من يأتيه عذاب يخزيه، ويحل عليه عذاب مقيم.', ref:'هود: 39'},
+   {k:'x_nuh_22', scene:'ark', t:'حتى إذا جاء أمرنا وفار التنور، قلنا: احمل فيها من كل زوجين اثنين، وأهلك إلا من سبق عليه القول، ومن آمن، وما آمن معه إلا قليل.', ref:'هود: 40'},
+   {k:'x_nuh_23', scene:'ark', t:'وقال: اركبوا فيها بسم الله مجراها ومرساها، إن ربي لغفور رحيم.', ref:'هود: 41'},
+   {k:'x_nuh_24', scene:'waves', t:'وهي تجري بهم في موج كالجبال، ونادى نوح ابنه وكان في معزل: يا بني، اركب معنا ولا تكن مع الكافرين.', ref:'هود: 42'},
+   {k:'x_nuh_25', scene:'waves', t:'قال: سآوي إلى جبل يعصمني من الماء، قال نوح: لا عاصم اليوم من أمر الله إلا من رحم، وحال بينهما الموج فكان من المغرقين.', ref:'هود: 43'},
+   {k:'x_nuh_26', scene:'rain', t:'وقيل: يا أرض ابلعي ماءك، ويا سماء أقلعي، وغيض الماء وقضي الأمر، واستوت السفينة على الجودي.', ref:'هود: 44'},
+   {k:'x_nuh_27', scene:'mountain', t:'ونادى نوح ربه: رب إن ابني من أهلي وإن وعدك الحق، قال: يا نوح، إنه ليس من أهلك، إنه عمل غير صالح.', ref:'هود: 45-46'},
+   {k:'x_nuh_28', scene:'cloud_light', t:'فقال نوح: رب إني أعوذ بك أن أسألك ما ليس لي به علم، وإلا تغفر لي وترحمني أكن من الخاسرين.', ref:'هود: 47'},
+   {k:'x_nuh_29', scene:'garden', t:'وقيل: يا نوح، اهبط بسلام منا وبركات عليك وعلى أمم ممن معك.', ref:'هود: 48'},
+   {k:'x_nuh_30', scene:'rain', t:'وفتحنا أبواب السماء بماء منهمر، وفجرنا الأرض عيونًا، فالتقى الماء على أمر قد قُدِر.', ref:'القمر: 11-12'},
+   {k:'x_nuh_31', scene:'ark', t:'وحملناه على ذات ألواح ودُسُر، تجري بأعيننا جزاءً لمن كان كُفِر.', ref:'القمر: 13-14'},
+   {k:'x_nuh_32', scene:'light_rays', t:'تلك من أنباء الغيب نوحيها إليك، ما كنت تعلمها أنت ولا قومك من قبل هذا، فاصبر إن العاقبة للمتقين.', ref:'هود: 49'},
+ ]},
+ {id:'ibrahim', title:'إبراهيم عليه السلام', pages:[
+   {k:'x_ibrahim_1', scene:'idols', t:'قال إبراهيم لأبوه آزر: أتتخذ أصنامًا آلهة؟ إني أراك وقومك في ضلال مبين.', ref:'الأنعام: 74'},
+   {k:'x_ibrahim_2', scene:'cloud_light', t:'وربنا أراه ملكوت السماوات والأرض، عشان يكون من الموقنين.', ref:'الأنعام: 75'},
+   {k:'x_ibrahim_3', scene:'stars_night', t:'فلما جنّ عليه الليل شاف كوكب، قال: هذا ربي، فلما أفل قال: لا أحب الآفلين.', ref:'الأنعام: 76'},
+   {k:'x_ibrahim_4', scene:'stars_night', t:'فلما شاف القمر بازغًا قال: هذا ربي، فلما أفل قال: لئن لم يهدني ربي لأكونن من القوم الضالين.', ref:'الأنعام: 77'},
+   {k:'x_ibrahim_5', scene:'sky_dawn', t:'فلما شاف الشمس بازغة قال: هذا ربي، هذا أكبر، فلما أفلت قال: يا قوم، إني بريء مما تشركون.', ref:'الأنعام: 78'},
+   {k:'x_ibrahim_6', scene:'light_rays', t:'إني وجهت وجهي للذي فطر السماوات والأرض حنيفًا، وما أنا من المشركين.', ref:'الأنعام: 79'},
+   {k:'x_ibrahim_7', scene:'idols', t:'وحاجه قومه، قال: أتحاجوني في الله وقد هداني؟ ولا أخاف ما تشركون به.', ref:'الأنعام: 80'},
+   {k:'x_ibrahim_8', scene:'light_rays', t:'وكيف أخاف ما أشركتم، ولا تخافون أنكم أشركتم بالله ما لم ينزل به عليكم سلطانًا؟', ref:'الأنعام: 81'},
+   {k:'x_ibrahim_9', scene:'light_rays', t:'الذين آمنوا ولم يلبسوا إيمانهم بظلم، أولئك لهم الأمن وهم مهتدون.', ref:'الأنعام: 82'},
+   {k:'x_ibrahim_10', scene:'light_rays', t:'وتلك حجتنا آتيناها إبراهيم على قومه، نرفع درجات من نشاء.', ref:'الأنعام: 83'},
+   {k:'x_ibrahim_11', scene:'idols', t:'وقال لأبيه وقومه: ما هذه التماثيل التي أنتم لها عاكفون؟', ref:'الأنبياء: 52'},
+   {k:'x_ibrahim_12', scene:'idols', t:'قالوا: وجدنا آباءنا لها عابدين.', ref:'الأنبياء: 53'},
+   {k:'x_ibrahim_13', scene:'idols', t:'قال: لقد كنتم أنتم وآباؤكم في ضلال مبين.', ref:'الأنبياء: 54'},
+   {k:'x_ibrahim_14', scene:'idols', t:'قالوا: أجئتنا بالحق أم أنت من اللاعبين؟', ref:'الأنبياء: 55'},
+   {k:'x_ibrahim_15', scene:'cloud_light', t:'قال: بل ربكم رب السماوات والأرض الذي فطرهن، وأنا على ذلكم من الشاهدين.', ref:'الأنبياء: 56'},
+   {k:'x_ibrahim_16', scene:'idols', t:'وتالله لأكيدن أصنامكم بعد أن تولّوا مدبرين.', ref:'الأنبياء: 57'},
+   {k:'x_ibrahim_17', scene:'idols', t:'فجعلهم جذاذًا إلا كبيرًا لهم، لعلهم إليه يرجعون.', ref:'الأنبياء: 58'},
+   {k:'x_ibrahim_18', scene:'idols', t:'قالوا: من فعل هذا بآلهتنا؟ إنه لمن الظالمين.', ref:'الأنبياء: 59'},
+   {k:'x_ibrahim_19', scene:'idols', t:'قالوا: سمعنا فتى يذكرهم يقال له إبراهيم.', ref:'الأنبياء: 60'},
+   {k:'x_ibrahim_20', scene:'idols', t:'قالوا: فأتوا به على أعين الناس لعلهم يشهدون.', ref:'الأنبياء: 61'},
+   {k:'x_ibrahim_21', scene:'idols', t:'قالوا: أأنت فعلت هذا بآلهتنا يا إبراهيم؟', ref:'الأنبياء: 62'},
+   {k:'x_ibrahim_22', scene:'idols', t:'قال: بل فعله كبيرهم هذا، فاسألوهم إن كانوا ينطقون.', ref:'الأنبياء: 63'},
+   {k:'x_ibrahim_23', scene:'light_rays', t:'فرجعوا إلى أنفسهم فقالوا: إنكم أنتم الظالمون.', ref:'الأنبياء: 64'},
+   {k:'x_ibrahim_24', scene:'idols', t:'ثم نُكسوا على رؤوسهم: لقد علمت ما هؤلاء ينطقون.', ref:'الأنبياء: 65'},
+   {k:'x_ibrahim_25', scene:'idols', t:'قال: أفتعبدون من دون الله ما لا ينفعكم شيئًا ولا يضركم؟', ref:'الأنبياء: 66'},
+   {k:'x_ibrahim_26', scene:'idols', t:'أفٍّ لكم ولما تعبدون من دون الله، أفلا تعقلون؟', ref:'الأنبياء: 67'},
+   {k:'x_ibrahim_27', scene:'fire', t:'قالوا: حرّقوه وانصروا آلهتكم إن كنتم فاعلين.', ref:'الأنبياء: 68'},
+   {k:'x_ibrahim_28', scene:'fire', t:'فقلنا: يا نار، كوني بردًا وسلامًا على إبراهيم.', ref:'الأنبياء: 69'},
+   {k:'x_ibrahim_29', scene:'smoke', t:'وأرادوا به كيدًا، فجعلناهم الأخسرين.', ref:'الأنبياء: 70'},
+   {k:'x_ibrahim_30', scene:'mountain', t:'وقال إبراهيم: إني ذاهب إلى ربي سيهدين، رب هب لي من الصالحين.', ref:'الصافات: 99-100'},
+   {k:'x_ibrahim_31', scene:'cloud_light', t:'فبشرناه بغلام حليم.', ref:'الصافات: 101'},
+   {k:'x_ibrahim_32', scene:'sky_dawn', t:'فلما بلغ معه السعي قال: يا بني، إني أرى في المنام أني أذبحك، فانظر ماذا ترى.', ref:'الصافات: 102'},
+   {k:'x_ibrahim_33', scene:'cloud_light', t:'قال: يا أبتِ، افعل ما تُؤمر، ستجدني إن شاء الله من الصابرين.', ref:'الصافات: 102'},
+   {k:'x_ibrahim_34', scene:'mountain', t:'فلما أسلما وتلّه للجبين، ناديناه: يا إبراهيم، قد صدّقت الرؤيا.', ref:'الصافات: 103-105'},
+   {k:'x_ibrahim_35', scene:'light_rays', t:'إنا كذلك نجزي المحسنين، إن هذا لهو البلاء المبين.', ref:'الصافات: 105-106'},
+   {k:'x_ibrahim_36', scene:'flock', t:'وفديناه بذبح عظيم.', ref:'الصافات: 107'},
+   {k:'x_ibrahim_37', scene:'cloud_light', t:'وتركنا عليه في الآخرين، سلام على إبراهيم.', ref:'الصافات: 108-109'},
+   {k:'x_ibrahim_38', scene:'garden', t:'وبشرناه بإسحاق نبيًا من الصالحين.', ref:'الصافات: 112'},
+   {k:'x_ibrahim_39', scene:'cloud_light', t:'وإذ ابتلى ربنا إبراهيم بكلمات فأتمهن، قال: إني جاعلك للناس إمامًا.', ref:'البقرة: 124'},
+   {k:'x_ibrahim_40', scene:'kaaba', t:'وإذ يرفع إبراهيم القواعد من البيت وإسماعيل: ربنا تقبل منا، إنك أنت السميع العليم.', ref:'البقرة: 127'},
+   {k:'x_ibrahim_41', scene:'kaaba', t:'ربنا واجعلنا مسلمين لك، ومن ذريتنا أمة مسلمة لك، وأرنا مناسكنا.', ref:'البقرة: 128'},
+   {k:'x_ibrahim_42', scene:'kaaba', t:'ربنا وابعث فيهم رسولًا منهم، يتلو عليهم آياتك ويعلمهم الكتاب والحكمة.', ref:'البقرة: 129'},
+ ]},
+ {id:'mousa', title:'موسى عليه السلام', pages:[
+   {k:'x_mousa_1', scene:'throne', t:'فرعون كبر في الأرض وعلا، وقسّم الناس شيعًا، ويستضعف طائفة منهم يذبح أبناءهم ويسيب نساءهم، لأنه كان من المفسدين. وربنا كان عايز يمنّ على اللي استُضعفوا، ويجعلهم أئمة ويجعلهم الوارثين.', ref:'القصص: 4-6'},
+   {k:'x_mousa_2', scene:'river_reeds', t:'فأوحى ربنا لأم موسى: أرضعيه، وإذا خفتِ عليه فألقيه في اليم، ولا تخافي ولا تحزني، إنا رادّوه إليك وجاعلوه من المرسلين.', ref:'القصص: 7'},
+   {k:'x_mousa_3', scene:'palace', t:'فالتقطه آل فرعون من الماء، عشان يكون لهم عدوًا وحزنًا، إن فرعون وهامان وجنودهما كانوا خاطئين.', ref:'القصص: 8'},
+   {k:'x_mousa_4', scene:'palace', t:'وقالت امرأة فرعون لما شافته: قرة عين لي ولك، لا تقتلوه، عسى أن ينفعنا أو نتخذه ولدًا، وهم ما كانوش حاسين بحاجة.', ref:'القصص: 9'},
+   {k:'x_mousa_5', scene:'home', t:'وأصبح فؤاد أم موسى فاضي من كل حاجة إلا هو، وكادت تفضح نفسها لولا إن ربنا ربط على قلبها، فقالت لأخته: قصّي أثره. فوقفت أخته على بعد وهم ما شايفينها.', ref:'القصص: 10-11'},
+   {k:'x_mousa_6', scene:'river_reeds', t:'وربنا حرّم عليه المراضع كلها، فوقفت أخته وقالت لهم: هل أدلكم على أهل بيت يكفلونه لكم وهم له ناصحون؟', ref:'القصص: 12'},
+   {k:'x_mousa_7', scene:'home', t:'فردّ ربنا موسى لأمه، عشان تقر عينها وما تحزنش، وتعرف إن وعد الله حق، لكن أكثر الناس ما يعلموش.', ref:'القصص: 13'},
+   {k:'x_mousa_8', scene:'palace', t:'ولما كبر موسى واستوى، ربنا آتاه حكمًا وعلمًا، وكده ربنا بيجزي اللي بيحسنوا.', ref:'القصص: 14'},
+   {k:'x_mousa_9', scene:'city', t:'ودخل المدينة في وقت غفلة من أهلها، فلقى راجلين بيتخانقوا، واحد من قومه وواحد من عدوه، فاستغاثه اللي من قومه على اللي عليه.', ref:'القصص: 15'},
+   {k:'x_mousa_10', scene:'staff', t:'فوكزه موسى بيده فمات، فقال: ده من عمل الشيطان، إنه عدو مضل مبين. وقال: رب إني ظلمت نفسي فاغفر لي، فغفر له ربنا، إنه هو الغفور الرحيم.', ref:'القصص: 15-16'},
+   {k:'x_mousa_11', scene:'city', t:'وقال موسى: يا رب، بما أنعمت عليّ، مش هكون عون للمجرمين، وأصبح في المدينة خايف يترقب.', ref:'القصص: 17-18'},
+   {k:'x_mousa_12', scene:'city', t:'فإذا اللي استنصره بالأمس بيصرخ له تاني، فقال له موسى: إنك لغوي مبين، فلما همّ يبطش باللي هو عدو للاتنين، قال له: أتريد أن تقتلني كما قتلت نفسًا بالأمس؟', ref:'القصص: 18-19'},
+   {k:'x_mousa_13', scene:'city', t:'وجاء راجل من آخر المدينة بيجري، قال: يا موسى، الملأ بيتشاوروا عليك عشان يقتلوك، فاخرج، إني لك من الناصحين.', ref:'القصص: 20'},
+   {k:'x_mousa_14', scene:'dunes', t:'فخرج منها خايف يترقب، وقال: رب نجني من القوم الظالمين، ولما اتجه ناحية مدين قال: عسى ربي يهديني سواء السبيل.', ref:'القصص: 21-22'},
+   {k:'x_mousa_15', scene:'well', t:'ولما وصل ماء مدين لقى عليه جماعة بيسقوا، ولقى من وراهم ستين بيمنعوا غنمهم، فسألهم: إيه حكايتكم؟ قالوا: ما بنسقيش لحد ما الرعاة يصرفوا، وأبونا شيخ كبير.', ref:'القصص: 23'},
+   {k:'x_mousa_16', scene:'well', t:'فسقى لهم، وبعدها راح قعد في الظل وقال: رب إني لما أنزلت إليّ من خير فقير.', ref:'القصص: 24'},
+   {k:'x_mousa_17', scene:'home', t:'فجاءته واحدة منهم بتمشي على استحياء، قالت: أبي بيدعوك عشان يجزيك أجر اللي سقيت لنا، فلما جاله وحكى له القصة قال: لا تخف، نجوت من القوم الظالمين.', ref:'القصص: 25'},
+   {k:'x_mousa_18', scene:'home', t:'وقال له الشيخ: إني أريد أن أنكحك إحدى ابنتيّ هاتين، على أن تأجرني ثماني حجج، فإن أتممت عشرًا فمن عندك، وما أريد أشق عليك.', ref:'القصص: 27'},
+   {k:'x_mousa_19', scene:'mount_tur', t:'فلما قضى موسى الأجل وسار بأهله، آنس من جانب الطور نارًا، قال لأهله: امكثوا، إني آنست نارًا لعلي آتيكم منها بخبر أو جذوة من النار.', ref:'القصص: 29'},
+   {k:'x_mousa_20', scene:'bush_fire', t:'فلما جاءها نُودي: يا موسى، إني أنا ربك فاخلع نعليك، إنك بالوادي المقدس طوى، وأنا اخترتك فاستمع لما يوحى.', ref:'طه: 12-13'},
+   {k:'x_mousa_21', scene:'mount_tur', t:'إنني أنا الله لا إله إلا أنا فاعبدني، وأقم الصلاة لذكري، إن الساعة آتية، فلا يصدنك عنها من لا يؤمن بها واتبع هواه.', ref:'طه: 14-16'},
+   {k:'x_mousa_22', scene:'staff', t:'وسأله ربه: وما تلك بيمينك يا موسى؟ قال: هي عصاي، أتوكأ عليها، وأهش بها على غنمي، ولي فيها مآرب أخرى. قال: ألقها يا موسى، فألقاها فإذا هي حية بتسعى.', ref:'طه: 17-20'},
+   {k:'x_mousa_23', scene:'staff', t:'قال: خذها ولا تخف، سنعيدها سيرتها الأولى. وقال له: اضمم يدك إلى جناحك تخرج بيضاء من غير سوء، آية أخرى، لنريك من آياتنا الكبرى.', ref:'طه: 21-23'},
+   {k:'x_mousa_24', scene:'throne', t:'اذهب إلى فرعون إنه طغى، فقال موسى: رب اشرح لي صدري ويسر لي أمري، واحلل عقدة من لساني يفقهوا قولي.', ref:'طه: 24-28'},
+   {k:'x_mousa_25', scene:'throne', t:'وقال: واجعل لي وزيرًا من أهلي، هارون أخي، اشدد به أزري وأشركه في أمري، كي نسبحك كثيرًا ونذكرك كثيرًا.', ref:'طه: 29-34'},
+   {k:'x_mousa_26', scene:'throne', t:'قال ربنا: اذهب أنت وأخوك بآياتي، اذهبا إلى فرعون إنه طغى، فقولا له قولًا لينًا لعله يتذكر أو يخشى. قالا: ربنا إننا نخاف أن يفرط علينا، قال: لا تخافا، إنني معكما أسمع وأرى.', ref:'طه: 42-46'},
+   {k:'x_mousa_27', scene:'throne', t:'فقال فرعون: فمن ربكما يا موسى؟ قال: ربنا الذي أعطى كل شيء خلقه ثم هدى.', ref:'طه: 49-50'},
+   {k:'x_mousa_28', scene:'staff', t:'فألقى موسى عصاه فإذا هي ثعبان مبين، ونزع يده فإذا هي بيضاء للناظرين، فقال الملأ: هذا ساحر عليم.', ref:'الأعراف: 107-109'},
+   {k:'x_mousa_29', scene:'staff', t:'قال السحرة: يا موسى، إما أن تلقي، وإما أن نكون أول من ألقى، قال: بل ألقوا، فألقوا حبالهم وعصيهم. فخاف موسى في نفسه، فقلنا له: لا تخف إنك أنت الأعلى، وألقِ ما في يمينك تلقف ما صنعوا.', ref:'طه: 65-69'},
+   {k:'x_mousa_30', scene:'cloud_light', t:'فألقى موسى عصاه فلقفت كل اللي عملوه، فخرّ السحرة سجدًا وقالوا: آمنا برب هارون وموسى. فقال فرعون: آمنتم له قبل أن آذن لكم؟ لأقطعن أيديكم وأرجلكم، قالوا: لن نؤثرك على ما جاءنا من البينات.', ref:'الأعراف: 120-122 / طه: 71-72'},
+   {k:'x_mousa_31', scene:'waves', t:'وأوحى ربنا لموسى: أسرِ بعبادي إنكم متبعون، فجمع فرعون جيشه واتبعهم. فلما شاف الجمعان بعض، قال أصحاب موسى: إنا لمدركون، قال: كلا، إن معي ربي سيهدين.', ref:'الشعراء: 52-62'},
+   {k:'x_mousa_32', scene:'seasplit', t:'فأوحينا له: اضرب بعصاك البحر، فانفلق، وكان كل فرق زي الطود العظيم.', ref:'الشعراء: 63'},
+   {k:'x_mousa_33', scene:'waves', t:'وأنجينا موسى واللي معه أجمعين، ثم أغرقنا الآخرين، وفي ده آية، وما كان أكثرهم مؤمنين.', ref:'الشعراء: 65-67'},
+   {k:'x_mousa_34', scene:'mount_tur', t:'وواعد ربنا موسى أربعين ليلة، وغاب عن قومه، وهم في الغياب اتخذوا العجل.', ref:'البقرة: 51'},
+   {k:'x_mousa_35', scene:'idols', t:'واتخذ قوم موسى من بعد ما مشى عجلًا جسدًا له خوار، ما شافوش إنه ما بيكلمهم ولا بيهديهم، وكانوا ظالمين.', ref:'الأعراف: 148'},
+   {k:'x_mousa_36', scene:'tablets', t:'ورجع موسى لأهله بالكتاب والفرقان عشان يهتدوا، وكان ربنا آتاه التوراة.', ref:'البقرة: 53'},
+   {k:'x_mousa_37', scene:'staff', t:'واستسقى موسى لقومه، فقلنا له: اضرب بعصاك الحجر، فانفجرت منه اثنتا عشرة عينًا، كل ناس عرفوا مشربهم، كلوا واشربوا من رزق الله.', ref:'البقرة: 60'},
+ ]},
+];
+window.EXPANDED_PAGE_SCENE = {'x_adam_1': 'light_rays', 'x_adam_2': 'cloud_light', 'x_adam_3': 'clay', 'x_adam_4': 'light_rays', 'x_adam_5': 'cloud_light', 'x_adam_6': 'smoke', 'x_adam_7': 'smoke', 'x_adam_8': 'smoke', 'x_adam_9': 'smoke', 'x_adam_10': 'smoke', 'x_adam_11': 'smoke', 'x_adam_12': 'smoke', 'x_adam_13': 'smoke', 'x_adam_14': 'smoke', 'x_adam_15': 'cloud_light', 'x_adam_16': 'sky_dawn', 'x_adam_17': 'cloud_light', 'x_adam_18': 'garden', 'x_adam_19': 'garden', 'x_adam_20': 'garden', 'x_adam_21': 'tree', 'x_adam_22': 'tree', 'x_adam_23': 'tree', 'x_adam_24': 'tree', 'x_adam_25': 'leaves', 'x_adam_26': 'rain', 'x_adam_27': 'rain', 'x_adam_28': 'rain', 'x_adam_29': 'dunes', 'x_adam_30': 'dunes', 'x_adam_31': 'sky_dawn', 'x_nuh_1': 'home', 'x_nuh_2': 'home', 'x_nuh_3': 'sky_dawn', 'x_nuh_4': 'cloud_light', 'x_nuh_5': 'home', 'x_nuh_6': 'cloud_light', 'x_nuh_7': 'home', 'x_nuh_8': 'cloud_light', 'x_nuh_9': 'cloud_light', 'x_nuh_10': 'home', 'x_nuh_11': 'cloud_light', 'x_nuh_12': 'rain', 'x_nuh_13': 'home', 'x_nuh_14': 'sky_dawn', 'x_nuh_15': 'rain', 'x_nuh_16': 'smoke', 'x_nuh_17': 'light_rays', 'x_nuh_18': 'light_rays', 'x_nuh_19': 'planks', 'x_nuh_20': 'planks', 'x_nuh_21': 'ark', 'x_nuh_22': 'ark', 'x_nuh_23': 'ark', 'x_nuh_24': 'waves', 'x_nuh_25': 'waves', 'x_nuh_26': 'rain', 'x_nuh_27': 'mountain', 'x_nuh_28': 'cloud_light', 'x_nuh_29': 'garden', 'x_nuh_30': 'rain', 'x_nuh_31': 'ark', 'x_nuh_32': 'light_rays', 'x_ibrahim_1': 'idols', 'x_ibrahim_2': 'cloud_light', 'x_ibrahim_3': 'stars_night', 'x_ibrahim_4': 'stars_night', 'x_ibrahim_5': 'sky_dawn', 'x_ibrahim_6': 'light_rays', 'x_ibrahim_7': 'idols', 'x_ibrahim_8': 'light_rays', 'x_ibrahim_9': 'light_rays', 'x_ibrahim_10': 'light_rays', 'x_ibrahim_11': 'idols', 'x_ibrahim_12': 'idols', 'x_ibrahim_13': 'idols', 'x_ibrahim_14': 'idols', 'x_ibrahim_15': 'cloud_light', 'x_ibrahim_16': 'idols', 'x_ibrahim_17': 'idols', 'x_ibrahim_18': 'idols', 'x_ibrahim_19': 'idols', 'x_ibrahim_20': 'idols', 'x_ibrahim_21': 'idols', 'x_ibrahim_22': 'idols', 'x_ibrahim_23': 'light_rays', 'x_ibrahim_24': 'idols', 'x_ibrahim_25': 'idols', 'x_ibrahim_26': 'idols', 'x_ibrahim_27': 'fire', 'x_ibrahim_28': 'fire', 'x_ibrahim_29': 'smoke', 'x_ibrahim_30': 'mountain', 'x_ibrahim_31': 'cloud_light', 'x_ibrahim_32': 'sky_dawn', 'x_ibrahim_33': 'cloud_light', 'x_ibrahim_34': 'mountain', 'x_ibrahim_35': 'light_rays', 'x_ibrahim_36': 'flock', 'x_ibrahim_37': 'cloud_light', 'x_ibrahim_38': 'garden', 'x_ibrahim_39': 'cloud_light', 'x_ibrahim_40': 'kaaba', 'x_ibrahim_41': 'kaaba', 'x_ibrahim_42': 'kaaba', 'x_mousa_1': 'throne', 'x_mousa_2': 'river_reeds', 'x_mousa_3': 'palace', 'x_mousa_4': 'palace', 'x_mousa_5': 'home', 'x_mousa_6': 'river_reeds', 'x_mousa_7': 'home', 'x_mousa_8': 'palace', 'x_mousa_9': 'city', 'x_mousa_10': 'staff', 'x_mousa_11': 'city', 'x_mousa_12': 'city', 'x_mousa_13': 'city', 'x_mousa_14': 'dunes', 'x_mousa_15': 'well', 'x_mousa_16': 'well', 'x_mousa_17': 'home', 'x_mousa_18': 'home', 'x_mousa_19': 'mount_tur', 'x_mousa_20': 'bush_fire', 'x_mousa_21': 'mount_tur', 'x_mousa_22': 'staff', 'x_mousa_23': 'staff', 'x_mousa_24': 'throne', 'x_mousa_25': 'throne', 'x_mousa_26': 'throne', 'x_mousa_27': 'throne', 'x_mousa_28': 'staff', 'x_mousa_29': 'staff', 'x_mousa_30': 'cloud_light', 'x_mousa_31': 'waves', 'x_mousa_32': 'seasplit', 'x_mousa_33': 'waves', 'x_mousa_34': 'mount_tur', 'x_mousa_35': 'idols', 'x_mousa_36': 'tablets', 'x_mousa_37': 'staff'};</script>
+<script>
+var PAGE_SCENE = {"st_adam_1": "dunes", "st_adam_2": "cloud_light", "st_adam_3": "cloud_light", "st_adam_4": "light_rays", "st_adam_5": "smoke", "st_adam_6": "garden", "st_adam_7": "tree", "st_adam_8": "tree", "st_adam_9": "tree", "st_adam_10": "leaves", "st_adam_11": "rain", "st_adam_12": "cloud_light", "st_adam_13": "dunes", "st_adam_14": "dunes", "st_nuh_1": "home", "st_nuh_2": "home", "st_nuh_3": "sky_dawn", "st_nuh_4": "light_rays", "st_nuh_5": "rain", "st_nuh_6": "rain", "st_nuh_7": "planks", "st_nuh_8": "planks", "st_nuh_9": "ark", "st_nuh_10": "ark", "st_nuh_11": "waves", "st_nuh_12": "ark", "st_nuh_13": "mount_tur", "st_nuh_14": "waves", "st_nuh_15": "mountain", "st_nuh_16": "ark", "st_ibrahim_1": "idols", "st_ibrahim_2": "cloud_light", "st_ibrahim_3": "idols", "st_ibrahim_4": "stars_night", "st_ibrahim_5": "idols", "st_ibrahim_6": "cloud_light", "st_ibrahim_7": "idols", "st_ibrahim_8": "sky_dawn", "st_ibrahim_9": "cloud_light", "st_ibrahim_10": "light_rays", "st_ibrahim_11": "idols", "st_ibrahim_12": "idols", "st_ibrahim_13": "fire", "st_ibrahim_14": "fire", "st_ibrahim_15": "smoke", "st_ibrahim_16": "kaaba", "st_yusuf_1": "stars_dream", "st_yusuf_2": "stars_dream", "st_yusuf_3": "well", "st_yusuf_4": "well", "st_yusuf_5": "well", "st_yusuf_6": "shirt", "st_yusuf_7": "shirt", "st_yusuf_8": "well", "st_yusuf_9": "wheat", "st_yusuf_10": "wheat", "st_yusuf_11": "throne", "st_yusuf_12": "palace", "st_yusuf_13": "palace", "st_yusuf_14": "palace", "st_yusuf_15": "shirt", "st_yusuf_16": "palace", "st_mousa_1": "throne", "st_mousa_2": "bush_fire", "st_mousa_3": "bush_fire", "st_mousa_4": "staff", "st_mousa_5": "flock", "st_mousa_6": "staff", "st_mousa_7": "mount_tur", "st_mousa_8": "mount_tur", "st_mousa_9": "throne", "st_mousa_10": "cloud_light", "st_mousa_11": "throne", "st_mousa_12": "staff", "st_mousa_13": "staff", "st_mousa_14": "mount_tur", "st_mousa_15": "seasplit", "st_mousa_16": "seasplit", "st_muhammad_1": "cave", "st_muhammad_2": "book", "st_muhammad_3": "mount_tur", "st_muhammad_4": "shirt", "st_muhammad_5": "home", "st_muhammad_6": "cloud_light", "st_muhammad_7": "wheat", "st_muhammad_8": "home", "st_muhammad_9": "home", "st_muhammad_10": "cloud_light", "st_muhammad_11": "cloud_light", "st_muhammad_12": "light_rays", "st_muhammad_13": "home", "st_muhammad_14": "cloud_light", "st_muhammad_15": "cave", "st_muhammad_16": "kaaba"};
+var STORY_CARD = {"adam": "garden", "nuh": "ark", "ibrahim": "kaaba", "yusuf": "stars_dream", "mousa": "seasplit", "muhammad": "cave"};
+var STORIES = [{"id": "adam", "title": "آدم عليه السلام", "title_k": "st_title_adam", "pages": [{"k": "st_adam_1", "t": "ربنا قال للملايكة: أنا هخلّي في الأرض خليفة.", "ref": "البقرة: 30"}, {"k": "st_adam_2", "t": "وربنا علّم آدم أسماء كل الحاجات اللي حواليه.", "ref": "البقرة: 31"}, {"k": "st_adam_3", "t": "فلما آدم قال للملايكة الأسماء، ربنا قال: ما قلتلكم إني أعلم غيب السماوات والأرض؟", "ref": "البقرة: 33"}, {"k": "st_adam_4", "t": "وربنا قال للملايكة: اسجدوا لآدم، فسجدوا كلهم.", "ref": "البقرة: 34"}, {"k": "st_adam_5", "t": "إلا إبليس، رفض واستكبر وما سجدش.", "ref": "طه: 116"}, {"k": "st_adam_6", "t": "وربنا قال لآدم وزوجته: اسكنوا الجنة وكلوا منها براحتكم.", "ref": "البقرة: 35"}, {"k": "st_adam_7", "t": "وقال لهم: ما تقربوش من الشجرة دي.", "ref": "الأعراف: 19"}, {"k": "st_adam_8", "t": "الشيطان وسوس لآدم وقاله: أوريك شجرة الخلد ومُلك ما يخلصش؟", "ref": "طه: 120"}, {"k": "st_adam_9", "t": "فآدم وزوجته أكلوا من الشجرة، وآدم عصى ربه.", "ref": "طه: 121"}, {"k": "st_adam_10", "t": "وربنا ناداهم وقال: ما نهيتكما عن الشجرة دي؟", "ref": "الأعراف: 22"}, {"k": "st_adam_11", "t": "قالوا: يا ربنا، ظلمنا نفسنا، ولو ما غفرتلناش وارحمتناش هنبقى من الخاسرين.", "ref": "الأعراف: 23"}, {"k": "st_adam_12", "t": "وآدم أخد من ربه كلمات، فربنا تاب عليه وقبل توبته.", "ref": "البقرة: 37"}, {"k": "st_adam_13", "t": "وقال لهم: في الأرض هتعيشوا، وفيها هتموتوا، ومنها هتطلعوا.", "ref": "الأعراف: 25"}, {"k": "st_adam_14", "t": "ووعدهم: اللي يمشي على هداي ما عليهوش خوف ولا هو هيزعل.", "ref": "البقرة: 38"}]}, {"id": "nuh", "title": "نوح عليه السلام", "title_k": "st_title_nuh", "pages": [{"k": "st_nuh_1", "t": "ربنا بعت نوح لقومه عشان ينذرهم قبل ما يجيهم عذاب أليم.", "ref": "نوح: 1"}, {"k": "st_nuh_2", "t": "نوح قال لهم: يا قوم، أنا ليكم نذير واضح.", "ref": "نوح: 2"}, {"k": "st_nuh_3", "t": "وقال لهم: اعبدوا ربنا واتقوه وأطيعوني.", "ref": "نوح: 3"}, {"k": "st_nuh_4", "t": "وفضل يدعوهم ليل ونهار.", "ref": "نوح: 5"}, {"k": "st_nuh_5", "t": "وكل ما دعاهم، حطوا صوابعهم في ودانيهم، وغطوا نفسهم هدومهم، ورفضوا واستكبروا.", "ref": "نوح: 7"}, {"k": "st_nuh_6", "t": "ربنا أوحى لنوح: ما فيش حد تاني من قومك هيؤمن غير اللي آمن خلاص، فما تحزنش على اللي بيعملوه.", "ref": "هود: 36"}, {"k": "st_nuh_7", "t": "ونوح قعد يصنع السفينة.", "ref": "هود: 38"}, {"k": "st_nuh_8", "t": "وكل ما عدّي عليه ناس من قومه كانوا يتريقوا عليه ويضحكوا.", "ref": "هود: 38"}, {"k": "st_nuh_9", "t": "ولما جاء أمر ربنا، قال لنوح: احمل في السفينة من كل نوع اتنين، وأهلك، واللي آمن معاك.", "ref": "هود: 40"}, {"k": "st_nuh_10", "t": "ونوح قال: اركبوا فيها باسم الله.", "ref": "هود: 41"}, {"k": "st_nuh_11", "t": "والسفينة مشيت بيهم في موج زي الجبال.", "ref": "هود: 42"}, {"k": "st_nuh_12", "t": "ونوح نادى ابنه: يا بني اركب معانا، وما تكنش مع الكافرين.", "ref": "هود: 42"}, {"k": "st_nuh_13", "t": "ابنه قاله: أنا هطلع على جبل يحميني من الماية.", "ref": "هود: 43"}, {"k": "st_nuh_14", "t": "نوح قاله: ما فيش حاجة تحمي النهاردة من أمر الله.", "ref": "هود: 43"}, {"k": "st_nuh_15", "t": "وربنا قال للأرض: ابلعي مايتك، وقال للسما: امتنعي، وغاض الماية، واستوت السفينة على الجودي.", "ref": "هود: 44"}, {"k": "st_nuh_16", "t": "وربنا نجّى نوح واللي معاه، وخلّى السفينة آية للعالمين.", "ref": "العنكبوت: 15"}]}, {"id": "ibrahim", "title": "إبراهيم عليه السلام", "title_k": "st_title_ibrahim", "pages": [{"k": "st_ibrahim_1", "t": "إبراهيم قال لأبوه وقومه: إيه دي التماثيل اللي أنتم قاعدين تعبدوها؟", "ref": "الأنبياء: 52"}, {"k": "st_ibrahim_2", "t": "قالوا: لقينا آباءنا بيعبدوها.", "ref": "الأنبياء: 53"}, {"k": "st_ibrahim_3", "t": "إبراهيم قال: أنتم وآباؤكم في ضلال واضح.", "ref": "الأنبياء: 54"}, {"k": "st_ibrahim_4", "t": "وقال: ربكم هو رب السماوات والأرض اللي خلقهم.", "ref": "الأنبياء: 56"}, {"k": "st_ibrahim_5", "t": "وبعدين إبراهيم كسّر الأصنام كلها، وساب الكبير بتاعهم بس.", "ref": "الأنبياء: 58"}, {"k": "st_ibrahim_6", "t": "الناس قالوا: مين عمل كده في آلهتنا؟", "ref": "الأنبياء: 59"}, {"k": "st_ibrahim_7", "t": "لاقوا واحد قال: سمعنا شاب اسمه إبراهيم بيتكلم عنهم.", "ref": "الأنبياء: 60"}, {"k": "st_ibrahim_8", "t": "جابوه وسألوه: إنت اللي عملت كده في آلهتنا يا إبراهيم؟", "ref": "الأنبياء: 62"}, {"k": "st_ibrahim_9", "t": "إبراهيم قال: لأ، كبيرهم هو اللي عمله، اسألوهم لو بينطقوا.", "ref": "الأنبياء: 63"}, {"k": "st_ibrahim_10", "t": "فرجعوا لبعضهم وقالوا: أنتم اللي ظالمين.", "ref": "الأنبياء: 64"}, {"k": "st_ibrahim_11", "t": "وبعدين قالوا: إنت عارف إن دول ما بينطقوش.", "ref": "الأنبياء: 65"}, {"k": "st_ibrahim_12", "t": "إبراهيم قال: فإزاي تعبدوا حاجة ما تنفعكمش ولا تضركم؟", "ref": "الأنبياء: 66"}, {"k": "st_ibrahim_13", "t": "قالوا: حرّقوه وانصروا آلهتكم.", "ref": "الأنبياء: 68"}, {"k": "st_ibrahim_14", "t": "فربنا قال: يا نار، كوني برد وسلام على إبراهيم.", "ref": "الأنبياء: 69"}, {"k": "st_ibrahim_15", "t": "أرادوا يعملوا له حاجة وحشة، فربنا خلّاهم هم الخاسرين.", "ref": "الأنبياء: 70"}, {"k": "st_ibrahim_16", "t": "وبعد كده إبراهيم وإسماعيل رفعوا قواعد البيت، ودعوا ربنا يتقبل منهم.", "ref": "البقرة: 127"}]}, {"id": "yusuf", "title": "يوسف عليه السلام", "title_k": "st_title_yusuf", "pages": [{"k": "st_yusuf_1", "t": "يوسف قال لأبوه: يا أبتِ، أنا شفت في المنام حداشر كوكب، والشمس والقمر ساجدين ليا.", "ref": "يوسف: 4"}, {"k": "st_yusuf_2", "t": "أبوه قاله: يا بني، ما تحكيش حلمك لإخوتك عشان ما يعملوش فيك حاجة وحشة.", "ref": "يوسف: 5"}, {"k": "st_yusuf_3", "t": "إخوته قالوا: يوسف وأخوه أحب لبابانا مننا.", "ref": "يوسف: 8"}, {"k": "st_yusuf_4", "t": "واحد منهم قال: ما تقتلوش يوسف، رمّوه في البير.", "ref": "يوسف: 10"}, {"k": "st_yusuf_5", "t": "ورموه في البير.", "ref": "يوسف: 15"}, {"k": "st_yusuf_6", "t": "قالوا لأبيهم: إحنا كنا بنسابق، وسيبنا يوسف عند حاجتنا، فأكله الذئب.", "ref": "يوسف: 17"}, {"k": "st_yusuf_7", "t": "وجابوا قميصه وعليه دم كدب.", "ref": "يوسف: 18"}, {"k": "st_yusuf_8", "t": "وجاءت قافلة، وواحد منهم رمى دلوه في البير فلقى يوسف.", "ref": "يوسف: 19"}, {"k": "st_yusuf_9", "t": "وملك مصر قال: أنا شايف في المنام سبع بقرات سمان بياكلهم سبع بقرات ضعاف.", "ref": "يوسف: 43"}, {"k": "st_yusuf_10", "t": "يوسف فسّر الحلم: هتزرعوا سبع سنين، واللي تحصدوه سيبوه في سنبله.", "ref": "يوسف: 47"}, {"k": "st_yusuf_11", "t": "والملك قال: جيبوه ليا، وقاله: إنت النهاردة عندنا مكانك أمين.", "ref": "يوسف: 54"}, {"k": "st_yusuf_12", "t": "وبعد سنين، إخوته دخلوا عليه، فعرفهم وهما ما عرفوهوش.", "ref": "يوسف: 58"}, {"k": "st_yusuf_13", "t": "وبعدين قالهم: أنا يوسف، وهذا أخويا.", "ref": "يوسف: 90"}, {"k": "st_yusuf_14", "t": "وقال: ما فيش عتاب عليكم النهاردة.", "ref": "يوسف: 92"}, {"k": "st_yusuf_15", "t": "ولما جاء البشير وحط القميص على وش أبوه، رجع بصير.", "ref": "يوسف: 96"}, {"k": "st_yusuf_16", "t": "وجاء إخوته وأبوه، ودخلوا على يوسف مصر آمنين.", "ref": "يوسف: 99"}]}, {"id": "mousa", "title": "موسى عليه السلام", "title_k": "st_title_mousa", "pages": [{"k": "st_mousa_1", "t": "ربنا قال لموسى: روح لفرعون، لأنه تعدّى الحد.", "ref": "طه: 24"}, {"k": "st_mousa_2", "t": "وموسى كان ماشي هو وأهله، فشاف نار، فقال لهم: استنوا، أنا شايف نار.", "ref": "طه: 10"}, {"k": "st_mousa_3", "t": "فلما جه النار، ربنا ناداه: يا موسى.", "ref": "طه: 11"}, {"k": "st_mousa_4", "t": "ربنا سأله: إيه اللي في إيدك اليمين يا موسى؟", "ref": "طه: 17"}, {"k": "st_mousa_5", "t": "موسى قال: دي عصايا، بتتكي عليها، وبضرب بيها ورق الشجر لغنمي.", "ref": "طه: 18"}, {"k": "st_mousa_6", "t": "فرمى العصا، فبقت حية بتمشي.", "ref": "طه: 20"}, {"k": "st_mousa_7", "t": "ربنا قاله: خدها وما تخافش، هنرجعها زي ما كانت.", "ref": "طه: 21"}, {"k": "st_mousa_8", "t": "وموسى دعا: يا رب، اشرح لي صدري ويسّر لي أمري.", "ref": "طه: 25"}, {"k": "st_mousa_9", "t": "وربنا قال لموسى وهارون: روحوا لفرعون وقولوا له قول لين.", "ref": "طه: 44"}, {"k": "st_mousa_10", "t": "وربنا قال: ما تخافوش، أنا معاكم.", "ref": "طه: 46"}, {"k": "st_mousa_11", "t": "فرعون جمع السحرة في يوم معيّن.", "ref": "الشعراء: 38"}, {"k": "st_mousa_12", "t": "والسحرة رموا حبالهم وعصيهم، فخيّل لموسى من سحرهم إنها بتتحرك.", "ref": "طه: 66"}, {"k": "st_mousa_13", "t": "فموسى رمى عصاه، فبلعت كل اللي عملوه.", "ref": "الشعراء: 45"}, {"k": "st_mousa_14", "t": "والسحرة وقعوا ساجدين وقالوا: آمنا برب العالمين، رب موسى وهارون.", "ref": "الشعراء: 47-48"}, {"k": "st_mousa_15", "t": "وربنا أوحى لموسى: اضرب بعصاك البحر، فانفلق، وكل فرق بقى زي الجبل العظيم.", "ref": "الشعراء: 63"}, {"k": "st_mousa_16", "t": "وربنا نجّى موسى واللي معاه، وأغرق الآخرين.", "ref": "الشعراء: 65-66"}]}, {"id": "muhammad", "title": "محمد ﷺ", "title_k": "st_title_muhammad", "pages": [{"k": "st_muhammad_1", "t": "ربنا قال لنبينا محمد: اقرأ باسم ربك اللي خلق.", "ref": "العلق: 1"}, {"k": "st_muhammad_2", "t": "وربنا علّم الإنسان بالقلم، وعلّمه حاجات ما كانش يعرفها.", "ref": "العلق: 4-5"}, {"k": "st_muhammad_3", "t": "وربنا قاله: يا أيها المدثر، قم فأنذر.", "ref": "المدثر: 1-2"}, {"k": "st_muhammad_4", "t": "وقاله: نظّف هدومك.", "ref": "المدثر: 4"}, {"k": "st_muhammad_5", "t": "وربنا لقى النبي يتيم فآواه.", "ref": "الضحى: 6"}, {"k": "st_muhammad_6", "t": "ولقاه تايه فهداه.", "ref": "الضحى: 7"}, {"k": "st_muhammad_7", "t": "ولقاه فقير فأغناه.", "ref": "الضحى: 8"}, {"k": "st_muhammad_8", "t": "وعشان كده قاله: اليتيم ما تقهرهوش.", "ref": "الضحى: 9"}, {"k": "st_muhammad_9", "t": "والسايل ما تنهرهوش.", "ref": "الضحى: 10"}, {"k": "st_muhammad_10", "t": "وربنا قال عنه: وإنك لعلى خلق عظيم.", "ref": "القلم: 4"}, {"k": "st_muhammad_11", "t": "وربنا قال: وما أرسلناك إلا رحمة للعالمين.", "ref": "الأنبياء: 107"}, {"k": "st_muhammad_12", "t": "وقاله: إنا أرسلناك شاهدا ومبشرا ونذيرا، وداعيا إلى الله بإذنه، وسراجا منيرا.", "ref": "الأحزاب: 45-46"}, {"k": "st_muhammad_13", "t": "وقاله: اعلن اللي اتؤمر بيه.", "ref": "الحجر: 94"}, {"k": "st_muhammad_14", "t": "وقال: ما كان محمد أبا أحد من رجالكم، ولكن رسول الله وخاتم النبيين.", "ref": "الأحزاب: 40"}, {"k": "st_muhammad_15", "t": "ولما كان في الغار مع صاحبه قاله: لا تحزن، إن الله معنا.", "ref": "التوبة: 40"}, {"k": "st_muhammad_16", "t": "ولما جاء نصر الله والفتح، والناس دخلوا في دين الله أفواج، قاله: سبّح بحمد ربك واستغفره.", "ref": "النصر: 1-3"}]}];
+var jobs = [];
+function addCard(host, scene, title, sub, w, h){
+  var d = document.createElement('div'); d.className = 'card';
+  var cv = document.createElement('canvas'); cv.width = w; cv.height = h; d.appendChild(cv);
+  var cap = document.createElement('div'); cap.className = 'cap';
+  cap.innerHTML = '<b>' + title + '</b>' + (sub || '');
+  d.appendChild(cap); host.appendChild(d);
+  jobs.push({el: d, fn: function(){ try { StoryScenes.draw(cv.getContext('2d'), scene, 0, 0, w, h, 0); } catch (e) {} }});
+}
+var sg = document.getElementById('scenes');
+StoryScenes.list().forEach(function(n){
+  addCard(sg, n, StoryScenes.names[n] || n, '<span class="pg">' + n + '</span>', 560, 358);
+});
+var ch = document.getElementById('current');
+STORIES.forEach(function(st){
+  var h3 = document.createElement('h3'); h3.textContent = st.title + ' — ' + st.pages.length + ' صفحة'; ch.appendChild(h3);
+  var g = document.createElement('div'); g.className = 'grid'; ch.appendChild(g);
+  st.pages.forEach(function(p, i){
+    var sc = PAGE_SCENE[p.k] || STORY_CARD[st.id];
+    addCard(g, sc, 'صفحة ' + (i + 1) + ' · ' + (StoryScenes.names[sc] || sc), '<span class="pg">' + p.t.slice(0, 56) + '…</span>', 300, 192);
+  });
+});
+var eh = document.getElementById('expanded');
+window.EXPANDED_STORIES.forEach(function(st){
+  var h3 = document.createElement('h3'); h3.textContent = st.title + ' — ' + st.pages.length + ' صفحة'; eh.appendChild(h3);
+  var g = document.createElement('div'); g.className = 'grid'; eh.appendChild(g);
+  st.pages.forEach(function(p, i){
+    addCard(g, p.scene, 'صفحة ' + (i + 1) + ' · ' + (StoryScenes.names[p.scene] || p.scene), '<span class="pg">' + p.t.slice(0, 56) + '…</span>', 300, 192);
+  });
+});
+var io = new IntersectionObserver(function(es){
+  es.forEach(function(e){
+    if (!e.isIntersecting) return;
+    for (var i = 0; i < jobs.length; i++){
+      if (jobs[i].el === e.target){ if (!jobs[i].done){ jobs[i].done = true; jobs[i].fn(); } break; }
+    }
+    io.unobserve(e.target);
+  });
+}, {rootMargin: '500px'});
+jobs.forEach(function(j){ io.observe(j.el); });
+document.title = 'قصص — ' + 35 + ' مشهد · ' + (94 + 142) + ' صفحة';
+</script>
+</body></html>
