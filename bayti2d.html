@@ -2602,7 +2602,7 @@ var KEYGROUP = (typeof KEYGROUP !== 'undefined') ? KEYGROUP : {};
 (function(){ var _K=["obj_ball", "obj_bathtub", "obj_bed", "obj_blocks", "obj_bookshelf", "obj_chair", "obj_cup", "obj_desk", "obj_door", "obj_dryer", "obj_fountain", "obj_fridge", "obj_fruitbowl", "obj_kitchensink", "obj_lamp", "obj_lounger", "obj_piano", "obj_pot", "obj_prayer", "obj_quranshelf", "obj_shower", "obj_sink", "obj_sofa", "obj_stove", "obj_swing", "obj_table", "obj_terrace", "obj_toilet", "obj_toys", "obj_tree", "obj_tv", "obj_wardrobe", "obj_washer", "obj_wudubasin"]; for (var _i=0;_i<_K.length;_i++) KEYGROUP[_K[_i]]='obj'; })();
 /* مفاتيح «مواقف وقرار»: s<N>_scene / _opt1 / _opt2 / _react1 / _react2 / _why — باك sits */
 (function(){ var parts=['scene','opt1','opt2','react1','react2','why'];
-  for (var n=1;n<=20;n++) for (var i=0;i<parts.length;i++) KEYGROUP['s'+n+'_'+parts[i]]='sits'; })();
+  for (var n=1;n<=20;n++) for (var i=0;i<parts.length;i++) KEYGROUP['s'+n+'_'+parts[i]]='sits'+n; })();
 var GROUPS = {};
 // كل ملف صوت بيخص مجموعة. صوت القرآن اتقسّم ملف لكل سورة عشان
 // السورة تنزل لوحدها (حوالي 300 كيلو) بدل ما نستنى ملف 4 ميجا كامل.
@@ -2664,7 +2664,7 @@ function loadGroup(name, cb){
   };
   try {
     /* باك «مواقف وقرار» موجود فى bayti-v19/audio زى مشاهد العيلة */
-    fetch(((name.indexOf('fs_') === 0 || name === 'sits') ? 'bayti-v19/audio/' : 'audio/') + name + '.json').then(function(r){
+    fetch(((name.indexOf('fs_') === 0 || name.indexOf('sits') === 0) ? 'bayti-v19/audio/' : 'audio/') + name + '.json').then(function(r){
       if (!r || !r.ok) throw new Error('http');
       try { st.total = parseInt(r.headers.get('content-length') || '0', 10) || 0; } catch(e){ st.total = 0; }
       if (!r.body || !r.body.getReader) return r.json();
@@ -8382,6 +8382,7 @@ function sitSay(key, thenKey){
   go();
 }
 function openSit(valId){
+  sitStore();            // لازم قبل قراءة L.sitSeen — وإلا بيكسر على جهاز جديد
   S.screen = 'sit';
   var s = null;
   if (valId){
@@ -8393,6 +8394,11 @@ function openSit(valId){
   if (typeof audioStopAll === 'function') audioStopAll();
   if (typeof sfx === 'function') sfx('tap');
   setTimeout(function(){ sitSay(s.id + '_scene'); }, 260);   // السؤال يتنطق لوحده
+  /* تحميل مسبق لباك الموقف اللى بعده (باك لكل موقف ~٢٠٠ كيلو) */
+  setTimeout(function(){
+    try { var nx = parseInt(String(s.id).replace(/\D/g,''),10) + 1;
+      if (nx >= 1 && nx <= 20 && typeof loadGroup === 'function') loadGroup('sits' + nx); } catch(e){}
+  }, 2500);
   saveGame();
 }
 function sitChoose(i){
