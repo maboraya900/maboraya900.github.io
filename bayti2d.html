@@ -2600,6 +2600,9 @@ var KEYGROUP = {"drink": "core", "read": "core", "play": "core", "hello": "core"
 var KEYGROUP = (typeof KEYGROUP !== 'undefined') ? KEYGROUP : {};
 /* أسماء الحاجات: مفاتيح obj_* بتيجي من audio/obj.json */
 (function(){ var _K=["obj_ball", "obj_bathtub", "obj_bed", "obj_blocks", "obj_bookshelf", "obj_chair", "obj_cup", "obj_desk", "obj_door", "obj_dryer", "obj_fountain", "obj_fridge", "obj_fruitbowl", "obj_kitchensink", "obj_lamp", "obj_lounger", "obj_piano", "obj_pot", "obj_prayer", "obj_quranshelf", "obj_shower", "obj_sink", "obj_sofa", "obj_stove", "obj_swing", "obj_table", "obj_terrace", "obj_toilet", "obj_toys", "obj_tree", "obj_tv", "obj_wardrobe", "obj_washer", "obj_wudubasin"]; for (var _i=0;_i<_K.length;_i++) KEYGROUP[_K[_i]]='obj'; })();
+/* مفاتيح «مواقف وقرار»: s<N>_scene / _opt1 / _opt2 / _react1 / _react2 / _why — باك sits */
+(function(){ var parts=['scene','opt1','opt2','react1','react2','why'];
+  for (var n=1;n<=20;n++) for (var i=0;i<parts.length;i++) KEYGROUP['s'+n+'_'+parts[i]]='sits'; })();
 var GROUPS = {};
 // كل ملف صوت بيخص مجموعة. صوت القرآن اتقسّم ملف لكل سورة عشان
 // السورة تنزل لوحدها (حوالي 300 كيلو) بدل ما نستنى ملف 4 ميجا كامل.
@@ -2660,7 +2663,8 @@ function loadGroup(name, cb){
     audioPump();
   };
   try {
-    fetch((name.indexOf('fs_') === 0 ? 'bayti-v19/audio/' : 'audio/') + name + '.json').then(function(r){
+    /* باك «مواقف وقرار» موجود فى bayti-v19/audio زى مشاهد العيلة */
+    fetch(((name.indexOf('fs_') === 0 || name === 'sits') ? 'bayti-v19/audio/' : 'audio/') + name + '.json').then(function(r){
       if (!r || !r.ok) throw new Error('http');
       try { st.total = parseInt(r.headers.get('content-length') || '0', 10) || 0; } catch(e){ st.total = 0; }
       if (!r.body || !r.body.getReader) return r.json();
@@ -8365,6 +8369,18 @@ function sitNow(){
   }
   return S.sit;
 }
+/* «مواقف وقرار»: نطق تلقائى — السؤال عند الفتح، والرد والدرس بعد الاختيار.
+   لو الباك لسه بينزل، ensureKey بيجيب المفتاح ويلعبه أول ما يوصل. */
+function sitSay(key, thenKey){
+  if (typeof playVoice !== 'function') return;
+  var note = function(el){ try { (window.__sitLog = window.__sitLog || []).push({ k: key, el: !!el }); } catch(e){} };
+  var go = function(){
+    var src = VOICE[key];
+    if (!src){ ensureKey(key, function(){ if (VOICE[key] && !muted) note(audioPlay(VOICE[key], thenKey ? function(){ setTimeout(function(){ sitSay(thenKey); }, 120); } : null, key)); }); return; }
+    note(audioPlay(src, thenKey ? function(){ setTimeout(function(){ sitSay(thenKey); }, 120); } : null, key));
+  };
+  go();
+}
 function openSit(valId){
   S.screen = 'sit';
   var s = null;
@@ -8376,6 +8392,7 @@ function openSit(valId){
   S.sit = {sid:s.id, phase:'ask', pick:-1, tries:0};
   if (typeof audioStopAll === 'function') audioStopAll();
   if (typeof sfx === 'function') sfx('tap');
+  setTimeout(function(){ sitSay(s.id + '_scene'); }, 260);   // السؤال يتنطق لوحده
   saveGame();
 }
 function sitChoose(i){
@@ -8391,9 +8408,12 @@ function sitChoose(i){
   if (o.good && typeof addCoins === 'function') addCoins(1);
   if (typeof sfx === 'function') sfx(o.good ? 'deed' : 'tap');
   if (o.good && typeof playVoice === 'function') playVoice('bravo');
+  /* الرد وبعده الدرس — الطفل مش بيقرا */
+  setTimeout(function(){ sitSay(sit.id + '_react' + (i + 1), sit.why ? sit.id + '_why' : null); }, 420);
   if (typeof saveLearning === 'function') saveLearning();
   saveGame();
 }
+/* خطاف تشخيص صغير (زى window.__music و window.__baytiUpdate) — بيتحط بعد الدوال */
 function sitAgain(){ var st = sitNow(); st.phase = 'ask'; st.pick = -1; if (typeof sfx==='function') sfx('tap'); }
 function sitNext(){
   var s = sitPick();
@@ -8401,6 +8421,7 @@ function sitNext(){
   if (typeof sfx === 'function') sfx('tap');
   saveGame();
 }
+try { window.__sitTest = { open: openSit, choose: sitChoose, now: sitNow, dbg: function(){ return { muted: (typeof muted!=='undefined'?muted:'?'), pv: typeof playVoice, ek: typeof ensureKey, keys: (typeof VOICE==='object'?Object.keys(VOICE).length:-1), scene: !!(typeof VOICE==='object'&&VOICE['s1_scene']), log: (window.__sitLog||[]).length }; } }; } catch(e) {}
 function sitGeo(){
   var land = (typeof LAND !== 'undefined' && LAND);
   if (land){
