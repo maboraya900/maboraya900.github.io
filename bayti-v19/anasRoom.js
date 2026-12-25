@@ -10,7 +10,7 @@
    ✓ / ✗. مفيش جملة واحدة مكتوبة من عندي.
    ===================================================================== */
 
-import { voiceButton, attachVoices, stopVoice } from './voice.js?v=20261224d';
+import { voiceButton, attachVoices, stopVoice, playVoice } from './voice.js?v=20261224d';
 import { markSit } from './progress.js';
 
 const NAVY = '#22304f';
@@ -110,6 +110,29 @@ export function createAnasRoomUI(host, opts = {}) {
     }).join('');
   }
 
+  /* نطق تلقائى: الطفل مش بيدوس 🔊 — السؤال بيتنطق لوحده لما الكارت يتفتح،
+     والرد والدرس بعد الاختيار. زرار 🔊 فضل موجود زى ما هو. */
+  let sayTok = 0;
+  function sayChain(keys) {
+    const my = ++sayTok;
+    let i = 0;
+    const next = () => {
+      if (my !== sayTok || i >= keys.length) return;
+      const k = keys[i++];
+      Promise.resolve(playVoice(k)).then((ok) => {
+        if (my !== sayTok) return;
+        try { (window.__sitLog3d = window.__sitLog3d || []).push({ k, ok: !!ok }); } catch (e) {}
+        const a = document.querySelector('[data-bayti-voice]');
+        if (!ok || !a) { setTimeout(next, 200); return; }
+        let fired = false;
+        const go = () => { if (fired) return; fired = true; setTimeout(next, 160); };
+        try { a.addEventListener('ended', go, { once: true }); } catch (e) {}
+        setTimeout(go, 15000);
+      }).catch(() => {});
+    };
+    next();
+  }
+
   root.addEventListener('click', (e) => {
     if (e.target.closest('[data-a="close"]')) { api.close(); return; }
     if (e.target.closest('[data-voice]')) return;   // زرار الصوت مش بيفتح الكارت
@@ -117,13 +140,18 @@ export function createAnasRoomUI(host, opts = {}) {
     if (!card) return;
     const i = +card.getAttribute('data-s');
     const opt = e.target.closest('.as-opt');
+    const sid0 = (DATA[i] && DATA[i].id) || ('s' + (i + 1));
     if (opt) {
       const k = [...card.querySelectorAll('.as-opt')].indexOf(opt);
       S.picked[i] = k; S.opened[i] = true;
-      const sid = (DATA[i] && DATA[i].id) || ('s' + (i + 1));
-      markSit(sid);                            // أول اختيار في الموقف = مكافأة مرة واحدة
+      markSit(sid0);                           // أول اختيار في الموقف = مكافأة مرة واحدة
+      const keys = [sid0 + '_react' + (k + 1)];
+      if (DATA[i] && DATA[i].why) keys.push(sid0 + '_why');
+      sayChain(keys);
     } else {
-      S.opened[i] = !S.opened[i];
+      const wasOpen = !!S.opened[i];
+      S.opened[i] = !wasOpen;
+      if (!wasOpen) sayChain([sid0 + '_scene']);
     }
     render();
   });

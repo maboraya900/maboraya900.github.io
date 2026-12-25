@@ -6620,6 +6620,7 @@ export async function initHouse3D(container, opts = {}) {
     onOpen: () => { ui.classList.add('fr-open'); frameRoomContent('guest', true); },
     onClose: () => { ui.classList.remove('fr-open'); frameRoomContent('guest', false); },
   });
+  try { window.__anasRoom = anasRoom; } catch (e) {}   // خطاف اختبار
   /* الجنينة: أزواج (بلوك TASTE من اللعبة الحية، نصه بالحرف) */
   const gardenRoom = createGardenRoomUI(container, {
     onOpen: () => { ui.classList.add('fr-open'); frameRoomContent('garden', true); },
