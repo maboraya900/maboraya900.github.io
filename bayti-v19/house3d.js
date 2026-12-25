@@ -23,7 +23,7 @@ import { getLearn, getSave, DOMAINS, DOMAIN_AR, levelOf, badgesOf, onChange as p
    ونقارن. لو فيه نسخة أحدث: **البانر الأول** «بننزّله…» وبعد ٥ ثواني ريفريش
    واحد بس. وبعد الريفريش رسالة صغيرة «اتحدثت لآخر نسخة» تختفي لوحدها.
    لو الرقم مطابق: مفيش أي حاجة تظهر خالص. */
-const BAYTI_BUILD_ID = '20261225e';
+const BAYTI_BUILD_ID = '20261225f';
 (function autoUpdateOnOpen() {
   const KEY = 'bayti.autoReload';
   const showBanner = (text) => {
@@ -2618,6 +2618,128 @@ function inventoryFurniture(world, groups) {
   }
   return by;
 }
+/* ---- دمج جوه العناصر التفاعلية --------------------------------------
+   العناصر التفاعلية (تلاجة، تلفزيون، كرسي، سرير...) كانت مستثناة من الدمج
+   لأنها بتتحرك، فبقيت لوحدها أغلب الرسمات (٢٧٦ رسمة من ٣٣٤ في أوضة القعدة).
+   اللي بيتحرك فعلاً أجزاء قليلة (باب تلاجة، شاشة تلفزيون، رشاش دش، قرص
+   بوتاجاز، لمبة). فبندمج باقي قطع العنصر جوه مجموعته، ونسيب المتحرك لوحده.
+   الشكل ما بيتغيرش: نفس الهندسة، نفس الخامات، نفس المكان. */
+const IM_VC = new Map();
+function imVCMat(m) {
+  const k = [m.type, m.side, m.flatShading ? 1 : 0, m.roughness ?? '', m.metalness ?? '', m.toneMapped ? 1 : 0,
+    m.map ? m.map.uuid : '', m.emissive ? m.emissive.getHexString() : '', m.emissiveIntensity ?? ''].join('|');
+  let x = IM_VC.get(k);
+  if (!x) {
+    x = m.clone();
+    x.color = new THREE.Color(1, 1, 1);
+    x.vertexColors = true; x.transparent = false; x.opacity = 1;
+    x.needsUpdate = true; IM_VC.set(k, x);
+  }
+  return x;
+}
+function imMergeGeom(list, inv, useVC) {
+  let vCount = 0, iCount = 0;
+  const geos = list.map(o => {
+    let geo = o.geometry;
+    if (!geo.attributes.uv) {
+      geo = geo.clone();
+      geo.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(geo.attributes.position.count * 2), 2));
+    }
+    if (!geo.attributes.normal) { if (geo === o.geometry) geo = geo.clone(); geo.computeVertexNormals(); }
+    vCount += geo.attributes.position.count;
+    iCount += geo.index ? geo.index.count : geo.attributes.position.count;
+    return { geo, matrix: new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld),
+      color: useVC && o.material && o.material.color ? o.material.color : null };
+  });
+  const pos = new Float32Array(vCount * 3), nor = new Float32Array(vCount * 3),
+    uv = new Float32Array(vCount * 2), idx = new Uint32Array(iCount),
+    col = useVC ? new Float32Array(vCount * 3) : null;
+  let vOff = 0, iOff = 0;
+  const v = new THREE.Vector3(), nm = new THREE.Matrix3();
+  for (const { geo, matrix, color } of geos) {
+    nm.getNormalMatrix(matrix);
+    const pp = geo.attributes.position, nn = geo.attributes.normal, uu = geo.attributes.uv;
+    for (let i = 0; i < pp.count; i++) {
+      v.fromBufferAttribute(pp, i).applyMatrix4(matrix);
+      pos[(vOff + i) * 3] = v.x; pos[(vOff + i) * 3 + 1] = v.y; pos[(vOff + i) * 3 + 2] = v.z;
+      v.fromBufferAttribute(nn, i).applyMatrix3(nm).normalize();
+      nor[(vOff + i) * 3] = v.x; nor[(vOff + i) * 3 + 1] = v.y; nor[(vOff + i) * 3 + 2] = v.z;
+      uv[(vOff + i) * 2] = uu.getX(i); uv[(vOff + i) * 2 + 1] = uu.getY(i);
+      if (col) {
+        const ci = (vOff + i) * 3, sc = geo.attributes.color;
+        if (sc) { col[ci] = sc.getX(i); col[ci + 1] = sc.getY(i); col[ci + 2] = sc.getZ(i); }
+        else { col[ci] = color ? color.r : 1; col[ci + 1] = color ? color.g : 1; col[ci + 2] = color ? color.b : 1; }
+      }
+    }
+    if (geo.index) for (let i = 0; i < geo.index.count; i++) idx[iOff + i] = geo.index.getX(i) + vOff;
+    else for (let i = 0; i < pp.count; i++) idx[iOff + i] = i + vOff;
+    iOff += geo.index ? geo.index.count : pp.count;
+    vOff += pp.count;
+  }
+  const merged = new THREE.BufferGeometry();
+  merged.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  merged.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+  merged.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  if (col) merged.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  merged.setIndex(new THREE.BufferAttribute(idx, 1));
+  merged.computeBoundingSphere();
+  return merged;
+}
+function mergeInteractiveParts(anim) {
+  const list = (anim && anim.interactives) || [];
+  const stat = { groups: 0, before: 0, after: 0 };
+  if (!list.length) return stat;
+  const protect = new Set();
+  const keep = (o) => { if (!o) return; if (o.traverse) o.traverse(c => protect.add(c)); else protect.add(o); };
+  ['clouds', 'butterflies', 'flames', 'smoke', 'waters', 'fountainJets'].forEach(k => (anim[k] || []).forEach(o => keep(o && o.g ? o.g : o)));
+  [anim.swing, anim.swing2, anim.poolWater, anim.sunBall, anim.moonBall].forEach(keep);
+  (anim.family || []).forEach(f => keep(f && f.g));
+  for (const it of list) {
+    const g = it && it.group;
+    if (!g || !g.isObject3D || !g.children || !g.children.length) continue;
+    if (it.act === 'family' || it.act === 'lamp') continue; // الشخصيات، واللمبة خاماتها مقلَّدة لكل ميش
+    keep(it.screen); keep(it.rain); keep(it.swirl); keep(it.glow);
+    (it.glows || []).forEach(keep);
+    (it.doors || []).forEach(d => keep(d && d.o));
+    if (it.act === 'fridge') g.traverse(o => { if (o.isMesh && /door(Left|Right)/i.test(o.name || '')) keep(o); });
+    const buckets = new Map();
+    g.traverse(o => {
+      if (!o.isMesh || o.isSkinnedMesh || o.isInstancedMesh || Array.isArray(o.material)) return;
+      if (protect.has(o)) return;
+      let c = o.parent;
+      while (c && c !== g) { if (protect.has(c)) return; c = c.parent; }
+      const m = o.material;
+      if (!m || m.transparent || (m.opacity != null && m.opacity < .999) || (m.alphaTest || 0) > 0 || m.wireframe) return;
+      const simple = !m.map && !m.emissiveMap && !m.alphaMap && !m.envMap && !m.transparent && (m.opacity == null || m.opacity >= .999) && !(m.alphaTest > 0) && !m.wireframe;
+      const key = simple
+        ? 'V|' + [m.type, m.side, m.flatShading ? 1 : 0, m.roughness ?? '', m.metalness ?? '', m.toneMapped ? 1 : 0,
+          m.map ? m.map.uuid : '', m.emissive ? m.emissive.getHexString() : '', m.emissiveIntensity ?? ''].join('|')
+        : 'M|' + m.uuid;
+      if (!buckets.has(key)) buckets.set(key, { mat: m, simple, items: [] });
+      buckets.get(key).items.push(o);
+    });
+    if (!buckets.size) continue;
+    g.updateMatrixWorld(true);
+    const inv = new THREE.Matrix4().copy(g.matrixWorld).invert();
+    let mergedAny = false;
+    for (const { mat, simple, items } of buckets.values()) {
+      stat.before += items.length;
+      if (items.length < 2) { stat.after += 1; continue; }
+      try {
+        const mesh = new THREE.Mesh(imMergeGeom(items, inv, simple), simple ? imVCMat(mat) : mat);
+        mesh.matrixAutoUpdate = false; mesh.updateMatrix();
+        mesh.castShadow = items.some(o => o.castShadow);
+        mesh.receiveShadow = items.some(o => o.receiveShadow);
+        g.add(mesh);
+        items.forEach(o => o.parent && o.parent.remove(o));
+        stat.after += 1; mergedAny = true;
+      } catch (e) { stat.after += items.length; }
+    }
+    if (mergedAny) stat.groups++;
+  }
+  if (typeof window !== 'undefined') window.__imStat = stat;
+  return stat;
+}
 function mergeStatic(world, anim, kid, groups) {
   const dynamic = new Set();
   const mark = (o) => { if (o) o.traverse ? o.traverse(c => dynamic.add(c)) : dynamic.add(o); };
@@ -2662,6 +2784,10 @@ function mergeStatic(world, anim, kid, groups) {
   });
   if (typeof window !== 'undefined') window.__matSaved = matSaved;
 
+  if (typeof window !== 'undefined') window.__mergeInfo = { dyn: dynamic.size,
+    pend: (anim.pendingFurniture || []).length,
+    pendMeshes: (() => { let n = 0; (anim.pendingFurniture || []).forEach(g => { if (g && g.traverse) g.traverse(c => { if (c.isMesh) n++; }); }); return n; })(),
+    dynMeshes: (() => { let n = 0; dynamic.forEach(c => { if (c && c.isMesh) n++; }); return n; })() };
   const byKey = new Map();
   world.traverse(o => {
     if (!o.isMesh || dynamic.has(o)) return;
@@ -2680,12 +2806,20 @@ function mergeStatic(world, anim, kid, groups) {
     const OUT = { garden: 'ext', sky: 'ext', terrace: 'ext', shell: 'shell' };
     const mm = o.material;
     /* خامة "بسيطة": لون بس من غير خرائط ولا شفافية. دي بنحوّل لونها لـ vertex color
-       فكل القطع اللي في نفس الأوضة تترسم بنداء واحد بدل عشرات. الشكل زي ما هو. */
+       فكل القطع اللي في نفس الأوضة تترسم بنداء واحد بدل عشرات. الشكل زي ما هو.
+       (جرّبنا كمان دمج اللي ليهم نفس الخريطة: ما وفّرش في البيت، وخرائط المتجر
+       هي اللي استفادت، فسِبناه للمتجر بس.) */
+    /* خامة "بسيطة": لون بس من غير خرائط ولا شفافية. دي بنحوّل لونها لـ vertex color
+       فكل القطع اللي في نفس الأوضة تترسم بنداء واحد بدل عشرات. الشكل زي ما هو.
+       (جرّبنا دمج اللي بيشاركوا نفس الخريطة كمان: طلع أسوأ في أوض البيت،
+       فسِبناه.) */
     const simple = !mm.map && !mm.emissiveMap && !mm.alphaMap && !mm.envMap && !mm.transparent &&
       mm.opacity === 1 && !mm.alphaTest && !mm.wireframe && mm.visible !== false && mm.isMaterial;
     const key = simple
       ? (OUT[gname] || gname) + '|VC|' + mm.type + '|' + mm.side + '|' + (mm.flatShading ? 1 : 0) +
-        '|' + (mm.roughness ?? '') + '|' + (mm.metalness ?? '') + '|' + (mm.toneMapped ? 1 : 0) + '|' + cell
+        '|' + (mm.roughness ?? '') + '|' + (mm.metalness ?? '') + '|' + (mm.toneMapped ? 1 : 0) +
+        '|' + (mm.map ? mm.map.uuid : '') + '|' + (mm.emissive ? mm.emissive.getHexString() : '') +
+        '|' + (mm.emissiveIntensity ?? '') + '|' + cell
       : (OUT[gname] || gname) + '|' + mm.uuid + '|' + cell;
     if (!byKey.has(key)) byKey.set(key, { grp, gname, mat: mm, items: [], vc: simple });
     byKey.get(key).items.push(o);
@@ -2701,7 +2835,8 @@ function mergeStatic(world, anim, kid, groups) {
                    shell: new THREE.Matrix4().copy(outBuckets.shell.matrixWorld).invert() };
   const vcMats = new Map();
   const vcMatFor = (m) => {
-    const k = [m.type, m.side, m.flatShading ? 1 : 0, m.roughness ?? '', m.metalness ?? '', m.toneMapped ? 1 : 0].join('|');
+    const k = [m.type, m.side, m.flatShading ? 1 : 0, m.roughness ?? '', m.metalness ?? '', m.toneMapped ? 1 : 0,
+      m.map ? m.map.uuid : '', m.emissive ? m.emissive.getHexString() : '', m.emissiveIntensity ?? ''].join('|');
     let x = vcMats.get(k);
     if (!x) {
       x = m.clone();
@@ -2789,6 +2924,10 @@ function mergeStatic(world, anim, kid, groups) {
     }
   }
   if (anim) anim.outBuckets = outBuckets;
+  /* العناصر التفاعلية: دمج جوه كل عنصر (أكبر مكسب في عدد الرسمات) */
+  try { mergeInteractiveParts(anim); } catch (e) {
+    if (typeof window !== 'undefined') window.__imErr = String((e && e.message) || e);
+  }
 }
 
 /* إعادة دمج بعد ما موديلات العفش تتحمّل — دي اللي بتسيب القطع من غير دمج */
@@ -2860,8 +2999,58 @@ function startDeferredLoads() {
 }
 /* ============================ 10) التشغيل والواجهة والحركة ============================ */
 const MK = (n) => { if (typeof window !== 'undefined') { window.__mk = window.__mk || {}; window.__mk[n] = Math.round(performance.now()); } };
+/* ---- معدل تحديث الشاشة من توقيت الـrequestAnimationFrame ----
+   أسرع فريم متكرر = مدة الشاشة. بنقرّب لأقرب معدل معروف، والسقف ١٢٠. */
+const HZ_STEPS = [30, 48, 60, 72, 90, 120, 144];
+function snapHz(hz) {
+  if (!(hz > 0)) return 60;
+  let best = 60, bd = 1e9;
+  for (const h of HZ_STEPS) { const d = Math.abs(h - hz); if (d < bd) { bd = d; best = h; } }
+  return best;
+}
+function hzFromSamples(arr) {
+  const a = (arr || []).filter(v => v > 3 && v < 140);
+  if (a.length < 5) return 60;
+  /* هيستوجرام بملى ثانية: بناخد أصغر فاصل متكرر فعلاً (٤ عيّنات على الأقل
+     و٤٠٪ من العيّنات) — فريم سريع شاذ أو متقطع ما يغيّرش القراءة. */
+  const hist = new Map();
+  for (const v of a) { const k = Math.round(v); hist.set(k, (hist.get(k) || 0) + 1); }
+  const need = Math.max(4, Math.round(a.length * .4));
+  const keys = [...hist.keys()].sort((x, y) => x - y);
+  for (const k of keys) {
+    const near = (hist.get(k) || 0) + (hist.get(k + 1) || 0) + (hist.get(k - 1) || 0);
+    if (near >= need) return snapHz(1000 / k);
+  }
+  return snapHz(1000 / keys[keys.length - 1]);
+}
 export async function initHouse3D(container, opts = {}) {
   MK('initStart');
+  /* قياس معدل الشاشة بدري: قبل ما البيت يتبنى الصفحة فاضية، فالفريمات
+     بتيجي بمعدل الشاشة بالظبط (لو قِسنا بعد البناء هنقرا حمل الرسم مش الشاشة).
+     ٣٠٠ مللي بس، وممكن يتخطى بـ?hz= أو ?fps= */
+  let displayHz = +(new URLSearchParams(location.search).get('hz') || 0) || 0;
+  const fpsParam = +(new URLSearchParams(location.search).get('fps') || 0) || 0;
+  if (!displayHz) {
+    try {
+      displayHz = await new Promise((res) => {
+        const t = []; let start = 0, done = false;
+        const finish = () => {
+          if (done) return; done = true;
+          const iv = []; for (let i = 1; i < t.length; i++) iv.push(t[i] - t[i - 1]);
+          res(hzFromSamples(iv));
+        };
+        const step = (now) => {
+          if (done) return;
+          if (!start) start = now;
+          t.push(now);
+          if (now - start < 300) requestAnimationFrame(step); else finish();
+        };
+        requestAnimationFrame(step);
+        setTimeout(finish, 900);
+      });
+    } catch (e) { displayHz = 60; }
+  }
+  if (typeof window !== 'undefined') window.__displayHz = displayHz;
   makeMaterials();
   MK('materials');
   // شاشة تحميل بسيطة لحد ما موديلات Kenney تجهز (أو 9 ثواني بالكتير)
@@ -7326,66 +7515,121 @@ export async function initHouse3D(container, opts = {}) {
   window.addEventListener('resize', resize);
   window.addEventListener('orientationchange', () => setTimeout(resize, 60));
   if (window.visualViewport) window.visualViewport.addEventListener('resize', resize);
-  /* جودة تكيفية سريعة: نافذة قياس 0.8 ثانية. لو FPS تحت 45 نخفف فورًا
-     (دقة أقل، بعدين تأثيرات أقل، بعدين إضاءات نقطية مقفولة)، ولو فوق 57
-     مرتين ورا بعض نرجع نرفع تدريجيًا — من غير قطع يحس بيه اللاعب. */
-  let fpsAcc = 0, fpsN = 0, fpsTime = 0, goodWindows = 0, badWindows = 0, adaptWarmup = .3;
+  /* ================= مستويات الجودة التلقائية =================
+     الهدف مش رقم مكتوب في الكود: اللعبة بتقرا معدل تحديث الشاشة نفسها
+     (٦٠ على شاشة ٦٠، ١٢٠ على شاشة ١٢٠ — السقف ١٢٠) وتستهدفه.
+     المستوى 0 = شكل الوضع الحالي بالظبط (الأجهزة القوية ما تشوفش أي فرق).
+     المستويات 1..4 بينزلوا بالدقة والظلال والتفاصيل ومدى الرؤية لو الجهاز
+     ما لحقش، والرجوع لفوق بطيء وبعد استقرار طويل عشان ما يرفرفش.
+     أضعف جهاز: لو حتى آخر مستوى مش قادر، بنقفل على أنسب معدل ثابت
+     (٣٠ على شاشة ٦٠، ٦٠ على شاشة ١٢٠) بدل ما الصورة تتقطع. */
+  const TIER_PR_MUL = [1, .92, .82, .74, .64];
+  const TIER_FX = [0, 0, 1, 2, 3];
+  const TIER_SHADOW = [2, 2, 1, 0, 0];
+  const TIER_FAR = [190, 175, 155, 135, 118];
+  const TIER_FOG = [[85, 175], [80, 160], [70, 142], [62, 124], [54, 108]];
+  const presetFx = () => (qualityMode === 'fast' ? 2 : 0);
+  let tier = 0, shadowsReady = false;
+  const displayTarget = () => Math.min(displayHz, 120);
+  let targetFps = fpsParam > 0 ? fpsParam : displayTarget();
+  let locked = false, lockUntil = 0, lockBackoff = 1, probeUntil = 0;
+  /* متابعة معدل الشاشة أول ٤ ثواني: لو ظهر فريم أسرع من القياس الأول،
+     يبقى الشاشة أعلى. بنرفع الهدف بس — ما ننزّلوش. */
+  const hzSamples = []; let hzDone = false, lastHzCheck = 0;
+  let fpsAcc = 0, fpsN = 0, fpsTime = 0, goodWindows = 0, badWindows = 0, adaptWarmup = 1.2;
   function setPixelRatio2(v) {
     pixelRatio = THREE.MathUtils.clamp(v, PR_HARD, maxPixelRatio);
     renderer.setPixelRatio(pixelRatio); resize(true);
   }
+  function storedTier() {
+    let t = 0;
+    try { t = parseInt(localStorage.getItem('bayty-tier') || '0', 10) || 0; } catch (e) {}
+    return THREE.MathUtils.clamp(t, 0, 4);
+  }
+  function applyTier(t, save) {
+    tier = THREE.MathUtils.clamp(Math.round(t) || 0, 0, 4);
+    if (save) { try { localStorage.setItem('bayty-tier', String(tier)); } catch (e) {} }
+    qualityLevel = Math.max(presetFx(), TIER_FX[tier]);
+    setPixelRatio2(PR_BY_MODE[qualityMode].start * TIER_PR_MUL[tier]);
+    const sh = shadowsReady ? TIER_SHADOW[tier] : 0;
+    const allow = shadowsOn && sh > 0;
+    if (sun.castShadow !== allow) sun.castShadow = allow;
+    renderer.shadowMap.enabled = allow;
+    if (allow) {
+      const size = sh === 2 ? (qualityMode === 'high' ? 1024 : 512) : 512;
+      if (sun.shadow.mapSize.x !== size) {
+        sun.shadow.mapSize.set(size, size);
+        if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; }
+      }
+      renderer.shadowMap.needsUpdate = true;
+    }
+    const far = TIER_FAR[tier];
+    if (Math.abs(camera.far - far) > .5) { camera.far = far; camera.updateProjectionMatrix(); }
+    if (scene.fog) { scene.fog.near = TIER_FOG[tier][0]; scene.fog.far = TIER_FOG[tier][1]; }
+    markDayNightDirty();
+    if (typeof window !== 'undefined') { window.__tier = tier; window.__qualityLevel = qualityLevel; }
+  }
   function applyQualityMode(mode) {
     qualityMode = mode;
     try { localStorage.setItem('bayty-quality', mode); } catch (e) {}
+    try { localStorage.removeItem('bayty-tier'); } catch (e) {}
     maxPixelRatio = Math.min(window.devicePixelRatio || 1, PR_BY_MODE[mode].cap);
-    qualityLevel = mode === 'fast' ? 2 : 0;
     renderer.toneMapping = mode === 'fast' ? THREE.NoToneMapping : THREE.ACESFilmicToneMapping;
     scene.traverse(o => { if (o.isMesh && o.material) o.material.needsUpdate = true; });
-    sun.castShadow = mode !== 'fast' && new URLSearchParams(location.search).get('shadows') !== '0';
-    renderer.shadowMap.enabled = sun.castShadow;
-    if (sun.castShadow) renderer.shadowMap.needsUpdate = true;
-    setPixelRatio2(Math.min(PR_BY_MODE[mode].start, maxPixelRatio));
     qualityBtn.textContent = QLABEL[mode];
-    markDayNightDirty();
+    applyTier(0, false);
     toast(mode === 'fast' ? '⚡ وضع سريع' : mode === 'balanced' ? '⚖️ وضع متوازن' : '✨ وضع عالي');
+  }
+  /* أقرب معدل ثابت ممكن: قواسم معدل الشاشة (١٢٠ → ٦٠ → ٤٠ → ٣٠) */
+  function stableRate(avg) {
+    const d = displayTarget();
+    const cands = [d];
+    for (const k of [2, 3, 4]) { const v = Math.round(d / k); if (v >= 24 && cands.indexOf(v) < 0) cands.push(v); }
+    cands.push(30);
+    const ok = cands.filter(v => v >= 24 && v <= avg * .92 && v < targetFps + 1).sort((a, b) => b - a);
+    return ok[0] || 0;
+  }
+  function lockTo(r) {
+    if (!r) return;
+    targetFps = r; locked = true;
+    lockUntil = elapsed + 20 * lockBackoff;
+    lockBackoff = Math.min(lockBackoff * 1.5, 6);
+    if (typeof window !== 'undefined') { window.__lockRate = r; window.__lockCount = (window.__lockCount || 0) + 1; }
   }
   function adaptQuality(dt) {
     if (adaptWarmup > 0) { adaptWarmup -= dt; return; }
     fpsAcc += dt; fpsN++; fpsTime += dt;
-    /* أول ٣ ثواني: لو الإطار بطيء من الأول، ننزل بالجودة فورًا بدل ما نستنى ٦ نوافذ */
-    if (!earlyChecked && elapsed > 3) {
-      earlyChecked = true;
-      if (fpsEma && fpsEma < 32) {
-        qualityLevel = 3;
-        if (pixelRatio > PR_HARD + .01) setPixelRatio2(PR_HARD);
-        if (sun.castShadow) { sun.castShadow = false; renderer.shadowMap.enabled = false; }
-        try { markDayNightDirty(); } catch (e) {}
-        if (typeof window !== 'undefined') window.__earlyQuality = Math.round(fpsEma);
-      }
-    }
-    if (fpsTime < .5) return;
-    const avgFps = fpsN / Math.max(fpsAcc, .001);
-    if (avgFps < 43) {
-      goodWindows = 0; badWindows++;
-      // نخفف فورًا من أول نافذة وحشة: دقة أقل على طول لحد أرضية الوضع
-      if (pixelRatio > PR_HARD + .01) setPixelRatio2(pixelRatio - (avgFps < 30 ? .2 : .1));
-      if (avgFps < 36) qualityLevel = Math.max(qualityLevel, 2);
-      if (avgFps < 26) {
-        qualityLevel = 3;
-        if (sun.castShadow) { sun.castShadow = false; renderer.shadowMap.enabled = false; }
-        markDayNightDirty();
-      }
-    } else if (avgFps > 57) {
-      badWindows = 0;
-      // الرفع بطيء ومش فوق سقف الوضع — عشان ما نطلعش وننزل كل شوية
-      if (++goodWindows >= 4) {
-        goodWindows = 0;
-        if (pixelRatio < maxPixelRatio - .01) setPixelRatio2(pixelRatio + .05);
-        else if (qualityLevel > (qualityMode === 'fast' ? 2 : 0)) { qualityLevel--; markDayNightDirty(); }
-      }
-    } else goodWindows = 0;
+    if (fpsTime < 1) return;                       // نافذة قياس: ثانية
+    const avg = fpsN / Math.max(fpsAcc, .001);
     fpsAcc = 0; fpsN = 0; fpsTime = 0;
+    const tgt = targetFps || displayTarget();
+    if (locked) {
+      if (elapsed >= lockUntil) {                  // نجرب نفك القفل ونشوف
+        locked = false; targetFps = displayTarget(); probeUntil = elapsed + 3;
+        if (typeof window !== 'undefined') window.__unlockCount = (window.__unlockCount || 0) + 1;
+        return;
+      }
+      if (avg >= tgt * .95) { if (++goodWindows >= 10 && tier > 0) { goodWindows = 0; applyTier(tier - 1, true); } }
+      else goodWindows = 0;
+      return;
+    }
+    if (elapsed < probeUntil) {                    // لسه بنجرب بعد فك القفل
+      if (avg < tgt * .7) lockTo(stableRate(avg));
+      return;
+    }
+    if (avg < tgt * .88) {
+      goodWindows = 0; badWindows++;
+      if (badWindows >= 2) {
+        badWindows = 0;
+        if (tier < 4) applyTier(tier + (avg < tgt * .6 ? 2 : 1), true);
+        else if (avg < tgt * .75) lockTo(stableRate(avg));
+      }
+    } else if (avg > tgt * .97) {
+      badWindows = 0;
+      if (++goodWindows >= 8) { goodWindows = 0; if (tier > 0) applyTier(tier - 1, true); }
+    } else { goodWindows = 0; }
   }
+  applyTier(storedTier(), false);
   /* ---- حلقة الرسم والحركة ---- */
   const clock = new THREE.Clock();
   const roomFadeEl = ui.querySelector('[data-role="roomfade"]');
@@ -7454,17 +7698,29 @@ export async function initHouse3D(container, opts = {}) {
     if (window.requestIdleCallback) window.requestIdleCallback(idleStep, { timeout: 700 });
     else setTimeout(idleStep, 90);
   }));
-  // سقف 60 إطار: شاشات 120Hz كانت بترسم ضعف الشغل وتسخّن الموبايل على الفاضي
-  const maxFps = +(new URLSearchParams(location.search).get('fps') || opts.maxFps || 60);
-  let earlyChecked = false;
+  // سقف الرسم = معدل تحديث الشاشة (مقروء من الـrAF، سقفه ١٢٠)
   function tick() {
     if (!state.running) return;
     requestAnimationFrame(tick);
     const nowMs = performance.now();
-    const fpsCap = (ui.classList.contains('sheet-open') && maxFps > 30) ? 30 : maxFps;
+    const fpsCap = hzDone ? ((ui.classList.contains('sheet-open') && targetFps > 30) ? 30 : targetFps) : 0;
     if (fpsCap && nowMs - lastRenderAt < 1000 / fpsCap - 1) return;
     lastRenderAt = nowMs;
     const dtRaw = Math.min(clock.getDelta(), .25);
+    if (!hzDone) {
+      if (dtRaw > .002 && dtRaw < .2) hzSamples.push(dtRaw * 1000);
+      if (hzSamples.length > 240) hzSamples.shift();
+      if (elapsed > 4.5) hzDone = true;
+      else if (hzSamples.length >= 16 && elapsed - lastHzCheck > .7) {
+        lastHzCheck = elapsed;
+        const h = hzFromSamples(hzSamples);
+        if (h > displayHz) {
+          displayHz = h;
+          if (!fpsParam && !locked) targetFps = displayTarget();
+          if (typeof window !== 'undefined') window.__displayHz = displayHz;
+        }
+      }
+    }
     const dt = Math.min(dtRaw, .05);
     try { tickFamily(dtRaw); } catch (e) {}
     /* عظام العيلة: لو محدش منهم باين في الأوضة دي، نحدّث كل ٤ فريمات
@@ -7770,7 +8026,8 @@ export async function initHouse3D(container, opts = {}) {
   applyDayNight(); applyCam();
   tick(); 
   if (shadowsOn) setTimeout(() => {
-    if (qualityLevel < 2) { renderer.shadowMap.enabled = true; renderer.shadowMap.needsUpdate = true; }
+    shadowsReady = true;
+    applyTier(tier, false);
   }, 2600);
 
   /* =====================================================================
@@ -9850,7 +10107,8 @@ export async function initHouse3D(container, opts = {}) {
       fpsBtn.innerHTML = '<span class="e">📈</span><span class="t">الفريمات ' + (fpsOn ? 'شغالة' : 'مقفولة') + '</span>';
       fpsBox.style.display = fpsOn ? 'block' : 'none';
       if (fpsOn && !fpsTimer) fpsTimer = setInterval(() => {
-        fpsBox.textContent = '📈 ' + Math.round(fpsEma) + ' فريم · ' + renderer.info.render.calls + ' رسمة';
+        fpsBox.textContent = '📈 ' + Math.round(fpsEma) + ' فريم · ' + renderer.info.render.calls + ' رسمة · هدف ' +
+          targetFps + (locked ? ' 🔒' : '') + ' · جودة ' + tier;
       }, 500);
       if (!fpsOn && fpsTimer) { clearInterval(fpsTimer); fpsTimer = 0; }
     };
@@ -9972,14 +10230,14 @@ export async function initHouse3D(container, opts = {}) {
 
   const api = {
     goRoom, setNight, setFP, prayerRoom,
-    _test: { THREE, placeCharacter, visitor: visitorG, family: anim.family, applyQualityMode, collides, knock: () => knock(), anyOverlayOpen, groundY, moveWithCollision, fp, kid, camera, renderer, scene, COLLIDERS, doors, setDoor, nearDoor: () => nearDoor, interactives: anim.interactives, triggerInteractive, groups, applyCulling, camTo, PRAYER_CONTENT_CAM, storiesRoom, factsRoom, lianRoom, anasRoom, gardenRoom, balconyRoom, diningRoom, parentsRoom, guestRoomUI, playRoomUI, gameState: () => gm, ROOMS },
+    _test: { THREE, placeCharacter, visitor: visitorG, family: anim.family, applyQualityMode, applyTier, getTier: () => tier, getTarget: () => targetFps, hzFromSamples, stableRate, collides, knock: () => knock(), anyOverlayOpen, groundY, moveWithCollision, fp, kid, camera, renderer, scene, COLLIDERS, doors, setDoor, nearDoor: () => nearDoor, interactives: anim.interactives, triggerInteractive, groups, applyCulling, camTo, PRAYER_CONTENT_CAM, storiesRoom, factsRoom, lianRoom, anasRoom, gardenRoom, balconyRoom, diningRoom, parentsRoom, guestRoomUI, playRoomUI, gameState: () => gm, ROOMS },
     pause() { state.running = false; },
     resume() { if (!state.running) { state.running = true; clock.getDelta(); tick(); } },
     state: () => ({ room: state.room, night: state.night, nightMix, fp: fp.on, pathLeft: kidPath.length,
       camPos: camera.position.toArray().map(v => +v.toFixed(2)),
       kidPos: kid.position.toArray().map(v => +v.toFixed(2)),
       meshes: (() => { let n = 0; scene.traverse(o => { if (!o.isMesh) return; let c = o, v = true; while (c) { if (!c.visible) { v = false; break; } c = c.parent; } if (v) n++; }); return n; })(),
-      fps: Math.round(fpsEma), pixelRatio, shadows: renderer.shadowMap.enabled, qualityLevel, qualityMode, antialias: !!(renderer.getContext().getContextAttributes() || {}).antialias,
+      fps: Math.round(fpsEma), pixelRatio, shadows: renderer.shadowMap.enabled, qualityLevel, qualityMode, antialias: !!(renderer.getContext().getContextAttributes() || {}).antialias, tier, displayHz, targetFps, locked30: locked,
       modelsLoaded: loadedModels.size, visibleGroups,
       drawCalls: renderer.info.render.calls, triangles: renderer.info.render.triangles }),
     // لقطة من الكانفس نفسه (مفيدة للمعاينة والاختبار)
