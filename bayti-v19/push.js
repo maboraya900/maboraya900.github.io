@@ -163,3 +163,40 @@
     init();
   }
 })();
+
+// --- bidi guard for the update panel -------------------------------------
+// Arabic sentence + Latin build id must read: إنت على أحدث نسخة — 20261225z3m
+// Wrapping the id in isolate marks keeps the order right no matter who
+// rebuilds house3d.js. Runs only when the panel exists; never throws.
+(function () {
+  var A = 'إنت على أحدث نسخة — ', B = 'الجديد فى النسخة ';
+  var L = '\u2066', R = '\u2069';
+  function fix() {
+    try {
+      var p = document.querySelector('[data-role="update-panel"]');
+      if (!p) return;
+      var els = p.querySelectorAll('div'), i, e, t, head, rest;
+      for (i = 0; i < els.length; i++) {
+        e = els[i];
+        if (e.children.length) continue;
+        t = e.textContent || '';
+        if (t.indexOf(L) >= 0) continue;
+        head = t.indexOf(A) === 0 ? A : (t.indexOf(B) === 0 ? B : null);
+        if (!head) continue;
+        rest = t.slice(head.length).replace(/\s+$/, '');
+        if (!rest) continue;
+        e.textContent = head + L + rest + R;
+        e.style.unicodeBidi = 'isolate';
+        e.style.direction = 'rtl';
+      }
+    } catch (err) {}
+  }
+  try {
+    var pending = null;
+    new MutationObserver(function () {
+      if (pending) return;
+      pending = setTimeout(function () { pending = null; fix(); }, 200);
+    }).observe(document.documentElement, { childList: true, subtree: true });
+    fix();
+  } catch (err) {}
+})();
