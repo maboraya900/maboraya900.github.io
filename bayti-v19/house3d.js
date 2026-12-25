@@ -25,7 +25,7 @@ import { getLearn, getSave, DOMAINS, DOMAIN_AR, levelOf, badgesOf, onChange as p
    وقايمة الجديد من whatsnew.json وزرارين: «حدّث دلوقتى» و«بعدين».
    بعد التحديث تظهر رسالة مرة واحدة «✅ اتحدثت — الجديد: …» وتختفي لوحدها.
    لو مفيش نت أو الملفات مش موجودة: مفيش أي حاجة تظهر واللعبة تكمل عادى. */
-const BAYTI_BUILD_ID = '20261225k3';
+const BAYTI_BUILD_ID = '20261225n';
 (function baytiUpdateUI() {
   const FONT = 'var(--bayti-ar, system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif)';
   const NEWS_URL = './whatsnew.json';
@@ -3140,8 +3140,8 @@ export const ROOMS = [
   { id: 'outside', label: '🏰 البيت من برّه', pos: [15.5, 6.4, 25], look: [-1.0, 3.6, 4], kid: [.8, -.7, 13.5] },
   { id: 'living',  label: '🛋️ أوضة القعدة',  pos: [-8.55, 3.35, 2.6], look: [-6.2, 1.05, 1.5], lookLand: [-5.92, 1.0, .13], fpLook: [-8.2, 1.2, -2.4], kid: [-6.5, .24, 2.35], kidLand: [-7.24, .26, -1.45] },
   { id: 'dining',  label: '🍽️ السفرة',       pos: [-1.5, 3.4, 2.4], look: [1.0, .9, -2.0], fpLook: [1.0, 1.0, -4.0], kid: [-.4, .26, -.8] },
-  { id: 'kitchen', label: '🍳 المطبخ',        pos: [3.85, 3.45, 2.75], look: [7.7, .9, -3.9], fpLook: [6.8, 1.2, -3.8], kid: [5.2, .26, -1.4] },
-  { id: 'laundry', label: '🧺 الغسيل والمخزن', pos: [9.3, 1.45, 2.7], look: [10.0, .18, -1.4], fpLook: [10.0, .8, -2.2], fpPitch: -.14, kid: [9.7, .24, -1.0] },
+  { id: 'kitchen', label: '🍳 المطبخ',        pos: [3.85, 3.45, 2.75], look: [7.7, .9, -3.9], fpLook: [6.8, 1.2, -3.8], fpYaw: 3.14, kid: [5.2, .26, -1.4] },
+  { id: 'laundry', label: '🧺 الغسيل والمخزن', pos: [9.3, 1.15, 1.15], look: [10.0, 1.45, -1.3], fpLook: [10.0, .8, -2.2], fpPitch: -.14, kid: [9.7, .24, .15] },
   { id: 'stairs',  label: '🪜 السلّم',        pos: [9.85, 2.05, 6.5], look: [9.85, 3.05, -3.4], fpLook: [9.85, 3.4, -5.5], kid: [9.85, 2.32, .6] },
   { id: 'bedroom', label: '🛏️ أوضة يوسف',    pos: [-9.0, 7.7, 5.4], look: [-9.2, 5.0, -2.2], kid: [-8.2, 4.42, 2.7] },
   { id: 'balcony', label: '🌿 بلكونة يوسف',   pos: [-12.2, 7.9, 13.2], look: [-8.2, 5.2, 7.8], fpLook: [-8.4, 4.8, 18], fpPitch: -.24, kid: [-8.05, 4.48, 7.9] },
@@ -3551,8 +3551,13 @@ export async function initHouse3D(container, opts = {}) {
         }
       }
       if (!isFinite(floorReal)) { floorAbs = NaN; return modelFootOff; }
-      floorAbs = floorReal;
-      return modelFootOff + (floorReal - groundGuess);
+      /* تصحيح الأرض ما ينزّلش يوسف تحت الأرض المعروفة: فى المطبخ الـraycast كان بيصطاد
+         الأرض اللى برّه البيت (تحت الأوضة) فينزل يوسف متر تحت الأرض ويعلق. */
+      /* فى المطبخ الـraycast بيصطاد الأرض اللى برّه البيت (-0.86) بدل أرضية المطبخ (0.24)
+         فينزل يوسف تحت الأرض ويعلق. أرضية groundY هى المرجع، والتصحيح يبقى فى حدود معقولة. */
+      if (Math.abs(floorReal - groundGuess) > .6) floorReal = groundGuess;  // قراية غلط (أرض برّه البيت): نرجع لأرضية groundY
+      floorAbs = THREE.MathUtils.clamp(floorReal, groundGuess - .2, groundGuess + .5);
+      return THREE.MathUtils.clamp(modelFootOff + (floorAbs - groundGuess), -.2, .5);
     } catch (e) { return modelFootOff || 0; }
   }
   /* رجل كل فرد من العيلة على أرض أوضته */
@@ -6630,7 +6635,7 @@ export async function initHouse3D(container, opts = {}) {
     /* مكان وقوف يوسف في الأوضة لازم يبقى فاضي: كان واقف جوّه الطربيزة والغسّالة والمكتب
        وجوّه باب مقفول، يعني في وضع «عين يوسف» ما كانش يقدر يتحرك ولا خطوة. */
     { const fs1 = freeSpot(kidTarget.x, kidTarget.z, kidTarget.y); kidTarget.x = fs1.x; kidTarget.z = fs1.z; }
-    try { footFix = measureFootFix(); } catch (e) { footFix = 0; }
+    try { footFix = measureFootFix(); footFixRoom = state.room; } catch (e) { footFix = 0; }
     try { setTimeout(() => { try { fixFamilyFeet(); } catch (e) {} }, 500); } catch (e) {}
     if (animate) {
       // لو يوسف واقف في مكان يدوي، يمشي الأول لأقرب نقطة تنقّل في نفس الدور
@@ -7423,36 +7428,36 @@ export async function initHouse3D(container, opts = {}) {
       : 'بليّة: بيتي · دوس على أوضة… أو على أي حاجة جوّه ✨';
     if (fp.on) {
       state.tween = null;
+      /* رجل يوسف على الأرض الحقيقية للأوضة من أول لحظة (كان بيدخل بعُلو غلط فينزل/يطلع) */
+      try {
+        const _g = groundY(kid.position.x, kid.position.z, kid.position.y) + modelFootOff;
+        /* بس لو الأرضية معقولة وقريبة: كانت بترجع -0.69 لما groundY تقرا الأرض اللى برّه البيت */
+        if (isFinite(_g) && _g > 0 && Math.abs(_g - kid.position.y) < .3) kid.position.y = _g;
+      } catch (e) {}
       const _r = ROOMS.find(r => r.id === state.room) || ROOMS[0];
       const look = new THREE.Vector3(...(_r.fpLook || _r.look));
       fp.yaw = Math.atan2(look.x - kid.position.x, look.z - kid.position.z) + Math.PI;
+      if (_r.fpYaw !== undefined) fp.yaw = _r.fpYaw;   // زاوية دخول مخصوصة للأوضة (المطبخ: بوشّه على الأرض الفاضية)
       fp.pitch = (_r.fpPitch !== undefined ? Math.max(_r.fpPitch, -.02) : .02); // الأفق مستوي، مش واقع لتحت fp.eyeY = 0; // تنعيم العين يبدأ من مكان يوسف الحالي
-      /* لو يوسف واقف بوشّه في حيطة/دولاب، زرار «لقدام» ما بيعملش حاجة وده يبان كأن اللعبة علّقت.
-         نلفّه لأقرب اتجاه قدامه فيه مكان فاضي. */
+      /* لو يوسف مش قادر يتحرك في أى اتجاه (محصور بين عفش/باب)، ندوّر له على أول اتجاه فاضي.
+         لو فيه أى اتجاه متاح، بنسيب زاوية الكاميرا اللى متصممة للأوضة زى ما هى. */
       try {
-        const freeFwd = (x, z, yaw) => {
-          for (let d = .4; d <= 1.2; d += .4) {
-            if (blockedAt(x - Math.sin(yaw) * d, z - Math.cos(yaw) * d, kid.position.y)) return false;
+        const canGo = (x, z) => {
+          for (let a = 0; a < 8; a++) {
+            const th = a * Math.PI / 4;
+            if (!blockedAt(x + Math.cos(th) * .5, z + Math.sin(th) * .5, kid.position.y)) return true;
           }
-          return true;
+          return false;
         };
-        const yawFor = (th) => Math.atan2(-Math.cos(th), -Math.sin(th));   // الاتجاه (cos th, sin th)
-        let ok = freeFwd(kid.position.x, kid.position.z, fp.yaw);
-        if (!ok) {
-          for (const off of [.5, -.5, 1, -1, 1.6, -1.6, 2.2, -2.2]) {
-            if (freeFwd(kid.position.x, kid.position.z, fp.yaw + off)) { fp.yaw += off; ok = true; break; }
-          }
-        }
-        if (!ok) {
-          /* محصور بين رخامة ودولاب: نشوف أقرب مكان حواليه فيه قدامه مساحة، ونقف فيه */
-          for (let r = .3; r <= 1.8 && !ok; r += .3) {
+        if (!canGo(kid.position.x, kid.position.z)) {
+          const yawFor = (th) => Math.atan2(-Math.cos(th), -Math.sin(th));
+          let ok = false;
+          for (let r = .3; r <= 3.0 && !ok; r += .3) {
             for (let a = 0; a < 12 && !ok; a++) {
               const th = a * Math.PI / 6;
               const nx = kid.position.x + Math.cos(th) * r, nz = kid.position.z + Math.sin(th) * r;
               if (blockedAt(nx, nz, kid.position.y)) continue;
-              const yw = yawFor(th);
-              if (!freeFwd(nx, nz, yw)) continue;
-              kid.position.x = nx; kid.position.z = nz; fp.yaw = yw; ok = true;
+              kid.position.x = nx; kid.position.z = nz; fp.yaw = yawFor(th); ok = true;
             }
           }
         }
@@ -7764,6 +7769,7 @@ export async function initHouse3D(container, opts = {}) {
                       : THREE.MathUtils.clamp(kid.position.z + mz, -11.5 * SZ, 27.6 * SZ);
         const gy = groundY(nx, nz, kid.position.y);
         if (gy - kid.position.y > .62) continue;              // ما يطلعش حيطة/سطح فجأة
+        if (gy < -.1 && kid.position.y > .3) continue;        // ما يخرجش من أرضية الأوضة وينزل تحت الأرض
         if (collides(nx, nz, Math.max(gy, kid.position.y - .4))) continue;
         kid.position.x = nx; kid.position.z = nz;
       }
@@ -7778,7 +7784,11 @@ export async function initHouse3D(container, opts = {}) {
          (هي اللي بتحسب المنحدر) + فرق رجل الموديل، مش تصحيح الأوضة. */
       const onStairs = kid.position.x > 8.85 * SX && kid.position.x < 10.85 * SX &&
                        kid.position.z > -5.7 * SZ && kid.position.z < 6.1 * SZ && kid.position.y < 5.3 * SY;
-      const gy = groundY(kid.position.x, kid.position.z, kid.position.y) + (onStairs ? modelFootOff : footFix);
+      const gRaw = groundY(kid.position.x, kid.position.z, kid.position.y);
+      let gy = gRaw + (onStairs ? modelFootOff : footFix);
+      if (gy < gRaw - .45) gy = gRaw;   // شبكة أمان: مفيش نزول تحت الأرض
+      /* لو هو واقف فوق أرضية دور، ممنوع ينزل تحت الصفر (كان بيغرق فى المطبخ) */
+      if (kid.position.y > .3 && gy < .1) gy = kid.position.y;
       kid.position.y += (gy - kid.position.y) * .55;
       if (Math.abs(gy - kid.position.y) < .015) kid.position.y = gy;
     }
@@ -8255,6 +8265,12 @@ export async function initHouse3D(container, opts = {}) {
       while (dAng > Math.PI) dAng -= Math.PI * 2;
       while (dAng < -Math.PI) dAng += Math.PI * 2;
       kid.rotation.y += dAng * Math.min(1, dt * 3);
+    }
+    /* شبكة أمان أخيرة: مهما حصل، يوسف ما ينزلش تحت أرضية الأوضة بأكتر من نص متر.
+       (كان بينزل متر تحت الأرض في المطبخ ويعلق.) */
+    {
+      const _gSafe = groundY(kid.position.x, kid.position.z, kid.position.y);
+      if (isFinite(_gSafe) && _gSafe > 0 && kid.position.y < _gSafe - .5) kid.position.y = _gSafe;
     }
     // الأبواب: اختيار افتح/اقفل لما يقف قدام باب، وحركة ناعمة، وفتح تلقائي في المشي الموجّه
     nearDoor = null; let nearDist = 1.65;
