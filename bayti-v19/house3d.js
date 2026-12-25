@@ -175,8 +175,8 @@ function markApplied(build) { try { if (build) localStorage.setItem(APPLIED_KEY,
       title.style.cssText = 'font-weight:800;font-size:18px;margin-bottom:4px';
 
       const sub = document.createElement('div');
-      sub.textContent = upToDate ? ('إنت على أحدث نسخة — \u2066' + appliedBuild() + '\u2069') : (build ? ('الجديد فى النسخة \u2066' + build + '\u2069') : 'الجديد فى النسخة الجديدة');
-      sub.style.cssText = 'font-size:12px;color:#6b7a8a;margin-bottom:10px;direction:rtl;text-align:right;unicode-bidi:isolate'
+      sub.textContent = upToDate ? ('إنت على أحدث نسخة — ' + BAYTI_BUILD_ID) : (build ? ('الجديد فى النسخة ' + build) : 'الجديد فى النسخة الجديدة');
+      sub.style.cssText = 'font-size:12px;color:#6b7a8a;margin-bottom:10px;direction:ltr;text-align:right';
 
       const ul = document.createElement('ul');
       ul.style.cssText = 'margin:0 0 14px;padding:0 0 0 0;list-style:none';
@@ -4254,16 +4254,28 @@ export async function initHouse3D(container, opts = {}) {
     frameRoomContent(roomId, on);
   }
   const nightBtn = ui.querySelector('[data-act="night"]');
-  ui.querySelector('[data-act="back"]').onclick = () => {
+  ui.querySelector('[data-act="back"]').onclick = (ev) => {
     /* جوّه أي أوضة: «ارجع» بيطلّعه برّه البيت (مخرج ظاهر دايمًا على الشاشة).
-       وهو برّه البيت: بيرجع بيتي. */
+       وهو برّه البيت: بيرجع بيتي.
+       بنقول «رجوع» الأول ونستنى ٦٠٠ مللى — والزرار بيدي إحساس الضغط فورًا. */
+    try {
+      const btn = (ev && ev.currentTarget) || ui.querySelector('[data-act="back"]');
+      if (btn) {
+        btn.style.transform = 'scale(.94)';
+        btn.style.opacity = '.7';
+        setTimeout(() => { try { btn.style.transform = ''; btn.style.opacity = ''; } catch (e) {} }, 200);
+      }
+    } catch (e) {}
+    try { playVoice('ui3d_back'); } catch (e) {}
     const st = (typeof window !== 'undefined' && window.__house3d && window.__house3d.state) ? window.__house3d.state() : null;
-    if (st && st.room && st.room !== 'outside' && typeof window.__house3d.goRoom === 'function') {
-      window.__house3d.goRoom('outside');
-      return;
-    }
-    if (opts.onBack) opts.onBack();
-    else { try { location.href = '../bayti2d.html'; } catch (e) {} }
+    setTimeout(() => {
+      if (st && st.room && st.room !== 'outside' && typeof window.__house3d.goRoom === 'function') {
+        window.__house3d.goRoom('outside');
+        return;
+      }
+      if (opts.onBack) opts.onBack();
+      else { try { location.href = '../bayti2d.html'; } catch (e) {} }
+    }, 600);
   };
   nightBtn.onclick = () => setNight(!state.night, true);
   /* ---- الصوت: كتم/تشغيل ---- */
@@ -6916,7 +6928,7 @@ export async function initHouse3D(container, opts = {}) {
     night: () => (state.night ? 'ui3d_night_on' : 'ui3d_night_off'),
     eye: 'ui3d_eye', hub: 'ui3d_hub', gift: 'ui3d_gift', update: 'ui3d_update',
     sadaqahbar: 'ui3d_sadaqah', math: 'ui3d_math', coins: 'ui3d_coins',
-    back: 'ui3d_back', who: 'ui3d_pick',
+    who: 'ui3d_pick',
   };
   ui.addEventListener('click', (ev) => {
     try {
