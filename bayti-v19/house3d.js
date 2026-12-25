@@ -25,7 +25,7 @@ import { getLearn, getSave, DOMAINS, DOMAIN_AR, levelOf, badgesOf, onChange as p
    وقايمة الجديد من whatsnew.json وزرارين: «حدّث دلوقتى» و«بعدين».
    بعد التحديث تظهر رسالة مرة واحدة «✅ اتحدثت — الجديد: …» وتختفي لوحدها.
    لو مفيش نت أو الملفات مش موجودة: مفيش أي حاجة تظهر واللعبة تكمل عادى. */
-const BAYTI_BUILD_ID = '20261225i';
+const BAYTI_BUILD_ID = '20261225j';
 (function baytiUpdateUI() {
   const FONT = 'var(--bayti-ar, system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif)';
   const NEWS_URL = './whatsnew.json';
@@ -6261,6 +6261,7 @@ export async function initHouse3D(container, opts = {}) {
     return pts;
   }
   let kidPath = [];
+  let walkSpeed = 4.5;   // سرعة المشي الموجّه (بتتحسب من طول المسار)
   /* ---- تنقّل العيلة: كل واحد جوه أوضته بس ----
      كانوا بيمشوا على مسار بيعدّي الحيطة: إحداثيات المسار محسوبة بمقاس العالم
      المكبّر (1.52×) والشخصية جوّه الأب المكبّر، فكل هدف كان بعيد 1.52× وبيخرج
@@ -6604,6 +6605,9 @@ export async function initHouse3D(container, opts = {}) {
     refreshChips();
     const landNow = container.clientWidth > container.clientHeight * 1.15;
     kidTarget.set(...((landNow && room.kidLand) ? room.kidLand : room.kid));
+    /* مكان وقوف يوسف في الأوضة لازم يبقى فاضي: كان واقف جوّه الطربيزة والغسّالة والمكتب
+       وجوّه باب مقفول، يعني في وضع «عين يوسف» ما كانش يقدر يتحرك ولا خطوة. */
+    { const fs1 = freeSpot(kidTarget.x, kidTarget.z, kidTarget.y); kidTarget.x = fs1.x; kidTarget.z = fs1.z; }
     try { footFix = measureFootFix(); } catch (e) { footFix = 0; }
     try { setTimeout(() => { try { fixFamilyFeet(); } catch (e) {} }, 500); } catch (e) {}
     if (animate) {
@@ -6622,8 +6626,17 @@ export async function initHouse3D(container, opts = {}) {
         }
         if (best) { fromId = best; prefix = [[cur.x, cur.y, cur.z]]; }
       }
-      kidPath = [...prefix, ...routePath(fromId, room.id)]
-        .map(p => new THREE.Vector3(...p));
+      const path = [...prefix, ...routePath(fromId, room.id)];
+      /* آخر نقطة في المسار كانت جوّه طربيزة/غسّالة/باب في أوض (القعدة/السفرة/الغسيل/المكتب)
+         فيوسف كان بيوصل ويقف جوّه العفش ومش قادر يتحرك خالص في وضع «عين يوسف».
+         بنزحزح آخر نقطة لأقرب مكان فاضي قبل ما يمشي. */
+      if (path.length) {
+        const last = path[path.length - 1];
+        const fs0 = freeSpot(last[0], last[2], last[1]);
+        last[0] = fs0.x; last[2] = fs0.z;
+      }
+      kidPath = path.map(p => new THREE.Vector3(...p));
+      walkSpeed = walkSpeedFor(kidPath);
     } else kidPath = [];
     state.prevRoom = room.id;
     if (fp.on) { state.tween = null; return; }
@@ -6664,9 +6677,17 @@ export async function initHouse3D(container, opts = {}) {
     }
     if (!fp.on) applyCam();
   });
-  const endPointer = (e) => { pointers.delete(e.pointerId); pinchDist = 0; };
+  const endPointer = (e) => {
+    pointers.delete(e.pointerId); pinchDist = 0;
+    try { if (el.hasPointerCapture && el.hasPointerCapture(e.pointerId)) el.releasePointerCapture(e.pointerId); } catch (_) {}
+  };
   el.addEventListener('pointerup', endPointer);
   el.addEventListener('pointercancel', endPointer);
+  /* لو الـcapture ضاع أو الصفحة خرجت من التركيز، الخريطة كانت بتفضل محتفظة بأصابع
+     مرفوعة للأبد — فالسحبة الجديدة تتحسب pinch وحركة الكاميرا تفضل شغالة. */
+  el.addEventListener('lostpointercapture', (e) => { pointers.delete(e.pointerId); pinchDist = 0; });
+  window.addEventListener('blur', () => { pointers.clear(); pinchDist = 0; });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { pointers.clear(); pinchDist = 0; } });
   el.addEventListener('wheel', (e) => {
     e.preventDefault(); state.tween = null;
     cam.radius *= e.deltaY > 0 ? 1.09 : .92; applyCam();
@@ -7105,6 +7126,9 @@ export async function initHouse3D(container, opts = {}) {
   const raycaster = new THREE.Raycaster();
   let tapStart = null;
   el.addEventListener('pointerdown', (e) => { tapStart = { x: e.clientX, y: e.clientY, t: performance.now() }; });
+  /* اللمسة الملغية (سحب/ pinch/ خروج من التطبيق) ما تسيبش دوسة معلقة */
+  el.addEventListener('pointercancel', () => { tapStart = null; });
+  window.addEventListener('blur', () => { tapStart = null; });
   el.addEventListener('pointerup', (e) => {
     if (!tapStart) return;
     const moved = Math.hypot(e.clientX - tapStart.x, e.clientY - tapStart.y);
@@ -7368,7 +7392,23 @@ export async function initHouse3D(container, opts = {}) {
       const look = new THREE.Vector3(...(_r.fpLook || _r.look));
       fp.yaw = Math.atan2(look.x - kid.position.x, look.z - kid.position.z) + Math.PI;
       fp.pitch = (_r.fpPitch !== undefined ? Math.max(_r.fpPitch, -.02) : .02); // الأفق مستوي، مش واقع لتحت fp.eyeY = 0; // تنعيم العين يبدأ من مكان يوسف الحالي
+      /* لو يوسف واقف بوشّه في حيطة/دولاب، زرار «لقدام» ما بيعملش حاجة وده يبان كأن اللعبة علّقت.
+         نلفّه لأقرب اتجاه قدامه فيه مكان فاضي. */
+      try {
+        const freeFwd = (yaw) => {
+          for (let d = .4; d <= 1.2; d += .4) {
+            if (collides(kid.position.x - Math.sin(yaw) * d, kid.position.z - Math.cos(yaw) * d, kid.position.y)) return false;
+          }
+          return true;
+        };
+        if (!freeFwd(fp.yaw)) {
+          for (const off of [.5, -.5, 1, -1, 1.6, -1.6, 2.2, -2.2]) {
+            if (freeFwd(fp.yaw + off)) { fp.yaw += off; break; }
+          }
+        }
+      } catch (e) {}
     } else {
+      if (typeof joyReset === 'function') joyReset();   // الدايرة ترجع للنص لما نخرج من عين يوسف
       goRoom(state.room, true);
     }
   }
@@ -7391,6 +7431,8 @@ export async function initHouse3D(container, opts = {}) {
   }
   function joyReset() {
     joyPointer = null; fp.joyT.x = 0; fp.joyT.y = 0;
+    /* تصفير فوري كمان: التنعيم كان بيخلي يوسف يكمل مشي لحد نص ثانية بعد رفع الصباع */
+    fp.joy.x = 0; fp.joy.y = 0;
     joyKnob.style.transform = 'translate(0px,0px)';
   }
   fpPad.addEventListener('pointerdown', (e) => {
@@ -7404,6 +7446,12 @@ export async function initHouse3D(container, opts = {}) {
   });
   for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture'])
     fpPad.addEventListener(ev, (e) => { if (joyPointer === e.pointerId) joyReset(); });
+  /* شبكة أمان للدايرة: لو اللمسة خلصت برّه الدايرة (أو الـcapture ضاع على موبايل)،
+     الدايرة لازم ترجع للنص والحركة تقف — مفيش مشي بيكمل بعد ما الصباع يتشال. */
+  for (const ev of ['pointerup', 'pointercancel'])
+    window.addEventListener(ev, (e) => { if (joyPointer === e.pointerId) joyReset(); }, true);
+  window.addEventListener('blur', () => joyReset());
+  document.addEventListener('visibilitychange', () => { if (document.hidden) joyReset(); });
   window.addEventListener('keydown', (e) => {
     const map = { ArrowUp: 'f', ArrowDown: 'b', ArrowLeft: 'l', ArrowRight: 'r', w: 'f', s: 'b', a: 'l', d: 'r' };
     if (map[e.key]) { fp.keys[map[e.key]] = true; kidPath = []; }
@@ -7412,6 +7460,10 @@ export async function initHouse3D(container, opts = {}) {
     const map = { ArrowUp: 'f', ArrowDown: 'b', ArrowLeft: 'l', ArrowRight: 'r', w: 'f', s: 'b', a: 'l', d: 'r' };
     if (map[e.key]) fp.keys[map[e.key]] = false;
   });
+  /* لو النافذة فقدت التركيز والأسهم مضغوطة، بتفضل مضغوطة للأبد — نصفّرها */
+  const clearKeys = () => { fp.keys = {}; };
+  window.addEventListener('blur', clearKeys);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) clearKeys(); });
   function groundYRaw(x, z, curY) {
     if (curY > 3 && z > 6.9 && z < 8.95 &&
         ((x > -10.05 && x < -6.75) || (x > -6.1 && x < -3.4) || (x > 6.75 && x < 10.05)))
@@ -7674,6 +7726,47 @@ export async function initHouse3D(container, opts = {}) {
       kid.position.y += (gy - kid.position.y) * .55;
       if (Math.abs(gy - kid.position.y) < .015) kid.position.y = gy;
     }
+  }
+  /* ---- ما يعلقش جوّه عفش ----
+     يوسف كان بيوقف جوّه الطربيزة والغسّالة والمكتب وجوّه باب مقفول في أوض معينة،
+     وساعتها moveWithCollision بترفض أي حركة (لأن كل مكان حواليه متصادم) فيقف مكانه
+     ومايقدرش يتحرك ولا خطوة في وضع «عين يوسف». */
+  function freeSpot(x, z, y, maxR = 2.4) {
+    if (!collides(x, z, y)) return { x, z };
+    /* لازم المكان الجديد ما يبقاش ملزوق في حاجة: نتأكد إن فيه على الأقل اتجاهين فاضيين حواليه */
+    const roomy = (cx, cz) => {
+      let n = 0;
+      for (let a = 0; a < 4; a++) {
+        const th = a * Math.PI / 2;
+        if (!collides(cx + Math.cos(th) * .55, cz + Math.sin(th) * .55, y)) n++;
+      }
+      return n;
+    };
+    for (let r = .18; r <= maxR; r += .18) {
+      for (let a = 0; a < 16; a++) {
+        const th = a * Math.PI / 8;
+        const nx = x + Math.cos(th) * r, nz = z + Math.sin(th) * r;
+        if (collides(nx, nz, y)) continue;
+        if (Math.abs(groundY(nx, nz, y) - y) > .75) continue;   // ما ننقلهوش دور تاني
+        if (roomy(nx, nz) < 2) continue;
+        return { x: nx, z: nz };
+      }
+    }
+    return { x, z };
+  }
+  function unstickKid() {
+    if (!collides(kid.position.x, kid.position.z, kid.position.y)) return false;
+    const p = freeSpot(kid.position.x, kid.position.z, kid.position.y);
+    if (p.x === kid.position.x && p.z === kid.position.z) return false;
+    kid.position.x = p.x; kid.position.z = p.z;
+    return true;
+  }
+  /* المشي الموجّه: المسار للدور التاني كان ٢٦ نقطة وياخد ٢٥ ثانية والكاميرا بتوصل
+     قبل يوسف بكتير — فبنخلي المشي يخلص في حدود ٧ ثواني مهما طال المسار. */
+  function walkSpeedFor(path) {
+    let len = 0;
+    for (let i = 1; i < path.length; i++) len += path[i].distanceTo(path[i - 1]);
+    return THREE.MathUtils.clamp(len / 6, 4.5, 14);
   }
   /* ---- نهار / ليل ---- */
   let nightMix = 0; // 0 نهار .. 1 ليل (بيتحرك بنعومة)
@@ -8056,6 +8149,8 @@ export async function initHouse3D(container, opts = {}) {
     fp.joy.y += (fp.joyT.y - fp.joy.y) * joyEase;
     if (Math.hypot(fp.joy.x, fp.joy.y) < .012 && !joyPointer) { fp.joy.x = 0; fp.joy.y = 0; }
     const joyMag = Math.hypot(fp.joy.x, fp.joy.y);
+    /* شبكة أمان: لو يوسف لقى نفسه جوّه عفش/باب، يطلع منه بدل ما يتجمّد مكانه */
+    if (fp.on && (frameNo % 6) === 0) unstickKid();
     const keyF = (fp.keys.f ? 1 : 0) - (fp.keys.b ? 1 : 0);
     const keyS = (fp.keys.r ? 1 : 0) - (fp.keys.l ? 1 : 0);
     if (fp.on && (joyMag > .04 || keyF || keyS)) {
@@ -8080,7 +8175,7 @@ export async function initHouse3D(container, opts = {}) {
       const dist = toKid.length();
       if (dist < .12) { kidPath.shift(); }
       else {
-        const step = Math.min(dist, dtRaw * 4.5);
+        const step = Math.min(dist, dtRaw * walkSpeed);
         kid.position.add(toKid.normalize().multiplyScalar(step));
         // (النطّة البصرية في ارتفاع العين بس — ما بنزودهاش على مكان يوسف عشان ما يعومش)
         if (Math.abs(toKid.x) + Math.abs(toKid.z) > .01)
