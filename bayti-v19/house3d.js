@@ -3136,7 +3136,38 @@ function mergeStatic(world, anim, kid, groups) {
 let REMERGE = null;
 /* ============================ 9) أماكن الكاميرا لكل أوضة ============================ */
 // pos = مكان الكاميرا، look = بتبص على إيه، kid = يوسف يقف فين
-export /* ===== أصوات الواجهة (ui3d): أسماء الأوض وزراير الهيدر وتابات الصلاة ===== */
+export /* ===== التلميح: فوق الشريط السفلى ويختفى بعد ٤ ثوانى (كان بيغطى زرار «هدية») ===== */
+try {
+  const stEl = document.createElement('style');
+  stEl.textContent = '.h3d-hint{max-width:56vw !important;bottom:calc(118px + env(safe-area-inset-bottom,0px)) !important;transition:opacity .35s ease}';
+  document.head.appendChild(stEl);
+  const bindHint = () => {
+    const h = document.querySelector('[data-role="hint"]');
+    if (!h) return false;
+    if (h.__ui3dBound) return true;
+    h.__ui3dBound = true;
+    let timer = 0;
+    const hide = () => { h.style.opacity = '0'; };
+    const show = () => { h.style.opacity = '1'; clearTimeout(timer); timer = setTimeout(hide, 4000); };
+    try { new MutationObserver(show).observe(h, { childList: true, characterData: true, subtree: true }); } catch (e) {}
+    show();
+    return true;
+  };
+  if (!bindHint()) { let n = 0; const iv = setInterval(() => { if (bindHint() || ++n > 40) clearInterval(iv); }, 250); }
+} catch (e) {}
+/* ===== أصوات الواجهة (ui3d): أسماء الأوض وزراير الهيدر وتابات الصلاة ===== */
+const GAME_VOICE = { sallat_alghaseel:'gname_01', meen_yakol_eh:'gname_02', feen_sahbo:'gname_03', eh_elle_etghayyar:'gname_04', bel_tarteeb:'gname_05', elharf_elnakes:'gname_06', elshakl_elle_ynfa:'gname_07', sot_meen_dah:'gname_08', negnma3_w_natrah:'gname_09', elle_ba3doh_eh:'gname_10' };
+try {
+  document.addEventListener('click', function (ev) {
+    try {
+      const t = ev.target;
+      const el = (t && t.closest) ? t.closest('[data-gm]') : null;
+      if (!el) return;
+      const k = GAME_VOICE[el.getAttribute('data-gm')];
+      if (k) setTimeout(function () { ui3dSay(k); }, 150);
+    } catch (e) {}
+  }, false);
+} catch (e) {}
 const ROOM_VOICE = { outside:'room_outside', living:'room_living', dining:'room_dining', kitchen:'room_kitchen', laundry:'room_laundry', stairs:'room_stairs', bedroom:'room_bedroom', balcony:'room_balcony', parents:'room_parents', parentsBalcony:'room_parentsBalcony', bath:'room_bath', bath2:'room_bath2', office:'room_office', prayer:'room_prayer', guest:'room_guest', play:'room_playRoom', guestRoom:'room_guestRoom', playRoom:'room_playRoom', terrace:'room_terrace', roof:'room_roof', pool:'room_pool' };
 const ACT_VOICE = { map:'hdr_rooms', rooms:'hdr_rooms', shop:'hdr_shop', stories:'hdr_stories', games:'hdr_games', more:'hdr_more', prayertimes:'mq_title', prayerbar:'tab_prayer', wudubar:'tab_wudu', quranbar:'tab_quran', islam:'tab_islam', arkan:'tab_arkan' };
 function ui3dSay(key){ if (!key) return; try { (window.__ui3dLog = window.__ui3dLog || []).push(key); } catch (e) {}
