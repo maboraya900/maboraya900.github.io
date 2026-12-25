@@ -121,7 +121,6 @@ export function createAnasRoomUI(host, opts = {}) {
       const k = keys[i++];
       Promise.resolve(playVoice(k)).then((ok) => {
         if (my !== sayTok) return;
-        try { (window.__sitLog3d = window.__sitLog3d || []).push({ k, ok: !!ok }); } catch (e) {}
         const a = document.querySelector('[data-bayti-voice]');
         if (!ok || !a) { setTimeout(next, 200); return; }
         let fired = false;

@@ -6620,7 +6620,6 @@ export async function initHouse3D(container, opts = {}) {
     onOpen: () => { ui.classList.add('fr-open'); frameRoomContent('guest', true); },
     onClose: () => { ui.classList.remove('fr-open'); frameRoomContent('guest', false); },
   });
-  try { window.__anasRoom = anasRoom; } catch (e) {}   // خطاف اختبار
   /* الجنينة: أزواج (بلوك TASTE من اللعبة الحية، نصه بالحرف) */
   const gardenRoom = createGardenRoomUI(container, {
     onOpen: () => { ui.classList.add('fr-open'); frameRoomContent('garden', true); },
@@ -6724,7 +6723,6 @@ export async function initHouse3D(container, opts = {}) {
     anasRoom, gardenRoom, balconyRoom, parentsBalconyRoom, bathRoom, bath2Room,
     roofRoom, poolRoom, outsideRoom, terraceRoom, gardenQ, stairsRoom,
     diningRoom, parentsRoom, guestRoomUI, playRoomUI];
-  try { window.__rooms = roomUIs; } catch (e) {}
   for (const api2 of roomUIs) {
     const origOpen = api2.open.bind(api2);
     api2.open = (...args) => { closeAllSheets(api2); return origOpen(...args); };
