@@ -18,58 +18,216 @@
    - كل أوضة ليها دالة لوحدها: buildLiving / buildKitchen / ... إلخ.
    ===================================================================== */
 import { getLearn, getSave, DOMAINS, DOMAIN_AR, levelOf, badgesOf, onChange as progressOnChange, addXP, addCoins, coins, totalXP, saveMath, STICKERS, stickerList, addSticker, getMission, saveMission, putSave, CHILDREN, activeChild, setActiveChild, childChosen, SAVE_KEY, LEARN_KEY } from './progress.js';
-/* ===== تحديث تلقائي أول ما الصفحة تفتح =====
-   الرقم ده بيتغيّر مع كل نشر. أول ما اللعبة تفتح، بنجيب build.txt من غير كاش
-   ونقارن. لو فيه نسخة أحدث: **البانر الأول** «بننزّله…» وبعد ٥ ثواني ريفريش
-   واحد بس. وبعد الريفريش رسالة صغيرة «اتحدثت لآخر نسخة» تختفي لوحدها.
-   لو الرقم مطابق: مفيش أي حاجة تظهر خالص. */
-const BAYTI_BUILD_ID = '20261225g';
-(function autoUpdateOnOpen() {
-  const KEY = 'bayti.autoReload';
-  const showBanner = (text) => {
+/* ===== التحديث: أيقونة صغيرة + لوحة «فيه تحديث جديد» =====
+   الرقم اللي تحت بيتغيّر مع كل نشر. أول ما اللعبة تفتح بنجيب build.txt من غير
+   كاش ونقارنه بالرقم ده. لو مختلف: أيقونة صغيرة (🔄) فى الركن — مفيش بانر
+   ولا ريفريش لوحده. الدوسة على الأيقونة بتفتح لوحة فيها «فيه تحديث جديد»
+   وقايمة الجديد من whatsnew.json وزرارين: «حدّث دلوقتى» و«بعدين».
+   بعد التحديث تظهر رسالة مرة واحدة «✅ اتحدثت — الجديد: …» وتختفي لوحدها.
+   لو مفيش نت أو الملفات مش موجودة: مفيش أي حاجة تظهر واللعبة تكمل عادى. */
+const BAYTI_BUILD_ID = '20261225h';
+(function baytiUpdateUI() {
+  const FONT = 'var(--bayti-ar, system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif)';
+  const NEWS_URL = './whatsnew.json';
+  const GENERIC = ['تحسينات وإصلاحات'];
+  const DONE_KEY = 'bayti.updatedTo';
+  const PICKED_KEY = 'bayti.updateLater';
+  let iconEl = null;
+  let overlayEl = null;
+  let newsCache;
+  let currentBuild = '';
+
+  const fetchJSON = (url, ms) => new Promise((resolve) => {
     try {
-      if (!document.body) return null;
-      const b = document.createElement('div');
-      b.setAttribute('data-role', 'auto-update-banner');
-      b.textContent = text;
-      b.style.cssText = 'position:fixed;top:calc(122px + env(safe-area-inset-top,0px));left:50%;' +
-        'transform:translateX(-50%);z-index:99999;white-space:nowrap;' +
-        'background:#2e6f5e;color:#fff;font:700 15px/1.3 var(--bayti-ar,system-ui);' +
-        'border-radius:999px;padding:12px 20px;box-shadow:0 10px 30px rgba(0,0,0,.4);' +
-        'max-width:94vw;overflow:hidden;text-overflow:ellipsis;pointer-events:none';
-      document.body.appendChild(b);
-      return b;
-    } catch (e) { return null; }
-  };
-  try {
-    if (typeof sessionStorage === 'undefined') return;
-    /* (ب) رجعنا من ريفريش تحديث: رسالة صغيرة تختفي لوحدها */
-    const cameFromUpdate = sessionStorage.getItem(KEY);
-    if (cameFromUpdate) {
-      try { sessionStorage.removeItem(KEY); } catch (e) {}
-      const ok = showBanner('✅ اتحدثت لآخر نسخة');
-      if (ok) setTimeout(() => { try { ok.remove(); } catch (e) {} }, 4000);
-      return;                                   // مفيش فحص تاني في نفس الفتحة
-    }
-    const ctl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
-    const timer = setTimeout(() => { try { if (ctl) ctl.abort(); } catch (e) {} }, 2500);
-    fetch('build.txt?ts=' + Date.now(), ctl ? { cache: 'no-store', signal: ctl.signal } : { cache: 'no-store' })
-      .then((r) => (r && r.ok ? r.text() : ''))
-      .then((txt) => {
-        clearTimeout(timer);
-        const v = String(txt || '').trim();
-        if (!v || v === BAYTI_BUILD_ID) return;   // مطابق: مفيش أي حاجة
-        /* (أ) فيه جديد: البانر الأول، وبعد ٥ ثواني ريفريش لوحده */
-        showBanner('✨ في تحديث جديد! بننزّله…');
-        setTimeout(() => {
-          try { sessionStorage.setItem(KEY, v); } catch (e) {}
-          const u = new URL(location.href);
-          u.searchParams.set('v', v);
-          location.replace(u.toString());
-        }, 5000);
-      })
-      .catch(() => { clearTimeout(timer); });
-  } catch (e) {}
+      const ctl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+      const t = setTimeout(() => { try { if (ctl) ctl.abort(); } catch (e) {} resolve(null); }, ms || 2500);
+      fetch(url, ctl ? { cache: 'no-store', signal: ctl.signal } : { cache: 'no-store' })
+        .then((r) => (r && r.ok ? r.json() : null))
+        .then((j) => { clearTimeout(t); resolve(j || null); })
+        .catch(() => { clearTimeout(t); resolve(null); });
+    } catch (e) { resolve(null); }
+  });
+
+  async function changelog(build) {
+    if (newsCache === undefined) newsCache = await fetchJSON(NEWS_URL + '?ts=' + Date.now(), 2500);
+    const list = newsCache && Array.isArray(newsCache[build]) ? newsCache[build] : null;
+    return (list && list.length) ? list.slice(0, 8) : GENERIC.slice();
+  }
+
+  function makeIcon() {
+    if (iconEl || !document.body) return iconEl;
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.id = 'bayti-update-icon';
+    b.setAttribute('data-role', 'update-icon');
+    b.setAttribute('aria-label', 'فيه تحديث جديد للعبة');
+    b.title = 'فيه تحديث جديد';
+    b.innerHTML = '<span style="font-size:21px;line-height:1">🔄</span>' +
+      '<span style="position:absolute;top:2px;right:2px;width:10px;height:10px;border-radius:50%;' +
+      'background:#e2574c;border:2px solid #fff"></span>';
+    b.style.cssText = 'position:fixed;bottom:18px;right:14px;z-index:99997;width:46px;height:46px;' +
+      'border-radius:50%;border:1px solid rgba(255,255,255,.55);background:#2e6f5e;color:#fff;' +
+      'display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0;' +
+      'box-shadow:0 6px 18px rgba(0,0,0,.35);font-family:' + FONT + ';' +
+      '-webkit-tap-highlight-color:transparent';
+    b.addEventListener('click', (ev) => { try { ev.preventDefault(); ev.stopPropagation(); } catch (e) {} openPanel(currentBuild); });
+    document.body.appendChild(b);
+    iconEl = b;
+    return b;
+  }
+
+  function hideIcon() { try { if (iconEl) iconEl.remove(); } catch (e) {} iconEl = null; }
+
+  function applyUpdate(build) {
+    try {
+      sessionStorage.setItem(DONE_KEY, build || currentBuild || '');
+      sessionStorage.removeItem(PICKED_KEY);
+    } catch (e) {}
+    try {
+      const u = new URL(location.href);
+      u.searchParams.set('v', build || currentBuild || String(Date.now()));
+      u.searchParams.set('upd', String(Date.now()));
+      location.replace(u.toString());
+    } catch (e) { try { location.reload(); } catch (e2) {} }
+  }
+
+  async function openPanel(build) {
+    try {
+      if (overlayEl) return;
+      const items = await changelog(build);
+      const wrap = document.createElement('div');
+      wrap.setAttribute('data-role', 'update-panel');
+      wrap.style.cssText = 'position:fixed;inset:0;z-index:99998;background:rgba(8,16,28,.55);' +
+        'display:flex;align-items:center;justify-content:center;padding:18px;direction:rtl;font-family:' + FONT;
+
+      const card = document.createElement('div');
+      card.style.cssText = 'background:#fffdf7;color:#22303f;border-radius:20px;max-width:340px;width:100%;' +
+        'padding:18px 18px 14px;box-shadow:0 20px 50px rgba(0,0,0,.45);border:1px solid #e6dcc8';
+
+      const title = document.createElement('div');
+      title.textContent = '✨ فيه تحديث جديد';
+      title.style.cssText = 'font-weight:800;font-size:18px;margin-bottom:4px';
+
+      const sub = document.createElement('div');
+      sub.textContent = build ? ('الجديد فى النسخة ' + build) : 'الجديد فى النسخة الجديدة';
+      sub.style.cssText = 'font-size:12px;color:#6b7a8a;margin-bottom:10px;direction:ltr;text-align:right';
+
+      const ul = document.createElement('ul');
+      ul.style.cssText = 'margin:0 0 14px;padding:0 0 0 0;list-style:none';
+      items.forEach((line) => {
+        const li = document.createElement('li');
+        li.textContent = '• ' + line;
+        li.style.cssText = 'font-size:14.5px;line-height:1.65;padding:2px 0;color:#2c3a48';
+        ul.appendChild(li);
+      });
+
+      const row = document.createElement('div');
+      row.style.cssText = 'display:flex;gap:8px';
+
+      const go = document.createElement('button');
+      go.type = 'button';
+      go.textContent = 'حدّث دلوقتى';
+      go.style.cssText = 'flex:1;border:0;border-radius:14px;padding:13px 10px;background:#2e6f5e;color:#fff;' +
+        'font:800 15px ' + FONT + ';cursor:pointer';
+      go.addEventListener('click', () => applyUpdate(build));
+
+      const later = document.createElement('button');
+      later.type = 'button';
+      later.textContent = 'بعدين';
+      later.style.cssText = 'flex:0 0 auto;border:1px solid #d9cfba;border-radius:14px;padding:13px 16px;' +
+        'background:#f4eee0;color:#3d4b58;font:700 15px ' + FONT + ';cursor:pointer';
+      later.addEventListener('click', () => { try { sessionStorage.setItem(PICKED_KEY, build || '1'); } catch (e) {} closePanel(); });
+
+      row.appendChild(go);
+      row.appendChild(later);
+      card.appendChild(title);
+      card.appendChild(sub);
+      card.appendChild(ul);
+      card.appendChild(row);
+      wrap.appendChild(card);
+      wrap.addEventListener('click', (ev) => { if (ev.target === wrap) { try { sessionStorage.setItem(PICKED_KEY, build || '1'); } catch (e) {} closePanel(); } });
+      document.body.appendChild(wrap);
+      overlayEl = wrap;
+    } catch (e) {}
+  }
+
+  function closePanel() { try { if (overlayEl) overlayEl.remove(); } catch (e) {} overlayEl = null; }
+
+  function toast(text, ms) {
+    try {
+      if (!document.body) return;
+      const t = document.createElement('div');
+      t.setAttribute('data-role', 'update-toast');
+      t.textContent = text;
+      t.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);bottom:84px;z-index:99999;' +
+        'background:#2e6f5e;color:#fff;font:700 14.5px/1.6 ' + FONT + ';border-radius:16px;' +
+        'padding:11px 16px;max-width:88vw;text-align:center;box-shadow:0 10px 30px rgba(0,0,0,.4);' +
+        'direction:rtl;pointer-events:none';
+      document.body.appendChild(t);
+      setTimeout(() => { try { t.remove(); } catch (e) {} }, ms || 7000);
+    } catch (e) {}
+  }
+
+  /* تظهر الأيقونة (بدون ما تزعج اللعب) لو فيه نسخة أحدث فعلاً */
+  function show(build) {
+    try {
+      const b = String(build || '').trim();
+      if (!b || b === BAYTI_BUILD_ID) return;
+      currentBuild = b;
+      makeIcon();
+    } catch (e) {}
+  }
+
+  window.__baytiUpdate = { show: show, open: openPanel, apply: applyUpdate, icon: () => iconEl };
+
+  /* (١) رجعنا من تحديث: رسالة مرة واحدة بالقايمة، وبعدها مفيش أي حاجة */
+  (async function afterUpdateToast() {
+    let done = '';
+    try { done = sessionStorage.getItem(DONE_KEY) || ''; } catch (e) {}
+    if (!done) return;
+    try { sessionStorage.removeItem(DONE_KEY); } catch (e) {}
+    if (done !== BAYTI_BUILD_ID) return;
+    try {
+      const items = await changelog(done);
+      toast('✅ اتحدثت — الجديد: ' + items.join(' · '));
+    } catch (e) {}
+  })();
+
+  (function readBuildTxt() {
+    try {
+      if (typeof sessionStorage === 'undefined' || !window.fetch) return;
+      let done = '';
+      try { done = sessionStorage.getItem(DONE_KEY) || ''; } catch (e) {}
+      const ctl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+      const timer = setTimeout(() => { try { if (ctl) ctl.abort(); } catch (e) {} }, 2500);
+      fetch('./build.txt?ts=' + Date.now(), ctl ? { cache: 'no-store', signal: ctl.signal } : { cache: 'no-store' })
+        .then((r) => (r && r.ok ? r.text() : ''))
+        .then((txt) => {
+          clearTimeout(timer);
+          const v = String(txt || '').trim();
+          if (!v || v === BAYTI_BUILD_ID) return;
+          /* لو المستخدم داس «بعدين» على نفس النسخة قبل كده، نسيبه فى حاله */
+          try { if (sessionStorage.getItem(PICKED_KEY) === v) return; } catch (e) {}
+          show(v);
+        })
+        .catch(() => { clearTimeout(timer); });
+    } catch (e) {}
+  })();
+
+  /* (٢) وكل ١٠ دقايق كمان، لو الصفحة مفتوحة */
+  setTimeout(() => {
+    try {
+      const check = () => {
+        if (document.hidden) return;
+        fetch('./build.txt?ts=' + Date.now(), { cache: 'no-store' })
+          .then((r) => (r && r.ok ? r.text() : ''))
+          .then((txt) => { const v = String(txt || '').trim(); if (v && v !== BAYTI_BUILD_ID) show(v); })
+          .catch(() => {});
+      };
+      setInterval(check, 10 * 60 * 1000);
+      window.__baytiUpdateCheck = check;
+    } catch (e) {}
+  }, 4000);
 })();
 import * as THREE from './3d/three.module.min.js';
 import { GLTFLoader } from './3d/GLTFLoader.js';
@@ -112,24 +270,8 @@ try { window.__baytiBuild = BAYTI_BUILD; } catch (e) {}
       try { localStorage.setItem(KEY, JSON.stringify({ etag, ver: loadedVer })); } catch (e) {}
     };
     const showBanner = (etag) => {
-      if (bannerShown || !document.body) return;
-      bannerShown = true;
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.setAttribute('data-role', 'update-banner');
-      b.textContent = '🎉 في تحديث جديد! دوس هنا عشان تنزّله';
-      b.style.cssText = 'position:fixed;top:calc(122px + env(safe-area-inset-top,0px));left:50%;' +
-        'transform:translateX(-50%);z-index:99999;border:0;cursor:pointer;white-space:nowrap;' +
-        'background:#2e6f5e;color:#fff;font:700 15px/1.3 var(--bayti-ar,system-ui);' +
-        'border-radius:999px;padding:12px 20px;box-shadow:0 10px 30px rgba(0,0,0,.4);' +
-        'max-width:94vw;overflow:hidden;text-overflow:ellipsis';
-      b.onclick = () => {
-        store(etag);
-        const u = new URL(location.href);
-        u.searchParams.set('upd', String(Date.now()));
-        location.replace(u.toString());
-      };
-      document.body.appendChild(b);
+      /* بقى أيقونة صغيرة بدل البانر العايم — نفس المنطق، شكل أهدى */
+      try { if (window.__baytiUpdate) window.__baytiUpdate.show(etag); } catch (e) {}
     };
     const check = async () => {
       try {
