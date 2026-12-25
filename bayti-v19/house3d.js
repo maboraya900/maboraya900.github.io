@@ -25,7 +25,7 @@ import { getLearn, getSave, DOMAINS, DOMAIN_AR, levelOf, badgesOf, onChange as p
    وقايمة الجديد من whatsnew.json وزرارين: «حدّث دلوقتى» و«بعدين».
    بعد التحديث تظهر رسالة مرة واحدة «✅ اتحدثت — الجديد: …» وتختفي لوحدها.
    لو مفيش نت أو الملفات مش موجودة: مفيش أي حاجة تظهر واللعبة تكمل عادى. */
-const BAYTI_BUILD_ID = '20261225k';
+const BAYTI_BUILD_ID = '20261225k2';
 (function baytiUpdateUI() {
   const FONT = 'var(--bayti-ar, system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif)';
   const NEWS_URL = './whatsnew.json';
@@ -63,7 +63,7 @@ const BAYTI_BUILD_ID = '20261225k';
     b.setAttribute('aria-label', 'فيه تحديث جديد للعبة');
     b.title = 'فيه تحديث جديد';
     b.innerHTML = '<span style="font-size:21px;line-height:1">🔄</span>' +
-      '<span style="position:absolute;top:2px;right:2px;width:10px;height:10px;border-radius:50%;' +
+      '<span data-role="update-dot" style="display:none;position:absolute;top:2px;right:2px;width:10px;height:10px;border-radius:50%;' +
       'background:#e2574c;border:2px solid #fff"></span>';
     b.style.cssText = 'position:fixed;bottom:18px;right:14px;z-index:99997;width:46px;height:46px;' +
       'border-radius:50%;border:1px solid rgba(255,255,255,.55);background:#2e6f5e;color:#fff;' +
@@ -74,6 +74,60 @@ const BAYTI_BUILD_ID = '20261225k';
     document.body.appendChild(b);
     iconEl = b;
     return b;
+  }
+
+  let topBtnEl = null;
+  function paintBadge(el, on) {
+    try {
+      if (!el) return;
+      let d = el.querySelector('[data-role="update-dot"]');
+      if (on && !d) {
+        d = document.createElement('span');
+        d.setAttribute('data-role', 'update-dot');
+        d.style.cssText = 'position:absolute;top:2px;right:2px;width:10px;height:10px;border-radius:50%;' +
+          'background:#e2574c;border:2px solid #fff;pointer-events:none';
+        el.appendChild(d);
+      }
+      if (d) d.style.display = on ? 'block' : 'none';
+    } catch (e) {}
+  }
+  function setBadge(on) {
+    try {
+      paintBadge(topBtnEl, on);
+      paintBadge(iconEl, on);
+      const el = topBtnEl || iconEl;
+      if (el) {
+        el.title = on ? 'فيه تحديث جديد — دوس هنا' : 'تحديثات اللعبة';
+        el.setAttribute('aria-label', on ? 'فيه تحديث جديد للعبة' : 'تحديثات اللعبة');
+      }
+    } catch (e) {}
+  }
+  function attachTop() {
+    try {
+      if (document.getElementById('bayti-update-topbtn')) return true;
+      const row = document.querySelector('.h3d-top .h3d-row') || document.querySelector('.h3d-row');
+      if (!row) return false;
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.id = 'bayti-update-topbtn';
+      b.setAttribute('data-act', 'update');
+      b.setAttribute('aria-label', 'تحديثات اللعبة');
+      b.innerHTML = '<span class="e">🔄</span><span class="t">تحديث</span>';
+      b.onclick = (ev) => {
+        try { ev.preventDefault(); ev.stopPropagation(); } catch (e) {}
+        try { openPanel(currentBuild || ''); } catch (e) {}
+      };
+      row.appendChild(b);
+      setTopButton(b);
+      return true;
+    } catch (e) { return false; }
+  }
+  function setTopButton(el) {
+    try {
+      topBtnEl = el || null;
+      if (topBtnEl) { topBtnEl.style.position = 'relative'; hideIcon(); }
+      setBadge(!!(currentBuild && currentBuild !== BAYTI_BUILD_ID));
+    } catch (e) {}
   }
 
   function hideIcon() { try { if (iconEl) iconEl.remove(); } catch (e) {} iconEl = null; }
@@ -94,7 +148,8 @@ const BAYTI_BUILD_ID = '20261225k';
   async function openPanel(build) {
     try {
       if (overlayEl) return;
-      const items = await changelog(build);
+      const upToDate = !build || build === BAYTI_BUILD_ID;
+      const items = await changelog(upToDate ? BAYTI_BUILD_ID : build);
       const wrap = document.createElement('div');
       wrap.setAttribute('data-role', 'update-panel');
       wrap.style.cssText = 'position:fixed;inset:0;z-index:99998;background:rgba(8,16,28,.55);' +
@@ -105,11 +160,11 @@ const BAYTI_BUILD_ID = '20261225k';
         'padding:18px 18px 14px;box-shadow:0 20px 50px rgba(0,0,0,.45);border:1px solid #e6dcc8';
 
       const title = document.createElement('div');
-      title.textContent = '✨ فيه تحديث جديد';
+      title.textContent = upToDate ? '🔄 التحديثات' : '✨ فيه تحديث جديد';
       title.style.cssText = 'font-weight:800;font-size:18px;margin-bottom:4px';
 
       const sub = document.createElement('div');
-      sub.textContent = build ? ('الجديد فى النسخة ' + build) : 'الجديد فى النسخة الجديدة';
+      sub.textContent = upToDate ? ('إنت على أحدث نسخة — ' + BAYTI_BUILD_ID) : (build ? ('الجديد فى النسخة ' + build) : 'الجديد فى النسخة الجديدة');
       sub.style.cssText = 'font-size:12px;color:#6b7a8a;margin-bottom:10px;direction:ltr;text-align:right';
 
       const ul = document.createElement('ul');
@@ -138,7 +193,7 @@ const BAYTI_BUILD_ID = '20261225k';
         'background:#f4eee0;color:#3d4b58;font:700 15px ' + FONT + ';cursor:pointer';
       later.addEventListener('click', () => { try { sessionStorage.setItem(PICKED_KEY, build || '1'); } catch (e) {} closePanel(); });
 
-      row.appendChild(go);
+      if (upToDate) { go.style.display = 'none'; later.textContent = 'تمام'; } else { row.appendChild(go); }
       row.appendChild(later);
       card.appendChild(title);
       card.appendChild(sub);
@@ -174,11 +229,23 @@ const BAYTI_BUILD_ID = '20261225k';
       const b = String(build || '').trim();
       if (!b || b === BAYTI_BUILD_ID) return;
       currentBuild = b;
-      makeIcon();
+      if (!topBtnEl) makeIcon();
+      setBadge(true);
     } catch (e) {}
   }
 
-  window.__baytiUpdate = { show: show, open: openPanel, apply: applyUpdate, icon: () => iconEl };
+  (function waitForRow() {
+    let n = 0;
+    const t = setInterval(() => {
+      n++;
+      if (attachTop() || n > 240) { try { clearInterval(t); } catch (e) {} }
+    }, 400);
+    try { document.addEventListener('DOMContentLoaded', attachTop); } catch (e) {}
+  })();
+
+  window.__baytiUpdate = { attachTop: attachTop, show: show, open: openPanel, apply: applyUpdate, icon: () => (topBtnEl || iconEl),
+    setTopButton: setTopButton, syncBadge: () => setBadge(!!(currentBuild && currentBuild !== BAYTI_BUILD_ID)),
+    buildId: () => BAYTI_BUILD_ID };
 
   /* (١) رجعنا من تحديث: رسالة مرة واحدة بالقايمة، وبعدها مفيش أي حاجة */
   (async function afterUpdateToast() {
