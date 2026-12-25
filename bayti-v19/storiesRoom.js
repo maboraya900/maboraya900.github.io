@@ -187,17 +187,17 @@ export function createStoriesRoomUI(host, opts = {}) {
 
   root.addEventListener('click', (e) => {
     const card = e.target.closest('[data-story]');
-    if (card) { stopAudio(); S.story = +card.getAttribute('data-story'); S.page = 0; S.view = 'story'; render(); return; }
+    if (card) { stopAudio(); S.story = +card.getAttribute('data-story'); S.page = 0; S.view = 'story'; render(); playPage(); return; }
     const btn = e.target.closest('[data-a]');
     if (!btn) return;
     const a = btn.getAttribute('data-a');
     if (a === 'close') { api.close(); return; }
     if (a === 'list') { stopAudio(); S.view = 'list'; render(); return; }
     if (a === 'play') { playPage(); return; }
-    if (a === 'prev' && S.page > 0) { stopAudio(); S.page--; render(); return; }
+    if (a === 'prev' && S.page > 0) { stopAudio(); S.page--; render(); playPage(); return; }
     if (a === 'next') {
       const pages = storyPages(STORIES[S.story]);
-      if (S.page < pages.length - 1) { stopAudio(); S.page++; render(); }
+      if (S.page < pages.length - 1) { stopAudio(); S.page++; render(); playPage(); }
     }
   });
 
