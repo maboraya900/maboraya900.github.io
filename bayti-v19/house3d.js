@@ -25,7 +25,17 @@ import { getLearn, getSave, DOMAINS, DOMAIN_AR, levelOf, badgesOf, onChange as p
    وقايمة الجديد من whatsnew.json وزرارين: «حدّث دلوقتى» و«بعدين».
    بعد التحديث تظهر رسالة مرة واحدة «✅ اتحدثت — الجديد: …» وتختفي لوحدها.
    لو مفيش نت أو الملفات مش موجودة: مفيش أي حاجة تظهر واللعبة تكمل عادى. */
-const BAYTI_BUILD_ID = '20261225n';
+const BAYTI_BUILD_ID = '20261225t';
+/* النسخة اللى اتطبّقت فعليًا على الجهاز: بنخزّنها فى localStorage عشان رسالة
+   «فيه تحديث جديد» ماتلفّش لو الماركر الثابت اتأخر عن build.txt */
+const APPLIED_KEY = 'bayti.appliedBuild';
+function appliedBuild() {
+  try { const v = localStorage.getItem(APPLIED_KEY); return (v && String(v).trim()) || BAYTI_BUILD_ID; }
+  catch (e) { return BAYTI_BUILD_ID; }
+}
+function markApplied(build) {
+  try { if (build) localStorage.setItem(APPLIED_KEY, String(build).trim()); } catch (e) {}
+}
 (function baytiUpdateUI() {
   const FONT = 'var(--bayti-ar, system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif)';
   const NEWS_URL = './whatsnew.json';
@@ -136,6 +146,7 @@ const BAYTI_BUILD_ID = '20261225n';
   function applyUpdate(build) {
     try {
       sessionStorage.setItem(DONE_KEY, build || currentBuild || '');
+      markApplied(build || currentBuild || '');
       sessionStorage.removeItem(PICKED_KEY);
     } catch (e) {}
     try {
@@ -149,7 +160,7 @@ const BAYTI_BUILD_ID = '20261225n';
   async function openPanel(build) {
     try {
       if (overlayEl) return;
-      const upToDate = !build || build === BAYTI_BUILD_ID;
+      const upToDate = !build || build === appliedBuild();
       const items = await changelog(upToDate ? BAYTI_BUILD_ID : build);
       const wrap = document.createElement('div');
       wrap.setAttribute('data-role', 'update-panel');
@@ -228,7 +239,7 @@ const BAYTI_BUILD_ID = '20261225n';
   function show(build) {
     try {
       const b = String(build || '').trim();
-      if (!b || b === BAYTI_BUILD_ID) return;
+      if (!b || b === appliedBuild()) return;
       currentBuild = b;
       if (!topBtnEl) makeIcon();
       setBadge(true);
@@ -245,7 +256,7 @@ const BAYTI_BUILD_ID = '20261225n';
   })();
 
   window.__baytiUpdate = { attachTop: attachTop, show: show, open: openPanel, apply: applyUpdate, icon: () => (topBtnEl || iconEl),
-    setTopButton: setTopButton, syncBadge: () => setBadge(!!(currentBuild && currentBuild !== BAYTI_BUILD_ID)),
+    setTopButton: setTopButton, syncBadge: () => setBadge(!!(currentBuild && currentBuild !== appliedBuild())),
     buildId: () => BAYTI_BUILD_ID };
 
   /* (١) رجعنا من تحديث: رسالة مرة واحدة بالقايمة، وبعدها مفيش أي حاجة */
@@ -254,7 +265,7 @@ const BAYTI_BUILD_ID = '20261225n';
     try { done = sessionStorage.getItem(DONE_KEY) || ''; } catch (e) {}
     if (!done) return;
     try { sessionStorage.removeItem(DONE_KEY); } catch (e) {}
-    if (done !== BAYTI_BUILD_ID) return;
+    if (done !== appliedBuild()) return;
     try {
       const items = await changelog(done);
       toast('✅ اتحدثت — الجديد: ' + items.join(' · '));
@@ -273,7 +284,7 @@ const BAYTI_BUILD_ID = '20261225n';
         .then((txt) => {
           clearTimeout(timer);
           const v = String(txt || '').trim();
-          if (!v || v === BAYTI_BUILD_ID) return;
+          if (!v || v === appliedBuild()) return;
           /* لو المستخدم داس «بعدين» على نفس النسخة قبل كده، نسيبه فى حاله */
           try { if (sessionStorage.getItem(PICKED_KEY) === v) return; } catch (e) {}
           show(v);
@@ -289,7 +300,7 @@ const BAYTI_BUILD_ID = '20261225n';
         if (document.hidden) return;
         fetch('./build.txt?ts=' + Date.now(), { cache: 'no-store' })
           .then((r) => (r && r.ok ? r.text() : ''))
-          .then((txt) => { const v = String(txt || '').trim(); if (v && v !== BAYTI_BUILD_ID) show(v); })
+          .then((txt) => { const v = String(txt || '').trim(); if (v && v !== appliedBuild()) show(v); })
           .catch(() => {});
       };
       setInterval(check, 10 * 60 * 1000);
