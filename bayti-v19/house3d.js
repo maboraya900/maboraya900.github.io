@@ -38,6 +38,72 @@ import { CITIES as PRAYER_CITIES, PRAYERS as PRAYER_LIST, ADHAN_AT, timesFor, ne
 export const BAYTI_BUILD = 'تحديث ٢٥ ديسمبر';
 try { window.__baytiBuild = BAYTI_BUILD; } catch (e) {}
 
+/* ================= تحديث تلقائي جوّه اللعبة =================
+   كل ١٠ دقايق (وأول ما تفتح) بنسأل السيرفر: ملف اللعبة اتغيّر؟
+   بنقارن بصمة الملف (ETag) باللي محفوظة عندنا. لو اتغيّرت يطلع
+   بانر «في تحديث جديد» والدوسة عليه بتنزّل الجديد فورًا.
+   أول مرة بنحفظ البصمة بس من غير بانر، ولو مفيش نت بنسكت خالص. */
+(function baytiAutoUpdate() {
+  try {
+    if (typeof window === 'undefined' || !window.fetch) return;
+    const KEY = 'bayti.house3d.etag.v1';
+    const fileUrl = new URL('./house3d.js', import.meta.url);
+    const loadedVer = new URL(import.meta.url).searchParams.get('v') || '';
+    fileUrl.search = '';
+    let bannerShown = false;
+    const readStored = () => {
+      try { const raw = localStorage.getItem(KEY); return raw ? JSON.parse(raw) : null; }
+      catch (e) { return null; }
+    };
+    const store = (etag) => {
+      try { localStorage.setItem(KEY, JSON.stringify({ etag, ver: loadedVer })); } catch (e) {}
+    };
+    const showBanner = (etag) => {
+      if (bannerShown || !document.body) return;
+      bannerShown = true;
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.setAttribute('data-role', 'update-banner');
+      b.textContent = '🎉 في تحديث جديد! دوس هنا عشان تنزّله';
+      b.style.cssText = 'position:fixed;top:calc(122px + env(safe-area-inset-top,0px));left:50%;' +
+        'transform:translateX(-50%);z-index:99999;border:0;cursor:pointer;white-space:nowrap;' +
+        'background:#2e6f5e;color:#fff;font:700 15px/1.3 var(--bayti-ar,system-ui);' +
+        'border-radius:999px;padding:12px 20px;box-shadow:0 10px 30px rgba(0,0,0,.4);' +
+        'max-width:94vw;overflow:hidden;text-overflow:ellipsis';
+      b.onclick = () => {
+        store(etag);
+        const u = new URL(location.href);
+        u.searchParams.set('upd', String(Date.now()));
+        location.replace(u.toString());
+      };
+      document.body.appendChild(b);
+    };
+    const check = async () => {
+      try {
+        if (document.hidden) return;
+        /* بنقارن ملف صغير build.txt بينزل مع كل نشر. الـETag وLast-Modified
+           عند GitHub Pages بيتغيّروا مع أى نشر فى الريبو (مش مع الملف نفسه)،
+           فمينفعش يتعتمدوا. build.txt بيتغيّر بس لما اللعبة نفسها تتحدّث. */
+        const r = await fetch(new URL('./build.txt', import.meta.url), { cache: 'no-store' });
+        if (!r.ok) return;
+        const build = (await r.text()).trim();
+        if (!build) return;
+        const stored = readStored();
+        if (!stored || !stored.etag) { store(build); return; }
+        if (stored.etag === build) return;
+        /* لو رقم النسخة اللي اتحمّلت بيه الصفحة اتغيّر عن اللي حفظنا
+           عنده البصمة (ساعة جديدة أو دوسة البانر) يبقى الملف اللي شغال
+           دلوقتي هو الجديد أصلًا — نحفظ البصمة من غير ما نزعج الطفل. */
+        if (stored.ver !== loadedVer) { store(build); return; }
+        showBanner(build);
+      } catch (e) { /* مفيش نت: اللعبة تكمل عادي */ }
+    };
+    setTimeout(check, 4000);
+    setInterval(check, 10 * 60 * 1000);
+    window.__baytiUpdateCheck = check; // للاختبار
+  } catch (e) {}
+})();
+
 /* ============================ 1) الإعدادات والألوان ============================ */
 // غيّر أي لون من هنا وهيتطبق على البيت كله.
 export const CONFIG = {
@@ -2657,6 +2723,7 @@ function mergeStatic(world, anim, kid, groups) {
     merged.computeBoundingSphere();
     const useMat = vc ? vcMatFor(mat) : mat;
     const mesh = new THREE.Mesh(merged, useMat);
+    mesh.matrixAutoUpdate = false; mesh.updateMatrix(); // قطعة ثابتة: مفيش حساب مصفوفة كل فريم
     // ظلال للهيكل والجنينة والتراس بس — الأثاث الداخلي من غير ظل (أداء)
     mesh.castShadow = ['shell', 'garden', 'terrace'].includes(gname) &&
       !useMat.transparent && items.some(o => o.castShadow);
@@ -7270,6 +7337,13 @@ export async function initHouse3D(container, opts = {}) {
   const clock = new THREE.Clock();
   const roomFadeEl = ui.querySelector('[data-role="roomfade"]');
   let elapsed = 0, frameNo = 0, lastRenderAt = 0, fpsEma = 0, shownDoor = null;
+  /* متجهات جاهزة بتتكرر كل فريم — بدل ما نعمل كائنات جديدة ترميها الذاكرة */
+  const _tv1 = new THREE.Vector3(), _tv2 = new THREE.Vector3(),
+        _tv3 = new THREE.Vector3(), _tv4 = new THREE.Vector3();
+  let _fadeShown = -1, _rigDt = 0;
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) { try { clock.getDelta(); } catch (e) {} } // رجوع من الخلفية من غير قفزة
+  });
   /* أول إطارين بيترسموا بالبدائل الإجرائية، وبعدهم نبدأ تحميل الموديلات
      في الخلفية — البيت بيبقى قابل للعب قبلها. */
   requestAnimationFrame(() => requestAnimationFrame(() => {
@@ -7340,20 +7414,28 @@ export async function initHouse3D(container, opts = {}) {
     const dtRaw = Math.min(clock.getDelta(), .25);
     const dt = Math.min(dtRaw, .05);
     try { tickFamily(dtRaw); } catch (e) {}
-    try { tickRigs(dtRaw); } catch (e) {}
+    /* عظام العيلة: لو محدش منهم باين في الأوضة دي، نحدّث كل ٤ فريمات
+       بزمن مضاعف — نفس الحركة لما يظهروا، وشغل أقل بكتير وهم مستخبيين */
+    _rigDt += dtRaw;
+    if (anim.family.some(f => f.g && f.g.visible) || (frameNo % 4) === 0) {
+      try { tickRigs(_rigDt); } catch (e) {}
+      _rigDt = 0;
+    }
     elapsed += dt;
     if (dtRaw > 0) fpsEma = fpsEma ? fpsEma * .95 + (1 / dtRaw) * .05 : 1 / dtRaw;
     adaptQuality(dtRaw); // FPS فعلي من غير سقف
     // انتقال الكاميرا السينمائي (منحنى بيزيه)
-    if (roomFadeEl) roomFadeEl.style.opacity = state.tween
-      ? String(Math.sin(Math.min(1, state.tween.t) * Math.PI) * .92) : '0';
+    if (roomFadeEl) { // كتابة DOM عند التغيير بس، مش كل فريم
+      const fo = state.tween ? Math.round(Math.sin(Math.min(1, state.tween.t) * Math.PI) * 92) : 0;
+      if (fo !== _fadeShown) { _fadeShown = fo; roomFadeEl.style.opacity = String(fo / 100); }
+    }
     if (state.tween) {
       const tw = state.tween;
       tw.t += dtRaw / tw.dur;
       const t = Math.min(1, tw.t);
       const e = t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
-      const a = tw.from.pos.clone().lerp(tw.mid, e);
-      const b = tw.mid.clone().lerp(tw.to.pos, e);
+      const a = _tv1.copy(tw.from.pos).lerp(tw.mid, e);
+      const b = _tv2.copy(tw.mid).lerp(tw.to.pos, e);
       camera.position.copy(a.lerp(b, e));
       cam.target.copy(tw.from.look.clone().lerp(tw.to.look, e));
       camera.lookAt(cam.target);
@@ -7401,11 +7483,11 @@ export async function initHouse3D(container, opts = {}) {
       if (anim.poolRing) { anim.poolRing.position.y = .1 + Math.sin(elapsed * 1.8) * .045; anim.poolRing.rotation.z = Math.sin(elapsed * 1.3) * .06; }
     }
     // نار المدفأة (بس لو القعدة باينة)
-    if (groups.living.visible) anim.flames.forEach((f, i) => {
+    if (groups.living.visible && (frameNo % 2) === 0) anim.flames.forEach((f, i) => {
       f.scale.y = 1 + Math.sin(elapsed * 9 + i * 1.7) * .28;
       f.scale.x = f.scale.z = 1 + Math.cos(elapsed * 7 + i) * .14;
     });
-    if (groups.living.visible) anim.fireLights.forEach(l => { if (l.visible) l.intensity = 13 + Math.sin(elapsed * 8.3) * 3.5 + nightMix * 8; });
+    if (groups.living.visible && (frameNo % 2) === 0) anim.fireLights.forEach(l => { if (l.visible) l.intensity = 13 + Math.sin(elapsed * 8.3) * 3.5 + nightMix * 8; });
     // دخان المدخنة وسحاب ومرجيحة ونافورة
     if (groups.sky.visible && qualityLevel < 2) anim.smoke.forEach((p, i) => {
       p.position.y += dt * .35; p.position.x += dt * .22;
@@ -7546,9 +7628,9 @@ export async function initHouse3D(container, opts = {}) {
       // حد أدنى للارتفاع: الكاميرا ما تنزلش للأرض أبدًا
       if (eyeY < kid.position.y + 1.25) eyeY = kid.position.y + 1.25;
       camera.position.set(cx, eyeY, cz);
-      const dir = new THREE.Vector3(-Math.sin(fp.yaw) * Math.cos(fp.pitch),
+      const dir = _tv3.set(-Math.sin(fp.yaw) * Math.cos(fp.pitch),
         Math.sin(fp.pitch), -Math.cos(fp.yaw) * Math.cos(fp.pitch));
-      camera.lookAt(camera.position.clone().add(dir));
+      camera.lookAt(_tv4.copy(camera.position).add(dir));
       if (kidPath.length) { // بص ناحية المشي
         const t = kidPath[0];
         const want = Math.atan2(-(t.x - kid.position.x), -(t.z - kid.position.z));
@@ -7571,7 +7653,7 @@ export async function initHouse3D(container, opts = {}) {
       }
     }
     // تلفزيون شغال: ألوان بتتغير، ودش شغال: مياه نازلة
-    for (const it of anim.tvScreens || [])
+    if ((frameNo % 6) === 0) for (const it of anim.tvScreens || [])
       if (it.on && it.screen) it.screen.material.emissive.setHSL((elapsed * .12) % 1, .75, .55);
     for (const it of anim.showerRain || []) {
       if (!it.on || !it.rain) continue;
@@ -9696,7 +9778,37 @@ export async function initHouse3D(container, opts = {}) {
     mainRow.appendChild(moreBtn);
     if (rows[1]) rows[1].remove();
     moreBtn.onclick = () => { closeAllSheets(moreEl); moreEl.style.display = 'flex'; };
+    /* عدّاد فريمات اختياري (مقفول افتراضيًا) — عشان محمود يشوف الرقم على موبايله */
+    const fpsBtn = document.createElement('button');
+    fpsBtn.type = 'button'; fpsBtn.className = 'h3d-morebtn';
+    fpsBtn.setAttribute('data-act', 'fpscounter');
+    fpsBtn.style.background = '#e8f3ee'; fpsBtn.style.color = '#2e6f5e';
+    const fpsBox = document.createElement('div');
+    fpsBox.setAttribute('data-role', 'fps-counter');
+    fpsBox.style.cssText = 'position:absolute;top:calc(176px + env(safe-area-inset-top,0px));left:10px;' +
+      'z-index:80;pointer-events:none;background:rgba(20,28,44,.72);color:#fff;display:none;' +
+      'font:700 13px/1.5 var(--bayti-ar,system-ui);padding:5px 12px;border-radius:999px;white-space:nowrap';
+    ui.appendChild(fpsBox);
+    let fpsOn = false;
+    try { fpsOn = localStorage.getItem('bayti-fps-counter') === '1'; } catch (e) {}
+    let fpsTimer = 0;
+    const paintFpsBtn = () => {
+      fpsBtn.innerHTML = '<span class="e">📈</span><span class="t">الفريمات ' + (fpsOn ? 'شغالة' : 'مقفولة') + '</span>';
+      fpsBox.style.display = fpsOn ? 'block' : 'none';
+      if (fpsOn && !fpsTimer) fpsTimer = setInterval(() => {
+        fpsBox.textContent = '📈 ' + Math.round(fpsEma) + ' فريم · ' + renderer.info.render.calls + ' رسمة';
+      }, 500);
+      if (!fpsOn && fpsTimer) { clearInterval(fpsTimer); fpsTimer = 0; }
+    };
+    fpsBtn.onclick = () => {
+      fpsOn = !fpsOn;
+      try { localStorage.setItem('bayti-fps-counter', fpsOn ? '1' : '0'); } catch (e) {}
+      paintFpsBtn();
+    };
+    moreGrid.appendChild(fpsBtn);
+    paintFpsBtn();
     moreGrid.querySelectorAll('[data-act]').forEach((b) => {
+      if (b.getAttribute('data-act') === 'fpscounter') return;
       b.addEventListener('click', () => { moreEl.style.display = 'none'; }, true);
     });
     /* التلميح و«لعب حر» في سطر واحد */
