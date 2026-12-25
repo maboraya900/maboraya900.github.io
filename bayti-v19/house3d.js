@@ -8497,7 +8497,7 @@ export async function initHouse3D(container, opts = {}) {
   const params = new URLSearchParams(location.search);
   const startRoom = params.get('room') || opts.room || 'outside';
   goRoom(startRoom, false);
-  try { markVisited(startRoom); } catch (e) {} // أوضة البداية تتسجل زيارة (من أحدث نسخة حية)
+  /* أوضة البداية ماتتسجلش زيارة: الأوضة تتحسب لما الطفل يدخلها بنفسه بس (٢٥-١٢) */
   if (params.get('open') === 'prayer') prayerRoom.open('prayer');
   if (params.get('night') === '1' || opts.night) setNight(true, false);
   if (params.get('fp') === '1' || opts.fp) setFP(true);
@@ -10716,11 +10716,33 @@ export async function initHouse3D(container, opts = {}) {
       '<div style="display:flex;justify-content:space-between;padding:8px 4px;border-bottom:1px solid #f0e6cf;font-size:14.5px">' +
       '<span style="color:#5b6b8c;font-weight:700">' + icon + ' ' + label + '</span>' +
       '<b style="color:#2e3a59">' + val + '</b></div>';
+    /* كارت حد وقت اللعب: فوق الشاشة على طول، و٧ شرائح ٤ فى الصف عشان يبانوا كلهم من غير سكرول */
+    const limitBlock =
+      '<div style="background:#fff7e6;border:2px solid #f0e0bd;border-radius:18px;padding:10px 10px 8px;margin:2px 0 12px">' +
+      '<div style="display:flex;align-items:center;gap:6px;margin-bottom:4px">' +
+        '<div style="font-weight:800;color:#2e3a59;font-size:14.5px">⏳ حد وقت اللعب في اليوم</div>' +
+        '<button data-p="saytitle" style="flex:0 0 auto;width:30px;height:30px;border-radius:50%;border:2px solid #d8c9a6;' +
+          'background:#fff;color:#22304f;font-size:14px;cursor:pointer;padding:0">🔊</button></div>' +
+      '<div style="font-size:11.5px;color:#6b7a99;margin-bottom:6px">' +
+        (kidSel ? 'الحد ده لـ' + kidSel + ' لوحده · بيتحفظ بعد ما تقفل اللعبة' : 'الحد ده للطفل المختار لوحده · بيتحفظ بعد ما تقفل اللعبة') + '</div>' +
+      '<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:5px">' +
+      LIMIT_CHIPS.map(ch => '<button data-plimit="' + ch.min + '" style="' +
+        'border:2px solid ' + (lim === ch.min ? '#2e6f5e' : '#e8dcc2') + ';border-radius:12px;padding:7px 2px;min-height:44px;' +
+        'background:' + (lim === ch.min ? '#eef7f1' : '#fff') + ';color:#2e3a59;cursor:pointer;font-family:inherit;' +
+        'font-weight:800;font-size:12px;line-height:1.2;width:100%;box-sizing:border-box">' +
+        ch.label + '</button>').join('') + '</div>' +
+      '<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:5px;margin-top:6px">' +
+      [10, 15, 30].map(m => '<button data-pext="' + m + '" style="' +
+        'border:2px solid #e8dcc2;border-radius:12px;padding:7px 2px;min-height:40px;background:#fff5dc;color:#2e3a59;' +
+        'cursor:pointer;font-family:inherit;font-weight:800;font-size:12px;width:100%;box-sizing:border-box">' +
+        '➕ ' + arNum(m) + ' دقايق</button>').join('') + '</div>' +
+      '<div style="font-size:11px;color:#6b7a99;margin-top:4px">الزيادة دي للنهاردة بس</div></div>';
     parentEl.innerHTML = parentCard(
       '<div style="text-align:center;font-size:20px;font-weight:800;color:#2e3a59;margin-bottom:10px">👨‍👩‍👧 شاشة الأهل</div>' +
       '<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:10px">' +
       CHILDREN.map(c => '<button data-pchild="' + c.id + '" style="' +
         pBtn(parentChild === c.id ? '#fff5dc' : '#fff') + '">' + c.emoji + ' ' + c.name + '</button>').join('') + '</div>' +
+      limitBlock +
       row('⏰', 'لعب النهاردة', fmtMin(rep.secToday)) +
       row('📅', 'لعب الأسبوع ده', fmtMin(rep.secWeek)) +
       row('🗺️', 'أماكن زارها', rep.places === 0 ? 'لسه مفيش' : rep.places === 1 ? 'أوضة واحدة' : rep.places === 2 ? 'أوضتين' : rep.places + ' أوض') +
@@ -10728,22 +10750,6 @@ export async function initHouse3D(container, opts = {}) {
       row('💛', 'مواقف وحكايات', rep.stories ? rep.stories : 'لسه مفيش') +
       row('🕋', 'أركان خلصها', rep.pillars + ' من ٥') +
       row('🪙', 'عملات ونجوم', rep.coins + ' عملة · ' + rep.stars + ' نجمة') +
-      '<div style="display:flex;align-items:center;gap:6px;margin:14px 0 4px">' +
-        '<div style="font-weight:800;color:#2e3a59">⏳ حد وقت اللعب في اليوم</div>' +
-        '<button data-p="saytitle" style="flex:0 0 auto;width:34px;height:34px;border-radius:50%;border:2px solid #d8c9a6;' +
-          'background:#fff;color:#22304f;font-size:16px;cursor:pointer;padding:0">🔊</button></div>' +
-      '<div style="font-size:12.5px;color:#6b7a99;margin-bottom:7px">' +
-        (kidSel ? 'الحد ده لـ' + kidSel + ' لوحده' : 'الحد ده للطفل المختار لوحده') +
-        ' · بيتحفظ ويفضل بعد ما تقفل اللعبة</div>' +
-      '<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px">' +
-      LIMIT_CHIPS.map(ch => '<button data-plimit="' + ch.min + '" style="' +
-        pBtn(lim === ch.min ? '#eef7f1' : '#fff') + ';font-size:13.5px' +
-        (lim === ch.min ? ';border-color:#2e6f5e;border-width:3px' : '') + '">' +
-        (lim === ch.min ? '✅ ' : '') + ch.label + '</button>').join('') + '</div>' +
-      '<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:8px">' +
-      [10, 15, 30].map(m => '<button data-pext="' + m + '" style="' + pBtn('#fff5dc') + ';font-size:13px">' +
-        '➕ ' + arNum(m) + ' دقايق</button>').join('') + '</div>' +
-      '<div style="font-size:12px;color:#6b7a99;margin-top:5px">الزيادة دي للنهاردة بس</div>' +
       '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px">' +
       '<button data-p="music" style="' + pBtn(musicOff ? '#eef7f1' : '#fff') + '">' +
       (musicOff ? '🔇 بدون موسيقى ✅' : '🎵 الموسيقى شغالة') + '</button>' +
