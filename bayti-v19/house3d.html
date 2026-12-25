@@ -107,6 +107,7 @@ if(r&&r!=="outside")document.documentElement.className+=" nostill";}catch(e){}})
 <script type="module">
   try {
     const { initHouse3D } = await import('./house3d.js?v=' + (new Date().getFullYear() + String(new Date().getMonth()+1).padStart(2,'0') + String(new Date().getDate()).padStart(2,'0') + String(new Date().getHours()).padStart(2,'0'))); /* تحديث تلقائي كل ساعة */
+    if ('serviceWorker' in navigator) { try { navigator.serviceWorker.register('./sw.js').catch(() => {}); } catch (e) {} }
     initHouse3D(document.getElementById('house3d'), {
       onBack: () => { location.href = '../bayti2d.html'; },
     });

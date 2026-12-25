@@ -1,57 +1,59 @@
-// bilya push service worker - /bayti-v19/sw.js
-// Receives a push, shows the Arabic update notification, opens the game on tap.
-// Nothing here touches the game itself; if the server is down this file just never fires.
-
-const GAME_URL = 'https://maboraya900.github.io/bayti-v19/house3d.html';
-
-self.addEventListener('install', () => self.skipWaiting());
-self.addEventListener('activate', (event) => event.waitUntil(self.clients.claim()));
-
-self.addEventListener('push', (event) => {
-  let msg = {};
-  try {
-    msg = event.data ? event.data.json() : {};
-  } catch {
-    try {
-      msg = { body: event.data.text() };
-    } catch {
-      msg = {};
-    }
-  }
-  const title = msg.title || '✨ فيه تحديث جديد لبليه';
-  const url = msg.url || GAME_URL;
-  event.waitUntil(
-    (async () => {
-      await self.registration.showNotification(title, {
-        body: msg.body || 'دوس عشان تفتح آخر نسخة',
-        tag: msg.tag || 'bilya-build',
-        renotify: true,
-        dir: 'rtl',
-        lang: 'ar',
-        vibrate: [80, 40, 80],
-        data: { url },
-      });
-      for (const client of await self.clients.matchAll({ includeUncontrolled: true, type: 'window' })) {
-        client.postMessage({ type: 'bilya-push', text: JSON.stringify(msg) });
-      }
-    })(),
+/* sw.js — تشغيل «بليّة: بيتي» من غير نت بعد أول زيارة.
+   الشبكة الأول للملفات اللي بتتحدث (الصفحة واللعبة ورقم النسخة)
+   عشان التحديث التلقائي يفضل شغال، والكاش بديل لو مفيش نت.
+   الموديلات والأصوات والصور: كاش الأول، وتتخزن أول ما تتزار. */
+const CACHE = 'bayti-20261225t';
+const SHELL = [
+  './house3d.html', './house3d.js', './progress.js', './build.txt', './whatsnew.json',
+  './storiesData.js', './factsData.js', './actsData.js', './kitchenData.js',
+  './readingData.js', './sitsData.js', './tasteData.js', './valuesData.js',
+  './envData.js', './consData.js', './drawData.js', './quranData.js',
+  './arkanData.js', './sadaqahData.js', './bayti-icons.js', './bayti-icons-extra.js',
+];
+self.addEventListener('install', (e) => {
+  e.waitUntil(
+    caches.open(CACHE)
+      .then((c) => Promise.allSettled(SHELL.map((u) => c.add(u))))
+      .then(() => self.skipWaiting())
   );
 });
-
-self.addEventListener('notificationclick', (event) => {
-  event.notification.close();
-  const url = (event.notification.data && event.notification.data.url) || GAME_URL;
-  event.waitUntil(
-    (async () => {
-      const all = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
-      for (const client of all) {
-        if (client.url.startsWith('https://maboraya900.github.io/')) {
-          await client.focus();
-          if (client.navigate) await client.navigate(url);
-          return;
-        }
-      }
-      await self.clients.openWindow(url);
-    })(),
+self.addEventListener('activate', (e) => {
+  e.waitUntil(
+    caches.keys()
+      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
+      .then(() => self.clients.claim())
+  );
+});
+const isShell = (url) =>
+  /\/(house3d\.html|house3d\.js|build\.txt|whatsnew\.json)$/.test(url.pathname);
+self.addEventListener('fetch', (e) => {
+  const url = new URL(e.request.url);
+  if (e.request.method !== 'GET' || url.origin !== self.location.origin) return;
+  if (isShell(url)) {
+    /* شبكة الأول: التحديث يوصل، ولو مفيش نت الكاش يفتح اللعبة */
+    e.respondWith(
+      fetch(e.request)
+        .then((r) => {
+          const copy = r.clone();
+          caches.open(CACHE).then((c) => c.put(e.request, copy));
+          return r;
+        })
+        .catch(() => caches.match(e.request, { ignoreSearch: true }))
+    );
+    return;
+  }
+  e.respondWith(
+    caches.match(e.request, { ignoreSearch: false }).then((hit) => {
+      const net = fetch(e.request)
+        .then((r) => {
+          if (r && r.ok) {
+            const copy = r.clone();
+            caches.open(CACHE).then((c) => c.put(e.request, copy));
+          }
+          return r;
+        })
+        .catch(() => hit);
+      return hit || net;
+    })
   );
 });
