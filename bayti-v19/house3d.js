@@ -3136,7 +3136,24 @@ function mergeStatic(world, anim, kid, groups) {
 let REMERGE = null;
 /* ============================ 9) أماكن الكاميرا لكل أوضة ============================ */
 // pos = مكان الكاميرا، look = بتبص على إيه، kid = يوسف يقف فين
-export const ROOMS = [
+export /* ===== أصوات الواجهة (ui3d): أسماء الأوض وزراير الهيدر وتابات الصلاة ===== */
+const ROOM_VOICE = { outside:'room_outside', living:'room_living', dining:'room_dining', kitchen:'room_kitchen', laundry:'room_laundry', stairs:'room_stairs', bedroom:'room_bedroom', balcony:'room_balcony', parents:'room_parents', parentsBalcony:'room_parentsBalcony', bath:'room_bath', bath2:'room_bath2', office:'room_office', prayer:'room_prayer', guest:'room_guest', play:'room_playRoom', guestRoom:'room_guestRoom', playRoom:'room_playRoom', terrace:'room_terrace', roof:'room_roof', pool:'room_pool' };
+const ACT_VOICE = { map:'hdr_rooms', rooms:'hdr_rooms', shop:'hdr_shop', stories:'hdr_stories', games:'hdr_games', more:'hdr_more', prayertimes:'mq_title', prayerbar:'tab_prayer', wudubar:'tab_wudu', quranbar:'tab_quran', islam:'tab_islam', arkan:'tab_arkan' };
+function ui3dSay(key){ if (!key) return; try { (window.__ui3dLog = window.__ui3dLog || []).push(key); } catch (e) {}
+  try { const r = playVoice(key); if (r && r.catch) r.catch(function(){}); } catch (e) {} }
+function ui3dRoomSay(id){ ui3dSay(ROOM_VOICE[id]); }
+try {
+  document.addEventListener('click', function (ev) {
+    try {
+      const t = ev.target;
+      const el = (t && t.closest) ? t.closest('[data-act]') : null;
+      if (!el) return;
+      const k = ACT_VOICE[el.getAttribute('data-act')];
+      if (k) setTimeout(function(){ ui3dSay(k); }, 120);   // بعد ما الشيت يفتح، عشان مايتقطعش
+    } catch (e) {}
+  }, false);
+} catch (e) {}
+const ROOMS = [
   { id: 'outside', label: '🏰 البيت من برّه', pos: [15.5, 6.4, 25], look: [-1.0, 3.6, 4], kid: [.8, -.7, 13.5] },
   { id: 'living',  label: '🛋️ أوضة القعدة',  pos: [-8.55, 3.35, 2.6], look: [-6.2, 1.05, 1.5], lookLand: [-5.92, 1.0, .13], fpLook: [-8.2, 1.2, -2.4], kid: [-6.5, .24, 2.35], kidLand: [-7.24, .26, -1.45] },
   { id: 'dining',  label: '🍽️ السفرة',       pos: [-1.5, 3.4, 2.4], look: [1.0, .9, -2.0], fpLook: [1.0, 1.0, -4.0], kid: [-.4, .26, -.8] },
@@ -6574,7 +6591,7 @@ export async function initHouse3D(container, opts = {}) {
     if (animate) markVisited(room.id);
     paintBackBtn();
     try { applyOutfit(); } catch (e) {}
-    if (animate && prevRoomId !== room.id) { try { birdRoomSay(); } catch (e) {} }
+    if (animate && prevRoomId !== room.id) { try { birdRoomSay(); } catch (e) {} try { ui3dRoomSay(room.id); } catch (e) {} }
     const inPrayerRoom = (room.id === 'prayer');
     const inLiving = (room.id === 'living');
     learnEl.style.display = inPrayerRoom ? 'flex' : 'none';
