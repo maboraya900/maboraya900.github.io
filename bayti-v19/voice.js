@@ -9,7 +9,7 @@
    واحد متولّد أو متغيّر هنا.
    ===================================================================== */
 
-const PACK_OF = { free: 'free', fam: 'fam', obj: 'obj', info: 'info', reading: 'reading', core: 'core', cons: 'cons', sits: 'sits', env: 'env', adhan: 'adhan', arkan_a: 'arkan_a', arkan_b: 'arkan_b', quiz: 'quiz', sadaqah: 'sadaqah', shop: 'shop', door: 'door', fs: 'fs', cs: 'cs', math: 'math', games: 'games', sounds: 'sounds', acts: 'acts', ui3d: 'ui3d', ui3d_hdr: 'ui3d_hdr', ui3d_tab: 'ui3d_tab', ui3d_btn: 'ui3d_btn', ui3d_games: 'ui3d_games', ui3d_room1: 'ui3d_room1', ui3d_room2: 'ui3d_room2', ui3d_room3: 'ui3d_room3', ui3d_room4: 'ui3d_room4', ui3d_room5: 'ui3d_room5', ui3d_room6: 'ui3d_room6', ui3d_room7: 'ui3d_room7', ui3d_room8: 'ui3d_room8', ui3d_room9: 'ui3d_room9', ui3d_room10: 'ui3d_room10', ui3d_room11: 'ui3d_room11', ui3d_room12: 'ui3d_room12', ui3d_room13: 'ui3d_room13', ui3d_room14: 'ui3d_room14', ui3d_room15: 'ui3d_room15', ui3d_room16: 'ui3d_room16', ui3d_room17: 'ui3d_room17', sits1: 'sits1', sits2: 'sits2', sits3: 'sits3', sits4: 'sits4', sits5: 'sits5', sits6: 'sits6', sits7: 'sits7', sits8: 'sits8', sits9: 'sits9', sits10: 'sits10', sits11: 'sits11', sits12: 'sits12', sits13: 'sits13', sits14: 'sits14', sits15: 'sits15', sits16: 'sits16', sits17: 'sits17', sits18: 'sits18', sits19: 'sits19', sits20: 'sits20'};
+const PACK_OF = { free: 'free', fam: 'fam', obj: 'obj', info: 'info', reading: 'reading', core: 'core', cons: 'cons', sits: 'sits', env: 'env', adhan: 'adhan', arkan_a: 'arkan_a', arkan_b: 'arkan_b', quiz: 'quiz', sadaqah: 'sadaqah', shop: 'shop', door: 'door', fs: 'fs', cs: 'cs', math: 'math', games: 'games', sounds: 'sounds', acts: 'acts', ui3d: 'ui3d', ui3d_hdr: 'ui3d_hdr', ui3d_tab: 'ui3d_tab', ui3d_btn: 'ui3d_btn', wardrobe: 'wardrobe', ui3d_games: 'ui3d_games', ui3d_room1: 'ui3d_room1', ui3d_room2: 'ui3d_room2', ui3d_room3: 'ui3d_room3', ui3d_room4: 'ui3d_room4', ui3d_room5: 'ui3d_room5', ui3d_room6: 'ui3d_room6', ui3d_room7: 'ui3d_room7', ui3d_room8: 'ui3d_room8', ui3d_room9: 'ui3d_room9', ui3d_room10: 'ui3d_room10', ui3d_room11: 'ui3d_room11', ui3d_room12: 'ui3d_room12', ui3d_room13: 'ui3d_room13', ui3d_room14: 'ui3d_room14', ui3d_room15: 'ui3d_room15', ui3d_room16: 'ui3d_room16', ui3d_room17: 'ui3d_room17', sits1: 'sits1', sits2: 'sits2', sits3: 'sits3', sits4: 'sits4', sits5: 'sits5', sits6: 'sits6', sits7: 'sits7', sits8: 'sits8', sits9: 'sits9', sits10: 'sits10', sits11: 'sits11', sits12: 'sits12', sits13: 'sits13', sits14: 'sits14', sits15: 'sits15', sits16: 'sits16', sits17: 'sits17', sits18: 'sits18', sits19: 'sits19', sits20: 'sits20'};
 /* مشاهد العائلة: أي مفتاح fs_/cs_ بيروح لباكه من غير ما نعدّده هنا */
 /* مشاهد العيلة: كل مشهد ليه باكه — fs_f01_salad_mama_open → audio/fs_f01_salad_mama.json
    ومفاتيح cs في باك واحد audio/cs.json */
@@ -496,6 +496,14 @@ const KEYS = {
   ui3d_night_on: 'ui3d_btn',
   ui3d_night_off: 'ui3d_btn',
   ui3d_pick: 'ui3d_btn',
+  wardrobe_title: 'wardrobe',
+  wardrobe_pick: 'wardrobe',
+  col_red: 'wardrobe',
+  col_blue: 'wardrobe',
+  col_green: 'wardrobe',
+  col_yellow: 'wardrobe',
+  col_purple: 'wardrobe',
+  col_sky: 'wardrobe',
 };
 
 const packs = new Map();       // باك → { مفتاح: dataURL }

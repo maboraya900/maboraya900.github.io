@@ -318,7 +318,7 @@ import { createFactsRoomUI } from './factsRoom.js';
 import { createLianRoomUI } from './lianRoom.js';
 import { createAnasRoomUI } from './anasRoom.js';
 import { createGardenRoomUI } from './gardenRoom.js';
-import { playVoice, voiceIndex, voiceButton, attachVoices, hasVoice, stopVoice, warmPack } from './voice.js?v=20261226a';
+import { playVoice, voiceIndex, voiceButton, attachVoices, hasVoice, stopVoice, warmPack, currentKey, onChange } from './voice.js?v=20261226a';
 import { FAMILY_ALL } from './familyData.js';
 import { clone as skelClone } from './fam-skel.js';
 import { loadRigData, attachRig, tickRigs, play as rigPlay } from './fam-rig.js';
@@ -5859,9 +5859,25 @@ export async function initHouse3D(container, opts = {}) {
         'box-shadow:inset 0 -3px 6px rgba(0,0,0,.18)"></span>' + o[0] + (i === cur ? ' ✓' : '') + '</button>').join('') +
       '</div></div></div></div>';
   };
+  /* مقطع وبعده مقطع: بنستنى الأول يخلص */
+  const sayThen = (first, next) => {
+    try { playVoice(first); } catch (e) { return; }
+    let done = false;
+    const fire = () => {
+      if (done) return; done = true;
+      try { off(); } catch (e) {}
+      clearTimeout(g);
+      setTimeout(() => { try { playVoice(next); } catch (e) {} }, 250);
+    };
+    const off = onChange(() => { if (currentKey() === null) fire(); });
+    const g = setTimeout(fire, 9000);
+  };
+  /* ألوان الدولاب بنفس ترتيب OUTFITS */
+  const COL_KEY = ['col_red', 'col_blue', 'col_green', 'col_yellow', 'col_purple', 'col_sky'];
   const openWardrobe = () => {
     closeAllSheets(wdEl);
     renderWardrobe(); wdEl.style.display = 'flex';
+    sayThen('wardrobe_title', 'wardrobe_pick');
     /* الكاميرا على يوسف عشان يشوف القميص بيتغيّر عليه وهو واقف */
     try {
       const k = kidOf();
@@ -5879,6 +5895,7 @@ export async function initHouse3D(container, opts = {}) {
     const i = parseInt(b.getAttribute('data-wd'), 10) || 0;
     saveOutfit({ shirt: WARDROBE_HEX[i], wardrobe: i });
     try { applyOutfit(); } catch (e) {}
+    try { playVoice(COL_KEY[i]); } catch (e) {}
     renderWardrobe();
     toast('لبست قميص ' + OUTFITS[i][0] + ' 👕');
     try { tone(880, .18, 'sine', .12); } catch (e) {}
