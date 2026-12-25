@@ -25,7 +25,7 @@ import { getLearn, getSave, DOMAINS, DOMAIN_AR, levelOf, badgesOf, onChange as p
    وقايمة الجديد من whatsnew.json وزرارين: «حدّث دلوقتى» و«بعدين».
    بعد التحديث تظهر رسالة مرة واحدة «✅ اتحدثت — الجديد: …» وتختفي لوحدها.
    لو مفيش نت أو الملفات مش موجودة: مفيش أي حاجة تظهر واللعبة تكمل عادى. */
-const BAYTI_BUILD_ID = '20261225j';
+const BAYTI_BUILD_ID = '20261225k';
 (function baytiUpdateUI() {
   const FONT = 'var(--bayti-ar, system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif)';
   const NEWS_URL = './whatsnew.json';
@@ -7381,6 +7381,16 @@ export async function initHouse3D(container, opts = {}) {
     fp.on = !!on;
     eyeBtn.textContent = fp.on ? '🏰 البيت' : '👁️ عين يوسف';
     fpPad.style.display = fp.on ? 'block' : 'none';
+    /* لوحة الباب كانت بتقعد فوق الدايرة بالظبط (نص اسم الباب بيوسّعها لليسار)
+       فبتاكل اللمسة وزرار «لقدام» ما يشتغلش. في وضع عين يوسف نرفعها فوق. */
+    try {
+      fpPad.style.zIndex = fp.on ? '95' : '8';   // الدايرة فوق أي لوحة واجهة في وضع عين يوسف
+      ui.querySelectorAll('[data-role="doorprompt"]').forEach((_dp) => {
+        _dp.style.bottom = fp.on ? 'auto' : '92px';
+        _dp.style.top = fp.on ? 'calc(env(safe-area-inset-top,0px) + 104px)' : 'auto';
+        _dp.style.maxWidth = fp.on ? 'calc(100vw - 40px)' : 'calc(100vw - 192px)';
+      });
+    } catch (e) {}
     camera.fov = baseFov(); camera.near = .05; camera.updateProjectionMatrix(); // من غير تمديد عدسة في عين الطفل
     kid.visible = !fp.on;
     hintEl.textContent = fp.on
@@ -7395,15 +7405,30 @@ export async function initHouse3D(container, opts = {}) {
       /* لو يوسف واقف بوشّه في حيطة/دولاب، زرار «لقدام» ما بيعملش حاجة وده يبان كأن اللعبة علّقت.
          نلفّه لأقرب اتجاه قدامه فيه مكان فاضي. */
       try {
-        const freeFwd = (yaw) => {
+        const freeFwd = (x, z, yaw) => {
           for (let d = .4; d <= 1.2; d += .4) {
-            if (collides(kid.position.x - Math.sin(yaw) * d, kid.position.z - Math.cos(yaw) * d, kid.position.y)) return false;
+            if (blockedAt(x - Math.sin(yaw) * d, z - Math.cos(yaw) * d, kid.position.y)) return false;
           }
           return true;
         };
-        if (!freeFwd(fp.yaw)) {
+        const yawFor = (th) => Math.atan2(-Math.cos(th), -Math.sin(th));   // الاتجاه (cos th, sin th)
+        let ok = freeFwd(kid.position.x, kid.position.z, fp.yaw);
+        if (!ok) {
           for (const off of [.5, -.5, 1, -1, 1.6, -1.6, 2.2, -2.2]) {
-            if (freeFwd(fp.yaw + off)) { fp.yaw += off; break; }
+            if (freeFwd(kid.position.x, kid.position.z, fp.yaw + off)) { fp.yaw += off; ok = true; break; }
+          }
+        }
+        if (!ok) {
+          /* محصور بين رخامة ودولاب: نشوف أقرب مكان حواليه فيه قدامه مساحة، ونقف فيه */
+          for (let r = .3; r <= 1.8 && !ok; r += .3) {
+            for (let a = 0; a < 12 && !ok; a++) {
+              const th = a * Math.PI / 6;
+              const nx = kid.position.x + Math.cos(th) * r, nz = kid.position.z + Math.sin(th) * r;
+              if (blockedAt(nx, nz, kid.position.y)) continue;
+              const yw = yawFor(th);
+              if (!freeFwd(nx, nz, yw)) continue;
+              kid.position.x = nx; kid.position.z = nz; fp.yaw = yw; ok = true;
+            }
           }
         }
       } catch (e) {}
@@ -7691,6 +7716,12 @@ export async function initHouse3D(container, opts = {}) {
       if ((x - cx) ** 2 + (z - cz) ** 2 < PLAYER_R * PLAYER_R) return true;
     }
     return false;
+  }
+  /* نفس شرط moveWithCollision بالظبط — عشان أي فحص «فاضي ولا لأ» يتفق مع الحركة الحقيقية */
+  function blockedAt(x, z, y) {
+    const gy = groundY(x, z, y);
+    if (gy - y > .62) return true;
+    return collides(x, z, Math.max(gy, y - .4));
   }
   // حركة بمحورين منفصلين + خطوات صغيرة = انزلاق ناعم على الحيطة من غير اختراق
   function moveWithCollision(dx, dz) {
