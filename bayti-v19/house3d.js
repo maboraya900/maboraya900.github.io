@@ -25,7 +25,7 @@ import { getLearn, getSave, DOMAINS, DOMAIN_AR, levelOf, badgesOf, onChange as p
    وقايمة الجديد من whatsnew.json وزرارين: «حدّث دلوقتى» و«بعدين».
    بعد التحديث تظهر رسالة مرة واحدة «✅ اتحدثت — الجديد: …» وتختفي لوحدها.
    لو مفيش نت أو الملفات مش موجودة: مفيش أي حاجة تظهر واللعبة تكمل عادى. */
-const BAYTI_BUILD_ID = '20261225u';
+const BAYTI_BUILD_ID = '20261225v';
 /* النسخة اللى اتطبّقت فعليًا على الجهاز (localStorage) — عشان رسالة «فيه تحديث
    جديد» ماتلفّش لو الماركر الثابت اتأخر عن build.txt */
 const APPLIED_KEY = 'bayti.appliedBuild';
@@ -10629,8 +10629,8 @@ export async function initHouse3D(container, opts = {}) {
         pBtn(parentChild === c.id ? '#fff5dc' : '#fff') + '">' + c.emoji + ' ' + c.name + '</button>').join('') + '</div>' +
       row('⏰', 'لعب النهاردة', fmtMin(rep.secToday)) +
       row('📅', 'لعب الأسبوع ده', fmtMin(rep.secWeek)) +
-      row('🗺️', 'أماكن زارها', rep.places) +
-      row('📖', 'آيات محفوظة', rep.ayahs + ' آية · ' + rep.surahs + ' سورة') +
+      row('🗺️', 'أماكن زارها', rep.places === 0 ? 'لسه مفيش' : rep.places === 1 ? 'أوضة واحدة' : rep.places === 2 ? 'أوضتين' : rep.places + ' أوض') +
+      row('📖', 'آيات محفوظة', (rep.ayahs || rep.surahs) ? rep.ayahs + ' آية · ' + rep.surahs + ' سورة' : 'لسه مفيش') +
       row('💛', 'مواقف وحكايات', rep.stories ? rep.stories : 'لسه مفيش') +
       row('🕋', 'أركان خلصها', rep.pillars + ' من ٥') +
       row('🪙', 'عملات ونجوم', rep.coins + ' عملة · ' + rep.stars + ' نجمة') +
@@ -10647,8 +10647,7 @@ export async function initHouse3D(container, opts = {}) {
       '<button data-p="activity" style="' + pBtn() + ';margin-top:10px">🌱 نشاط بره الشاشة دلوقتي</button>' +
       '<button data-p="reset" style="' + pBtn('#fff', '#c0392b') + ';margin-top:8px">🗑️ تصفير تقدّم ' +
       (CHILDREN.find(c => c.id === parentChild) || {}).name + '</button>' +
-      '<div style="height:60px" aria-hidden="true"></div>' +
-      '<button data-p="close" style="' + pBtn('#2e3a59', '#ffe9b0') + ';margin-top:10px;position:sticky;bottom:-2px;z-index:3;box-shadow:0 -8px 14px rgba(255,251,242,.95)">اقفل</button>');
+      '<button data-p="close" style="' + pBtn('#2e3a59', '#ffe9b0') + ';margin:16px auto 4px;display:block;width:60%;height:48px;min-height:48px;padding:0 10px;font-size:15px;border-radius:16px">اقفل</button>');
     parentEl.style.display = 'flex';
     parentEl.querySelectorAll('[data-pchild]').forEach(b => b.onclick = () => { parentChild = b.getAttribute('data-pchild'); renderParent(); });
     parentEl.querySelectorAll('[data-plimit]').forEach(b => b.onclick = () => {
