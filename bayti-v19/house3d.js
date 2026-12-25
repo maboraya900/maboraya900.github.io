@@ -17,7 +17,7 @@
    - أماكن الكاميرا لكل أوضة في قسم «أماكن الكاميرا».
    - كل أوضة ليها دالة لوحدها: buildLiving / buildKitchen / ... إلخ.
    ===================================================================== */
-import { getLearn, getSave, DOMAINS, DOMAIN_AR, levelOf, badgesOf, onChange as progressOnChange, addXP, addCoins, coins, totalXP, saveMath, STICKERS, stickerList, addSticker, getMission, saveMission, putSave, CHILDREN, activeChild, setActiveChild, childChosen, SAVE_KEY, LEARN_KEY } from './progress.js';
+import { getLearn, getSave, DOMAINS, DOMAIN_AR, levelOf, badgesOf, onChange as progressOnChange, addXP, addCoins, coins, totalXP, saveMath, STICKERS, stickerList, addSticker, getMission, saveMission, putSave, CHILDREN, activeChild, setActiveChild, childChosen, SAVE_KEY, LEARN_KEY, consumeTamperNotice } from './progress.js';
 /* ===== التحديث: أيقونة صغيرة + لوحة «فيه تحديث جديد» =====
    الرقم اللي تحت بيتغيّر مع كل نشر. أول ما اللعبة تفتح بنجيب build.txt من غير
    كاش ونقارنه بالرقم ده. لو مختلف: أيقونة صغيرة (🔄) فى الركن — مفيش بانر
@@ -25,7 +25,7 @@ import { getLearn, getSave, DOMAINS, DOMAIN_AR, levelOf, badgesOf, onChange as p
    وقايمة الجديد من whatsnew.json وزرارين: «حدّث دلوقتى» و«بعدين».
    بعد التحديث تظهر رسالة مرة واحدة «✅ اتحدثت — الجديد: …» وتختفي لوحدها.
    لو مفيش نت أو الملفات مش موجودة: مفيش أي حاجة تظهر واللعبة تكمل عادى. */
-const BAYTI_BUILD_ID = '20261225k2';
+const BAYTI_BUILD_ID = '20261225k3';
 (function baytiUpdateUI() {
   const FONT = 'var(--bayti-ar, system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif)';
   const NEWS_URL = './whatsnew.json';
@@ -129,6 +129,7 @@ const BAYTI_BUILD_ID = '20261225k2';
       setBadge(!!(currentBuild && currentBuild !== BAYTI_BUILD_ID));
     } catch (e) {}
   }
+
 
   function hideIcon() { try { if (iconEl) iconEl.remove(); } catch (e) {} iconEl = null; }
 
@@ -310,8 +311,8 @@ import { clone as skelClone } from './fam-skel.js';
 import { loadRigData, attachRig, tickRigs, play as rigPlay } from './fam-rig.js';
 import { MeshoptDecoder } from './meshopt_decoder.module.js';
 import { mathState, pickOp, makeQuestion, questionVoice, arN } from './mathGame.js';
-import { GAME_CATALOG, ENGINES as GAME_ENGINES, engineOf as gameEngine, arNum as gmAr } from './games.js?v=20261224e';
-import { CITIES as PRAYER_CITIES, PRAYERS as PRAYER_LIST, ADHAN_AT, timesFor, nextPrayer, formatTime as ptFormat, untilText } from './prayerTimes.js';
+import { GAME_CATALOG, ENGINES as GAME_ENGINES, arNum as gmAr } from './games.js?v=20261224e';
+import { CITIES as PRAYER_CITIES, PRAYERS as PRAYER_LIST, timesFor, nextPrayer, formatTime as ptFormat, untilText } from './prayerTimes.js';
 
 export const BAYTI_BUILD = 'تحديث ٢٥ ديسمبر';
 try { window.__baytiBuild = BAYTI_BUILD; } catch (e) {}
@@ -328,7 +329,6 @@ try { window.__baytiBuild = BAYTI_BUILD; } catch (e) {}
     const fileUrl = new URL('./house3d.js', import.meta.url);
     const loadedVer = new URL(import.meta.url).searchParams.get('v') || '';
     fileUrl.search = '';
-    let bannerShown = false;
     const readStored = () => {
       try { const raw = localStorage.getItem(KEY); return raw ? JSON.parse(raw) : null; }
       catch (e) { return null; }
@@ -337,8 +337,11 @@ try { window.__baytiBuild = BAYTI_BUILD; } catch (e) {}
       try { localStorage.setItem(KEY, JSON.stringify({ etag, ver: loadedVer })); } catch (e) {}
     };
     const showBanner = (etag) => {
-      /* بقى أيقونة صغيرة بدل البانر العايم — نفس المنطق، شكل أهدى */
-      try { if (window.__baytiUpdate) window.__baytiUpdate.show(etag); } catch (e) {}
+      /* أيقونة صغيرة بدل البانر — وبتحترم زرار «بعدين» لنفس النسخة */
+      try {
+        if (sessionStorage.getItem('bayti.updateLater') === etag) return;
+        if (window.__baytiUpdate) window.__baytiUpdate.show(etag);
+      } catch (e) {}
     };
     const check = async () => {
       try {
@@ -2507,16 +2510,6 @@ const FAM_TALK = {
    الصورة/الموديل بيتحمّلوا في الخلفية ولو فشلوا الشخصية الإجرائية بتفضل. */
 const charModels = new Map();   // id -> مشهد GLB محمّل مقدمًا
 const CHAR_QUEUE = [];          // شخصيات مستنية التحميل بعد الجهوزية
-async function preloadCharacters(defs) {
-  const loader = new GLTFLoader();
-  try { if (typeof MeshoptDecoder !== 'undefined') loader.setMeshoptDecoder(MeshoptDecoder); } catch (e) {}
-  await Promise.all(defs.filter(d => d.type === 'model' && d.src).map(async (d) => {
-    try {
-      const gltf = await loader.loadAsync(d.src);
-      charModels.set(d.id, gltf.scene);
-    } catch (e) { console.warn('[bayty] شخصية مش متاحة: ' + d.id, e); }
-  }));
-}
 /* تركيب موديل بمقاسه الحقيقي:
    units = طول الشخصية بوحدات البيت (نص متر للوحدة).
    parent = مقاس الأب اللي الشخصية هتتحط جواه (world متوسّع 1.52×1.2×1.52)،
@@ -3265,7 +3258,7 @@ export async function initHouse3D(container, opts = {}) {
   // شاشة تحميل بسيطة لحد ما موديلات Kenney تجهز (أو 9 ثواني بالكتير)
   container.innerHTML = '<div style="position:absolute;inset:0;display:flex;align-items:center;' +
     'justify-content:center;font-weight:700;color:#2e3a59;font-size:21px;background:#9fd4f2;' +
-    'font-family:system-ui">🏰 بنجهّز بليه…</div>';
+    'font-family:system-ui">🏰 بنجهّز بليّة: بيتي…</div>';
   await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
   /* جولة الأداء: مفيش انتظار للموديلات على المسار الحرج.
      البيت بيتبني فورًا بالبدائل الإجرائية، والموديلات بتوصل في الخلفية. */
@@ -3511,7 +3504,6 @@ export async function initHouse3D(container, opts = {}) {
      والأرض الحقيقية ٠.٣٣ مثلاً). فبنقيس بالراي على أرض الأوضة نفسها وبعدين
      نظبط الارتفاع بالفرق المقاس. مفيش تخمين. */
   let footFix = 0, footFixRoom = null, floorAbs = NaN;
-  const _footV = new THREE.Vector3();
   /* أرض الأوضة الحقيقية: أكبر سطح أفقي في جروب الأوضة (مش تخمين، ومش راي
      ممكن يخبط في كنبة). النتيجة بتتخزن لكل أوضة. */
   const floorTopCache = new Map();
@@ -3621,6 +3613,8 @@ export async function initHouse3D(container, opts = {}) {
       }
       /* لوحة مفتوحة: الشريط العلوي يفضل ظاهر وفوق اللوحة، والأزرار بس هي اللي بتستقبل اللمس */
       .h3d-ui.sheet-open .h3d-top{opacity:1;pointer-events:none;z-index:71;transition:none}
+      .h3d-ui.sheet-open .h3d-top button{pointer-events:none !important}
+      .h3d-ui [data-role="map"],.h3d-ui [data-role="shop"],.h3d-ui [data-role="stories"],.h3d-ui [data-role="prayer"],.h3d-ui [data-role="hub"]{padding:150px 10px 86px;box-sizing:border-box}
       /* ---- وضع اللعب الحر: شريط المهام والأهداف والوقت يختفي، ويفضل زرار رجوع واضح ---- */
       .h3d-fp{pointer-events:auto;align-self:center;border:2px solid rgba(255,255,255,.85);border-radius:999px;
         padding:9px 18px;min-height:40px;font-family:inherit;font-weight:700;white-space:nowrap;
@@ -3762,7 +3756,7 @@ export async function initHouse3D(container, opts = {}) {
     </style>
     <div class="h3d-top" style="z-index:70">
       <div class="h3d-row">
-        <div class="h3d-title">🏰 بليه</div>
+        <div class="h3d-title">🏰 بليّة: بيتي</div>
         <button data-act="prayerbar" style="background:#fff;color:#2e3a59"><span class="e">🕌</span><span class="t">الصلاة</span></button>
         <button data-act="wudubar" style="background:#fff;color:#2e3a59"><span class="e">💧</span><span class="t">الوضوء</span></button>
         <button data-act="quranbar" style="background:#fff;color:#2e3a59"><span class="e">📗</span><span class="t">القرآن</span></button>
@@ -3778,7 +3772,7 @@ export async function initHouse3D(container, opts = {}) {
         <button data-act="night" style="background:#2e3a59;color:#ffe9b0"><span class="e">🌙</span><span class="t">ليل</span></button>
         <button data-act="quality" style="background:#2e6f5e;color:#fff"><span class="e">⚡</span><span class="t">سريع</span></button>
       </div>
-      <div data-role="hint" class="h3d-hint">بليه · دوس على أوضة… أو على أي حاجة جوّه ✨</div>
+      <div data-role="hint" class="h3d-hint">بليّة: بيتي · دوس على أوضة… أو على أي حاجة جوّه ✨</div>
       <button data-act="freeplay" class="h3d-fp">🎈 لعب حر</button>
       <button data-act="gift" class="h3d-gift" aria-label="هدية الأسبوع">🎁</button>
       <button data-act="music" class="h3d-music" aria-label="الموسيقى">🎵</button>
@@ -3987,7 +3981,7 @@ export async function initHouse3D(container, opts = {}) {
       background:rgba(18,24,40,.55);backdrop-filter:blur(3px)">
       <div data-role="mapsheet" style="background:rgba(255,251,242,.97);border-radius:24px;padding:18px;width:min(92vw,430px);
         box-shadow:0 18px 50px rgba(0,0,0,.4);max-height:88vh;overflow-y:auto">
-        <div style="font-size:21px;font-weight:700;color:#2e3a59;text-align:center;margin-bottom:12px">🏰 بليه — اختار أوضة</div>
+        <div style="font-size:21px;font-weight:700;color:#2e3a59;text-align:center;margin-bottom:12px">🏰 بليّة: بيتي — اختار أوضة</div>
         <div data-role="mapgrid" style="display:grid;grid-template-columns:1fr 1fr;gap:10px"></div>
         <button data-act="who" style="margin-top:14px;width:100%;border:2px solid #d8e2f0;border-radius:16px;padding:9px 10px;
           background:#f4f8ff;cursor:pointer;font-family:inherit;font-weight:700;color:#2e3a59;font-size:14px">
@@ -4183,7 +4177,8 @@ export async function initHouse3D(container, opts = {}) {
   const giftBtn = ui.querySelector('[data-act="gift"]');
   const giftDue = () => {
     try {
-      const at = parseInt(localStorage.getItem(GIFT_KEY) || '0', 10) || 0;
+      let at = parseInt(localStorage.getItem(GIFT_KEY) || '0', 10) || 0;
+      if (at > Date.now()) at = Date.now(); /* تاريخ مستقبلي = عبث */
       return (Date.now() - at) >= 7 * 24 * 60 * 60 * 1000;
     } catch (e) { return false; }
   };
@@ -4228,7 +4223,7 @@ export async function initHouse3D(container, opts = {}) {
     try {
       const s = getSave();
       if (s && typeof s.coins === 'number') return s.coins;
-      return parseInt(localStorage.getItem('bayti.coins') || '0', 10) || 0;
+      return Math.max(0, Math.min(99999, parseInt(localStorage.getItem('bayti.coins') || '0', 10) || 0));
     } catch (e) { return 0; }
   };
   const paintCoins = () => { coinsEl.textContent = readCoins(); };
@@ -4245,24 +4240,6 @@ export async function initHouse3D(container, opts = {}) {
   const CAP_ENABLED = false;
   const kidOf = () => (window.__house3d && window.__house3d._test && window.__house3d._test.kid) || null;
   let shopParts = null;
-  const findParts = () => {
-    if (shopParts) return shopParts;
-    const kid = kidOf(); if (!kid) return null;
-    const shirt = [], shoes = []; let head = null;
-    kid.traverse((o) => {
-      if (!o.isMesh || !o.material || !o.material.color) return;
-      const hex = '#' + o.material.color.getHexString();
-      if (hex === '#f2704d') shirt.push(o);
-      if (hex === '#e4572e') shoes.push(o);
-      if (o.geometry && o.geometry.type === 'SphereGeometry') {
-        o.geometry.computeBoundingBox();
-        const bb = o.geometry.boundingBox, w = bb.max.x - bb.min.x;
-        if (w > .8 && (!head || o.position.y > head.position.y)) head = o;
-      }
-    });
-    shopParts = { shirt, shoes, head };
-    return shopParts;
-  };
   const WARDROBE_HEX = ['#e4572e', '#3f6fb5', '#3f9b5e', '#f2c14e', '#7a4fb5', '#49b6d6'];
   /* الهدوم كانت بتتحفظ بشكلين متعارضين: الدكان كائن {shirt} والدولاب رقم —
      فالشراء كان بيضيع/يتلخبط. دلوقتي شكل واحد: {shirt,cap,shoes,owned,wardrobe} */
@@ -4296,7 +4273,6 @@ export async function initHouse3D(container, opts = {}) {
   const shirtTexCache = {};
   /* ---- كاب بيسبول CC0 (grab3d.com — CC0) بدل المخروط ---- */
   let capProto = null, capReq = false;
-  const capLoader = new GLTFLoader();
   const ensureCapProto = (cb) => {
     if (capProto) return cb(capProto);
     if (capReq) return;
@@ -5070,7 +5046,6 @@ export async function initHouse3D(container, opts = {}) {
   const mthOptsEl = ui.querySelector('[data-role="mth-opts"]');
   const mthStarsEl = ui.querySelector('[data-role="mth-stars"]');
   let mthSt = null;
-  const mthSave = () => saveMath(mathState(getLearn().math));
   const mthLevels = () => mathState(getLearn().math);
   const mthRender = () => {
     if (!mthSt) return;
@@ -5347,6 +5322,7 @@ export async function initHouse3D(container, opts = {}) {
   paintWho();
   ui.querySelector('[data-act="who"]').onclick = () => { closeAllSheets(wpEl); paintWhoGrid(); wpCancel.style.display = 'block'; wpEl.style.display = 'flex'; };
   wpCancel.onclick = () => { wpEl.style.display = 'none'; };
+  ui.querySelector('[data-act="wp-play"]').onclick = () => { setActiveChild(activeChild()); wpEl.style.display = 'none'; paintWho(); };
   wpGrid.addEventListener('click', (e) => {
     const b = e.target.closest('[data-kid]'); if (!b) return;
     const id = b.getAttribute('data-kid');
@@ -5724,25 +5700,6 @@ export async function initHouse3D(container, opts = {}) {
     toast('لبست قميص ' + OUTFITS[i][0] + ' 👕');
     try { tone(880, .18, 'sine', .12); } catch (e) {}
   });
-  let shirtMats = null;
-  function collectShirtMats() {
-    if (shirtMats && shirtMats.length) return shirtMats.length;
-    shirtMats = [];
-    kid.traverse(o => {
-      if (!o.isMesh || !o.material || !o.material.color) return;
-      const hx = o.material.color.getHexString();
-      if (o.userData.__shirtMesh || hx === 'f2704d' || hx === 'd97a4e') {
-        o.userData.__shirtMesh = true;
-        shirtMats.push(o);
-      }
-    });
-    return shirtMats.length;
-  }
-  function applyShirtColor(hex) {
-    /* نفس طريق الدكان: لون محفوظ + خامة منسوخة لكل قطعة (مش خامة مشتركة) */
-    saveOutfit({ shirt: '#' + hex.toString(16).padStart(6, '0') });
-    applyOutfit();
-  }
   const bumpMood = (d) => {
     const sv = getSave();
     sv.meters = sv.meters || {};
@@ -6154,7 +6111,6 @@ export async function initHouse3D(container, opts = {}) {
   OFFICE_CONTENT_CAM.look = scalePt(OFFICE_CONTENT_CAM.look);
   let camAnim = null;
   let roomFov = 0;   // عدسة المحتوى للأوضة المفتوحة
-  const CAM_FOV = 70;
   /* عدسة أوسع في الأوض اللي راس الولد كانت واخدة تلت الشاشة اللي تحت وبتغطي
      الأوضة — نفس الزاوية والكاميرا، عرض أوسع بس. السقف 88°. */
   const CONTENT_FOV = { living: 88, dining: 84, kitchen: 84, play: 84, parents: 86,
@@ -6438,7 +6394,6 @@ export async function initHouse3D(container, opts = {}) {
   }
   const fp = { on: false, yaw: 0, pitch: .02, eyeY: 0, keys: {}, joy: { x: 0, y: 0 }, joyT: { x: 0, y: 0 } };
   const learnEl = ui.querySelector('[data-role="learn"]');
-  const standalone = !!(window.__modelData);
   // صفحات التعلّم: في النسخة المستقلة مضمّنة جوه الملف (window.__learnPages)
   // وبتتفتح كصفحة blob، وفي اللعبة بتتفتح من ملفاتها جنب اللعبة — مفيش رابط مكسور
   /* أوضة الصلاة: المحتوى بقى جوّه البيت نفسه — مفيش صفحة برّه ولا تاب جديد.
@@ -6791,6 +6746,9 @@ export async function initHouse3D(container, opts = {}) {
     } catch (e) { /* الصوت اختياري */ }
   }
   const toastEl = ui.querySelector('[data-role="toast"]');
+
+  const escHTML = (s2) => String(s2 == null ? '' : s2).replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  try { getSave(); getLearn(); if (consumeTamperNotice()) setTimeout(() => toast('لاحظنا تعديل غريب في الحفظ، ظبطنا العملات والنجوم لحد معقول 🛡️'), 2500); } catch (e) {}
   let toastTimer = 0;
   function toast(text) {
     toastEl.textContent = text;
@@ -7267,7 +7225,7 @@ export async function initHouse3D(container, opts = {}) {
   const ptNextEl = ui.querySelector('[data-role="pt-next"]');
   const ptListEl = ui.querySelector('[data-role="pt-list"]');
   let ptTimer = null;
-  const ptCityId = () => (localStorage.getItem('bayti.city') || 'sohag');
+  const ptCityId = () => { const v = localStorage.getItem('bayti.city'); return PRAYER_CITIES.some(c => c.id === v) ? v : 'sohag'; };
   const ptCity = () => PRAYER_CITIES.find(c => c.id === ptCityId()) || PRAYER_CITIES[0];
 
   /* ---- بوصلة القبلة: اتجاه الكعبة من مدينة اللاعب ---- */
@@ -7461,8 +7419,8 @@ export async function initHouse3D(container, opts = {}) {
     camera.fov = baseFov(); camera.near = .05; camera.updateProjectionMatrix(); // من غير تمديد عدسة في عين الطفل
     kid.visible = !fp.on;
     hintEl.textContent = fp.on
-      ? 'بليه · إنت يوسف 👀 امشِ بالدايرة · ودوس على الحاجات حواليك'
-      : 'بليه · دوس على أوضة… أو على أي حاجة جوّه ✨';
+      ? 'بليّة: بيتي · إنت يوسف 👀 امشِ بالدايرة · ودوس على الحاجات حواليك'
+      : 'بليّة: بيتي · دوس على أوضة… أو على أي حاجة جوّه ✨';
     if (fp.on) {
       state.tween = null;
       const _r = ROOMS.find(r => r.id === state.room) || ROOMS[0];
@@ -8530,7 +8488,7 @@ export async function initHouse3D(container, opts = {}) {
     '<div style="background:rgba(255,251,242,.98);border-radius:24px;padding:14px;width:min(94vw,440px);' +
     'box-shadow:0 18px 50px rgba(0,0,0,.4);max-height:100%;overflow-y:auto;box-sizing:border-box">' +
     '<div style="display:flex;align-items:center;gap:8px">' +
-    '<div data-role="hub-title" style="flex:1;font-size:19px;font-weight:700;color:#2e3a59;text-align:center">🎒 حاجاتي ومهامي</div>' +
+    '<div data-role="hub-title" style="flex:1;font-size:19px;font-weight:700;color:#2e3a59;text-align:center">🎒 حاجاتي ومهامي · بليّة: بيتي</div>' +
     '<button data-act="hub-close" style="border:0;background:#eef2f7;border-radius:10px;padding:9px 13px;' +
     'font-weight:700;color:#2e3a59;font-size:14px;cursor:pointer;min-height:44px">اقفل</button></div>' +
     '<div data-role="hub-coins" style="text-align:center;font-weight:700;color:#9a6a12;font-size:14px;margin:4px 0 8px"></div>' +
@@ -8543,7 +8501,7 @@ export async function initHouse3D(container, opts = {}) {
     ['missions', '🎯 مهامي'], ['items', '🧸 حاجاتي'], ['family', '😊 العيلة'],
     ['look', '👕 شكلي'], ['decor', '🎨 أوضتي'], ['sound', '🎵 الأصوات'], ['places', '🗺️ أماكن'],
     ['pet', '🐾 حيواني'], ['treasure', '💎 الكنوز'], ['prof', '👷 المهن'], ['carry', '🎒 الشنطة'],
-    ['kitchen2', '👨‍🍳 المطبخ'], ['season', '🎉 المناسبات'], ['photo', '📸 صوري'],
+    ['kitchen2', '👨‍🍳 المطبخ'], ['season', '🎉 المناسبات'], ['photo', '📸 صوري'], ['nights', '🌙 ليالي بليّة'],
   ];
   let hubTab = 'missions';
   const btnStyle = (bg, col) => 'border:2px solid #e8dcc2;border-radius:16px;padding:10px 8px;min-height:52px;' +
@@ -10278,7 +10236,7 @@ export async function initHouse3D(container, opts = {}) {
           }
           cx.font = '900 17px system-ui'; cx.fillStyle = '#fff';
           cx.shadowColor = 'rgba(0,0,0,.55)'; cx.shadowBlur = 5;
-          cx.fillText('🏰 بليه · طفولة بتتلعب، مش بتتفرّج', 14, H - 14);
+          cx.fillText('🏰 بليّة: بيتي · طفولة بتتلعب، مش بتتفرّج', 14, H - 14);
           const url = cv.toDataURL('image/jpeg', .72);
           const { sv, d: d2 } = devD();
           d2.photos.unshift(url);
@@ -10288,6 +10246,31 @@ export async function initHouse3D(container, opts = {}) {
           tone(1174, .16, 'sine', .14);
         } catch (e) { toast('الصورة ما اتاخدتش، جرّب تاني 📸'); }
       }, 350);
+    };
+  };
+
+  /* ---------- 🌙 ليالي بليّة (جديد — بالعملات) ---------- */
+  const DEV_NIGHTS = [
+    { id: 'night-lanterns', icon: '🏮', name: 'فوانيس الجنينة', price: 20, msg: 'الفوانيس نورت الجنينة 🏮 روح شوفها برّه البيت' },
+    { id: 'night-fireflies', icon: '✨', name: 'يراعات بتلمع', price: 30, msg: 'اليراعات بترقص حوالين البيت ✨' },
+    { id: 'night-story', icon: '📖', name: 'حكاية قبل النوم', price: 40, msg: 'حكاية الليلة: يوسف ساعد جاره العجوز وشال عنه الشنط، فدعاله بالخير 🌙' },
+    { id: 'night-scope', icon: '🔭', name: 'تلسكوب السطح', price: 50, msg: 'شفت القمر والنجوم من السطح 🔭⭐' },
+  ];
+  const renderNights = () => {
+    hubBody.innerHTML =
+      '<div style="text-align:center;font-weight:700;color:#2e3a59;margin-bottom:8px">🌙 ليالي بليّة: بيتي<br><span style="font-size:12.5px;color:#6b7a99">حاجات ليلية حلوة، كل واحدة بالعملات وبتفضل عندك على طول</span></div>' +
+      '<div style="' + grid2 + '">' + DEV_NIGHTS.map(n =>
+        '<button data-night="' + n.id + '" style="' + btnStyle(devOwned(n.id) ? '#eef7f1' : '#fff') + '">' +
+        '<span style="font-size:25px;display:block">' + n.icon + '</span>' + n.name + priceTag(n.id, n.price) + '</button>').join('') + '</div>' +
+      '<button data-night-go="1" style="' + btnStyle('#2e3a59', '#ffe9b0') + ';margin-top:10px">🌙 خلّيها ليل دلوقتي</button>';
+    hubBody.querySelectorAll('[data-night]').forEach(b => b.onclick = () => {
+      const n = DEV_NIGHTS.find(x => x.id === b.getAttribute('data-night'));
+      if (devBuy(n.id, n.price, n.name, () => { try { setNight(true, true); } catch (e) {} toast(n.msg); })) renderHub();
+    });
+    hubBody.querySelector('[data-night-go]').onclick = () => {
+      try { setNight(true, true); } catch (e) {}
+      hubEl.style.display = 'none';
+      toast('ليل هادي في بليّة: بيتي 🌙');
     };
   };
 
@@ -10307,6 +10290,7 @@ export async function initHouse3D(container, opts = {}) {
     else if (hubTab === 'kitchen2') renderKitchen();
     else if (hubTab === 'season') renderSeason();
     else if (hubTab === 'photo') renderPhoto();
+    else if (hubTab === 'nights') renderNights();
   }
 
   /* ---------- متابعة تغيير الأوضة: تنقّل الأماكن، الديكور، الصوت ---------- */
@@ -10566,7 +10550,7 @@ export async function initHouse3D(container, opts = {}) {
     if (fpBtn) fpBtn.addEventListener('click', () => {
       if (hintEl) hintEl.textContent = ui.classList.contains('freeplay')
         ? 'اتفسّح براحتك وادخل أي أوضة ✨'
-        : 'بليه · دوس على أوضة… أو على أي حاجة جوّه ✨';
+        : 'بليّة: بيتي · دوس على أوضة… أو على أي حاجة جوّه ✨';
     });
     /* أسماء تحت أيقونات الزراير العائمة */
     const labelize = (sel, icon, label) => {

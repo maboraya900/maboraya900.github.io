@@ -58,6 +58,84 @@ const LEARN_DFLT = { xp: { health: 0, science: 0, math: 0, arabic: 0, values: 0,
   gamesWon: 0, factDay: 0, facts: [], draws: [], drawCount: 0, val: {}, sitSeen: {}, mission: null,
   famSeen: {}, famLast: null, pray: null };
 
+
+/* ================= حماية الحفظ من العبث والتلف =================
+   بصمة لكل حفظ في مفتاح منفصل (شكل الحفظ نفسه ما اتغيرش عشان
+   اللعبة ٢د تفضل شغالة). لو الحفظ اتعدّل من برّه اللعبة أو اتلف:
+   القيم بتتظبط لحدود معقولة، والقفزات المستحيلة في العملات/النجوم
+   بتتقطع عند آخر نسخة سليمة + هامش لعب طبيعي. دي حماية من العبث
+   العادي، مش بديل عن سيرفر. */
+const _SALT = 'b' + 'ay' + 'ti' + '#' + '2' + '5' + 'x' + 'q';
+function _hash(str) {
+  let h1 = 0xdeadbeef ^ 0, h2 = 0x41c6ce57 ^ 0;
+  for (let i = 0, ch; i < str.length; i++) {
+    ch = str.charCodeAt(i);
+    h1 = Math.imul(h1 ^ ch, 2654435761);
+    h2 = Math.imul(h2 ^ ch, 1597334677);
+  }
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+  return (h2 >>> 0).toString(36) + '.' + (h1 >>> 0).toString(36);
+}
+const _sigKey = (key) => key + '.sig';
+let _tamperNotice = false;
+export function consumeTamperNotice() { const t = _tamperNotice; _tamperNotice = false; return t; }
+const _num = (v, lo, hi, dflt) => {
+  const n = (typeof v === 'number' && isFinite(v)) ? Math.floor(v) : dflt;
+  return Math.max(lo, Math.min(hi, n));
+};
+function _clean(v, depth) {
+  if (depth > 6) return null;
+  if (Array.isArray(v)) return v.slice(0, 400).map((x) => _clean(x, depth + 1));
+  if (v && typeof v === 'object') {
+    const o = {};
+    for (const k of Object.keys(v).slice(0, 300)) {
+      if (k === '__proto__' || k === 'constructor' || k === 'prototype') continue;
+      o[String(k).slice(0, 80)] = _clean(v[k], depth + 1);
+    }
+    return o;
+  }
+  if (typeof v === 'string') return v.slice(0, 300000);
+  if (typeof v === 'number') return isFinite(v) ? v : 0;
+  if (typeof v === 'boolean' || v === null) return v;
+  return null;
+}
+function _sanitize(key, d) {
+  d = _clean(d, 0) || {};
+  if (key.indexOf('bayti.save') === 0) {
+    d.coins = _num(d.coins, 0, 99999, 0);
+    d.stars = _num(d.stars, 0, 99999, 0);
+    d.hearts = _num(d.hearts, 0, 9999, 0);
+    d.day = _num(d.day, 1, 100000, 1);
+    d.hour = _num(d.hour, 0, 23, 7);
+    d.starsToday = _num(d.starsToday, 0, 9999, 0);
+    d.plantGrow = _num(d.plantGrow, 0, 100000, 0);
+  } else if (key.indexOf('bayti.learning') === 0) {
+    d.xp = (d.xp && typeof d.xp === 'object') ? d.xp : {};
+    for (const dom of DOMAINS) d.xp[dom] = _num(d.xp[dom], 0, 999999, 0);
+    d.quizSolved = _num(d.quizSolved, 0, 999999, 0);
+    d.gamesWon = _num(d.gamesWon, 0, 999999, 0);
+    d.drawCount = _num(d.drawCount, 0, 999999, 0);
+    if (!Array.isArray(d.stickers)) d.stickers = [];
+    d.stickers = d.stickers.filter((s) => typeof s === 'string' && s.length <= 20).slice(0, 500);
+    if (!Array.isArray(d.facts)) d.facts = [];
+    if (!Array.isArray(d.history)) d.history = [];
+    if (!Array.isArray(d.badges)) d.badges = [];
+    if (d.quran && typeof d.quran === 'object') {
+      for (const k of Object.keys(d.quran)) d.quran[k] = _num(d.quran[k], 0, 3, 0);
+    }
+  }
+  return d;
+}
+function _snapshot(key, d) {
+  if (key.indexOf('bayti.save') === 0) return { coins: d.coins | 0, stars: d.stars | 0 };
+  const xp = {}; for (const dom of DOMAINS) xp[dom] = (d.xp && d.xp[dom]) | 0;
+  return { xp };
+}
+function _sign(key, json, d) {
+  try { localStorage.setItem(_sigKey(key), JSON.stringify({ s: _hash(_SALT + key + json), snap: _snapshot(key, d) })); } catch (e) {}
+}
+
 const subs = new Set();
 const notify = () => subs.forEach((f) => { try { f(); } catch (e) {} });
 export function onChange(fn) { subs.add(fn); return () => subs.delete(fn); }
@@ -66,11 +144,43 @@ function read(key, dflt) {
   try {
     const raw = localStorage.getItem(key);
     if (!raw) return JSON.parse(JSON.stringify(dflt));
-    const d = JSON.parse(raw) || {};
-    return Object.assign(JSON.parse(JSON.stringify(dflt)), d);
+    let d = JSON.parse(raw) || {};
+    if (!d || typeof d !== 'object' || Array.isArray(d)) d = {};
+    d = Object.assign(JSON.parse(JSON.stringify(dflt)), d);
+    d = _sanitize(key, d);
+    /* فحص البصمة: تعديل من برّه اللعبة (أو لعب ٢د) بيبان هنا */
+    let meta = null;
+    try { meta = JSON.parse(localStorage.getItem(_sigKey(key)) || 'null'); } catch (e) {}
+    if (meta && meta.s && meta.s !== _hash(_SALT + key + raw)) {
+      const snap = meta.snap || {};
+      let cut = false;
+      if (key.indexOf('bayti.save') === 0) {
+        const maxCoins = Math.min(99999, (snap.coins | 0) + 1000);
+        const maxStars = Math.min(99999, (snap.stars | 0) + 1000);
+        if (d.coins > maxCoins) { d.coins = maxCoins; cut = true; }
+        if (d.stars > maxStars) { d.stars = maxStars; cut = true; }
+      } else if (snap.xp) {
+        for (const dom of DOMAINS) {
+          const mx = Math.min(999999, (snap.xp[dom] | 0) + 500);
+          if (d.xp[dom] > mx) { d.xp[dom] = mx; cut = true; }
+        }
+      }
+      if (cut) _tamperNotice = true;
+      write(key, d); /* إعادة توقيع النسخة المظبوطة */
+    } else if (!meta) {
+      write(key, d); /* أول مرة: توقيع الحفظ الحالي بعد تظبيطه */
+    }
+    return d;
   } catch (e) { return JSON.parse(JSON.stringify(dflt)); }
 }
-function write(key, val) { try { localStorage.setItem(key, JSON.stringify(val)); } catch (e) {} }
+function write(key, val) {
+  try {
+    const clean = _sanitize(key, Object.assign({}, val));
+    const json = JSON.stringify(clean);
+    localStorage.setItem(key, json);
+    _sign(key, json, clean);
+  } catch (e) {}
+}
 
 export const getSave = () => { migrateOnce(); return read(SAVE_KEY(), SAVE_DFLT); };
 export const getLearn = () => { migrateOnce(); return read(LEARN_KEY(), LEARN_DFLT); };
@@ -96,15 +206,29 @@ export function putSave(obj) {
 }
 export function coins() { return getSave().coins || 0; }
 
+let _earnWindow = [];
 export function addCoins(n) {
+  n = Math.floor(Number(n) || 0);
+  if (n > 0) {
+    n = Math.min(n, 200); /* مكافأة واحدة معقولة */
+    const now = Date.now();
+    _earnWindow = _earnWindow.filter((t) => now - t.at < 60000);
+    const earned = _earnWindow.reduce((a, t) => a + t.n, 0);
+    if (earned + n > 600) n = Math.max(0, 600 - earned); /* سقف كسب في الدقيقة */
+    if (n > 0) _earnWindow.push({ at: now, n });
+    if (!n) return coins();
+  } else {
+    n = Math.max(n, -100000);
+  }
   const s = getSave();
-  s.coins = Math.max(0, (s.coins || 0) + n);
+  s.coins = Math.max(0, Math.min(99999, (s.coins || 0) + n));
   write(SAVE_KEY(), s);
   notify();
   return s.coins;
 }
 
 export function addXP(domain, n) {
+  n = Math.max(0, Math.min(100, Math.floor(Number(n) || 0)));
   if (!DOMAINS.includes(domain) || !n) return totalXP();
   const l = getLearn();
   l.xp = l.xp || {};
@@ -202,7 +326,7 @@ export function markReading(key, xp = 1, coin = 0) {
 }
 
 export function reset() {
-  try { localStorage.removeItem(SAVE_KEY()); localStorage.removeItem(LEARN_KEY()); } catch (e) {}
+  try { localStorage.removeItem(SAVE_KEY()); localStorage.removeItem(LEARN_KEY()); localStorage.removeItem(SAVE_KEY() + '.sig'); localStorage.removeItem(LEARN_KEY() + '.sig'); } catch (e) {}
   notify();
 }
 

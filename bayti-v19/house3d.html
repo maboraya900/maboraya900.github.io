@@ -2,8 +2,10 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' blob:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>بليه — بيت بيتي 3D</title>
+<title>بليّة: بيتي — لعبة أطفال إسلامية 3D</title>
 <script>
 (function(){try{var m=/[?&]room=([^&]+)/.exec(location.search);var r=m?decodeURIComponent(m[1]):"outside";
 if(r&&r!=="outside")document.documentElement.className+=" nostill";}catch(e){}})();
@@ -28,7 +30,7 @@ if(r&&r!=="outside")document.documentElement.className+=" nostill";}catch(e){}})
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="بليه">
-<meta property="og:title" content="بليه — بيت بيتي 3D">
+<meta property="og:title" content="بليّة: بيتي — لعبة أطفال إسلامية 3D">
 <meta property="og:image" content="icons/icon-512.png">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="icons/icon-512.png">
@@ -61,7 +63,7 @@ if(r&&r!=="outside")document.documentElement.className+=" nostill";}catch(e){}})
 </head>
 <body>
 <div id="splash" role="button" tabindex="0" aria-label="ابدأ اللعب">
-  <img src="icons/splash-1920.jpg" alt="بليه — طفولة بتتلعب، مش بتتفرج" fetchpriority="high">
+  <img src="icons/splash-1920.jpg" alt="بليّة: بيتي — طفولة بتتلعب، مش بتتفرج" fetchpriority="high">
   <div class="go">اضغط للبدء</div>
 </div>
 <script>
@@ -104,7 +106,7 @@ if(r&&r!=="outside")document.documentElement.className+=" nostill";}catch(e){}})
 <script src="push.js" defer></script>
 <script type="module">
   try {
-    const { initHouse3D } = await import('./house3d.js?v=20261225k2');   /* ← غيّر الرقم ده مع كل نشر: الكاش max-age=600 */
+    const { initHouse3D } = await import('./house3d.js?v=' + (new Date().getFullYear() + String(new Date().getMonth()+1).padStart(2,'0') + String(new Date().getDate()).padStart(2,'0') + String(new Date().getHours()).padStart(2,'0'))); /* تحديث تلقائي كل ساعة */
     initHouse3D(document.getElementById('house3d'), {
       onBack: () => { location.href = '../bayti2d.html'; },
     });
