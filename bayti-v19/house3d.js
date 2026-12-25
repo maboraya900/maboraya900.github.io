@@ -25,7 +25,10 @@ import { getLearn, getSave, DOMAINS, DOMAIN_AR, levelOf, badgesOf, onChange as p
    وقايمة الجديد من whatsnew.json وزرارين: «حدّث دلوقتى» و«بعدين».
    بعد التحديث تظهر رسالة مرة واحدة «✅ اتحدثت — الجديد: …» وتختفي لوحدها.
    لو مفيش نت أو الملفات مش موجودة: مفيش أي حاجة تظهر واللعبة تكمل عادى. */
-const BAYTI_BUILD_ID = '20261225v';
+/* الرقم ده احتياطى بس لو build.txt مش موجود أو النت وقع. أول ما build.txt
+   يوصل بيتحدّث بنفسه (شوف readBuildTxt تحت) — فمفيش رقم قديم بيفضل معلّق
+   ويخلّى النقطة الحمرا تفضل ظاهرة على طول. */
+let BAYTI_BUILD_ID = '20261225z2';
 /* النسخة اللى اتطبّقت فعليًا على الجهاز (localStorage) — عشان رسالة «فيه تحديث
    جديد» ماتلفّش لو الماركر الثابت اتأخر عن build.txt */
 const APPLIED_KEY = 'bayti.appliedBuild';
@@ -131,7 +134,7 @@ function markApplied(build) { try { if (build) localStorage.setItem(APPLIED_KEY,
     try {
       topBtnEl = el || null;
       if (topBtnEl) { topBtnEl.style.position = 'relative'; hideIcon(); }
-      setBadge(!!(currentBuild && currentBuild !== BAYTI_BUILD_ID));
+      setBadge(!!(currentBuild && currentBuild !== appliedBuild()));
     } catch (e) {}
   }
 
@@ -279,7 +282,10 @@ function markApplied(build) { try { if (build) localStorage.setItem(APPLIED_KEY,
         .then((txt) => {
           clearTimeout(timer);
           const v = String(txt || '').trim();
-          if (!v || v === appliedBuild()) return;
+          if (!v) return;
+          // الرقم اللى الصفحة دى اتحمّلت بيه = اللى فى build.txt دلوقتى
+          BAYTI_BUILD_ID = v;
+          if (v === appliedBuild()) return;
           /* لو المستخدم داس «بعدين» على نفس النسخة قبل كده، نسيبه فى حاله */
           try { if (sessionStorage.getItem(PICKED_KEY) === v) return; } catch (e) {}
           show(v);
@@ -812,6 +818,7 @@ function model(parent, name, x, y, z, ry = 0, scale = 2.55, opts = {}) {
    اللون محفوظ على المجموعة (userData.tint) فلو الموديل وصل بعدين بيرجع يتصبغ. */
 function applyTint(g) {
   const hex = g && g.userData && g.userData.tint;
+  const wood = g && g.userData && g.userData.tintWood;
   if (!hex) return;
   g.traverse(o => {
     if (!o.isMesh || !o.material) return;
@@ -819,16 +826,21 @@ function applyTint(g) {
       if (!m || !m.color) return m;
       const nm = m.clone();
       const src = (m.userData && m.userData.srcMat) || '';
-      if (/wood|leg|metal/i.test(src)) return nm;
+      if (/wood|leg|metal/i.test(src)) {
+        // الخشب جوه الموديل كان بيبان من خرم صغير فى القماش لما القماش بقى كحلى
+        if (wood) nm.color.setHex(wood);
+        return nm;
+      }
       nm.color.setHex(hex);
       return nm;
     };
     o.material = Array.isArray(o.material) ? o.material.map(one) : one(o.material);
   });
 }
-function tintFurn(g, hex) {
+function tintFurn(g, hex, woodHex) {
   if (!g) return g;
   g.userData.tint = hex;
+  if (woodHex) g.userData.tintWood = woodHex;
   applyTint(g);
   return g;
 }
@@ -928,8 +940,9 @@ function procArmchair(parent, x, y, z, ry, mat = M.greenFab) { return procSofa(p
 function sofaPillows(parent, x, y, z, ry, w) {
   const cols = [M.greenFab, M.blueFab, colorMat(0xc98a4b, .95)];
   const g = G(parent, x, y, z, ry);
-  [-w * .29, 0, w * .29].forEach((px, i) => {
-    const p = B(g, cols[i % 3], .68, .62, .2, px, .7, -.32, { rx: -.34, ry: rnd(-.1, .1), rz: rnd(-.08, .08) });
+  // الوسادة اللى على الطرف كانت بتعدّى من المسند (عرضها .٦٨ والمسند على ١.٢) — قرّبناها لجوه
+  [-w * .235, 0, w * .235].forEach((px, i) => {
+    const p = B(g, cols[i % 3], .58, .58, .18, px, .7, -.34, { rx: -.34, ry: rnd(-.1, .1), rz: rnd(-.08, .08) });
     p.userData.__deco = true;
   });
   return g;
@@ -1761,9 +1774,9 @@ function buildLiving(root, anim) {
   const livChair2 = armchair(g, -7.5, .24, 1.95, Math.PI - .22, M.blueFab);
   const livTable = coffeeTable(g, -7.5, .24, .4, Math.PI / 2, 2.4);
   // قماش كحلى للكنبة والكرسيين عشان يبانوا على السجادة الطينى
-  tintFurn(livSofa, 0x3f5b7a);
-  tintFurn(livChair1, 0x3f5b7a);
-  tintFurn(livChair2, 0x3f5b7a);
+  tintFurn(livSofa, 0x3f5b7a, 0x2f4a63);
+  tintFurn(livChair1, 0x3f5b7a, 0x2f4a63);
+  tintFurn(livChair2, 0x3f5b7a, 0x2f4a63);
   sofaPillows(g, -5.6, .24, .4, -Math.PI / 2, 3.8);
   tableBooks(livTable);
   floorLamp(g, -4.35, .24, 2.1); floorLamp(g, -4.35, .24, -1.5);
