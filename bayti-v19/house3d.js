@@ -23,7 +23,7 @@ import { getLearn, getSave, DOMAINS, DOMAIN_AR, levelOf, badgesOf, onChange as p
    ونقارن. لو فيه نسخة أحدث: **البانر الأول** «بننزّله…» وبعد ٥ ثواني ريفريش
    واحد بس. وبعد الريفريش رسالة صغيرة «اتحدثت لآخر نسخة» تختفي لوحدها.
    لو الرقم مطابق: مفيش أي حاجة تظهر خالص. */
-const BAYTI_BUILD_ID = '20261225f';
+const BAYTI_BUILD_ID = '20261225g';
 (function autoUpdateOnOpen() {
   const KEY = 'bayti.autoReload';
   const showBanner = (text) => {
