@@ -83,10 +83,10 @@ try { window.__baytiBuild = BAYTI_BUILD; } catch (e) {}
         if (document.hidden) return;
         const r = await fetch(fileUrl.toString(), { method: 'HEAD', cache: 'no-store' });
         if (!r.ok) return;
-        const etag = (r.headers.get('etag') || '') + '|' +
-          (r.headers.get('last-modified') || '') + '|' +
-          (r.headers.get('content-length') || '');
-        if (!etag.replace(/\|/g, '')) return;
+        /* بصمة المحتوى بس: الـETag عند GitHub Pages بيتغير لما الملف نفسه يتغير.
+           Last-Modified بيتغير مع أى نشر فى الريبو، فكان هيطلع البانر من غير تحديث حقيقى. */
+        const etag = r.headers.get('etag') || '';
+        if (!etag) return;
         const stored = readStored();
         if (!stored || !stored.etag) { store(etag); return; }
         if (stored.etag === etag) return;
@@ -9784,7 +9784,7 @@ export async function initHouse3D(container, opts = {}) {
     fpsBtn.style.background = '#e8f3ee'; fpsBtn.style.color = '#2e6f5e';
     const fpsBox = document.createElement('div');
     fpsBox.setAttribute('data-role', 'fps-counter');
-    fpsBox.style.cssText = 'position:absolute;top:calc(122px + env(safe-area-inset-top,0px));left:10px;' +
+    fpsBox.style.cssText = 'position:absolute;top:calc(158px + env(safe-area-inset-top,0px));left:10px;' +
       'z-index:80;pointer-events:none;background:rgba(20,28,44,.72);color:#fff;display:none;' +
       'font:700 13px/1.5 var(--bayti-ar,system-ui);padding:5px 12px;border-radius:999px;white-space:nowrap';
     ui.appendChild(fpsBox);
