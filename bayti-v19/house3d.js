@@ -20,14 +20,37 @@
 import { getLearn, getSave, DOMAINS, DOMAIN_AR, levelOf, badgesOf, onChange as progressOnChange, addXP, addCoins, coins, totalXP, saveMath, STICKERS, stickerList, addSticker, getMission, saveMission, putSave, CHILDREN, activeChild, setActiveChild, childChosen, SAVE_KEY, LEARN_KEY } from './progress.js';
 /* ===== تحديث تلقائي أول ما الصفحة تفتح =====
    الرقم ده بيتغيّر مع كل نشر. أول ما اللعبة تفتح، بنجيب build.txt من غير كاش
-   ونقارن. لو فيه نسخة أحدث، بنعيد التحميل مرة واحدة بس بالرقم الجديد.
-   الحماية من اللوب: علم في sessionStorage + مهلة قصيرة + كل حاجة في try/catch
-   عشان ما تأخرش اللعبة ولا تعلّقها لو مفيش نت. */
-const BAYTI_BUILD_ID = '20261225d';
+   ونقارن. لو فيه نسخة أحدث: **البانر الأول** «بننزّله…» وبعد ٥ ثواني ريفريش
+   واحد بس. وبعد الريفريش رسالة صغيرة «اتحدثت لآخر نسخة» تختفي لوحدها.
+   لو الرقم مطابق: مفيش أي حاجة تظهر خالص. */
+const BAYTI_BUILD_ID = '20261225e';
 (function autoUpdateOnOpen() {
+  const KEY = 'bayti.autoReload';
+  const showBanner = (text) => {
+    try {
+      if (!document.body) return null;
+      const b = document.createElement('div');
+      b.setAttribute('data-role', 'auto-update-banner');
+      b.textContent = text;
+      b.style.cssText = 'position:fixed;top:calc(122px + env(safe-area-inset-top,0px));left:50%;' +
+        'transform:translateX(-50%);z-index:99999;white-space:nowrap;' +
+        'background:#2e6f5e;color:#fff;font:700 15px/1.3 var(--bayti-ar,system-ui);' +
+        'border-radius:999px;padding:12px 20px;box-shadow:0 10px 30px rgba(0,0,0,.4);' +
+        'max-width:94vw;overflow:hidden;text-overflow:ellipsis;pointer-events:none';
+      document.body.appendChild(b);
+      return b;
+    } catch (e) { return null; }
+  };
   try {
     if (typeof sessionStorage === 'undefined') return;
-    if (sessionStorage.getItem('bayti.autoReload')) return;      // مرة واحدة في الجلسة
+    /* (ب) رجعنا من ريفريش تحديث: رسالة صغيرة تختفي لوحدها */
+    const cameFromUpdate = sessionStorage.getItem(KEY);
+    if (cameFromUpdate) {
+      try { sessionStorage.removeItem(KEY); } catch (e) {}
+      const ok = showBanner('✅ اتحدثت لآخر نسخة');
+      if (ok) setTimeout(() => { try { ok.remove(); } catch (e) {} }, 4000);
+      return;                                   // مفيش فحص تاني في نفس الفتحة
+    }
     const ctl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
     const timer = setTimeout(() => { try { if (ctl) ctl.abort(); } catch (e) {} }, 2500);
     fetch('build.txt?ts=' + Date.now(), ctl ? { cache: 'no-store', signal: ctl.signal } : { cache: 'no-store' })
@@ -35,11 +58,15 @@ const BAYTI_BUILD_ID = '20261225d';
       .then((txt) => {
         clearTimeout(timer);
         const v = String(txt || '').trim();
-        if (!v || v === BAYTI_BUILD_ID) return;
-        try { sessionStorage.setItem('bayti.autoReload', v); } catch (e) {}
-        const u = new URL(location.href);
-        u.searchParams.set('v', v);
-        location.replace(u.toString());
+        if (!v || v === BAYTI_BUILD_ID) return;   // مطابق: مفيش أي حاجة
+        /* (أ) فيه جديد: البانر الأول، وبعد ٥ ثواني ريفريش لوحده */
+        showBanner('✨ في تحديث جديد! بننزّله…');
+        setTimeout(() => {
+          try { sessionStorage.setItem(KEY, v); } catch (e) {}
+          const u = new URL(location.href);
+          u.searchParams.set('v', v);
+          location.replace(u.toString());
+        }, 5000);
       })
       .catch(() => { clearTimeout(timer); });
   } catch (e) {}
@@ -9774,7 +9801,8 @@ export async function initHouse3D(container, opts = {}) {
       'width:min(92vw,420px);box-shadow:0 18px 50px rgba(0,0,0,.45);text-align:center;position:relative">' +
       '<div style="font-size:20px;font-weight:700;color:#2e3a59;margin-bottom:12px">المزيد</div>' +
       '<div data-role="moregrid" style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px"></div>' +
-      '<div data-role="build-stamp" style="margin-top:12px;font-size:13px;font-weight:700;color:#2e6f5e">🏷️ ' + BAYTI_BUILD + '</div></div>';
+      '<div data-role="build-stamp" style="margin-top:12px;font-size:13px;font-weight:700;color:#2e6f5e">🏷️ ' + BAYTI_BUILD + ' · <span data-build="' + BAYTI_BUILD_ID + '" dir="ltr" style="font-family:ui-monospace,Menlo,monospace;unicode-bidi:isolate"></span></div>' +
+      '<style>[data-build]::after{content:attr(data-build)}</style></div>';
     ui.appendChild(moreEl);
     const stamp = document.createElement('div');
     stamp.setAttribute('data-role', 'build-stamp-pill');
