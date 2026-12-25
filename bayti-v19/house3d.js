@@ -11358,7 +11358,7 @@ export async function initHouse3D(container, opts = {}) {
    ورا التانى بعد ما اللعبة تبقى جاهزة — أول باك (٧٤ كيلو) بيبقى جاهز فى ~٢ ثانية. */
 (function warmUiAudio() {
   try {
-    const LIST = ['ui3d_hdr', 'ui3d_tab', 'ui3d_rooms1', 'ui3d_rooms2', 'ui3d_rooms3', 'ui3d_rooms4', 'ui3d_games'];
+    const LIST = ['ui3d_hdr', 'ui3d_tab', 'ui3d_room17', 'ui3d_room16', 'ui3d_room15', 'ui3d_room14', 'ui3d_room13', 'ui3d_room12', 'ui3d_room11', 'ui3d_room10', 'ui3d_room9', 'ui3d_room8', 'ui3d_room7', 'ui3d_room6', 'ui3d_room5', 'ui3d_room4', 'ui3d_room3', 'ui3d_room2', 'ui3d_room1', 'ui3d_games'];
     let i = 0;
     const step = () => {
       if (i >= LIST.length) return;
