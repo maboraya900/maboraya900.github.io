@@ -10309,7 +10309,7 @@ window.S = S;
 (function () {
   'use strict';
 
-  var BAYTI2D_BUILD = '20261226h';                 /* ← رقم النسخة المخبوزة */
+  var BAYTI2D_BUILD = '20261226i';                 /* ← رقم النسخة المخبوزة */
   var BUILD_URL = './build2d.txt';                 /* ← آخر رقم منشور */
   var NEWS_URLS = ['./whatsnew2d.json', './bayti-v19/whatsnew.json'];
   var GENERIC = ['تحسينات وإصلاحات'];
@@ -10746,6 +10746,19 @@ window.S = S;
     if (html != null) e.innerHTML = html;
     return e;
   }
+  /* تلميح ودود للطفل: بيظهر لو داس دوسة عادية على زرار أبوابه */
+  function parentHint(text) {
+    try {
+      var t = el('div', 'position:fixed;left:50%;transform:translateX(-50%);bottom:calc(26px + env(safe-area-inset-bottom,0px));' +
+        'z-index:99998;background:#2E3A59;color:#FFE9B0;font:800 14.5px/1.6 ' + FONT + ';border-radius:16px;' +
+        'padding:11px 16px;max-width:88vw;text-align:center;box-shadow:0 10px 30px rgba(0,0,0,.35);' +
+        'direction:rtl;pointer-events:none', text);
+      t.setAttribute('data-role', 'parent-hint');
+      document.body.appendChild(t);
+      setTimeout(function () { try { t.remove(); } catch (e) {} }, 2600);
+    } catch (e) {}
+  }
+
   var BTN = 'border:2px solid #e8dcc2;border-radius:12px;padding:7px 2px;min-height:44px;background:#fff;color:#2e3a59;' +
     'cursor:pointer;font-family:' + FONT + ';font-weight:800;font-size:12px;line-height:1.2;width:100%;box-sizing:border-box';
   var BIG = 'border:2px solid #e8dcc2;border-radius:14px;padding:10px 8px;min-height:50px;background:#fff;color:#2e3a59;' +
@@ -10828,7 +10841,7 @@ window.S = S;
     wrap.querySelector('[data-gate="ok"]').onclick = go;
     inp.onkeydown = function (e) { if (e.key === 'Enter') go(); };
     wrap.querySelector('[data-gate="cancel"]').onclick = close;
-    setTimeout(function () { try { inp.focus(); } catch (e) {} }, 120);
+    /* قرار محمود: مفيش فوكس أوتوماتيك — الكيبورد بيفتح بس لما حد يدوس على الخانة بنفسه */
   }
   function close() { wrap.style.display = 'none'; titleSpoken = false; }
   /* ---- القفل المخفي (2D): دوت ١٠٪ + ضغطة ١.٢ ثانية → شاشة الأهل بكلمة سر ----
@@ -10891,7 +10904,7 @@ window.S = S;
     var B = wrap.querySelector('[data-lock="b"]');
     var err = wrap.querySelector('[data-lock="err"]');
     var say = function (t) { err.textContent = t; err.style.display = 'block'; };
-    setTimeout(function () { try { A.focus(); } catch (e) {} }, 120);
+    /* قرار محمود: مفيش فوكس أوتوماتيك على شاشة كلمة السر كمان */
     wrap.querySelector('[data-lock="cancel"]').onclick = close;
     var submit = function () {
       var a = String(A.value || '').trim();
@@ -11039,7 +11052,39 @@ window.S = S;
       '<button data-end="parent" style="' + BIG + ';margin-top:14px">أنا ولي الأمر</button></div>');
     endWrap.style.display = 'flex';
     playClip('pl_end');
-    endWrap.querySelector('[data-end="parent"]').onclick = function () { endWrap.style.display = 'none'; openGate(); };
+    /* قرار محمود: «أنا ولي الأمر» ضغطة طويلة ١٫٢ ث بس — الدوسة العادية مابتفتحش بوابة ولا كيبورد */
+    (function () {
+      var endBtn = endWrap.querySelector('[data-end="parent"]');
+      if (!endBtn) return;
+      var endT = null, endArmed = false;
+      var endStart = function (e) {
+        try { if (e && e.cancelable) e.preventDefault(); } catch (err) {}
+        if (endT) return;
+        endArmed = false;
+        endT = setTimeout(function () {
+          endT = null; endArmed = true;
+          try { if (navigator.vibrate) navigator.vibrate(12); } catch (err) {}
+        }, 1200);
+      };
+      /* البوابة بتفتح بعد ما الصباع يتشال — عشان الكيبورد والزرار ما يفتحوش تحت الصباع نفسه */
+      var endRelease = function () {
+        if (endT) { clearTimeout(endT); endT = null; parentHint('اسأل ماما أو بابا'); return; }
+        if (endArmed) {
+          endArmed = false;
+          setTimeout(function () {
+            try { endWrap.style.display = 'none'; openGate(); } catch (err) {}
+          }, 80);
+        }
+      };
+      var endCancel = function () {
+        if (endT) { clearTimeout(endT); endT = null; }
+        endArmed = false;
+      };
+      ['pointerdown', 'touchstart'].forEach(function (ev) { endBtn.addEventListener(ev, endStart, { passive: false }); });
+      ['pointerup', 'touchend'].forEach(function (ev) { endBtn.addEventListener(ev, endRelease); });
+      ['pointerleave', 'pointercancel', 'touchcancel'].forEach(function (ev) { endBtn.addEventListener(ev, endCancel); });
+      endBtn.addEventListener('click', function (e) { try { e.preventDefault(); e.stopPropagation(); } catch (err) {} });
+    })();
   }
   function hideEnd() { ended = false; endWrap.style.display = 'none'; }
 
