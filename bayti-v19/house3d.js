@@ -10876,6 +10876,137 @@ export async function initHouse3D(container, opts = {}) {
     inp.onkeydown = (e) => { if (e.key === 'Enter') tryIn(); };
     parentEl.querySelector('[data-gate="cancel"]').onclick = () => { parentEl.style.display = 'none'; };
   }
+
+  /* =====================================================================
+     القفل المخفي: دوت شفاف ١٠٪ + ضغطة ١.٢ ثانية → شاشة الأهل بكلمة سر.
+     كلمة السر بتتحفظ فى bayti.parent (هاش SHA-256، مش النص).
+     مفيش كلمة سر فى الكود، وأول مرة بيطلب من الأهل يحددوها.
+     بوابة الحساب (gateAnswer) زى ما هى — القفل ده طريق تانى ليها.
+     ===================================================================== */
+  const PASS_FIELD = 'passHash';
+  const hashPass = async (t) => {
+    const txt = 'bayti-lock:' + t;
+    try {
+      const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(txt));
+      return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
+    } catch (e) {
+      /* من غير crypto: هاش بسيط — الحماية هنا من الطفل مش من مخترق */
+      let h = 5381;
+      for (let i = 0; i < txt.length; i++) h = ((h << 5) + h + txt.charCodeAt(i)) | 0;
+      return 'djb:' + (h >>> 0).toString(16);
+    }
+  };
+  const passHashOf = () => (parentLoad()[PASS_FIELD] || '');
+
+  const lockEl = document.createElement('div');
+  lockEl.setAttribute('data-role', 'lockdot');
+  lockEl.style.cssText = 'position:fixed;left:4px;bottom:calc(4px + env(safe-area-inset-bottom,0px));' +
+    'width:18px;height:18px;border-radius:50%;background:#22304f;opacity:.10;z-index:70;' +
+    'touch-action:none;user-select:none;-webkit-user-select:none';
+  document.body.appendChild(lockEl);
+
+  const lockSheet = document.createElement('div');
+  lockSheet.style.cssText = 'position:fixed;inset:0;z-index:97;display:none;align-items:center;justify-content:center;' +
+    'background:rgba(18,24,40,.62);padding:12px;box-sizing:border-box';
+  document.body.appendChild(lockSheet);
+
+  const lockBtn = (bg, col, extra) => 'border:2px solid #e8dcc2;border-radius:14px;padding:11px 8px;min-height:50px;' +
+    'background:' + (bg || '#fff') + ';color:' + (col || '#2e3a59') + ';cursor:pointer;font-family:inherit;' +
+    'font-weight:800;font-size:14.5px;width:100%;box-sizing:border-box;' + (extra || '');
+
+  /* mode: 'set' (أول مرة / تغيير) أو 'enter' */
+  function openLockSheet(mode) {
+    const first = !passHashOf();
+    const isSet = mode === 'set';
+    lockSheet.innerHTML =
+      '<div style="background:#fffbf2;border-radius:24px;padding:18px;width:min(94vw,400px);direction:rtl;' +
+      'font-family:system-ui;box-shadow:0 18px 50px rgba(0,0,0,.45)">' +
+      '<div style="text-align:center;font-size:19px;font-weight:800;color:#2e3a59">🔒 ' +
+        (isSet ? (first ? 'حدد كلمة سر للأهل' : 'غيّر كلمة السر') : 'كلمة السر') + '</div>' +
+      (first && isSet
+        ? '<div style="margin:8px 0 10px;background:#fff3d6;border:2px solid #f0d79a;border-radius:12px;padding:9px;' +
+          'font-size:12.5px;color:#8a5a00;font-weight:700;line-height:1.6">كلمة السر القديمة معروفة عند الطفل — ' +
+          'اختار كلمة جديدة دلوقتى.</div>'
+        : '<div style="text-align:center;color:#6b7a99;font-size:13px;margin:6px 0 10px">' +
+          (isSet ? '٤ أرقام على الأقل' : 'اكتب كلمة السر') + '</div>') +
+      '<input data-lock="a" inputmode="numeric" type="password" autocomplete="new-password" ' +
+        'style="width:100%;min-height:52px;margin-bottom:8px;border:2px solid #e8dcc2;border-radius:14px;' +
+        'text-align:center;font-size:22px;font-family:inherit;box-sizing:border-box" placeholder="' +
+        (isSet ? 'كلمة السر الجديدة' : 'كلمة السر') + '">' +
+      (isSet ? '<input data-lock="b" inputmode="numeric" type="password" autocomplete="new-password" ' +
+        'style="width:100%;min-height:52px;margin-bottom:8px;border:2px solid #e8dcc2;border-radius:14px;' +
+        'text-align:center;font-size:22px;font-family:inherit;box-sizing:border-box" placeholder="تأكيد كلمة السر">' : '') +
+      '<div data-lock="err" style="display:none;text-align:center;color:#c0392b;font-weight:700;margin-bottom:8px"></div>' +
+      '<button data-lock="ok" style="' + lockBtn('#2e6f5e', '#fff') + '">' + (isSet ? 'احفظ' : 'دخول') + '</button>' +
+      '<button data-lock="cancel" style="' + lockBtn() + ';margin-top:8px">رجوع للعب</button></div>';
+    lockSheet.style.display = 'flex';
+    const A = lockSheet.querySelector('[data-lock="a"]');
+    const B = lockSheet.querySelector('[data-lock="b"]');
+    const err = lockSheet.querySelector('[data-lock="err"]');
+    const say = (t) => { err.textContent = t; err.style.display = 'block'; };
+    setTimeout(() => { try { A.focus(); } catch (e) {} }, 120);
+    lockSheet.querySelector('[data-lock="cancel"]').onclick = () => { lockSheet.style.display = 'none'; };
+    const submit = async () => {
+      const a = String(A.value || '').trim();
+      if (isSet) {
+        if (a.length < 4) return say('٤ أرقام على الأقل');
+        if (B && a !== String(B.value || '').trim()) return say('التأكيد مش مطابق');
+        await (async () => { const d = parentLoad(); d[PASS_FIELD] = await hashPass(a); parentSave(d); })();
+        lockSheet.style.display = 'none';
+        renderParent(); parentEl.style.display = 'flex';
+        try { toast('اتحفظت كلمة السر 🔒'); } catch (e) {}
+        return;
+      }
+      const want = passHashOf();
+      const got = await hashPass(a);
+      if (got === want) {
+        lockSheet.style.display = 'none';
+        renderParent(); parentEl.style.display = 'flex';
+      } else {
+        say('مش صح، جرّب تاني');
+        A.value = '';
+      }
+    };
+    lockSheet.querySelector('[data-lock="ok"]').onclick = submit;
+    const onKey = (e) => { if (e.key === 'Enter') submit(); };
+    A.onkeydown = onKey; if (B) B.onkeydown = onKey;
+  }
+
+  /* ضغطة طويلة ١.٢ ثانية على الدوت */
+  let lockTimer = null;
+  const lockStart = (e) => {
+    try { if (e && e.cancelable) e.preventDefault(); } catch (err) {}
+    lockTimer = setTimeout(() => {
+      lockTimer = null;
+      if (passHashOf()) openLockSheet('enter'); else openLockSheet('set');
+    }, 1200);
+  };
+  const lockStop = () => { if (lockTimer) { clearTimeout(lockTimer); lockTimer = null; } };
+  lockEl.addEventListener('pointerdown', lockStart);
+  lockEl.addEventListener('pointerup', lockStop);
+  lockEl.addEventListener('pointerleave', lockStop);
+  lockEl.addEventListener('pointercancel', lockStop);
+  lockEl.addEventListener('touchstart', lockStart, { passive: false });
+  lockEl.addEventListener('touchend', lockStop);
+  lockEl.addEventListener('touchcancel', lockStop);
+  lockEl.addEventListener('contextmenu', (e) => { try { e.preventDefault(); } catch (err) {} });
+
+  /* زرار «تغيير كلمة السر» جوه شاشة الأهل */
+  try {
+    const mo = new MutationObserver(() => {
+      if (parentEl.style.display === 'none') return;
+      if (parentEl.querySelector('[data-p="chpass"]')) return;
+      const card = parentEl.firstElementChild;
+      if (!card) return;
+      const b = document.createElement('button');
+      b.setAttribute('data-p', 'chpass');
+      b.textContent = '🔒 تغيير كلمة السر';
+      b.style.cssText = lockBtn('#fff', '#2e3a59', 'margin-top:10px;');
+      b.onclick = () => openLockSheet('set');
+      card.appendChild(b);
+    });
+    mo.observe(parentEl, { childList: true, subtree: false });
+  } catch (e) {}
   function renderParent() {
     const d = parentLoad();
     const rep = childReport(parentChild);
