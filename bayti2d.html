@@ -2559,13 +2559,48 @@ function recordDay(dayStars, dayActs, dayNum){
   if (L.history.length > 30) L.history.shift();
   saveLearning();
 }
+/* مفتاح التعلّم بقى للطفل (bayti.learning.<طفل>) — نفس مفتاح 3D بالظبط،
+   عشان XP والشارات والقرآن والستيكرات يبقوا واحد فى اللعبتين. */
+function learnKey(){
+  var c = 'yusuf';
+  try {
+    var v = localStorage.getItem('bayti.child');
+    if (v === 'yusuf' || v === 'anas' || v === 'lian') c = v;
+  } catch(e){}
+  return 'bayti.learning.' + c;
+}
 function saveLearning(){
-  try { localStorage.setItem('bayti.learning', JSON.stringify({xp:L.xp, history:L.history, quran:L.quran||null, rewards:L.rewards||[], prizes:L.prizes||[], math:L.math||null, badges:L.badges||[], quizSolved:L.quizSolved||0, gamesWon:L.gamesWon||0, factDay:L.factDay||0, facts:L.facts||[], draws:L.draws||[], drawCount:L.drawCount||0, val:L.val||{}, sitSeen:L.sitSeen||{}, famSeen:L.famSeen||{}, famLast:(L.famLast!=null?L.famLast:null), pray:L.pray||null})); } catch(e){}
+  try {
+    var key = learnKey();
+    /* بنقرا الموجود الأول ونحدّث عليه — عشان ما نمسحش حقول 3D
+       (pillars · mission · stickers · غيرها) اللى 2D مابيعرفهاش */
+    var prev = {};
+    try { prev = JSON.parse(localStorage.getItem(key) || '{}') || {}; } catch(e) { prev = {}; }
+    var out = {};
+    for (var pk in prev) if (Object.prototype.hasOwnProperty.call(prev, pk)) out[pk] = prev[pk];
+    out.xp = L.xp; out.history = L.history; out.quran = L.quran||null;
+    out.rewards = L.rewards||[]; out.prizes = L.prizes||[]; out.math = L.math||null;
+    out.badges = L.badges||[]; out.quizSolved = L.quizSolved||0; out.gamesWon = L.gamesWon||0;
+    out.factDay = L.factDay||0; out.facts = L.facts||[]; out.draws = L.draws||[];
+    out.drawCount = L.drawCount||0; out.val = L.val||{}; out.sitSeen = L.sitSeen||{};
+    out.famSeen = L.famSeen||{}; out.famLast = (L.famLast!=null?L.famLast:null);
+    out.pray = L.pray||null;
+    out.stickers = L.stickers||[];
+    localStorage.setItem(key, JSON.stringify(out));
+  } catch(e){}
 }
 function loadLearning(){
   try {
-    var d = JSON.parse(localStorage.getItem('bayti.learning')||'null');
+    var key = learnKey();
+    var raw = localStorage.getItem(key);
+    if (!raw) {
+      /* ترحيل مرة واحدة: تقدّم 2D القديم (مفتاح واحد) يروح لمفتاح الطفل */
+      var legacy = localStorage.getItem('bayti.learning');
+      if (legacy) { try { localStorage.setItem(key, legacy); } catch(e){} raw = legacy; }
+    }
+    var d = JSON.parse(raw||'null');
     if (!d) return;
+    if (d.stickers) L.stickers = d.stickers;
     if (d.xp) for (var k in d.xp) if (L.xp[k]!=null) L.xp[k] = d.xp[k];
     L.history = d.history || [];
     if (d.quran) L.quran = d.quran;
