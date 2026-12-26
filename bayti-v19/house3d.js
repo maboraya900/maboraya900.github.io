@@ -28,7 +28,7 @@ import { getLearn, getSave, DOMAINS, DOMAIN_AR, levelOf, badgesOf, onChange as p
 /* الرقم ده احتياطى بس لو build.txt مش موجود أو النت وقع. أول ما build.txt
    يوصل بيتحدّث بنفسه (شوف readBuildTxt تحت) — فمفيش رقم قديم بيفضل معلّق
    ويخلّى النقطة الحمرا تفضل ظاهرة على طول. */
-const BAYTI_BUILD_ID = '20261226z12';
+const BAYTI_BUILD_ID = '20261226z13';
 const cmpBuild = (a, b) => { /* مقارنة طبيعية: z3p < z6 < z9test < z10 */
   const pa = String(a || '').match(/\d+|\D+/g) || [], pb = String(b || '').match(/\d+|\D+/g) || [];
   for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
@@ -4008,7 +4008,7 @@ export async function initHouse3D(container, opts = {}) {
       box-shadow:0 6px 16px rgba(0,0,0,.2);opacity:0;pointer-events:none;transition:opacity .3s,transform .3s;
       text-align:right"></div>
     <div data-role="toast" style="position:absolute;left:50%;bottom:150px;transform:translateX(-50%) scale(.9);
-      z-index:11;background:rgba(255,194,60,.96);color:#2e3a59;font-weight:700;font-size:19px;
+      z-index:98;background:rgba(255,194,60,.96);color:#2e3a59;font-weight:700;font-size:19px;
       border-radius:999px;padding:10px 22px;box-shadow:0 8px 24px rgba(0,0,0,.3);opacity:0;
       pointer-events:none;transition:opacity .25s,transform .25s;white-space:nowrap"></div>
     <div data-role="learn" style="position:absolute;right:8px;left:8px;bottom:212px;
@@ -11156,7 +11156,31 @@ export async function initHouse3D(container, opts = {}) {
     try { stopVoice(); } catch (e) {}
     try { tone(523, .25, 'sine', .1); tone(659, .25, 'sine', .1, .18); tone(784, .35, 'sine', .1, .36); } catch (e) {}
     try { setTimeout(() => speakLimit('pl_end'), 700); } catch (e) {}
-    endEl.querySelector('[data-end="parent"]').onclick = () => openParentGate(true);
+    /* قرار محمود: الدوسة العادية ميتة — الضغطة الطويلة ١٫٢ ث بس هى اللى تفتح بوابة الحساب */
+    (() => {
+      const b = endEl.querySelector('[data-end="parent"]');
+      if (!b) return;
+      let t = null, armed = false;
+      const start = (e) => {
+        try { if (e && e.cancelable) e.preventDefault(); } catch (err) {}
+        if (t) return;
+        armed = false;
+        t = setTimeout(() => {
+          t = null; armed = true;
+          try { if (navigator.vibrate) navigator.vibrate(12); } catch (err) {}
+        }, 1200);
+      };
+      /* البوابة بتفتح بعد ما الصباع يتشال — عشان ما تفتحش تحت الصباع نفسه */
+      const release = () => {
+        if (t) { clearTimeout(t); t = null; try { toast('اسأل ماما أو بابا'); } catch (e) {} return; }
+        if (armed) { armed = false; setTimeout(() => { try { openParentGate(true); } catch (e) {} }, 80); }
+      };
+      const cancel = () => { if (t) { clearTimeout(t); t = null; } armed = false; };
+      ['pointerdown', 'touchstart'].forEach((ev) => b.addEventListener(ev, start, { passive: false }));
+      ['pointerup', 'touchend'].forEach((ev) => b.addEventListener(ev, release));
+      ['pointerleave', 'pointercancel', 'touchcancel'].forEach((ev) => b.addEventListener(ev, cancel));
+      b.addEventListener('click', (e) => { try { e.preventDefault(); e.stopPropagation(); } catch (err) {} });
+    })();
   };
   const hideDayEnd = () => { dayEnded = false; endEl.style.display = 'none'; };
 
@@ -11365,7 +11389,7 @@ export async function initHouse3D(container, opts = {}) {
     const B = lockSheet.querySelector('[data-lock="b"]');
     const err = lockSheet.querySelector('[data-lock="err"]');
     const say = (t) => { err.textContent = t; err.style.display = 'block'; };
-    setTimeout(() => { try { A.focus(); } catch (e) {} }, 120);
+    /* قرار محمود: مفيش فوكس أوتوماتيك — الكيبورد بيفتح بس لما حد يدوس على الخانة */
     lockSheet.querySelector('[data-lock="cancel"]').onclick = () => { lockSheet.style.display = 'none'; };
     const submit = async () => {
       const a = String(A.value || '').trim();
@@ -11867,7 +11891,34 @@ export async function initHouse3D(container, opts = {}) {
     parentBtn.type = 'button'; parentBtn.className = 'h3d-morebtn';
     parentBtn.setAttribute('data-act', 'parentscreen');
     parentBtn.innerHTML = '<span class="e">👨‍👩‍👧</span><span class="t">الأهل</span>';
-    parentBtn.onclick = () => { moreEl.style.display = 'none'; try { window.__parent.open(); } catch (e) {} };
+    /* قرار محمود: «الأهل» فى المزيد ضغطة طويلة ١٫٢ ث بس — الدوسة العادية بتقول «اسأل ماما أو بابا» */
+    (() => {
+      let t = null, armed = false;
+      const start = (e) => {
+        try { if (e && e.cancelable) e.preventDefault(); } catch (err) {}
+        if (t) return;
+        armed = false;
+        t = setTimeout(() => {
+          t = null; armed = true;
+          try { if (navigator.vibrate) navigator.vibrate(12); } catch (err) {}
+        }, 1200);
+      };
+      const release = () => {
+        if (t) { clearTimeout(t); t = null; try { toast('اسأل ماما أو بابا'); } catch (e) {} return; }
+        if (armed) {
+          armed = false;
+          setTimeout(() => {
+            try { moreEl.style.display = 'none'; } catch (e) {}
+            try { window.__parent.open(); } catch (e) {}
+          }, 80);
+        }
+      };
+      const cancel = () => { if (t) { clearTimeout(t); t = null; } armed = false; };
+      ['pointerdown', 'touchstart'].forEach((ev) => parentBtn.addEventListener(ev, start, { passive: false }));
+      ['pointerup', 'touchend'].forEach((ev) => parentBtn.addEventListener(ev, release));
+      ['pointerleave', 'pointercancel', 'touchcancel'].forEach((ev) => parentBtn.addEventListener(ev, cancel));
+      parentBtn.addEventListener('click', (e) => { try { e.preventDefault(); e.stopPropagation(); } catch (err) {} });
+    })();
     moreGrid.appendChild(parentBtn);
     const noMusicBtn = document.createElement('button');
     noMusicBtn.type = 'button'; noMusicBtn.className = 'h3d-morebtn';
