@@ -17,7 +17,7 @@
    - أماكن الكاميرا لكل أوضة في قسم «أماكن الكاميرا».
    - كل أوضة ليها دالة لوحدها: buildLiving / buildKitchen / ... إلخ.
    ===================================================================== */
-import { getLearn, getSave, DOMAINS, DOMAIN_AR, levelOf, badgesOf, onChange as progressOnChange, addXP, addCoins, coins, totalXP, saveMath, STICKERS, stickerList, addSticker, getMission, saveMission, putSave, CHILDREN, activeChild, setActiveChild, childChosen, SAVE_KEY, LEARN_KEY, consumeTamperNotice } from './progress.js';
+import { getLearn, getSave, DOMAINS, DOMAIN_AR, levelOf, badgesOf, onChange as progressOnChange, addXP, addCoins, coins, totalXP, saveMath, STICKERS, stickerList, addSticker, getMission, saveMission, putSave, CHILDREN, activeChild, setActiveChild, childChosen, SAVE_KEY, LEARN_KEY, consumeTamperNotice, lastCoinCap } from './progress.js';
 /* ===== التحديث: أيقونة صغيرة + لوحة «فيه تحديث جديد» =====
    الرقم اللي تحت بيتغيّر مع كل نشر. أول ما اللعبة تفتح بنجيب build.txt من غير
    كاش ونقارنه بالرقم ده. لو مختلف: أيقونة صغيرة (🔄) فى الركن — مفيش بانر
@@ -28,7 +28,19 @@ import { getLearn, getSave, DOMAINS, DOMAIN_AR, levelOf, badgesOf, onChange as p
 /* الرقم ده احتياطى بس لو build.txt مش موجود أو النت وقع. أول ما build.txt
    يوصل بيتحدّث بنفسه (شوف readBuildTxt تحت) — فمفيش رقم قديم بيفضل معلّق
    ويخلّى النقطة الحمرا تفضل ظاهرة على طول. */
-let BAYTI_BUILD_ID = '20261225z2';
+const BAYTI_BUILD_ID = '20261226z12';
+const cmpBuild = (a, b) => { /* مقارنة طبيعية: z3p < z6 < z9test < z10 */
+  const pa = String(a || '').match(/\d+|\D+/g) || [], pb = String(b || '').match(/\d+|\D+/g) || [];
+  for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
+    if (pa[i] === undefined) return -1;
+    if (pb[i] === undefined) return 1;
+    const na = /^\d+$/.test(pa[i]), nb = /^\d+$/.test(pb[i]);
+    if (na && nb) { const d = (+pa[i]) - (+pb[i]); if (d) return d; }
+    else if (pa[i] !== pb[i]) return pa[i] < pb[i] ? -1 : 1;
+  }
+  return 0;
+};
+const arBuild = (v) => String(v || '').replace(/[0-9]/g, (x) => '٠١٢٣٤٥٦٧٨٩'[+x]); /* رقم النسخة اللي شغالة فعلًا — ثابت، ما بيتبدلش برقم السيرفر */
 /* النسخة اللى اتطبّقت فعليًا على الجهاز (localStorage) — عشان رسالة «فيه تحديث
    جديد» ماتلفّش لو الماركر الثابت اتأخر عن build.txt */
 const APPLIED_KEY = 'bayti.appliedBuild';
@@ -59,7 +71,7 @@ function markApplied(build) { try { if (build) localStorage.setItem(APPLIED_KEY,
   async function changelog(build) {
     if (newsCache === undefined) newsCache = await fetchJSON(NEWS_URL + '?ts=' + Date.now(), 2500);
     const list = newsCache && Array.isArray(newsCache[build]) ? newsCache[build] : null;
-    return (list && list.length) ? list.slice(0, 8) : GENERIC.slice();
+    return (list && list.length) ? list.slice() : GENERIC.slice(); /* كل الجديد، مش أول ٨ بس */
   }
 
   function makeIcon() {
@@ -135,7 +147,7 @@ function markApplied(build) { try { if (build) localStorage.setItem(APPLIED_KEY,
     try {
       topBtnEl = el || null;
       if (topBtnEl) { topBtnEl.style.position = 'relative'; hideIcon(); }
-      setBadge(!!(currentBuild && currentBuild !== appliedBuild()));
+      setBadge(!!(currentBuild && currentBuild !== BAYTI_BUILD_ID));
     } catch (e) {}
   }
 
@@ -159,7 +171,7 @@ function markApplied(build) { try { if (build) localStorage.setItem(APPLIED_KEY,
   async function openPanel(build) {
     try {
       if (overlayEl) return;
-      const upToDate = !build || build === appliedBuild();
+      const upToDate = !build || cmpBuild(build, BAYTI_BUILD_ID) <= 0;
       const items = await changelog(upToDate ? BAYTI_BUILD_ID : build);
       const wrap = document.createElement('div');
       wrap.setAttribute('data-role', 'update-panel');
@@ -167,15 +179,22 @@ function markApplied(build) { try { if (build) localStorage.setItem(APPLIED_KEY,
         'display:flex;align-items:center;justify-content:center;padding:18px;direction:rtl;font-family:' + FONT;
 
       const card = document.createElement('div');
-      card.style.cssText = 'background:#fffdf7;color:#22303f;border-radius:20px;max-width:340px;width:100%;' +
+      card.style.cssText = 'background:#fffdf7;color:#22303f;border-radius:20px;max-width:min(92vw,520px);width:100%;' +
+        'max-height:86vh;overflow-y:auto;box-sizing:border-box;position:relative;' +
         'padding:18px 18px 14px;box-shadow:0 20px 50px rgba(0,0,0,.45);border:1px solid #e6dcc8';
+      const xBtn = document.createElement('button');
+      xBtn.type = 'button'; xBtn.textContent = '✕'; xBtn.setAttribute('aria-label', 'اقفل');
+      xBtn.style.cssText = 'position:absolute;top:8px;left:8px;width:44px;height:44px;border:0;border-radius:50%;' +
+        'background:#eef2f7;color:#2e3a59;font:800 16px ' + FONT + ';cursor:pointer';
+      xBtn.addEventListener('click', () => closePanel());
+      card.appendChild(xBtn);
 
       const title = document.createElement('div');
       title.textContent = upToDate ? '🔄 التحديثات' : '✨ فيه تحديث جديد';
       title.style.cssText = 'font-weight:800;font-size:18px;margin-bottom:4px';
 
       const sub = document.createElement('div');
-      sub.textContent = upToDate ? ('إنت على أحدث نسخة — ' + BAYTI_BUILD_ID) : (build ? ('الجديد فى النسخة ' + build) : 'الجديد فى النسخة الجديدة');
+      sub.textContent = upToDate ? ('إنت على أحدث نسخة — ' + arBuild(BAYTI_BUILD_ID)) : (build ? ('الجديد فى النسخة ' + arBuild(build)) : 'الجديد فى النسخة الجديدة');
       sub.style.cssText = 'font-size:12px;color:#6b7a8a;margin-bottom:10px;direction:ltr;text-align:right';
 
       const ul = document.createElement('ul');
@@ -238,7 +257,7 @@ function markApplied(build) { try { if (build) localStorage.setItem(APPLIED_KEY,
   function show(build) {
     try {
       const b = String(build || '').trim();
-      if (!b || b === appliedBuild()) return;
+      if (!b || cmpBuild(b, BAYTI_BUILD_ID) <= 0) return; /* نسخة أقدم/نفسها: مش تحديث */
       currentBuild = b;
       if (!topBtnEl) makeIcon();
       setBadge(true);
@@ -255,7 +274,7 @@ function markApplied(build) { try { if (build) localStorage.setItem(APPLIED_KEY,
   })();
 
   window.__baytiUpdate = { attachTop: attachTop, show: show, open: openPanel, apply: applyUpdate, icon: () => (topBtnEl || iconEl),
-    setTopButton: setTopButton, syncBadge: () => setBadge(!!(currentBuild && currentBuild !== appliedBuild())),
+    setTopButton: setTopButton, syncBadge: () => setBadge(!!(currentBuild && cmpBuild(currentBuild, BAYTI_BUILD_ID) > 0)),
     buildId: () => BAYTI_BUILD_ID };
 
   /* (١) رجعنا من تحديث: رسالة مرة واحدة بالقايمة، وبعدها مفيش أي حاجة */
@@ -264,7 +283,7 @@ function markApplied(build) { try { if (build) localStorage.setItem(APPLIED_KEY,
     try { done = sessionStorage.getItem(DONE_KEY) || ''; } catch (e) {}
     if (!done) return;
     try { sessionStorage.removeItem(DONE_KEY); } catch (e) {}
-    if (done !== appliedBuild()) return;
+    if (done !== BAYTI_BUILD_ID) return; /* الرسالة بس لو النسخة الجديدة وصلت فعلًا */
     try {
       const items = await changelog(done);
       toast('✅ اتحدثت — الجديد: ' + items.join(' · '));
@@ -284,9 +303,8 @@ function markApplied(build) { try { if (build) localStorage.setItem(APPLIED_KEY,
           clearTimeout(timer);
           const v = String(txt || '').trim();
           if (!v) return;
-          // الرقم اللى الصفحة دى اتحمّلت بيه = اللى فى build.txt دلوقتى
-          BAYTI_BUILD_ID = v;
-          if (v === appliedBuild()) return;
+          /* رقم السيرفر بيتقارن برقم النسخة الشغالة — عمره ما بيكتب فوقه */
+          if (v === BAYTI_BUILD_ID) { markApplied(v); return; }
           /* لو المستخدم داس «بعدين» على نفس النسخة قبل كده، نسيبه فى حاله */
           try { if (sessionStorage.getItem(PICKED_KEY) === v) return; } catch (e) {}
           show(v);
@@ -302,7 +320,7 @@ function markApplied(build) { try { if (build) localStorage.setItem(APPLIED_KEY,
         if (document.hidden) return;
         fetch('./build.txt?ts=' + Date.now(), { cache: 'no-store' })
           .then((r) => (r && r.ok ? r.text() : ''))
-          .then((txt) => { const v = String(txt || '').trim(); if (v && v !== appliedBuild()) show(v); })
+          .then((txt) => { const v = String(txt || '').trim(); if (v && v !== BAYTI_BUILD_ID) show(v); })
           .catch(() => {});
       };
       setInterval(check, 10 * 60 * 1000);
@@ -312,22 +330,22 @@ function markApplied(build) { try { if (build) localStorage.setItem(APPLIED_KEY,
 })();
 import * as THREE from './3d/three.module.min.js';
 import { GLTFLoader } from './3d/GLTFLoader.js';
-import { createPrayerRoomUI } from './prayerRoom.js?v=20261225a';
-import { createStoriesRoomUI } from './storiesRoom.js?v=20261226a';
-import { createFactsRoomUI } from './factsRoom.js';
-import { createLianRoomUI } from './lianRoom.js';
-import { createAnasRoomUI } from './anasRoom.js';
-import { createGardenRoomUI } from './gardenRoom.js';
-import { playVoice, voiceIndex, voiceButton, attachVoices, hasVoice, stopVoice, warmPack, currentKey, onChange } from './voice.js?v=20261226a';
-import { FAMILY_ALL } from './familyData.js';
-import { clone as skelClone } from './fam-skel.js';
-import { loadRigData, attachRig, tickRigs, play as rigPlay } from './fam-rig.js';
+import { createPrayerRoomUI } from './prayerRoom.js?v=20261226z12';
+import { createStoriesRoomUI } from './storiesRoom.js?v=20261226z12';
+import { createFactsRoomUI } from './factsRoom.js?v=20261226z12';
+import { createLianRoomUI } from './lianRoom.js?v=20261226z12';
+import { createAnasRoomUI } from './anasRoom.js?v=20261226z12';
+import { createGardenRoomUI } from './gardenRoom.js?v=20261226z12';
+import { playVoice, voiceIndex, voiceButton, attachVoices, hasVoice, stopVoice, warmPack, currentKey, onChange } from './voice.js?v=20261226z12';
+import { FAMILY_ALL } from './familyData.js?v=20261226z12';
+import { clone as skelClone } from './fam-skel.js?v=20261226z12';
+import { loadRigData, attachRig, tickRigs, play as rigPlay } from './fam-rig.js?v=20261226z12';
 import { MeshoptDecoder } from './meshopt_decoder.module.js';
-import { mathState, pickOp, makeQuestion, questionVoice, arN } from './mathGame.js';
-import { GAME_CATALOG, ENGINES as GAME_ENGINES, arNum as gmAr } from './games.js?v=20261224e';
-import { CITIES as PRAYER_CITIES, PRAYERS as PRAYER_LIST, timesFor, nextPrayer, formatTime as ptFormat, untilText } from './prayerTimes.js';
+import { mathState, pickOp, makeQuestion, questionVoice, arN } from './mathGame.js?v=20261226z12';
+import { GAME_CATALOG, ENGINES as GAME_ENGINES, arNum as gmAr } from './games.js?v=20261226z12';
+import { CITIES as PRAYER_CITIES, PRAYERS as PRAYER_LIST, timesFor, nextPrayer, formatTime as ptFormat, untilText } from './prayerTimes.js?v=20261226z12';
 
-export const BAYTI_BUILD = 'تحديث ٢٥ ديسمبر';
+export const BAYTI_BUILD = 'نسخة ' + BAYTI_BUILD_ID.replace(/[0-9]/g, (x) => '٠١٢٣٤٥٦٧٨٩'[+x]);
 try { window.__baytiBuild = BAYTI_BUILD; } catch (e) {}
 
 /* ================= تحديث تلقائي جوّه اللعبة =================
@@ -744,7 +762,7 @@ function loadModel(name) {
     loadedModels.set(name, gltf.scene);
     return gltf.scene;
   }).catch(e => {
-    console.warn('[bayty] فشل تحميل موديل 3D: ' + name + ' — هيظهر بديل مرسوم بالكود', e);
+    (window.__baytiDebug ? console.warn : function(){})('[bayty] فشل تحميل موديل 3D: ' + name + ' — هيظهر بديل مرسوم بالكود', e);
     return null;
   });
   modelLoads.set(name, pr);
@@ -785,7 +803,7 @@ function swapPending(rec) {
       if (it && it.screen) it.screen.position.set(0, (g.userData.modelSize ? g.userData.modelSize.y : 1) * .56,
         (g.userData.modelSize ? g.userData.modelSize.z : 1) / 2 + .03);
     }
-  } catch (e) { console.warn('[bayty] تعذّر تبديل الموديل: ' + rec.name, e); }
+  } catch (e) { (window.__baytiDebug ? console.warn : function(){})('[bayty] تعذّر تبديل الموديل: ' + rec.name, e); }
 }
 function swapAllPending() { for (const rec of PENDING) swapPending(rec); }
 async function preloadModels() {
@@ -1528,7 +1546,8 @@ function buildShell(root, anim) {
     pivot.userData.side = s;
     anim.mainDoors.push(pivot);
   }
-  anim.doors.push({ id: 'main', label: 'باب المدخل', pos: [0, 0, 7], open: false,
+  anim.mainDoors.forEach(pv => { pv.rotation.y = pv.userData.side * 1.85; });
+  anim.doors.push({ id: 'main', label: 'باب المدخل', pos: [0, 0, 7], open: true,
     pivots: anim.mainDoors.map(pv => ({ pv, open: pv.userData.side * 1.85, closed: 0 })),
     box: [-1.08, 6.72, 1.08, 7.28, 0, 3.5] });
   const fan = new THREE.Mesh(new THREE.CircleGeometry(1.15, 26, 0, Math.PI), M.glass);
@@ -1688,12 +1707,12 @@ function buildShell(root, anim) {
       box: alongZ ? [x - .2, z - .62, x + .2, z + .62, y, y + 2.5]
                   : [x - .62, z - .2, x + .62, z + .2, y, y + 2.5] });
   };
-  innerDoor(-4, F1, 4.0, Math.PI / 2);
-  innerDoor(.5, F1, -4.0, Math.PI / 2);
-  innerDoor(.5, F1, 4.0, Math.PI / 2);
-  innerDoor(5.2, F1, 4.0, Math.PI / 2);
-  innerDoor(-7.5, F1, 4.0, Math.PI / 2);
-  innerDoor(6.7, F1, 1.0, 0);
+  innerDoor(-4, F1, 4.0, Math.PI / 2, 'باب أوضة ماما وبابا');
+  innerDoor(.5, F1, -4.0, Math.PI / 2, 'باب الحمام والمكتب');
+  innerDoor(.5, F1, 4.0, Math.PI / 2, 'باب المكتب');
+  innerDoor(5.2, F1, 4.0, Math.PI / 2, 'باب أوضة أنس');
+  innerDoor(-7.5, F1, 4.0, Math.PI / 2, 'باب أوضة يوسف');
+  innerDoor(6.7, F1, 1.0, 0, 'باب أوضة ليان');
   innerDoor(-1.0, F1, 2.8, 0, 'باب الحمام');
   innerDoor(9.0, 0, .6, Math.PI / 2, 'باب الغسيل والمخزن', -1.82, 1); // يفتح على حيطة الغسيل، مش على السلّم
   innerDoor(2.85, F1, 2.2, 0, 'باب أوضة الصلاة');
@@ -1755,8 +1774,8 @@ function buildShell(root, anim) {
   B(house, M.stoneDark, 1.6, .3, 1.6, -8.6, F2 + roofH + 1.25, -1.6);
   for (let i = 0; i < 6; i++) {
     const puff = SPH(house, cheapMat({ color: 0xffffff, transparent: true,
-      opacity: .26 - i * .035, roughness: 1 }), .34 + i * .16,
-      -8.6 + i * .22, F2 + roofH + 1.75 + i * .55, -1.6 - i * .1, { cast: false, seg: 12 });
+      opacity: .17 - i * .02, roughness: 1 }), .3 + i * .1,
+      -8.6 + i * .07, F2 + roofH + 1.75 + i * .5, -1.6 - i * .04, { cast: false, seg: 12 });
     anim.smoke.push(puff);
   }
   return house;
@@ -1888,7 +1907,7 @@ function buildBedroom(root, anim) { // أوضة يوسف
   B(car, M.glass, .46, .2, .48, -.05, .57, 0, { cast: false });
   for (const [dx, dz] of [[-.32, -.27], [.32, -.27], [-.32, .27], [.32, .27]])
     CYL(car, M.black, .14, .14, .09, dx, .14, dz, { rx: Math.PI / 2 });
-  const rocket = G(g, -8.9, .06, 3.4, 0);
+  const rocket = G(g, -10.15, .06, 4.75, 0);
   CYL(rocket, M.white, .22, .26, .95, 0, .62, 0);
   CONE(rocket, colorMat(0xe4572e, .5), .23, .45, 0, 1.32, 0);
   CYL(rocket, M.glass, .11, .11, .06, 0, .85, .24, { rx: Math.PI / 2, cast: false });
@@ -1901,7 +1920,7 @@ function buildBedroom(root, anim) { // أوضة يوسف
   for (let i = 0; i < 12; i++)
     B(g, colorMat(blockCols[i % 5], .7),
       .3, .3, .3, -6.9 + rnd(-.7, .7), .2 + (i > 8 ? .3 : 0), 4.3 + rnd(-.5, .5), { ry: rnd(0, 1) });
-  SPH(g, colorMat(0xf2c14e, .5), .3, -8.05, .34, 2.6); // كورة يوسف في أوضته (مش في أوضة ماما وبابا)
+  SPH(g, colorMat(0xf2c14e, .5), .26, -7.55, .3, 1.85); // كورة يوسف في أوضته (مش في أوضة ماما وبابا)
   // خيمة لعب صغيرة
   const tent = G(g, -9.85, .02, 3.15, .4);
   CONE(tent, cachedTex('fabmat' + '#f2d8b8', () => cachedTex('fabmat'+'#f2d8b8', () => cheapMat({ map: fabricTexture('#f2d8b8'), roughness: .95 }))),
@@ -1999,7 +2018,7 @@ function buildBathroom(root, anim) {
       .55, .85, .09, .28, 1.75, -2.6 + i * .68);
   CYL(g, M.gold, .03, .03, 2.1, .28, 2.22, -1.92, { rx: Math.PI / 2 });
   plant(g, -.25, .06, 5.95, .75); plant(g, -.2, .06, -5.9, .8, 0xffffff);
-  chandelier(g, -1.75, 3.3, -.6, .8);
+  chandelier(g, -1.75, 3.3, 1.8, .8);
   painting(g, -1.75, 2.6, 6.58, Math.PI, 1.6, 1.1, 185);
   return g;
 }
@@ -2536,24 +2555,24 @@ export const CHARACTERS = [
   { id: 'boy', name: 'يوسف', type: 'model', src: './fam/boy.glb?v=20261225', units: 2.02, hero: true, child: true },
   { id: 'mother', name: 'ماما', type: 'model', src: './fam/mother.glb?v=20261225', units: 3.24, adult: true,
     dress: true, hijab: 0x7fb2a8, shirt: 0x2e8f86,
-    x: -5.9, y: 4.42, z: 1.3, ry: 2.0, rooms: ['parents'] },
+    x: -5.9, y: 4.42, z: 1.3, ry: 2.0, rooms: ['parents'], wanderR: .8 },
   { id: 'father', name: 'بابا', type: 'model', src: './fam/father.glb?v=20261225', units: 3.56, adult: true,
     beard: true, shirt: 0x3f6fb5,
-    x: -4.5, y: 4.42, z: .5, ry: 2.4, rooms: ['parents'] },
+    x: -4.5, y: 4.42, z: .5, ry: 2.4, rooms: ['parents'], wanderR: .8 },
   { id: 'sister', name: 'ليان', type: 'model', src: './fam/girl.glb?v=20261225', units: 1.92, child: true,
     dress: true, hijab: 0xf2b8c6, shirt: 0xe56aa0,
-    x: 7.7, y: 4.42, z: 2.9, ry: 3.0, rooms: ['playRoom'] },
+    x: 7.7, y: 4.42, z: 2.9, ry: 3.0, rooms: ['play'] },
   { id: 'anas', name: 'أنس', type: 'model', src: './fam/boy.glb?v=20261225', units: 1.96, child: true,
     cap: 0x2e8f86, shirt: 0x2e9e8f,
-    x: 7.5, y: 4.42, z: .2, ry: 2.9, rooms: ['guestRoom'] },
+    x: 7.2, y: 4.42, z: -2.6, ry: 2.9, rooms: ['guest'] },
   { id: 'grandpa', name: 'الجد', type: 'model', src: './models/grandpa.glb?v=20261225', units: 3.24, adult: true,
     beard: true, shirt: 0x8a6a4a, hair: 0xd8d8d8,
-    x: -6.5, y: .26, z: 3.0, ry: 2.2, rooms: ['guestRoom'] },
+    x: -6.4, y: .26, z: 4.6, ry: 2.2, rooms: ['guestRoom'] },
   { id: 'grandma', name: 'الجدة', type: 'model', src: './models/grandma.glb?v=20261225', units: 3.00, adult: true,
     dress: true, hijab: 0xb8a8d8, shirt: 0x7a6ab5, hair: 0xd8d8d8,
-    x: -5.1, y: .26, z: 4.1, ry: 2.5, rooms: ['guestRoom'] },
+    x: -5.55, y: .26, z: 5.05, ry: 2.5, rooms: ['guestRoom'] },
   { id: 'rabbit', name: 'الأرنب', type: 'model', src: './models/rabbit.glb?v=20261225', units: 0.80,
-    x: -7.4, y: 4.42, z: 2.4, ry: 2.6, rooms: ['bedroom'] },
+    x: -9.35, y: 4.42, z: 1.35, ry: 2.6, rooms: ['bedroom'], wanderR: .55 },
 ];
 /* حوار العيلة: كل زوج بيتكلم سطرين-تلاتة، وفي كل واحد قيمة صغيرة.
    who: مفتاح الشخصية. النص بصيغة الطفل المصرية، قصير عشان الأربع سنين يتابع. */
@@ -2656,6 +2675,38 @@ function buildCharacter(root, def, parentScale = { x: 1, y: 1, z: 1 }, outerScal
         o.position.y -= (def.units || 2.3) * .085; // تعويض تقصير الرجلين عشان الرجل تلمس الأرض
       }
       g.add(o);
+      /* مقاس نهائي بالقياس على العالم الحقيقي: قياس الـbbox قبل التركيب
+         كان بيطلع أصغر من الحقيقي (الكبار +٢٠٪، الأطفال +٩٥٪، الأرنب
+         ٤ أضعاف). بنقيس بعد التركيب والعظام ونظبط لحد الطول المطلوب
+         بالظبط، والرجل على أصل المجموعة. يوسف البطل مستثنى (حركته
+         محسوبة على إزاحة رجله الحالية). */
+      if (def.id !== 'boy' && def.units) {
+        const fitWorld = (tries) => {
+          try {
+            let root = g; while (root.parent) root = root.parent;
+            if (!root.isScene && tries > 0) { setTimeout(() => fitWorld(tries - 1), 300); return; }
+            g.updateWorldMatrix(true, true);
+            const bb = new THREE.Box3().setFromObject(o);
+            const h = bb.max.y - bb.min.y;
+            if (!(h > .01) || !isFinite(h)) return;
+            const f = def.units / h;
+            if (Math.abs(f - 1) > .01) {
+              o.scale.multiplyScalar(f);
+              g.updateWorldMatrix(true, true);
+              const bb2 = new THREE.Box3().setFromObject(o);
+              const gw = new THREE.Vector3(); g.getWorldPosition(gw);
+              const parentY = (parentScale && parentScale.y) || 1;
+              o.position.y += (gw.y - bb2.min.y) / parentY;
+              g.userData.modelH = bb2.max.y - bb2.min.y;
+            } else g.userData.modelH = h;
+            if (tries > 0 && Math.abs(f - 1) > .03)
+              requestAnimationFrame(() => fitWorld(tries - 1));
+            else if (typeof window !== 'undefined' && window.__fixFamilyFeet)
+              setTimeout(() => { try { window.__fixFamilyFeet(); } catch (e) {} }, 350);
+          } catch (e) {}
+        };
+        requestAnimationFrame(() => requestAnimationFrame(() => fitWorld(24)));
+      }
       /* ماما كانت بتظهر بلوك أبيض لحظة التحميل: الموديل ما يبانش غير لما خاماته تخلص */
       o.visible = false;
       try { renderer.compile(scene, camera); } catch (e) {}
@@ -3287,28 +3338,28 @@ try {
   }, false);
 } catch (e) {}
 const ROOMS = [
-  { id: 'outside', label: '🏰 البيت من برّه', pos: [15.5, 6.4, 25], look: [-1.0, 3.6, 4], kid: [.8, -.7, 13.5] },
-  { id: 'living',  label: '🛋️ أوضة القعدة',  pos: [-8.55, 3.35, 2.6], look: [-6.2, 1.05, 1.5], lookLand: [-5.92, 1.0, .13], fpLook: [-8.2, 1.2, -2.4], kid: [-6.5, .24, 2.35], kidLand: [-7.24, .26, -1.45] },
-  { id: 'dining',  label: '🍽️ السفرة',       pos: [-1.5, 3.4, 2.4], look: [1.0, .9, -2.0], fpLook: [1.0, 1.0, -4.0], kid: [-.4, .26, -.8] },
-  { id: 'kitchen', label: '🍳 المطبخ',        pos: [3.85, 3.45, 2.75], look: [7.7, .9, -3.9], fpLook: [6.8, 1.2, -3.8], fpYaw: 3.14, kid: [5.2, .26, -1.4] },
-  { id: 'laundry', label: '🧺 الغسيل والمخزن', pos: [9.3, 1.15, 1.15], look: [10.0, 1.45, -1.3], fpLook: [10.0, .8, -2.2], fpPitch: -.14, kid: [9.7, .24, .15] },
-  { id: 'stairs',  label: '🪜 السلّم',        pos: [9.85, 2.05, 6.5], look: [9.85, 3.05, -3.4], fpLook: [9.85, 3.4, -5.5], kid: [9.85, 2.32, .6] },
-  { id: 'bedroom', label: '🛏️ أوضة يوسف',    pos: [-9.0, 7.7, 5.4], look: [-9.2, 5.0, -2.2], kid: [-8.2, 4.42, 2.7] },
-  { id: 'balcony', label: '🌿 بلكونة يوسف',   pos: [-12.2, 7.9, 13.2], look: [-8.2, 5.2, 7.8], fpLook: [-8.4, 4.8, 18], fpPitch: -.24, kid: [-8.05, 4.48, 7.9] },
-  { id: 'parents', label: '💛 أوضة ماما وبابا', pos: [-5.7, 6.52, -2.72], look: [-5.7, 5.56, .9], posLand: [-6.6, 6.6, -2.2], lookLand: [-5.7, 5.56, .9], kid: [-4.2, 4.42, 2.2] },
-  { id: 'parentsBalcony', label: '🌸 بلكونة ماما وبابا', pos: [-8.6, 7.9, 14.2], look: [-4.6, 5.2, 7.8], fpLook: [-4.75, 4.8, 18], fpPitch: -.24, kid: [-4.35, 4.48, 7.9] },
-  { id: 'bath',    label: '🛁 الحمام',        pos: [-3.7, 7.0, 2.0], look: [-2.2, 5.2, -4.6], kid: [-2.4, 4.46, -.8] },
-  { id: 'bath2',   label: '🚿 الحمام التاني', pos: [-2.2, 6.6, 5.9], look: [-.4, 5.3, 3.4], fpLook: [-3.4, 5.3, 6.3], kid: [-1.6, 4.46, 2.4] },
-  { id: 'office',  label: '📚 المكتب',        pos: [2.58, 6.52, -1.74], look: [1.2, 5.56, 1.6], kid: [1.9, 4.42, 1.1] },
-  { id: 'prayer', label: '🕌 أوضة الصلاة', pos: [0.72, 7.25, 2.5], look: [3.05, 5.0, 5.95], posLand: [2.85, 7.9, 2.55], lookLand: [2.85, 4.9, 5.0], fpLook: [2.85, 5.7, 6.6], kid: [2.1, 4.42, 2.4] },
-  { id: 'guest',   label: '🧢 أوضة أنس',  pos: [7.9, 7.19, 0.91], look: [7.9, 5.84, -2.2], fpLook: [7.9, 5.84, -2.2], kid: [6.5, 4.42, 1.9] },
-  { id: 'play',    label: '🎀 أوضة ليان',    pos: [8.6, 6.6, 6.2], look: [7.6, 5.3, 2.0], kid: [7.5, 4.42, 2.0] },
-  { id: 'guestRoom', label: '🛎️ أوضة الضيوف', pos: [-2.5, 3.55, 3.7], look: [-7.6, .9, 5.5], kid: [-4.0, .26, 3.2] },
-  { id: 'playRoom', label: '🧸 أوضة اللعب', pos: [-.95, 3.6, 6.55], look: [2.9, .9, 4.5], kid: [1.2, .28, 2.4] },
-  { id: 'terrace', label: '🌙 التراس',        pos: [4.6, 8.3, 14.2], look: [-.2, 5.6, 8.4], fpLook: [-1.9, 5.2, 18], fpPitch: -.2, kid: [2.2, 5.38, 8.2] },
-  { id: 'roof',    label: '🕌 السطح',         pos: [6.2, 10.1, 16.2], look: [1.8, 5.8, 8.4], fpLook: [2.15, 5.6, 18], fpPitch: -.2, kid: [2.15, 5.38, 8.15] },
-  { id: 'pool',    label: '🏊 حمام السباحة',  pos: [21.5, 5.4, 23.5], look: [13.8, -.1, 13.6], fpLook: [14.6, .4, 10], fpPitch: -.14, kid: [12.7, -.3, 18.8] },
-  { id: 'garden',  label: '🌳 الجنينة',       pos: [-.5, 3.5, 21.5], look: [-8.2, .6, 13.8], fpLook: [-2, 2.2, 9], fpPitch: -.1, kid: [-5.6, -.7, 15.2] },
+  { id: 'outside', label: '🏰 البيت من برّه', pos: [7.5, 3.6, 24], look: [0, 2.8, 7], posLand: [15.5, 6.4, 25], lookLand: [-1.0, 3.6, 4], fpLook: [0, 2.2, 7], fpPitch: -.04, kid: [3.0, -.7, 17.5] },
+  { id: 'living',  label: '🛋️ أوضة القعدة',  pos: [-1.6, 3.5, 1.8], look: [-8.0, 1.0, -1.0], posLand: [-8.55, 3.35, 2.6], lookLand: [-5.92, 1.0, .13], fpLook: [1.0, 1.2, -2.0], kid: [-4.2, .24, .3], kidLand: [-7.24, .26, -1.45] },
+  { id: 'dining',  label: '🍽️ السفرة',       pos: [-1.6, 3.5, 2.5], look: [1.4, .7, -2.6], posLand: [-1.5, 3.4, 2.4], lookLand: [1.0, .9, -2.0], fpLook: [1.0, 1.0, -4.0], kid: [-.2, .26, 1.15] },
+  { id: 'kitchen', label: '🍳 المطبخ',        pos: [2.53, 3.5, 1.58], look: [5.07, .75, -2.57], fpLook: [6.8, 1.2, -3.8], kid: [5.2, .26, -1.4] },
+  { id: 'laundry', label: '🧺 الغسيل والمخزن', pos: [9.55, 1.35, 2.9], look: [9.9, .7, -1.6], posLand: [9.55, 1.35, 2.9], lookLand: [9.9, .7, -1.6], fpLook: [9.9, .9, -2.6], fpPitch: -.1, kid: [9.45, .24, -.2] },
+  { id: 'stairs',  label: '🪜 السلّم',        pos: [9.01, 1.93, 6.04], look: [9.85, 0.6, -5.61], fpLook: [9.85, 3.4, -5.5], kid: [9.85, 2.32, .6] },
+  { id: 'bedroom', label: '🛏️ أوضة يوسف',    pos: [-7.9, 7.5, 5.2], look: [-9.6, 5.0, -1.6], posLand: [-8.2, 7.6, 6.0], lookLand: [-9.2, 5.0, -1.4], fpLook: [-9.3, 5.5, -2.6], fpPitch: -.05, kid: [-8.3, 4.42, 1.6] },
+  { id: 'balcony', label: '🌿 بلكونة يوسف',   pos: [-11.0, 7.2, 12.0], look: [-8.1, 5.3, 7.9], posLand: [-11.5, 7.4, 13.5], lookLand: [-8.1, 5.3, 7.9], fpLook: [-8.4, 5.0, 18], fpPitch: -.08, kid: [-8.05, 4.48, 7.55] },
+  { id: 'parents', label: '💛 أوضة ماما وبابا', pos: [-7.14, 5.82, -3.17], look: [-5.75, 5.23, 0.0], posLand: [-6.6, 6.6, -2.2], lookLand: [-5.7, 5.56, .9], kid: [-4.2, 4.42, 2.2] },
+  { id: 'parentsBalcony', label: '🌸 بلكونة ماما وبابا', pos: [-7.6, 7.2, 12.4], look: [-4.7, 5.3, 7.9], posLand: [-8.2, 7.4, 13.6], lookLand: [-4.7, 5.3, 7.9], fpLook: [-4.75, 5.0, 18], fpPitch: -.08, kid: [-4.35, 4.48, 7.3] },
+  { id: 'bath',    label: '🛁 الحمام',        pos: [-3.59, 5.82, -3.17], look: [-1.75, 5.23, 0.0], kid: [-2.4, 4.46, -.8] },
+  { id: 'bath2',   label: '🚿 الحمام التاني', pos: [-.2, 7.4, 6.6], look: [-2.0, 5.0, 3.6], posLand: [-.4, 7.5, 7.0], lookLand: [-1.9, 5.0, 3.8], fpLook: [-3.2, 5.4, 5.2], kid: [-1.6, 4.46, 4.2] },
+  { id: 'office',  label: '📚 المكتب',        pos: [4.79, 5.82, -4.76], look: [2.85, 5.23, 0.0], kid: [1.9, 4.42, 1.1] },
+  { id: 'prayer', label: '🕌 أوضة الصلاة', pos: [2.85, 7.7, 2.45], look: [2.85, 5.1, 6.4], posLand: [2.85, 7.9, 2.55], lookLand: [2.85, 4.9, 5.0], fpLook: [2.85, 5.6, 6.8], fpPitch: -.1, kid: [2.85, 4.42, 3.65] },
+  { id: 'guest',   label: '🧢 أوضة أنس',  pos: [8.1, 5.82, -6.44], look: [8.1, 4.9, -2.9], fpLook: [7.9, 5.84, -2.2], kid: [6.5, 4.42, 1.9] },
+  { id: 'play',    label: '🎀 أوضة ليان',    pos: [8.6, 6.6, 6.2], look: [7.6, 5.3, 2.0], posLand: [8.6, 6.6, 6.2], lookLand: [7.6, 5.3, 2.0], fpLook: [7.7, 5.7, 3.4], fpPitch: -.05, kid: [6.75, 4.42, 1.55] },
+  { id: 'guestRoom', label: '🛎️ أوضة الضيوف', pos: [-1.4, 3.7, 3.3], look: [-6.2, .8, 4.8], posLand: [-2.5, 3.55, 3.7], lookLand: [-7.6, .9, 5.5], fpLook: [-6.4, 1.3, 4.8], kid: [-5.2, .26, 3.4] },
+  { id: 'playRoom', label: '🧸 أوضة اللعب', pos: [.2, 3.6, 6.6], look: [3.0, .8, 3.8], posLand: [-.95, 3.6, 6.55], lookLand: [2.9, .9, 4.5], fpLook: [3.6, 1.0, 5.2], kid: [3.2, .28, 3.6] },
+  { id: 'terrace', label: '🌙 التراس',        pos: [3.4, 7.6, 13.2], look: [-.2, 5.6, 8.4], posLand: [4.6, 7.8, 13.8], lookLand: [-.2, 5.6, 8.4], fpLook: [-1.0, 5.4, 18], fpPitch: -.08, kid: [0, 5.38, 8.15] },
+  { id: 'roof',    label: '🕌 السطح',         pos: [4.6, 9.0, 14.2], look: [.6, 5.8, 8.5], posLand: [5.8, 9.2, 14.8], lookLand: [.6, 5.8, 8.5], fpLook: [1.5, 5.5, 18], fpPitch: -.08, kid: [1.6, 5.38, 8.15] },
+  { id: 'pool',    label: '🏊 حمام السباحة',  pos: [19.5, 4.0, 25.5], look: [15.8, -.1, 15.5], posLand: [21.5, 5.4, 23.5], lookLand: [13.8, -.1, 13.6], fpLook: [15.8, .1, 13.0], fpPitch: -.08, kid: [15.8, -.3, 18.6] },
+  { id: 'garden',  label: '🌳 الجنينة',       pos: [-1.5, 3.4, 22.5], look: [-6.8, .2, 15.2], posLand: [.5, 3.8, 23.0], lookLand: [-7.5, .3, 14.5], fpLook: [-4.0, 1.8, 10.0], fpPitch: -.05, kid: [-6.8, -.7, 16.4] },
 ];
 
 /* الكليبات بقت صغيرة (idle+walk بس) وبتوصل بعد الموديلات — فبنربط أي موديل
@@ -3564,7 +3615,7 @@ export async function initHouse3D(container, opts = {}) {
     visitorG.position.set(vx, .29, vz);   // مستوى أرضية البيت — الزائر واقف على الأرض برّه
     visitorG.rotation.y = Math.PI;
     visitorG.visible = false;
-  } catch (e) { visitorG = null; try { console.warn('visitor build failed', e && e.message); } catch (e2) {} }
+  } catch (e) { visitorG = null; try { (window.__baytiDebug ? console.warn : function(){})('visitor build failed', e && e.message); } catch (e2) {} }
   for (const l of [...roomLights, poolLight]) l.position.set(l.position.x * SX, l.position.y * SY, l.position.z * SZ);
   for (const d of (anim.doors || [])) {
     d.pos = scalePt(d.pos);
@@ -3581,7 +3632,7 @@ export async function initHouse3D(container, opts = {}) {
       /* القطع اللي موديلها وصل بقت ثابتة وممكن تتدمج؛ اللي لسه مستنية تفضل محمية */
       anim.pendingFurniture = (anim.pendingFurniture || []).filter(g => PENDING.some(r => !r.done && r.group === g));
       mergeStatic(world, anim, kid, groups);
-    } catch (e) { try { console.warn('[bayty] remerge failed', e && e.message); } catch (e2) {} }
+    } catch (e) { try { (window.__baytiDebug ? console.warn : function(){})('[bayty] remerge failed', e && e.message); } catch (e2) {} }
   };
   /* إخفاء مجموعات الأوض البعيدة عن الأوضة الحالية (room culling) */
   const ROOM_GROUPS = {
@@ -3715,18 +3766,22 @@ export async function initHouse3D(container, opts = {}) {
     for (const f of anim.family) {
       const g = f.g;
       if (!g || !g.visible) continue;
+      if (f.rooms && typeof state !== 'undefined' && state.room && f.rooms.indexOf(state.room) < 0) continue;
       try {
         g.updateWorldMatrix(true, true);
         const wp = new THREE.Vector3(); g.getWorldPosition(wp);
-        const ft = floorUnder(wp.x, wp.z, wp.y + 0.1);
+        let ft = floorUnder(wp.x, wp.z, wp.y + 0.1);
+        if (!isFinite(ft)) ft = groundY(wp.x, wp.z, wp.y); /* مفيش بلاطة متقاسة فوقه (أنس): أرضية groundY بدل ما نسيبه غايص */
         if (!isFinite(ft)) continue;
         /* بنقيس الرجل نفسها دلوقتي (مش إزاحة محفوظة) — القياس ده بيثبت على نفسه */
         const feet = new THREE.Box3().setFromObject(g).min.y;
         const d = ft - feet;
+        if (Math.abs(d) > 0.6) continue; /* قراية أرض غلط (دور تاني) ما تنزّلش الشخصية */
         if (Math.abs(d) > 0.004) { f.baseY = g.position.y + d / SY; g.position.y = f.baseY; }
       } catch (e) {}
     }
   }
+  try { window.__fixFamilyFeet = fixFamilyFeet; } catch (e) {}
   const kidTarget = new THREE.Vector3(-.8 * SX, -.7 * SY, 16.5 * SZ);
   /* ---- واجهة التحكم ---- */
   const ui = document.createElement('div');
@@ -3744,7 +3799,7 @@ export async function initHouse3D(container, opts = {}) {
         font-size:clamp(9px,2.55vw,13px);line-height:1.1;white-space:nowrap;font-weight:700;
         box-shadow:0 4px 14px rgba(0,0,0,.25);cursor:pointer;font-family:inherit}
       .h3d-row button .e{font-size:1.35em;line-height:1;display:block}
-      .h3d-row button .t{display:block;font-size:1em;letter-spacing:-.2px}
+      .h3d-row button .t{display:block;font-size:.92em;letter-spacing:-.6px}
       .h3d-title{flex:1 1 auto;min-width:0;text-align:center;color:#fff;font-weight:700;
         font-size:clamp(13px,4vw,16px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
         text-shadow:0 2px 8px rgba(0,0,0,.45)}
@@ -3761,6 +3816,7 @@ export async function initHouse3D(container, opts = {}) {
           gap:6px 10px;padding:calc(6px + env(safe-area-inset-top,0px)) 8px 6px}
         .h3d-row{justify-content:center;flex-wrap:nowrap;gap:4px}
         .h3d-row button{min-height:38px;padding:4px 7px;border-radius:13px;font-size:clamp(9.5px,1.2vw,12.5px)}
+        .h3d-row button .t{font-size:.8em;letter-spacing:-.8px}
         .h3d-row button .e{font-size:1.15em}
         .h3d-title{display:none}
         .h3d-hint{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(64px + env(safe-area-inset-bottom,0px));
@@ -3769,6 +3825,8 @@ export async function initHouse3D(container, opts = {}) {
       /* لوحة مفتوحة: الشريط العلوي يفضل ظاهر وفوق اللوحة، والأزرار بس هي اللي بتستقبل اللمس */
       .h3d-ui.sheet-open .h3d-top{opacity:1;pointer-events:none;z-index:71;transition:none}
       .h3d-ui.sheet-open .h3d-top button{pointer-events:none !important}
+      /* تنبيه الصلاة ما يبانش فوق أى شيت مفتوح */
+      .h3d-ui.sheet-open [data-role="prayprompt"]{display:none !important}
       .h3d-ui [data-role="map"],.h3d-ui [data-role="shop"],.h3d-ui [data-role="stories"],.h3d-ui [data-role="prayer"],.h3d-ui [data-role="hub"]{padding:150px 10px 86px;box-sizing:border-box}
       /* ---- وضع اللعب الحر: شريط المهام والأهداف والوقت يختفي، ويفضل زرار رجوع واضح ---- */
       .h3d-fp{pointer-events:auto;align-self:center;border:2px solid rgba(255,255,255,.85);border-radius:999px;
@@ -3780,7 +3838,7 @@ export async function initHouse3D(container, opts = {}) {
       .h3d-ui.freeplay .h3d-hint{display:none !important}
       .h3d-ui.freeplay [data-role="ms-chip"]{display:none !important}
       .h3d-ui.freeplay .h3d-fp{background:#2e6f5e;color:#fff}
-      /* ---- هدية الأسبوع: صندوق بيلف عليه لمعة، دوسة واحدة تفتحه ---- */
+  /* ---- هدية الأسبوع: صندوق بيلف عليه لمعة، دوسة واحدة تفتحه ---- */
       .h3d-gift{pointer-events:auto;position:absolute;top:calc(8px + env(safe-area-inset-top,0px));left:10px;z-index:73;
         width:54px;height:54px;border-radius:50%;border:3px solid #ffd23f;background:#fffdf3;
         font-size:26px;line-height:1;display:none;align-items:center;justify-content:center;
@@ -3792,7 +3850,7 @@ export async function initHouse3D(container, opts = {}) {
       .h3d-ui:not(.freeplay) .h3d-gift{top:calc(150px + env(safe-area-inset-top,0px))}
       .h3d-ui:not(.freeplay) .h3d-music{top:calc(212px + env(safe-area-inset-top,0px))}
       /* ---- أفقي: زرار الهدية والموسيقى ينزلوا جوه الشريط السفلي (شمال ويمين) ----
-         في الوضع الأفقي الشاشة قصيرة، وكانوا بيركبوا على كلام البليه وعلى الجويستيك
+         في الوضع الأفقي الشاشة قصيرة، وكانوا بيركبوا على كلام البليّة وعلى الجويستيك
          وعلى زرار العصفورة. هنا بقوا في الأطراف الفاضية من الشريط السفلي. */
       @media (orientation:landscape) and (min-aspect-ratio:13/10){
         .h3d-ui .h3d-gift,.h3d-ui:not(.freeplay) .h3d-gift{position:fixed;top:auto;bottom:calc(7px + env(safe-area-inset-bottom,0px));
@@ -3964,7 +4022,7 @@ export async function initHouse3D(container, opts = {}) {
       <button data-act="eye">👁️ العين</button>
       <button data-act="sound">🔊 الصوت</button>
       <button data-act="coins">🪙 <span data-role="coincount">0</span></button>
-      <button data-act="back">↩️ رجوع لبيتي</button>
+      <button data-act="back">↩️ بيتي</button>
     </div>
     <div data-role="roomfade" style="position:absolute;inset:0;z-index:55;background:#0e2a3a;opacity:0;pointer-events:none"></div>
     <div data-role="celebrate" style="position:absolute;inset:0;z-index:60;display:none;
@@ -4003,7 +4061,7 @@ export async function initHouse3D(container, opts = {}) {
       background:rgba(18,24,40,.55);backdrop-filter:blur(3px);padding:204px 10px 12px;box-sizing:border-box">
       <div style="background:rgba(255,251,242,.97);border-radius:24px;padding:16px;width:min(92vw,430px);
         box-shadow:0 18px 50px rgba(0,0,0,.4);max-height:100%;overflow-y:auto">
-        <div style="height:96px;flex:0 0 auto"></div>
+        <div style="height:6px;flex:0 0 auto"></div>
         <div style="font-size:20px;font-weight:700;color:#2e3a59;text-align:center">🛍️ دكان يوسف</div>
         <div data-role="shop-coins" style="display:flex;align-items:center;justify-content:center;gap:6px;height:22px;overflow:hidden;line-height:1.2;font-size:14px;font-weight:700;color:#6b7a99;margin:4px 0 10px"></div>
         <div style="font-size:15px;font-weight:700;color:#2e3a59;text-align:center;line-height:1.2;margin:2px 0 8px">🧑 شخصيات يوسف</div>
@@ -4013,7 +4071,7 @@ export async function initHouse3D(container, opts = {}) {
         <div style="font-size:15px;font-weight:700;color:#2e3a59;text-align:center;line-height:1.2;margin:14px 0 8px">🛍 هدوم يوسف</div>
         <div data-role="shop-list" style="display:flex;flex-direction:column;gap:8px"></div>
         <button data-act="shop-close" style="margin-top:12px;width:100%;border:0;border-radius:999px;padding:12px;
-          font-size:16px;font-weight:700;background:#2e3a59;color:#fff;cursor:pointer">إغلاق</button>
+          font-size:16px;font-weight:700;background:#2e3a59;color:#fff;cursor:pointer">اقفل</button>
       </div>
     </div>
     <div data-role="family" style="position:absolute;inset:0;z-index:43;display:none;align-items:center;justify-content:center;
@@ -4028,7 +4086,7 @@ export async function initHouse3D(container, opts = {}) {
         </div>
         <div data-role="fam-body" style="margin-top:10px"></div>
         <button data-act="fam-close" style="margin-top:12px;width:100%;border:0;border-radius:999px;padding:12px;
-          font-size:16px;font-weight:700;background:#2e3a59;color:#fff;cursor:pointer">إغلاق</button>
+          font-size:16px;font-weight:700;background:#2e3a59;color:#fff;cursor:pointer">اقفل</button>
       </div>
     </div>
     <div data-role="math" style="position:absolute;inset:0;z-index:44;display:none;align-items:center;justify-content:center;
@@ -4041,7 +4099,7 @@ export async function initHouse3D(container, opts = {}) {
         <div data-role="mth-opts" style="display:flex;gap:8px;justify-content:center"></div>
         <div data-role="mth-stars" style="margin-top:12px;font-weight:700;color:#7a5a3a;font-size:14px"></div>
         <button data-act="mth-close" style="margin-top:12px;width:100%;border:0;border-radius:999px;padding:12px;
-          font-size:16px;font-weight:700;background:#2e3a59;color:#fff;cursor:pointer">إغلاق</button>
+          font-size:16px;font-weight:700;background:#2e3a59;color:#fff;cursor:pointer">اقفل</button>
       </div>
     </div>
     <div data-role="games" style="position:absolute;inset:0;z-index:45;display:none;align-items:center;justify-content:center;
@@ -4051,7 +4109,7 @@ export async function initHouse3D(container, opts = {}) {
         <div data-role="gm-title" style="font-size:20px;font-weight:700;color:#2e3a59">🎮 لعبة</div>
         <div data-role="gm-body" style="margin-top:10px"></div>
         <button data-act="gm-close" style="margin-top:12px;width:100%;border:0;border-radius:999px;padding:12px;
-          font-size:16px;font-weight:700;background:#2e3a59;color:#fff;cursor:pointer">إغلاق</button>
+          font-size:16px;font-weight:700;background:#2e3a59;color:#fff;cursor:pointer">اقفل</button>
       </div>
     </div>
     <div data-role="album" style="position:absolute;inset:0;z-index:46;display:none;align-items:center;justify-content:center;
@@ -4063,7 +4121,7 @@ export async function initHouse3D(container, opts = {}) {
         <div data-role="alb-grid" style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:12px"></div>
         <div data-role="alb-empty" style="display:none;margin-top:12px;font-size:15px;font-weight:700;color:#b49b80">لسه مفيش ستيكرات، العب واجمع</div>
         <button data-act="alb-close" style="margin-top:12px;width:100%;border:0;border-radius:999px;padding:12px;
-          font-size:16px;font-weight:700;background:#7a5a3a;color:#fff;cursor:pointer">إغلاق</button>
+          font-size:16px;font-weight:700;background:#7a5a3a;color:#fff;cursor:pointer">اقفل</button>
       </div>
     </div>
     <div data-role="act" style="position:absolute;inset:0;z-index:47;display:none;align-items:center;justify-content:center;
@@ -4072,7 +4130,7 @@ export async function initHouse3D(container, opts = {}) {
         box-shadow:0 18px 50px rgba(0,0,0,.4);text-align:center">
         <div style="display:flex;align-items:center;justify-content:center;gap:8px">
           <div data-role="act-title" style="font-size:20px;font-weight:700;color:#2e3a59">فعل</div>
-          <button data-act="act-say" title="اسمع" style="border:0;border-radius:999px;width:34px;height:34px;
+          <button data-act="act-say" title="اسمع" style="border:0;border-radius:999px;width:44px;height:44px;min-width:44px;min-height:44px;
             background:#fff3d6;color:#9a6a12;font-size:16px;cursor:pointer;font-family:inherit">🔊</button>
         </div>
         <div data-role="act-hint" style="font-size:13.5px;font-weight:700;color:#6b7a99;margin-top:4px"></div>
@@ -4129,7 +4187,7 @@ export async function initHouse3D(container, opts = {}) {
         <button data-act="adhan" style="margin-top:12px;width:100%;border:0;border-radius:999px;padding:13px;
           font-size:16px;font-weight:700;background:#2e6f5e;color:#fff;cursor:pointer">🔊 اسمع الأذان</button>
         <button data-act="closeprayer" style="margin-top:8px;width:100%;border:0;border-radius:999px;padding:12px;
-          font-size:16px;font-weight:700;background:#2e3a59;color:#fff;cursor:pointer">إغلاق</button>
+          font-size:16px;font-weight:700;background:#2e3a59;color:#fff;cursor:pointer">اقفل</button>
       </div>
     </div>
     <div data-role="map" style="position:absolute;inset:0;z-index:9;display:none;align-items:center;justify-content:center;
@@ -4149,10 +4207,10 @@ export async function initHouse3D(container, opts = {}) {
         <div style="font-size:15px;font-weight:700;color:#2e3a59;margin:16px 0 8px;text-align:center">🎮 ألعاب صغيرة</div>
         <div data-role="gm-list" style="display:grid;grid-template-columns:1fr 1fr;gap:8px"></div>
         <button data-act="closemap" style="margin-top:14px;width:100%;border:0;border-radius:999px;padding:12px;
-          font-size:16px;font-weight:700;background:#2e3a59;color:#fff;cursor:pointer">إغلاق</button>
+          font-size:16px;font-weight:700;background:#2e3a59;color:#fff;cursor:pointer">اقفل</button>
       </div>
     </div>
-    <div data-role="joy" style="position:absolute;bottom:92px;left:18px;z-index:8;display:none;
+    <div data-role="joy" style="position:absolute;bottom:92px;left:18px;z-index:85;display:none;
       width:132px;height:132px;border-radius:50%;direction:ltr;touch-action:none;cursor:pointer;
       background:radial-gradient(circle at 50% 42%,rgba(255,255,255,.34),rgba(255,255,255,.14) 62%,rgba(20,28,44,.28));
       border:3px solid rgba(255,255,255,.75);box-shadow:0 8px 24px rgba(0,0,0,.35),inset 0 2px 10px rgba(255,255,255,.35)">
@@ -4187,7 +4245,7 @@ export async function initHouse3D(container, opts = {}) {
   /* شيت واحد بس في المرة: أي فتح جديد يقفل اللي قبله (داخلي أو من موديول أوضة) */
   let roomUIs = [];
   const OVERLAY_ROLES = ['shop', 'family', 'math', 'games', 'album', 'act',
-    'sadaqah', 'prayer', 'map', 'door', 'hub', 'placeact', 'more'];
+    'sadaqah', 'prayer', 'map', 'door', 'hub', 'placeact', 'more', 'whoplay'];
   const closeAllSheets = (except) => {
     for (const role of OVERLAY_ROLES) {
       const el = ui.querySelector('[data-role="' + role + '"]');
@@ -4213,7 +4271,7 @@ export async function initHouse3D(container, opts = {}) {
   const STORAGE_KEYS = [SAVE_KEY(), LEARN_KEY(), 'bayti.child'];
   const chipHTML = (room, done) => '<span style="display:block">' + room.label + '</span>' +
     '<span style="display:block;margin-top:3px;font-size:11px;font-weight:700;color:' +
-    (done ? '#1d7a4d' : '#9a8a6a') + '">' + (done ? '✅ خلصت' : '●') + '</span>';
+    (done ? '#1d7a4d' : '#6b7a99') + '">' + (done ? '✅ خلصت' : 'لسه') + '</span>';
   function refreshChips() {
     for (const r of ROOMS) {
       const c = chips[r.id];
@@ -4275,14 +4333,14 @@ export async function initHouse3D(container, opts = {}) {
       }
       if (opts.onBack) opts.onBack();
       else { try { location.href = '../bayti2d.html'; } catch (e) {} }
-    }, 600);
+    }, 180);
   };
   nightBtn.onclick = () => setNight(!state.night, true);
   /* ---- الصوت: كتم/تشغيل ---- */
   const soundBtn = ui.querySelector('[data-act="sound"]');
   /* الحالة المحفوظة (adv.muted) بتتقرا بعد تعريف muted تحت (سطر ~٦٩٠٣) —
      هنا بنرسم الزرار بس، والقيمة بتتظبط فى mutedRestore بعد التعريف */
-  const paintSound = () => { if (soundBtn) soundBtn.textContent = muted ? '🔇 مقفول' : '🔊 الصوت'; };
+  const paintSound = () => { if (soundBtn) soundBtn.textContent = muted ? '🔇 الصوت مقفول' : '🔊 الصوت شغال'; };
   soundBtn.onclick = () => {
     const willMute = !muted;
     if (willMute) {
@@ -4327,7 +4385,7 @@ export async function initHouse3D(container, opts = {}) {
   const musicBtn = ui.querySelector('[data-act="music"]');
   const paintMusic = () => {
     if (!musicBtn) return;
-    musicBtn.textContent = musicOff ? '🔇' : '🎵';
+    musicBtn.innerHTML = '<span>' + (musicOff ? '🔇' : '🎵') + '</span><span class="h3d-flabel">' + (musicOff ? 'موسيقى مقفولة' : 'موسيقى شغالة') + '</span>';
     musicBtn.style.background = musicOff ? '#b9c3d4' : '#fff';
     musicBtn.style.color = '#2e3a59';
   };
@@ -4348,19 +4406,51 @@ export async function initHouse3D(container, opts = {}) {
   if (typeof window !== 'undefined') window.__music = { off: () => musicOff, set: setMusicOff };
 
   /* ---- هدية الأسبوع: كل ٧ أيام من آخر استلام، صندوق بيلف عليه لمعة ---- */
+  const arDigits = (v) => String(v).replace(/[0-9]/g, (d) => '٠١٢٣٤٥٦٧٨٩'[d]);
+  /* عدد + اسم بصيغة عربية صح: عملة/عملتين/٣ عملات/١١ عملة */
+  const arCount = (n, one, two, few, many) => {
+    n = Math.max(0, Math.round(+n || 0));
+    if (n === 0) return 'ولا ' + one.replace(' واحدة', '');
+    if (n === 1) return one;
+    if (n === 2) return two;
+    if (n >= 3 && n <= 10) return arDigits(n) + ' ' + few;
+    return arDigits(n) + ' ' + (many || few);
+  };
+  const arCoins = (n) => arCount(n, 'عملة واحدة', 'عملتين', 'عملات', 'عملة');
+  const arStars = (n) => arCount(n, 'نجمة واحدة', 'نجمتين', 'نجوم', 'نجمة');
   const GIFT_KEY = 'bayti.giftAt';
   const GIFT_COINS = 15;
   const giftBtn = ui.querySelector('[data-act="gift"]');
   const giftDue = () => {
     try {
       let at = parseInt(localStorage.getItem(GIFT_KEY) || '0', 10) || 0;
-      if (at > Date.now()) at = Date.now(); /* تاريخ مستقبلي = عبث */
+      if (!at) { at = Date.now(); try { localStorage.setItem(GIFT_KEY, String(at)); } catch (e) {} } /* أول مرة: الهدية بعد ٧ أيام */
+      if (at > Date.now()) { at = Date.now(); try { localStorage.setItem(GIFT_KEY, String(at)); } catch (e) {} }
       return (Date.now() - at) >= 7 * 24 * 60 * 60 * 1000;
     } catch (e) { return false; }
   };
-  const paintGift = () => { ui.classList.toggle('has-gift', giftDue()); };
+  const giftDaysLeft = () => {
+    try {
+      let at = parseInt(localStorage.getItem(GIFT_KEY) || '0', 10) || 0;
+      if (!at) return 7;
+      const left = 7 * 24 * 60 * 60 * 1000 - (Date.now() - at);
+      return Math.max(0, Math.ceil(left / 86400000));
+    } catch (e) { return 7; }
+  };
+  const paintGift = () => {
+    const due = giftDue();
+    ui.classList.toggle('has-gift', due);
+    if (giftBtn) {
+      giftBtn.style.display = 'flex';
+      const lbl = giftBtn.querySelector('.h3d-flabel');
+      if (lbl) lbl.textContent = due ? 'هدية — خدها' : ('بعد ' + arDigits(giftDaysLeft()) + (giftDaysLeft() === 1 ? ' يوم' : ' أيام'));
+      giftBtn.style.opacity = due ? '1' : '.72';
+      giftBtn.style.filter = due ? '' : 'grayscale(.55)';
+      giftBtn.setAttribute('aria-label', due ? 'هدية الأسبوع جاهزة' : ('هدية الأسبوع بعد ' + giftDaysLeft() + ' أيام'));
+    }
+  };
   const openGift = () => {
-    if (!giftDue()) return;
+    if (!giftDue()) { try { toast('🎁 هدية الأسبوع جاية بعد ' + arDigits(giftDaysLeft()) + (giftDaysLeft() === 1 ? ' يوم' : ' أيام')); } catch (e) {} return; }
     const cur = outfitOf();
     const have = Array.isArray(cur.owned) ? cur.owned : [];
     const free = SHOP_ITEMS.find((it) => have.indexOf(it.id) < 0 && cur[it.kind] !== it.color);
@@ -4379,13 +4469,13 @@ export async function initHouse3D(container, opts = {}) {
       } else {
         addCoins(GIFT_COINS);
         try { paintCoins(); } catch (e) {}
-        try { toast('خد ' + GIFT_COINS + ' عملة 🪙'); } catch (e) {}
+        try { toast('خد ' + arDigits(GIFT_COINS) + ' عملة 🪙'); } catch (e) {}
         try { playVoice('gift_coins'); } catch (e) {}
       }
       paintGift();
     };
     try { playVoice('gift_open'); } catch (e) {}
-    celebrate('هدية الأسبوع 🎁', free ? (free.name + ' — خدها والبسها') : ('خد ' + GIFT_COINS + ' عملة'),
+    celebrate('هدية الأسبوع 🎁', free ? (free.name + ' — خدها والبسها') : ('خد ' + arDigits(GIFT_COINS) + ' عملة'),
       free ? free.icon : '🪙', free ? free.img : null, 'gift_open',
       { sticky: true, action: 'خد الهدية', onAction: claim });
   };
@@ -4402,7 +4492,7 @@ export async function initHouse3D(container, opts = {}) {
       return Math.max(0, Math.min(99999, parseInt(localStorage.getItem('bayti.coins') || '0', 10) || 0));
     } catch (e) { return 0; }
   };
-  const paintCoins = () => { coinsEl.textContent = readCoins(); };
+  const paintCoins = () => { coinsEl.textContent = arDigits(readCoins()); };
   paintCoins();
   progressOnChange(paintCoins);
   /* ---- دكان الهدوم: شراء بالعملات + الهدوم تظهر على يوسف وبتتحفظ ---- */
@@ -4998,7 +5088,7 @@ export async function initHouse3D(container, opts = {}) {
   const shopCoins = ui.querySelector('[data-role="shop-coins"]');
   const renderShop = () => {
     const o = outfitOf();
-    shopCoins.textContent = 'معاك 🪙 ' + coins() + ' عملة';
+    shopCoins.textContent = 'معاك ' + arCoins(coins());
     shopList.innerHTML = SHOP_ITEMS.map((it) => {
       const equipped = (it.kind === 'shirt' && o.shirt === it.color) || (it.kind === 'shoes' && o.shoes === it.color) || (it.kind === 'cap' && o.cap === it.color);
       const owned = equipped || (Array.isArray(o.owned) && o.owned.indexOf(it.id) >= 0);
@@ -5010,7 +5100,7 @@ export async function initHouse3D(container, opts = {}) {
         '<span style="flex:1;font-weight:700;color:#2e3a59;font-size:15px">' + it.name + '</span>' +
         (equipped ? '<span style="font-weight:700;color:#2e6f5e;font-size:13px">عليك ✅</span>'
                : owned ? '<span style="font-weight:700;color:#2e6f5e;font-size:13px">عندك — البسه</span>'
-               : '<span style="font-weight:700;color:' + (can ? '#1f5136' : '#b3423a') + ';font-size:14px">🪙 ' + it.price + '</span>') +
+               : '<span style="font-weight:700;color:' + (can ? '#1f5136' : '#b3423a') + ';font-size:14px">🪙 ' + arDigits(it.price) + ' عملة</span>') +
         '</button>' +
         '<button data-say="' + it.id + '" aria-label="اسمع الاسم" title="اسمع الاسم" style="flex:0 0 46px;border-radius:16px;' +
           'border:2px solid #eadfc6;background:#fff;color:#22304f;font-size:18px;cursor:pointer;padding:0">🔊</button>' +
@@ -5019,7 +5109,7 @@ export async function initHouse3D(container, opts = {}) {
   };
   /* ---- كروت الشخصيات في الدكان ---- */
   const charList = ui.querySelector('[data-role="char-list"]');
-  const paintShopCoins = () => { if (shopCoins) shopCoins.textContent = 'معاك 🪙 ' + coins() + ' عملة'; };
+  const paintShopCoins = () => { if (shopCoins) shopCoins.textContent = 'معاك ' + arCoins(coins()); };
   const renderChars = () => {
     if (!charList) return;
     const st = charState();
@@ -5031,16 +5121,16 @@ export async function initHouse3D(container, opts = {}) {
       const enough = my >= price;
       const tag = on ? '<span style="color:#2e6f5e">عليك ✅</span>'
         : owned ? '<span style="color:#2e6f5e">عندك — البسه</span>'
-        : '<span style="color:' + (enough ? '#1f5136' : '#b3423a') + '">🪙 ' + Math.min(my, price) + ' / ' + price + '</span>' +
+        : '<span style="color:' + (enough ? '#1f5136' : '#b3423a') + '">' + (enough ? ('تقدر تشتريه · ' + arCoins(price)) : ('السعر ' + arCoins(price) + ' · جمعت ' + arDigits(my))) + '</span>' +
           '<span style="display:block;width:100%;height:6px;border-radius:999px;background:#eee3cc;overflow:hidden;margin-top:2px">' +
           '<span style="display:block;height:100%;width:' + pct + '%;background:' + (enough ? '#2e6f5e' : '#c9a24a') + '"></span></span>';
       return '<button data-char="' + id + '" style="display:flex;flex-direction:column;align-items:center;gap:2px;' +
         'border-radius:16px;padding:6px 6px 7px;background:' + bg + ';border:2px solid ' + border + ';cursor:pointer;font-family:inherit">' +
-        '<img src="' + img + '" alt="" style="width:100%;height:104px;object-fit:cover;object-position:50% 40%;border-radius:12px;background:#f7f3ea">' +
+        '<img src="' + img + '" alt="" style="width:100%;height:150px;object-fit:contain;object-position:50% 0%;transform:scale(.93);border-radius:12px;background:#f7f3ea">' +
         '<span style="font-weight:700;color:#2e3a59;font-size:13.5px">' + name + '</span>' +
-        '<span style="font-size:11.5px;font-weight:700">' + tag + '</span></button>';
+        '<span style="font-size:12.5px;font-weight:700">' + tag + '</span></button>';
     };
-    charList.innerHTML = card('none', 'زيوسف الأصلي', 0, true, !st.active, './fam/kid_yusuf.png' + V) +
+    charList.innerHTML = card('none', 'زي يوسف الأصلي', 0, true, !st.active, './fam/kid_yusuf.png' + V) +
       SHOP_CHARS.map((c) => card(c.id, c.name, c.price, st.owned.indexOf(c.id) >= 0, st.active === c.id,
         c.thumb)).join('');
   };
@@ -5055,7 +5145,7 @@ export async function initHouse3D(container, opts = {}) {
       const c = SHOP_CHARS.find((x) => x.id === id);
       try { toast(c ? (c.name + ' بقى عليك ✨') : 'اتغيّر الشكل'); } catch (e) {}
     } else {
-      try { toast('رجعت زيوسف الأصلي'); } catch (e) {}
+      try { toast('رجعت زي يوسف الأصلي'); } catch (e) {}
     }
   };
   const buyChar = (id) => {
@@ -5066,7 +5156,7 @@ export async function initHouse3D(container, opts = {}) {
     const now = getSave().coins || 0;
     if (now < c.price) {
       playVoice('sh_no');
-      try { toast('محتاج 🪙 ' + c.price + ' عملة — فاضل ' + (c.price - now)); } catch (e) {}
+      try { toast('محتاج ' + arDigits(c.price) + ' عملة — فاضل ' + arDigits(c.price - now)); } catch (e) {}
       return;
     }
     const sv = getSave();
@@ -5119,7 +5209,7 @@ export async function initHouse3D(container, opts = {}) {
       const bg = active ? '#e6f4ec' : (owned ? '#f4fbf7' : '#fff');
       const tag = active ? '<span style="color:#2e6f5e">مختار ✓</span>'
         : owned ? '<span style="color:#2e6f5e">اختار</span>'
-        : '<span style="color:' + (can ? '#1f5136' : '#b3423a') + '">🪙 ' + s.price + '</span>';
+        : '<span style="color:' + (can ? '#1f5136' : '#b3423a') + '">' + arDigits(s.price) + ' عملة</span>';
       return '<button data-skin="' + s.id + '" style="display:flex;flex-direction:column;align-items:center;gap:2px;' +
         'border-radius:16px;padding:9px 6px 8px;background:' + bg + ';border:2px solid ' + border + ';cursor:pointer;font-family:inherit">' +
         '<span style="display:flex;gap:5px;color:#2e3a59;height:22px">' + prev + '</span>' +
@@ -5138,13 +5228,13 @@ export async function initHouse3D(container, opts = {}) {
       renderSkins(); playVoice('sh_ok');
       return;
     }
-    if (coins() < s.price) { playVoice('sh_no'); return; }
+    if (coins() < s.price) { playVoice('sh_no'); try { toast('محتاج ' + arDigits(s.price) + ' عملة — معاك ' + arDigits(coins()) + ' بس'); } catch (e) {} return; }
     skinBusy = true;
     try {
       const sv = getSave();
       const owned = Array.isArray(sv.skins) ? sv.skins.slice() : [];
       if (owned.indexOf(id) >= 0) return;
-      if ((sv.coins || 0) < s.price) { playVoice('sh_no'); return; }
+      if ((sv.coins || 0) < s.price) { playVoice('sh_no'); try { toast('محتاج ' + arDigits(s.price) + ' عملة — معاك ' + arDigits(sv.coins || 0) + ' بس'); } catch (e) {} return; }
       sv.coins = (sv.coins || 0) - s.price;
       owned.push(id); sv.skins = owned; sv.skin = id;
       putSave(sv);
@@ -5197,7 +5287,7 @@ export async function initHouse3D(container, opts = {}) {
     const cur = outfitOf();
     const alreadyOwned = (Array.isArray(cur.owned) && cur.owned.indexOf(it.id) >= 0) ||
       cur[it.kind] === it.color;
-    if (!alreadyOwned && coins() < it.price) { playVoice('sh_no'); return; }
+    if (!alreadyOwned && coins() < it.price) { playVoice('sh_no'); try { toast('محتاج ' + arDigits(it.price) + ' عملة — معاك ' + arDigits(coins()) + ' بس'); } catch (e) {} return; }
     const owned = Array.isArray(cur.owned) ? cur.owned.slice() : [];
     if (owned.indexOf(it.id) < 0) owned.push(it.id);
     const patch = { owned };
@@ -5332,7 +5422,7 @@ export async function initHouse3D(container, opts = {}) {
     if (gm.timer) { clearTimeout(gm.timer); gm.timer = null; }
     if (gm.engine.afterOpen) gm.timer = gm.engine.afterOpen(gm.st, () => { if (gm) gmRender(); });
   };
-  const gmRound = () => {
+  const gmRound = () => { if (typeof gm !== 'undefined' && gm) gm.won = false;
     if (!gm) return;
     const right = gm.st.right || 0, need = gm.st.need || 0;
     gm.st = gm.engine.make();
@@ -5347,7 +5437,7 @@ export async function initHouse3D(container, opts = {}) {
     gmRender(); gmArm();
     if (gm.engine.say) playVoice(gm.engine.say);
   };
-  const gmOpen = (id) => {
+  const gmOpen = (id) => { if (typeof gm !== 'undefined' && gm) gm.won = false;
     const g = GAME_CATALOG.find((x) => x.id === id);
     if (!g) return;
     closeAllSheets(gmEl);
@@ -5372,7 +5462,7 @@ export async function initHouse3D(container, opts = {}) {
     const b = e.target.closest('[data-gm]');
     if (b) { gmOpen(b.getAttribute('data-gm')); gmEl.style.background = 'rgba(18,24,40,.55)'; }
   });
-  /* فتح لعبة على طول من لينك: bayti2d.html?game=<id> — لوحة التعلّم في بيتي بتفتح ألعاب بليه.
+  /* فتح لعبة على طول من لينك: bayti2d.html?game=<id> — لوحة التعلّم في بيتي بتفتح ألعاب بليّة.
      بيستنى لحد ما الطفل يختار مين بيلعب (شاشة مين بيلعب بتمنع أي حاجة تظهر)، وبعدين
      بيفتح شبكة الألعاب واللعبة نفسها لوحدها. من غير أي تغيير في سلوك الشيت العادي. */
   const wantGame = (() => {
@@ -5409,7 +5499,8 @@ export async function initHouse3D(container, opts = {}) {
     else if (r.ok) playVoice('m_correct');
     else if (r.wrong) playVoice('m_retry');
     if (r.render) gmRender();
-    if (r.win) {
+    if (r.win && !gm.won) {
+      gm.won = true; /* الجايزة مرة واحدة في الجولة */
       addCoins(2);
       addSticker(); albRefresh(); missionTick('play');
       toast('ستيكر جديد! 🎉');
@@ -5474,7 +5565,7 @@ export async function initHouse3D(container, opts = {}) {
       const k = list[i];
       html += '<div style="background:' + (k ? '#fff' : '#f1e6d6') + ';border:2px solid ' + (k ? '#e8dcc2' : '#e2d3bd') +
         ';border-radius:18px;padding:6px;display:flex;align-items:center;justify-content:center;aspect-ratio:1/1">' +
-        (k ? stickerSvg(k, 38) : '<span style="font-size:26px;font-weight:700;color:#d8c6b0">؟</span>') + '</div>';
+        (k ? stickerSvg(k, 38) : '<span style="display:flex;flex-direction:column;align-items:center;gap:1px;opacity:.45;filter:grayscale(1)">' + stickerSvg(['star','ball','flower','cat','balloon','rocket','fish','apple','moon','car'][i], 30) + '<span style="font-size:10px;font-weight:700;color:#8a7a5f">لسه مقفول 🔒</span></span>') + '</div>';
     }
     albGrid.innerHTML = html;
     albEmpty.style.display = list.length ? 'none' : 'block';
@@ -5492,30 +5583,36 @@ export async function initHouse3D(container, opts = {}) {
     const c = CHILDREN.find((x) => x.id === activeChild()) || CHILDREN[0];
     if (wpChip) wpChip.textContent = '👤 بيلعب دلوقتي: ' + c.name + ' — غيّر';
   };
+  let pendingChild = null;
   const paintWhoGrid = () => {
+    const sel = pendingChild || activeChild();
     wpGrid.innerHTML = CHILDREN.map((c) =>
-      '<button data-kid="' + c.id + '" style="flex:1;min-width:0;border:3px solid ' +
-      (c.id === activeChild() ? '#ffc23c' : '#e8dcc2') + ';background:' +
-      (c.id === activeChild() ? '#fff5dc' : '#fff') + ';border-radius:16px;padding:8px 5px;cursor:pointer;' +
+      '<button data-kid="' + c.id + '" aria-pressed="' + (c.id === sel) + '" style="flex:1;min-width:0;border:3px solid ' +
+      (c.id === sel ? '#ffc23c' : '#e8dcc2') + ';background:' +
+      (c.id === sel ? '#fff5dc' : '#fff') + ';border-radius:16px;padding:8px 5px;cursor:pointer;' +
       'font-family:inherit;font-weight:700;color:#2e3a59;font-size:14px;display:flex;flex-direction:column;' +
-      'align-items:center;gap:5px"><img src="./fam/kid_' + c.id + '.png" alt="" width="52" height="52" ' +
-      'style="width:52px;height:52px;border-radius:50%;object-fit:cover;object-position:50% 18%;background:#f2ead8;display:block">' +
-      c.name + '</button>').join('');
+      'align-items:center;gap:5px"><span style="position:relative;display:block"><img src="./fam/kid_' + c.id + '.png" alt="" width="52" height="52" ' +
+      'style="width:52px;height:52px;border-radius:50%;object-fit:cover;object-position:50% 12%;background:#f2ead8;display:block">' +
+      '<span style="position:absolute;bottom:-4px;left:-4px;font-size:15px;background:#fff;border-radius:50%;padding:1px">' + (c.emoji || '🧒') + '</span></span>' +
+      c.name + (c.id === sel ? ' ✓' : '') + '</button>').join('');
   };
   paintWho();
-  ui.querySelector('[data-act="who"]').onclick = () => { closeAllSheets(wpEl); paintWhoGrid(); wpCancel.style.display = 'block'; wpEl.style.display = 'flex'; };
-  wpCancel.onclick = () => { wpEl.style.display = 'none'; };
-  ui.querySelector('[data-act="wp-play"]').onclick = () => { setActiveChild(activeChild()); wpEl.style.display = 'none'; paintWho(); };
+  ui.querySelector('[data-act="who"]').onclick = () => { closeAllSheets(wpEl); pendingChild = activeChild(); paintWhoGrid(); wpCancel.style.display = 'block'; wpEl.style.display = 'flex'; };
+  wpCancel.onclick = () => { pendingChild = null; wpEl.style.display = 'none'; };
+  ui.querySelector('[data-act="wp-play"]').onclick = () => {
+    const id = pendingChild || activeChild();
+    const changed = id !== activeChild() || !childChosen();
+    setActiveChild(id);
+    pendingChild = null;
+    if (!changed) { wpEl.style.display = 'none'; paintWho(); return; }
+    location.reload(); /* كل الأنظمة تقرا تقدّم الطفل الجديد من أوله */
+  };
   wpGrid.addEventListener('click', (e) => {
     const b = e.target.closest('[data-kid]'); if (!b) return;
-    const id = b.getAttribute('data-kid');
-    const changed = id !== activeChild();
-    setActiveChild(id);            // الاختيار يتحفظ دايمًا — حتى لو هو الطفل الافتراضي
-    if (!changed) { wpEl.style.display = 'none'; paintWho(); return; }
-    /* إعادة تحميل عشان كل الأنظمة تقرا تقدّم الطفل الجديد من أوله */
-    location.reload();
+    pendingChild = b.getAttribute('data-kid'); /* اختيار بس — اللعب بعد «يلا نلعب» */
+    paintWhoGrid();
   });
-  if (!childChosen()) { paintWhoGrid(); wpCancel.style.display = 'none'; wpEl.style.display = 'flex'; }
+  if (!childChosen()) { pendingChild = activeChild(); paintWhoGrid(); wpCancel.style.display = 'none'; wpEl.style.display = 'flex'; }
 
   /* ---- أفعال البيت الحقيقية: غسل الإيد · سقي الزرع · ترتيب اللعب · الأكل ----
      كل فعل: دوسة على حاجة الطفل شايفها في الأوضة → شيت فيه دوسات → نتيجة + صوت + مكافأة.
@@ -5567,7 +5664,7 @@ export async function initHouse3D(container, opts = {}) {
   const actAward = (key, coin, domain) => {
     const sv = getSave();
     sv.acts = sv.acts || {};
-    const today = new Date().toDateString();
+    const today = cairoDayKey(new Date());
     if (sv.acts[key] === today) return false;
     sv.acts[key] = today;
     putSave(sv);
@@ -5658,8 +5755,13 @@ export async function initHouse3D(container, opts = {}) {
   const msEl = ui.querySelector('[data-role="ms-chip"]');
   const msToday = () => {
     /* رقم اليوم في السنة: المهمة بتتغيّر كل يوم فعلي (مش كل جلسة لعب) */
-    const d = new Date();
-    const day = Math.floor((d - new Date(d.getFullYear(), 0, 0)) / 86400000);
+    let day;
+    try {
+      const pp = {};
+      new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo', year: 'numeric', month: '2-digit', day: '2-digit' })
+        .formatToParts(new Date()).forEach((x) => { pp[x.type] = x.value; });
+      day = Math.floor(Date.UTC(+pp.year, +pp.month - 1, +pp.day) / 86400000);
+    } catch (e) { day = Math.floor(Date.now() / 86400000); }
     let m = getMission();
     if (!m || m.day !== day) {
       const p = MS_POOL[(day * 5 + 1) % MS_POOL.length];
@@ -5712,7 +5814,7 @@ export async function initHouse3D(container, opts = {}) {
       '</button>').join('');
     famTitle.textContent = '📖 حكايات العيلة';
     famBody.innerHTML = '<div style="color:#6b7a99;font-weight:700;font-size:13px;margin-bottom:8px">' +
-      FAMILY_ALL.length + ' مشهد · دوس على أي مشهد</div>' + rows;
+      arCount(FAMILY_ALL.length, 'مشهد واحد', 'مشهدين', 'مشاهد', 'مشهد') + ' · دوس على أي مشهد</div>' + rows;
   };
   const famScene = (i) => {
     const sc = FAMILY_ALL[i]; if (!sc) { famList(); return; }
@@ -5855,7 +5957,7 @@ export async function initHouse3D(container, opts = {}) {
       OUTFITS.map((o, i) => '<button data-wd="' + i + '" style="border:3px solid ' + (i === cur ? '#2e6f5e' : '#e6ebf2') + ';' +
         'background:#fff;border-radius:14px;padding:8px 4px;display:flex;flex-direction:column;align-items:center;gap:6px;' +
         'font-weight:700;font-size:12.5px;color:#2e3a59;cursor:pointer">' +
-        '<span style="width:30px;height:30px;border-radius:50%;background:#' + o[1].toString(16).padStart(6, '0') + ';' +
+        '<span style="width:44px;height:44px;border-radius:50%;background:#' + o[1].toString(16).padStart(6, '0') + ';' +
         'box-shadow:inset 0 -3px 6px rgba(0,0,0,.18)"></span>' + o[0] + (i === cur ? ' ✓' : '') + '</button>').join('') +
       '</div></div></div></div>';
   };
@@ -5908,7 +6010,7 @@ export async function initHouse3D(container, opts = {}) {
   };
   let doorOpen = false;
   const renderDoor = () => {
-    const helped = !!getSave().doorHelpedToday && getSave().doorDay === new Date().toDateString();
+    const helped = !!getSave().doorHelpedToday && getSave().doorDay === cairoDayKey(new Date());
     if (helped) {
       // ساعد النهاردة خلاص: مفيش طلب تاني ومفيش سعر من غير زرار
       doorBody.innerHTML =
@@ -5926,9 +6028,9 @@ export async function initHouse3D(container, opts = {}) {
       '<div style="margin-top:8px;background:#fff6df;border:2px solid #ffc23c;border-radius:16px;padding:11px;' +
       'color:#7a5b12;font-weight:700;font-size:14.5px;line-height:1.7">«السلام عليكم ورحمة الله»<br>' +
       '<span style="color:#2e6f5e">يوسف: «وعليكم السلام ورحمة الله»</span><br>«محتاج أكل، تقدر تساعدني؟»</div>' +
-      '<div style="margin-top:8px;color:#6b7a99;font-weight:700;font-size:13.5px">محتاج ' + DOOR_NEED + ' عملة · معاك 🪙 ' + coins() + '</div>' +
+      '<div style="margin-top:8px;color:#6b7a99;font-weight:700;font-size:13.5px">محتاج ' + arDigits(DOOR_NEED) + ' عملة · معاك 🪙 ' + arDigits(coins()) + '</div>' +
       (coins() < DOOR_NEED
-        ? '<div style="margin-top:4px;color:#c2185b;font-weight:700;font-size:13px">لسه محتاج ' + (DOOR_NEED - coins()) + ' عملة — اعمل حاجة في البيت وارجع له</div>'
+        ? '<div style="margin-top:4px;color:#c2185b;font-weight:700;font-size:13px">لسه محتاج ' + arDigits(DOOR_NEED - coins()) + ' عملة — اعمل حاجة في البيت وارجع له</div>'
         : '');
     doorHelp.style.display = helped ? 'none' : 'block';
     doorHelp.disabled = coins() < DOOR_NEED;
@@ -5936,6 +6038,7 @@ export async function initHouse3D(container, opts = {}) {
   };
   // أي شيت أو لعبة مفتوحة (أوضة، حكايات، ألعاب، ألبوم، فعل...) = الخبط ما يقاطعش
   const anyOverlayOpen = () => {
+    try { if (document.querySelector('.pr-root.pr-on')) return true; } catch (e) {}
     for (const el of ui.querySelectorAll('[data-role]')) {
       const st = el.getAttribute('style') || '';
       if (st.indexOf('inset:0') < 0 && st.indexOf('inset: 0') < 0) continue;
@@ -5943,32 +6046,37 @@ export async function initHouse3D(container, opts = {}) {
     }
     return false;
   };
+  let knockWaiting = false;
+  const openDoorSheet = () => {
+    knockWaiting = false;
+    const g = window.__house3d && window.__house3d.goRoom;
+    if (g) { try { g('outside', false); } catch (e) {} }
+    setTimeout(() => {
+      closeAllSheets(doorEl);
+      doorEl.style.display = 'flex'; doorOpen = true; renderDoor();
+      playVoice('dz_hi');
+      setTimeout(() => playVoice('dz_reply'), 2600);
+      setTimeout(() => playVoice('dz_ask'), 5200);
+    }, 500);
+  };
   const knock = () => {
-    if (doorOpen) return;
+    if (doorOpen || knockWaiting) return;
     if (anyOverlayOpen()) return;
     if (visitorG) visitorG.visible = true;
+    knockWaiting = true;
     playVoice('dz_knock');
-    toast('🚪 حد خبط على الباب');
-    setTimeout(() => {
-      if (anyOverlayOpen()) return;   // اللاعب فتح حاجة في الوقت ده — ما نقاطعوش
-      const g = window.__house3d && window.__house3d.goRoom;
-      if (g) { try { g('outside', false); } catch (e) {} }
-      setTimeout(() => {
-        closeAllSheets(doorEl);
-        doorEl.style.display = 'flex'; doorOpen = true; renderDoor();
-        playVoice('dz_hi');
-        setTimeout(() => playVoice('dz_reply'), 2600);
-        setTimeout(() => playVoice('dz_ask'), 5200);
-      }, 700);
-    }, 900);
+    /* دعوة بس — الشيت ما بيفتحش لوحده ويقاطع اللعب؛ العصفورة أو التوست يفتحوه */
+    toast('🚪 حد خبط على الباب — دوس على العصفورة 🦜');
+    try { birdSay('في حد على الباب 🚪 دوس عليّا تاني وأنا أفتحلك'); } catch (e) {}
   };
+  try { window.__openDoorSheet = openDoorSheet; window.__knockWaiting = () => knockWaiting; } catch (e) {}
   ui.querySelector('[data-act="door-help"]').onclick = () => {
     if (coins() < DOOR_NEED) return;
     addCoins(-DOOR_NEED);
     const sv = getSave();
     sv.hearts = (sv.hearts || 0) + 1;
     sv.helps = (sv.helps || []).concat([{ day: sdDay(), who: 'زائر على الباب', need: DOOR_NEED }]);
-    sv.doorHelpedToday = true; sv.doorDay = new Date().toDateString();
+    sv.doorHelpedToday = true; sv.doorDay = cairoDayKey(new Date());
     putSave(sv);
     addXP('values', 2);
     bumpMood(10);
@@ -5982,7 +6090,7 @@ export async function initHouse3D(container, opts = {}) {
     setTimeout(() => { doorEl.style.display = 'none'; doorOpen = false; if (visitorG) visitorG.visible = false; }, 1600);
   };
   ui.querySelector('[data-act="door-later"]').onclick = () => {
-    const helpedToday = !!getSave().doorHelpedToday && getSave().doorDay === new Date().toDateString();
+    const helpedToday = !!getSave().doorHelpedToday && getSave().doorDay === cairoDayKey(new Date());
     if (!helpedToday) bumpMood(-6);
     playVoice('sd_05');
     doorEl.style.display = 'none'; doorOpen = false;
@@ -6060,7 +6168,7 @@ export async function initHouse3D(container, opts = {}) {
     if (celEl) { celEl.style.display = 'none'; celEl.style.pointerEvents = 'none'; celEl.style.background = 'transparent'; }
   }
   /* شارة جديدة / سورة خلصت / الخمسة أركان / يوم كامل / العشرين سورة */
-  const badgeCount = () => DOMAINS.reduce((n, d) => n + badgesOf(getSave().xp ? (getSave().xp[d] || 0) : 0).length, 0);
+  const badgeCount = () => { const xp = getLearn().xp || {}; return DOMAINS.reduce((n, d) => n + badgesOf(xp[d] || 0), 0); };
   const pillarsDone = () => Object.keys(getLearn().pillars || {}).filter(k => getLearn().pillars[k]).length;
   const surahDone = () => {
     const lv = getLearn().quran || {};
@@ -6076,15 +6184,17 @@ export async function initHouse3D(container, opts = {}) {
     return Object.keys(map).length;
   };
   let celSnap = null;
+  const celRoomsDone = () => { try { return localStorage.getItem('bayti.celRooms20.' + activeChild()) === '1'; } catch (e) { return false; } };
+  const markCelRooms = () => { try { localStorage.setItem('bayti.celRooms20.' + activeChild(), '1'); } catch (e) {} };
   const celTick = () => {
     try { window.__celTicks = (window.__celTicks || 0) + 1; } catch (e) {}
     const now = { badges: badgeCount(), pillars: pillarsDone(), surahs: surahDone(), rooms: (typeof DONE_ROOMS !== 'undefined' ? DONE_ROOMS.size : 0) };
     if (!celSnap) { celSnap = now; return; }
     if (now.badges > celSnap.badges) celebrate('شارة جديدة!', 'شطور يا يوسف — كمل كده', '🏅');
     else if (now.pillars > celSnap.pillars && now.pillars >= 5) celebrate('خلصت الأركان الخمسة!', 'أركان الإسلام كلهم ✅', '🕋');
-    else if (now.surahs > celSnap.surahs) celebrate('سورة خلصت!', 'حفظت ' + now.surahs + ' سورة', '📖');
+    else if (now.surahs > celSnap.surahs) celebrate('سورة خلصت!', 'حفظت ' + arDigits(now.surahs) + ' سورة', '📖');
     else if (now.surahs >= 20 && celSnap.surahs < 20) celebrate('العشرين سورة!', 'ما شاء الله 🎉', '🌟');
-    else if (now.rooms > celSnap.rooms && now.rooms >= 20) celebrate('يوم كامل!', 'لفّيت البيت كله واتعلمت', '🏠');
+    else if (celSnap.rooms < 20 && now.rooms >= 20 && !celRoomsDone()) { markCelRooms(); celebrate('يوم كامل!', 'لفّيت البيت كله واتعلمت', '🏠'); }
     celSnap = now;
   };
   setInterval(celTick, 2500);
@@ -6094,7 +6204,7 @@ export async function initHouse3D(container, opts = {}) {
   const sdEl = ui.querySelector('[data-role="sadaqah"]');
   const sdBody = ui.querySelector('[data-role="sd-body"]');
   const sdHelpBtn = ui.querySelector('[data-act="sd-help"]');
-  const sdDay = () => Math.floor(Date.now() / 86400000);
+  const sdDay = () => { try { const p = cairoParts(new Date()); return Math.floor(Date.UTC(+p.year, +p.month - 1, +p.day) / 86400000); } catch (e) { return Math.floor(Date.now() / 86400000); } };
   const sdSave = () => getSave();
   const sdHelps = () => (sdSave().helps || []);
   const sdToday = () => sdHelps().find(h => h.day === sdDay()) || null;
@@ -6108,19 +6218,20 @@ export async function initHouse3D(container, opts = {}) {
     if (!SD.people.length) { sdBody.innerHTML = '<div style="color:#6b7a99;font-weight:700">مفيش بيانات صدقة.</div>'; return; }
     const p = sdPerson(), done = !!sdToday(), c = coins();
     sdBody.innerHTML =
-      '<div style="font-size:44px;margin:4px 0 6px">' + (p.kind === 'sick' ? '🤒' : p.kind === 'kid' ? '🧒' : '🧍') + '</div>' +
-      '<div style="font-weight:700;color:#2e3a59;font-size:17px">' + p.who + '</div>' +
+      '<div style="font-size:44px;margin:4px 0 6px">' + (p.kind === 'sick' ? '🤒' : p.kind === 'kid' ? '🧒' : /ست|أم|جدة|بنت|امرأة/.test(p.who || '') ? '👩' : '🧔') + '</div>' +
+      '<div style="font-weight:700;color:#2e3a59;font-size:17px">' + escHTML(p.who) + '</div>' +
       (done
         ? '<div style="margin-top:10px;background:#eaf6ee;border:2px solid #9fd0b2;border-radius:16px;padding:11px;' +
-          'color:#1f5136;font-weight:700;font-size:14.5px;line-height:1.55">' + (SD.lines.sd_02 || '') + '</div>'
-        : '<div style="margin-top:8px;color:#6b7a99;font-weight:700;font-size:14px">محتاج ' + p.need + ' عملة · معاك 🪙 ' + c + '</div>' +
-          (c < p.need ? '<div style="margin-top:4px;color:#c2185b;font-weight:700;font-size:13px">لسه محتاج ' + (p.need - c) + ' عملة — اعمل حاجة في البيت وارجع له</div>' : '')) +
-      '<div style="margin-top:10px;font-size:13px;font-weight:700;color:#3d6b52">ساعدت ' + sdHelps().length + ' مرة · 🤍 ' + (sdSave().hearts || 0) + '</div>';
+          'color:#1f5136;font-weight:700;font-size:14.5px;line-height:1.55">' + escHTML(SD.lines.sd_02 || '') + '</div>'
+        : '<div style="margin-top:8px;color:#6b7a99;font-weight:700;font-size:14px">محتاج ' + arDigits(p.need) + ' عملة · معاك ' + arDigits(c) + ' عملة</div>' +
+          (c < p.need ? '<div style="margin-top:4px;color:#c2185b;font-weight:700;font-size:13px">لسه محتاج ' + arDigits(p.need - c) + ' عملة — اعمل حاجة في البيت وارجع له</div>' : '')) +
+      '<div style="margin-top:10px;font-size:13px;font-weight:700;color:#3d6b52">ساعدت ' + arCount(sdHelps().length, 'مرة واحدة', 'مرتين', 'مرات', 'مرة') + ' · قلوبك 🤍 ' + arDigits(sdSave().hearts || 0) + '</div>';
     sdHelpBtn.style.display = done ? 'none' : 'block';
+    try { const sc = ui.querySelector('[data-act="sd-close"]'); if (sc) sc.textContent = done ? 'اقفل' : 'مش دلوقتي'; } catch (e) {}
     sdHelpBtn.disabled = c < p.need;
     sdHelpBtn.style.opacity = c < p.need ? .5 : 1;
   };
-  const openSadaqah = () => { closeAllSheets(sdEl); sdEl.style.display = 'flex'; renderSadaqah();
+  const openSadaqah = () => { if (Date.now() - (window.__splashGoneAt || 0) < 900) return; /* ghost tap من السبلاش */ closeAllSheets(sdEl); sdEl.style.display = 'flex'; renderSadaqah();
     playVoice(sdToday() ? 'sd_02' : 'sd_01'); };
   const closeSadaqah = (skipped) => {
     sdEl.style.display = 'none';
@@ -6131,14 +6242,14 @@ export async function initHouse3D(container, opts = {}) {
   };
   ui.querySelector('[data-act="coins"]').onclick = openSadaqah;
   ui.querySelector('[data-act="sadaqahbar"]').onclick = openSadaqah;
-  /* ---- العصفورة: دليل الطفل جوّه بليه، نفس دورها في بيتي ---- */
+  /* ---- العصفورة: دليل الطفل جوّه بليّة، نفس دورها في بيتي ---- */
   const birdTalkEl = ui.querySelector('[data-role="birdtalk"]');
   let birdTalkT = 0;
   const birdTip = () => {
     const st = window.__house3d && window.__house3d.state ? window.__house3d.state() : { room: 'outside' };
     const room = st.room || 'outside';
     const sv = getSave(), c = coins();
-    const helped = !!sv.doorHelpedToday && sv.doorDay === new Date().toDateString();
+    const helped = !!sv.doorHelpedToday && sv.doorDay === cairoDayKey(new Date());
     if (room === 'outside' && c >= 3 && !helped) return 'في حد مستني مساعدة على الباب 🚪 لو معاك فلوس، ساعده — ربنا بيحب اللي بيساعد';
     if (room === 'outside') return freePlay
       ? 'إحنا برّه البيت 🏰 امشي ناحية البيت وادخل أي أوضة تحبها'
@@ -6214,7 +6325,7 @@ export async function initHouse3D(container, opts = {}) {
     try { tone(880, .09, 'sine', .06); } catch (e) {}
   };
   let lastAuto = 0;
-  ui.querySelector('[data-act="bird"]').onclick = () => { birdSay(birdTip()); };
+  ui.querySelector('[data-act="bird"]').onclick = () => { if (typeof knockWaiting !== 'undefined' && knockWaiting) { openDoorSheet(); return; } birdSay(birdTip()); };
   /* أول ما الأوضة تتغيّر: كلام العصفورة القديم يتلغي فورًا ويتقال كلام الأوضة الجديدة */
   const birdRoomSay = () => {
     clearTimeout(birdHideT);
@@ -6253,7 +6364,7 @@ export async function initHouse3D(container, opts = {}) {
       level: levelOf(l.xp[d] || 0), badges: badgesOf(l.xp[d] || 0) }));
   };
   const qualityBtn = ui.querySelector('[data-act="quality"]');
-  const QLABEL = { fast: '⚡ سريع', balanced: '⚖️ متوازن', high: '✨ عالي' };
+  const QLABEL = { fast: '⚡ الجودة: سريع', balanced: '⚖️ الجودة: متوازن', high: '✨ الجودة: عالي' };
   qualityBtn.textContent = QLABEL[qualityMode];
   qualityBtn.onclick = () => {
     const order = ['fast', 'balanced', 'high'];
@@ -6318,9 +6429,9 @@ export async function initHouse3D(container, opts = {}) {
      دي مجرد لقطة زيادة بتترجع لأصلها أول ما الشاشة تقفل. ---- */
   const PRAYER_CONTENT_CAM = { pos: [2.85, 6.417, .395], look: [2.85, 4.292, 3.487] };
   /* أوضة القعدة: الكاميرا وقت ما شيت حكايات الأنبيا مفتوح — الولد يفضل فوق الشيت */
-  const LIVING_CONTENT_CAM = { pos: [-8.8, 3.45, 3.0], look: [-6.3, -.2, 1.4] };
+  const LIVING_CONTENT_CAM = { pos: [-1.6, 3.5, 1.8], look: [-8.0, .7, -1.0] };
   /* المكتب: الكاميرا وقت ما شيت المعلومات مفتوح */
-  const OFFICE_CONTENT_CAM = { pos: [2.58, 6.52, -1.74], look: [1.2, 3.5, 1.6] };
+  const OFFICE_CONTENT_CAM = { pos: [.9, 7.5, 1.9], look: [3.4, 4.7, -2.6] };
   PRAYER_CONTENT_CAM.pos = scalePt(PRAYER_CONTENT_CAM.pos);
   PRAYER_CONTENT_CAM.look = scalePt(PRAYER_CONTENT_CAM.look);
   LIVING_CONTENT_CAM.pos = scalePt(LIVING_CONTENT_CAM.pos);
@@ -6352,30 +6463,31 @@ export async function initHouse3D(container, opts = {}) {
     } else {
       roomFov = 0;
       const r = ROOMS.find(x => x.id === state.room);
-      if (r) camTo(r.pos, r.look, .8);
+      if (r) { const L = container.clientWidth > container.clientHeight * 1.15;
+        camTo((L && r.posLand) ? r.posLand : r.pos, (L && r.lookLand) ? r.lookLand : r.look, .8); }
     }
   }
   /* كاميرا محتوى عامة: نفس فكرة أوض الصلاة/القعدة — الولد يفضل فوق الشيت */
   const CONTENT_CAM = {
-    bedroom: { pos: [-10.13, 8.0, 6.71], look: [-9.3, 3.9, 1.5] },
-    kitchen: { pos: [4.8, 3.2, 2.9], look: [5.6, .4, -.6] },
-    play: { pos: [8.6, 6.9, 6.6], look: [8.2, 4.6, 2.0] },
-    guest: { pos: [7.9, 7.0, 0.91], look: [7.9, 4.4, -2.4] },
+    bedroom: { pos: [-7.9, 7.5, 5.2], look: [-9.6, 4.6, -1.6] },
+    kitchen: { pos: [4.2, 3.6, 2.4], look: [7.4, .6, -3.4] },
+    play: { pos: [8.6, 6.9, 6.6], look: [7.4, 4.9, 2.2] },
+    guest: { pos: [9.0, 7.2, .2], look: [6.9, 4.7, -3.0] },
     garden: { pos: [-4.2, 2.0, 20.2], look: [-7.0, -0.5, 16.5] },
     balcony: { pos: [-8.4, 6.6, 10.2], look: [-8.4, 4.9, 8.0] },
-    dining: { pos: [-1.5, 3.6, 2.5], look: [1.0, .1, -2.0] },
-    parents: { pos: [-5.7, 6.52, -2.72], look: [-5.7, 4.9, .9] },
-    guestRoom: { pos: [-2.5, 3.55, 3.7], look: [-7.6, .9, 5.5] },
-    playRoom: { pos: [-.95, 3.6, 6.55], look: [2.9, .9, 4.5] },
-    bath: { pos: [-3.7, 7.0, 2.0], look: [-2.2, 4.9, -4.6] },
-    bath2: { pos: [-2.2, 6.6, 5.9], look: [-.4, 4.9, 3.4] },
+    dining: { pos: [-1.6, 3.5, 2.5], look: [1.4, .5, -2.6] },
+    parents: { pos: [-4.6, 7.3, 5.4], look: [-6.0, 4.8, -1.0] },
+    guestRoom: { pos: [-1.4, 3.7, 3.3], look: [-6.2, .7, 4.8] },
+    playRoom: { pos: [.2, 3.6, 6.6], look: [3.0, .6, 3.8] },
+    bath: { pos: [-3.6, 7.4, 2.2], look: [-1.9, 4.8, -3.2] },
+    bath2: { pos: [-.2, 7.4, 6.6], look: [-2.0, 4.8, 3.6] },
     parentsBalcony: { pos: [-9.0, 7.4, 15.2], look: [-5.6, 5.0, 9.2] },
-    laundry: { pos: [9.3, 1.55, 2.7], look: [10.0, .85, -1.4] },
-    terrace: { pos: [5.6, 8.6, 15.8], look: [-1.4, 5.7, 8.4] },
-    roof: { pos: [7.5, 10.5, 18.5], look: [1.6, 5.9, 8.4] },
+    laundry: { pos: [9.55, 1.35, 2.9], look: [9.9, .7, -1.6] },
+    terrace: { pos: [4.2, 7.8, 13.6], look: [-.4, 5.6, 8.4] },
+    roof: { pos: [5.4, 9.2, 14.6], look: [.8, 5.8, 8.5] },
     pool: { pos: [24.8, 6.0, 27.6], look: [14.6, -.2, 14.4] },
-    outside: { pos: [17.5, 7.4, 28.5], look: [-1.2, 3.9, 4] },
-    stairs: { pos: [9.85, 2.05, 6.5], look: [9.85, 3.05, -3.4] },
+    outside: { pos: [7.5, 3.6, 24], look: [0, 2.5, 7] },
+    stairs: { pos: [8.0, 2.4, 6.6], look: [9.85, 2.4, -2.0] },
   };
   for (const k in CONTENT_CAM) { CONTENT_CAM[k].pos = scalePt(CONTENT_CAM[k].pos); CONTENT_CAM[k].look = scalePt(CONTENT_CAM[k].look); }
   /* الإطار: في أوض كان راس الولد ماليّة تلت الشاشة اللي تحت وبيغطي المحتوى.
@@ -6406,7 +6518,8 @@ export async function initHouse3D(container, opts = {}) {
     } else {
       roomFov = 0;
       const r = ROOMS.find(x => x.id === state.room);
-      if (r) camTo(r.pos, r.look, .8);
+      if (r) { const L = container.clientWidth > container.clientHeight * 1.15;
+        camTo((L && r.posLand) ? r.posLand : r.pos, (L && r.lookLand) ? r.lookLand : r.look, .8); }
     }
   }
   function frameOfficeContent(on) {
@@ -6419,7 +6532,8 @@ export async function initHouse3D(container, opts = {}) {
       else camTo(OFFICE_CONTENT_CAM.pos, OFFICE_CONTENT_CAM.look, .9, 86);
     } else {
       const r = ROOMS.find(x => x.id === state.room);
-      if (r) camTo(r.pos, r.look, .8);
+      if (r) { const L = container.clientWidth > container.clientHeight * 1.15;
+        camTo((L && r.posLand) ? r.posLand : r.pos, (L && r.lookLand) ? r.lookLand : r.look, .8); }
     }
   }
   function framePrayerContent(on) {
@@ -6436,20 +6550,21 @@ export async function initHouse3D(container, opts = {}) {
       else camTo(PRAYER_CONTENT_CAM.pos, PRAYER_CONTENT_CAM.look, .9);
     } else {
       const r = ROOMS.find(x => x.id === state.room);
-      if (r) camTo(r.pos, r.look, .8);
+      if (r) { const L = container.clientWidth > container.clientHeight * 1.15;
+        camTo((L && r.posLand) ? r.posLand : r.pos, (L && r.lookLand) ? r.lookLand : r.look, .8); }
     }
   }
   /* ---- التنقل الحقيقي: يوسف يمشي ويطلع السلالم بنفسه ---- */
   const NAV = {
     outside: [2.6, -.7, 17.6], garden: [-7, -.7, 16.8], pool: [14.6, -.3, 19.2],
-    gate: [0, -.7, 21], doorOut: [0, -.2, 9.6], hall: [0, .2, 4.6],
+    gate: [0, -.7, 21], doorOut: [0, -.2, 9.6], hall: [-1.35, .2, 4.6],
     living: [-7.4, .24, 2.1], dining: [2.2, .26, 3.25], kitchen: [5.2, .26, .9],
-    laundry: [9.5, .24, .9],
-    stairB: [9.85, .2, 6.6], stairT: [9.85, 4.42, -5.4],
+    laundry: [9.45, .24, -.2],
+    stairB: [9.85, .2, 6.4], stairT: [9.85, 4.42, -5.4], stairW: [8.35, 4.42, -5.35],
     prayer: [2.85, 4.42, 3.65], guestRoom: [-3.6, .26, 4.2], playRoom: [2.6, .28, 3.7], guest: [7.9, 4.42, -2.2], play: [7.6, 4.42, 3.85], office: [1.2, 4.42, 1.6],
     bath: [-1.1, 4.46, -.9], bath2: [-.7, 4.46, 3.6],
     parents: [-5.7, 4.42, .9], bedroom: [-8.7, 4.42, 1.7], stairs: [9.85, 2.32, .6],
-    balcony: [-8.05, 4.48, 7.9], parentsBalcony: [-4.35, 4.48, 7.9],
+    balcony: [-8.05, 4.48, 7.6], parentsBalcony: [-4.35, 4.48, 7.45],
     terrace: [2.2, 5.38, 8.2],
     roof: [2.15, 5.38, 8.15],
   };
@@ -6476,7 +6591,8 @@ export async function initHouse3D(container, opts = {}) {
                      'kitchen|laundry': [9.0, .24, .6], 'guestRoom|hall': [-3.0, .26, 2.9], 'hall|playRoom': [2.2, .28, 3.1],
                      'balcony|bedroom': [-8.4, 4.48, 7.0],
                      'parents|parentsBalcony': [-4.75, 4.48, 7.0],
-                     'prayer|terrace': [2.85, 4.9, 7.9] };
+                     'prayer|terrace': [2.85, 4.9, 7.9], 'doorOut|hall': [0, .2, 6.4],
+                     'hall|kitchen': [2.2, .26, 3.25], 'hall|stairB': [5.2, .26, 3.6] };
   for (const k in DOOR_PTS) DOOR_PTS[k] = scalePt(DOOR_PTS[k]);
   function routePath(fromId, toId) {
     if (fromId === toId) return [NAV[toId]];
@@ -6495,6 +6611,7 @@ export async function initHouse3D(container, opts = {}) {
     for (let i = 1; i < chain.length; i++) {
       const a = NAV[chain[i - 1]], b = NAV[chain[i]];
       const key = [chain[i - 1], chain[i]].sort().join('|');
+      if (key === 'guest|stairT') pts.push(NAV.stairW); /* الخروج غربًا من آخر السلّم */
       if (DOOR_PTS[key]) pts.push(DOOR_PTS[key]);
       if (Math.abs(b[1] - a[1]) > 1.2) pts.push(...stairPts(a, b));
       pts.push(b);
@@ -6502,6 +6619,10 @@ export async function initHouse3D(container, opts = {}) {
     return pts;
   }
   let kidPath = [];
+  let kidStuckT = 0;
+  let kidPass = false;
+  let kidDetour = 0;   /* اتجاه الالتفاف حوالين العفش في المشي الموجّه (ثابت لحد النقطة الجاية) */
+  let kidBestDist = 1e9;
   let walkSpeed = 4.5;   // سرعة المشي الموجّه (بتتحسب من طول المسار)
   /* ---- تنقّل العيلة: كل واحد جوه أوضته بس ----
      كانوا بيمشوا على مسار بيعدّي الحيطة: إحداثيات المسار محسوبة بمقاس العالم
@@ -6610,7 +6731,7 @@ export async function initHouse3D(container, opts = {}) {
       famRig(f, 'walk');
     }
   }
-  const fp = { on: false, yaw: 0, pitch: .02, eyeY: 0, keys: {}, joy: { x: 0, y: 0 }, joyT: { x: 0, y: 0 } };
+  const fp = { on: false, yaw: 0, pitch: .02, eyeY: 0, keys: {}, joy: { x: 0, y: 0 }, joyT: { x: 0, y: 0 }, doorSuppressUntil: 0 };
   const learnEl = ui.querySelector('[data-role="learn"]');
   // صفحات التعلّم: في النسخة المستقلة مضمّنة جوه الملف (window.__learnPages)
   // وبتتفتح كصفحة blob، وفي اللعبة بتتفتح من ملفاتها جنب اللعبة — مفيش رابط مكسور
@@ -6620,10 +6741,10 @@ export async function initHouse3D(container, opts = {}) {
     onOpen: () => { ui.classList.add('pr-open'); framePrayerContent(true); },
     onClose: () => { ui.classList.remove('pr-open'); framePrayerContent(false); },
   });
-  ui.querySelector('[data-act="roomcontent"]').onclick = () => { missionTick('pray'); prayerRoom.open('prayer'); };
+  ui.querySelector('[data-act="roomcontent"]').onclick = () => { prayerRoom.open('prayer'); };
   /* الصلاة والوضوء والقرآن من الشريط العلوي — من أي مكان في البيت */
-  ui.querySelector('[data-act="prayerbar"]').onclick = () => { missionTick('pray'); prayerRoom.open('prayer'); };
-  ui.querySelector('[data-act="wudubar"]').onclick = () => { missionTick('wudu'); prayerRoom.open('wudu'); };
+  ui.querySelector('[data-act="prayerbar"]').onclick = () => { prayerRoom.open('prayer'); };
+  ui.querySelector('[data-act="wudubar"]').onclick = () => { prayerRoom.open('wudu'); };
   ui.querySelector('[data-act="quranbar"]').onclick = () => { prayerRoom.open('quran'); };
   /* أوضة القعدة: حكايات الأنبيا جوّه الأوضة — نفس نمط أوضة الصلاة.
      النص من storiesData.js (المعتمد، منقول حرفيًا). */
@@ -6769,7 +6890,7 @@ export async function initHouse3D(container, opts = {}) {
   setTimeout(() => { bootQuiet = false; }, 8000);
   const backBtn = ui.querySelector('[data-act="back"]');
   const paintBackBtn = () => {
-    if (backBtn) backBtn.textContent = state.room === 'outside' ? '↩️ رجوع لبيتي' : '↩️ برّه البيت';
+    if (backBtn) backBtn.textContent = state.room === 'outside' ? '↩️ بيتي' : '↩️ برّه';
   };
   function goRoom(id, animate = true) {
     const room = ROOMS.find(r => r.id === id) || ROOMS[0];
@@ -6867,6 +6988,10 @@ export async function initHouse3D(container, opts = {}) {
         if (best) { fromId = best; prefix = [[cur.x, cur.y, cur.z]]; }
       }
       const path = [...prefix, ...routePath(fromId, room.id)];
+      /* الوصول يخلص عند مكان الوقوف المتظبط للكاميرا، مش نقطة التنقل بس */
+      { const lp = path[path.length - 1];
+        if (!lp || Math.hypot(lp[0] - kidTarget.x, lp[2] - kidTarget.z) > .3)
+          path.push([kidTarget.x, kidTarget.y, kidTarget.z]); }
       /* آخر نقطة في المسار كانت جوّه طربيزة/غسّالة/باب في أوض (القعدة/السفرة/الغسيل/المكتب)
          فيوسف كان بيوصل ويقف جوّه العفش ومش قادر يتحرك خالص في وضع «عين يوسف».
          بنزحزح آخر نقطة لأقرب مكان فاضي قبل ما يمشي. */
@@ -6882,7 +7007,9 @@ export async function initHouse3D(container, opts = {}) {
     if (fp.on) { state.tween = null; return; }
     roomFov = 0;
     const from = { pos: camera.position.clone(), look: cam.target.clone() };
-    const to = { pos: new THREE.Vector3(...room.pos), look: new THREE.Vector3(...room.look) };
+    const landTo = container.clientWidth > container.clientHeight * 1.15;
+    const to = { pos: new THREE.Vector3(...((landTo && room.posLand) ? room.posLand : room.pos)),
+                 look: new THREE.Vector3(...((landTo && room.lookLand) ? room.lookLand : room.look)) };
     if (!animate) { state.tween = null; syncCamFromPreset(room); applyCam(); kid.position.copy(kidTarget); kidPath = []; return; }
     // مسار سينمائي: يطلع لفوق شوية في النص وبعدين ينزل للأوضة
     const mid = from.pos.clone().add(to.pos).multiplyScalar(.5);
@@ -6891,7 +7018,7 @@ export async function initHouse3D(container, opts = {}) {
     mid.y = crossHouse
       ? Math.max(12.6, from.pos.y + 2.5, to.pos.y + 2.5)
       : Math.max(from.pos.y, to.pos.y) + Math.min(9, from.pos.distanceTo(to.pos) * .28);
-    state.tween = { t: 0, dur: 2.1, from, mid, to, room };
+    state.tween = { t: 0, dur: 2.1, from, mid, to, room, follow: kidPath.length > 2 };
   }
   // سحب للدوران + عجلة/قرص للتقريب
   const pointers = new Map(); let pinchDist = 0;
@@ -6927,6 +7054,7 @@ export async function initHouse3D(container, opts = {}) {
      مرفوعة للأبد — فالسحبة الجديدة تتحسب pinch وحركة الكاميرا تفضل شغالة. */
   el.addEventListener('lostpointercapture', (e) => { pointers.delete(e.pointerId); pinchDist = 0; });
   window.addEventListener('blur', () => { pointers.clear(); pinchDist = 0; });
+  window.addEventListener('pagehide', () => { pointers.clear(); pinchDist = 0; });
   document.addEventListener('visibilitychange', () => { if (document.hidden) { pointers.clear(); pinchDist = 0; } });
   el.addEventListener('wheel', (e) => {
     e.preventDefault(); state.tween = null;
@@ -7135,7 +7263,7 @@ export async function initHouse3D(container, opts = {}) {
                 /* المكافأة ما تروحش في الحوار: نفس عملات السلام بالظبط، من غير توست تاني
                    (كان الحوار بيخرج قبل بلوك السلام فالعملات ما كانتش بتزيد لو حد واقف جنبه) */
                 try {
-                  const svD = getSave(); const dayD = new Date().toDateString();
+                  const svD = getSave(); const dayD = cairoDayKey(new Date());
                   svD.famDay = svD.famDay || {};
                   if (fthis.id !== 'rabbit' && svD.famDay[fthis.id] !== dayD) {
                     svD.famDay[fthis.id] = dayD;
@@ -7156,7 +7284,7 @@ export async function initHouse3D(container, opts = {}) {
         const nm = (g2.userData && g2.userData.familyName) || 'العيلة';
         const fid = (g2.userData && g2.userData.familyId) || 'fam';
         const sv = getSave();
-        const day = new Date().toDateString();
+        const day = cairoDayKey(new Date());
         sv.famDay = sv.famDay || {};
         const already = sv.famDay[fid] === day;
         /* الأرنب مش من الناس: بيسلّم عليه بلطف بس مش بيدّي عملات
@@ -7189,7 +7317,7 @@ export async function initHouse3D(container, opts = {}) {
           addXP('values', 1);
           bumpMood(6);
           refreshChips();
-          setTimeout(() => toast('ساعدت ' + nm + ' 🤝 +2 عملة'), 3500);
+          setTimeout(() => toast('ساعدت ' + nm + ' 🤝 +٢ عملة'), 3500);
           /* لو سلّم على العيلة كلها في نفس اليوم: مكافأة التعاون */
           const ALL = ['mother', 'father', 'sister', 'grandpa', 'grandma'];
           if (ALL.every(k => sv.famDay[k] === day)) {
@@ -7198,7 +7326,7 @@ export async function initHouse3D(container, opts = {}) {
             bumpMood(10);
             putSave(sv);
             refreshChips();
-            setTimeout(() => toast('سلّمت على العيلة كلها 🤍 +5 عملة و+3 قيم'), 3600);
+            setTimeout(() => toast('سلّمت على العيلة كلها 🤍 +٥ عملات و+٣ قيم'), 3600);
           }
         }
         famRig({ g: g2 }, 'idle');
@@ -7468,6 +7596,46 @@ export async function initHouse3D(container, opts = {}) {
   let ptTimer = null;
   const ptCityId = () => { const v = localStorage.getItem('bayti.city'); return PRAYER_CITIES.some(c => c.id === v) ? v : 'sohag'; };
   const ptCity = () => PRAYER_CITIES.find(c => c.id === ptCityId()) || PRAYER_CITIES[0];
+  /* المواقيت بتوقيت مصر دايمًا مهما كان توقيت الجهاز */
+  const cairoParts = (date) => {
+    const parts = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo',
+      year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(date);
+    const o = {}; for (const p of parts) o[p.type] = +p.value;
+    return o;
+  };
+  const cairoDayKey = (date) => { const p = cairoParts(date); return p.year + '-' + p.month + '-' + p.day; };
+  const sdDayCairo = () => { const p = cairoParts(new Date()); return Math.floor(Date.UTC(+p.year, +p.month - 1, +p.day) / 86400000); };
+  const timesCairo = (city, dayOffset = 0) => {
+    const p = cairoParts(new Date());
+    return timesFor(new Date(Date.UTC(p.year, p.month - 1, p.day + dayOffset, 12)), city);
+  };
+  const fmtCairo = (date) => {
+    if (!date) return '—';
+    const parts = new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Cairo',
+      hour: 'numeric', minute: '2-digit', hour12: true }).formatToParts(date);
+    const o = {}; for (const p of parts) o[p.type] = p.value;
+    const ap = /pm/i.test(o.dayPeriod || '') ? 'م' : 'ص';
+    return arDigits(o.hour) + ':' + arDigits(o.minute) + ' ' + ap;
+  };
+  const untilCairo = (ms) => {
+    const mins = Math.ceil(ms / 60000);
+    if (mins < 1) return 'أقل من دقيقة';
+    if (mins < 60) return 'بعد ' + arDigits(mins) + ' دقيقة';
+    const h = Math.floor(mins / 60), m = mins % 60;
+    return 'بعد ' + arDigits(h) + ' ساعة' + (m ? ' و' + arDigits(m) + ' دقيقة' : '');
+  };
+  const nextPrayerCairo = (city) => {
+    const now = new Date();
+    for (const off of [0, 1]) {
+      const t = timesCairo(city, off);
+      for (const p of PRAYER_LIST) {
+        if (p.id === 'sunrise') continue;
+        const at = t[p.id];
+        if (at && at > now) return { id: p.id, name: p.name, icon: p.icon, at, today: off === 0 };
+      }
+    }
+    return null;
+  };
 
   /* ---- بوصلة القبلة: اتجاه الكعبة من مدينة اللاعب ---- */
   const KAABA = { lat: 21.4225, lng: 39.8262 };
@@ -7491,10 +7659,10 @@ export async function initHouse3D(container, opts = {}) {
       return '<line x1="' + x1.toFixed(1) + '" y1="' + y1.toFixed(1) + '" x2="' + x2.toFixed(1) + '" y2="' + y2.toFixed(1) +
         '" stroke="' + (big ? '#2e3a59' : '#b9c2d4') + '" stroke-width="' + (big ? 3 : 2) + '" stroke-linecap="round"/>';
     }).join('');
-    const lbl = [['ش', 0], ['ق', 90], ['ج', 180], ['غ', 270]].map(([t, a]) => {
+    const lbl = [['شمال', 0], ['شرق', 90], ['جنوب', 180], ['غرب', 270]].map(([t, a]) => {
       const rr = R - 30;
       const x = cx + rr * Math.sin(a * Math.PI / 180), y = cy - rr * Math.cos(a * Math.PI / 180) + 5;
-      return '<text x="' + x.toFixed(1) + '" y="' + y.toFixed(1) + '" text-anchor="middle" font-size="15" font-weight="900" fill="#6b7a99">' + t + '</text>';
+      return '<text x="' + x.toFixed(1) + '" y="' + y.toFixed(1) + '" text-anchor="middle" font-size="12.5" font-weight="900" fill="#6b7a99">' + t + '</text>';
     }).join('');
     el.innerHTML =
       '<svg width="220" height="220" viewBox="0 0 220 220" style="display:block">' +
@@ -7508,7 +7676,7 @@ export async function initHouse3D(container, opts = {}) {
           (cy - (R - 22) * Math.cos(deg * Math.PI / 180) + 6).toFixed(1) + '" text-anchor="middle" font-size="18">🕋</text>' +
       '</svg>' +
       '<div style="font-weight:700;color:#1f5136;font-size:15px;margin-top:4px">القبلة ' +
-        '<span dir="ltr" style="direction:ltr;unicode-bidi:isolate;display:inline-block">' + Math.round(deg) + '°</span>' +
+        '<span dir="ltr" style="unicode-bidi:isolate">' + arDigits(Math.round(deg)) + '°</span>' +
         ' — ' + dirName(deg) + '</div>' +
       '<div style="font-weight:700;color:#6b7a99;font-size:12px;margin-top:2px">من ' + city.name + ' · الشمال فوق في الدايرة</div>';
   };
@@ -7527,13 +7695,13 @@ export async function initHouse3D(container, opts = {}) {
     if (ptCitySelect) ptCitySelect.value = city.id;
     renderQibla(city);
     const now = new Date();
-    const t = timesFor(now, city);
-    const nx = nextPrayer(now, city);
+    const t = timesCairo(city);
+    const nx = nextPrayerCairo(city);
     ptCityEl.innerHTML = '📍 ' + city.name + ' · الهيئة المصرية العامة للمساحة';
     /* لو الصلاة الجاية في يوم تاني: نقول «بكرة» عشان ما تبانش غلطة جانب مواقيت النهاردة */
-    const nxSameDay = !!(nx.at && nx.at.toDateString() === now.toDateString());
-    ptNextEl.innerHTML = 'الصلاة الجاية: ' + nx.icon + ' ' + nx.name + (nxSameDay ? '' : ' بكرة') + ' — ' + ptFormat(nx.at) +
-      '<div style="font-size:13px;font-weight:700;color:#3d6b52;margin-top:3px">' + untilText(nx.at - now) + '</div>';
+    const nxSameDay = !!(nx && nx.today);
+    ptNextEl.innerHTML = 'الصلاة الجاية: ' + nx.icon + ' ' + nx.name + (nxSameDay ? '' : ' بكرة') + ' — ' + fmtCairo(nx.at) +
+      '<div style="font-size:13px;font-weight:700;color:#3d6b52;margin-top:3px">' + untilCairo(nx.at - now) + '</div>';
     ptListEl.innerHTML = PRAYER_LIST.map(p => {
       const at = t[p.id];
       const isNext = nx.id === p.id && nx.today;
@@ -7542,7 +7710,7 @@ export async function initHouse3D(container, opts = {}) {
         '<span style="font-size:17px">' + p.icon + '</span>' +
         '<span style="flex:1;font-weight:700;color:#2e3a59;font-size:15px">' + p.name + '</span>' +
         (isNext ? '<span style="background:#ffc23c;color:#2e3a59;border-radius:999px;padding:2px 9px;font-size:11px;font-weight:700">الجاية</span>' : '') +
-        '<span style="font-weight:700;color:#1f5136;font-size:15px;direction:ltr">' + ptFormat(at) + '</span>' +
+        '<span style="font-weight:700;color:#1f5136;font-size:15px">' + fmtCairo(at) + '</span>' +
         '</div>';
     }).join('');
   };
@@ -7586,8 +7754,10 @@ export async function initHouse3D(container, opts = {}) {
   const showPrayPrompt = (p, at) => {
     closeOpenOverlays();
     const el = prayPrompt.querySelector('[data-role="pptext"]');
-    if (el) el.textContent = '🕌 وقت ' + p.name + ' دلوقتي (' + ptFormat(at) + '). توضّى الأول ولا ادخل صلّي؟';
+    if (el) el.textContent = '🕌 وقت ' + p.name + ' دلوقتي (' + fmtCairo(at) + '). توضّى الأول ولا ادخل صلّي؟';
     prayPrompt.style.display = 'flex';
+    /* كارت الصلاة كان بيغطى دايرة الحركة: نرفع الدايرة فوقه ونرجعها مكانها لما يقفل */
+    try { if (fpPad) fpPad.style.bottom = (84 + Math.round(prayPrompt.offsetHeight) + 12) + 'px'; } catch (_) {}
     try { tone(880, .22, 'sine', .12); tone(1174, .3, 'sine', .1, .18); } catch (e) {}
     if (p && p.id && p.id !== 'sunrise') {
       try { stopVoice(); } catch (e) {}
@@ -7596,27 +7766,40 @@ export async function initHouse3D(container, opts = {}) {
   };
   if (typeof window !== 'undefined') window.__prayPrompt = showPrayPrompt;
   /* أي لوحة بتتفتح: الشريط العلوي يختفي، ولما تتقفل يرجع */
+  let _sheetCands = null, _sheetCandsAt = 0, _sheetTimer = 0;
   const sheetWatcher = () => {
     try {
-      const overlays = [...ui.querySelectorAll('[data-role]')].filter(el => {
-        if (el.getAttribute('data-role') === 'hint' || el.getAttribute('data-role') === 'toast') return false;
-        const cs = getComputedStyle(el);
-        if (cs.display === 'none' || cs.visibility === 'hidden' || +cs.opacity === 0) return false;
-        const st = el.getAttribute('style') || '';
-        return /inset:\s*0/.test(st) || cs.position === 'fixed';
-      });
+      const nowMs = Date.now();
+      if (!_sheetCands || nowMs - _sheetCandsAt > 2000) {
+        _sheetCandsAt = nowMs;
+        _sheetCands = [...ui.querySelectorAll('[data-role]')].filter(el => {
+          const role = el.getAttribute('data-role');
+          if (role === 'hint' || role === 'toast' || role === 'prayprompt' ||
+              role === 'roomfade' || role === 'celebrate') return false;
+          const st = el.getAttribute('style') || '';
+          return /inset:\s*0/.test(st);
+        });
+      }
+      let open = false;
+      for (const el of _sheetCands) {
+        if (el.style.display && el.style.display !== 'none') { open = true; break; }
+      }
       const roomOpen = /(^|\s)(pr|fr|sr)-open(\s|$)/.test(ui.className || '');
-      ui.classList.toggle('sheet-open', overlays.length > 0 || roomOpen);
+      ui.classList.toggle('sheet-open', open || roomOpen);
     } catch (e) {}
   };
+  const sheetWatcherSoon = () => {
+    if (_sheetTimer) return;
+    _sheetTimer = setTimeout(() => { _sheetTimer = 0; sheetWatcher(); }, 90);
+  };
   try {
-    new MutationObserver(sheetWatcher).observe(ui, { attributes: true, subtree: true, attributeFilter: ['style', 'class'] });
-    setInterval(sheetWatcher, 700);
+    new MutationObserver(sheetWatcherSoon).observe(ui, { attributes: true, subtree: true, attributeFilter: ['style', 'class'] });
+    setInterval(sheetWatcher, 900);
   } catch (e) {}
   const checkPray = () => {
     try {
       const sv = getSave(); sv.praySeen = sv.praySeen || {};
-      const city = ptCity(); const now = new Date(); const t = timesFor(now, city); const day = now.toDateString();
+      const city = ptCity(); const now = new Date(); const t = timesCairo(city); const day = cairoDayKey(now);
       for (const p of PRAYER_LIST) {
         if (p.id === 'sunrise') continue; /* الشروق مش صلاة، ومفيش كارت ليه */
         const at = t[p.id]; if (!at) continue;
@@ -7631,9 +7814,10 @@ export async function initHouse3D(container, opts = {}) {
   };
   setInterval(checkPray, 45000);
   setTimeout(checkPray, 7000);
-  prayPrompt.querySelector('[data-act="pp-wudu"]').onclick = () => { prayPrompt.style.display = 'none'; missionTick('pray'); try { prayerRoom.open('wudu'); } catch (e) {} };
-  prayPrompt.querySelector('[data-act="pp-pray"]').onclick = () => { prayPrompt.style.display = 'none'; missionTick('pray'); goRoom('prayer', true); setTimeout(() => { try { prayerRoom.open('prayer'); } catch (e) {} }, 500); };
-  prayPrompt.querySelector('[data-act="pp-later"]').onclick = () => { prayPrompt.style.display = 'none'; };
+  const hidePrayPrompt = () => { prayPrompt.style.display = 'none'; try { if (fpPad) fpPad.style.bottom = '92px'; } catch (_) {} };
+  prayPrompt.querySelector('[data-act="pp-wudu"]').onclick = () => { hidePrayPrompt(); try { prayerRoom.open('wudu'); } catch (e) {} };
+  prayPrompt.querySelector('[data-act="pp-pray"]').onclick = () => { hidePrayPrompt(); goRoom('prayer', true); setTimeout(() => { try { prayerRoom.open('prayer'); } catch (e) {} }, 500); };
+  prayPrompt.querySelector('[data-act="pp-later"]').onclick = hidePrayPrompt;
   ui.querySelector('[data-act="prayertimes"]').onclick = openTimes;
   ui.querySelector('[data-act="closeprayer"]').onclick = closeTimes;
   ui.querySelector('[data-act="adhan"]').onclick = () => { playVoice('adhan'); };
@@ -7645,23 +7829,20 @@ export async function initHouse3D(container, opts = {}) {
   const hintEl = ui.querySelector('[data-role="hint"]');
   function setFP(on) {
     fp.on = !!on;
-    eyeBtn.textContent = fp.on ? '🏰 البيت' : '👁️ عين يوسف';
+    eyeBtn.textContent = fp.on ? '🏰 البيت' : '👁️ العين';
     fpPad.style.display = fp.on ? 'block' : 'none';
     /* لوحة الباب كانت بتقعد فوق الدايرة بالظبط (نص اسم الباب بيوسّعها لليسار)
        فبتاكل اللمسة وزرار «لقدام» ما يشتغلش. في وضع عين يوسف نرفعها فوق. */
     try {
       fpPad.style.zIndex = fp.on ? '95' : '8';   // الدايرة فوق أي لوحة واجهة في وضع عين يوسف
-      ui.querySelectorAll('[data-role="doorprompt"]').forEach((_dp) => {
-        _dp.style.bottom = fp.on ? 'auto' : '92px';
-        _dp.style.top = fp.on ? 'calc(env(safe-area-inset-top,0px) + 104px)' : 'auto';
-        _dp.style.maxWidth = fp.on ? 'calc(100vw - 40px)' : 'calc(100vw - 192px)';
-      });
+      ui.classList.toggle('fp-on', fp.on); /* لوحة الباب صغيرة تحت، من غير ما تتمدد على الشاشة */
     } catch (e) {}
     camera.fov = baseFov(); camera.near = .05; camera.updateProjectionMatrix(); // من غير تمديد عدسة في عين الطفل
     kid.visible = !fp.on;
     hintEl.textContent = fp.on
-      ? 'بليّة: بيتي · إنت يوسف 👀 امشِ بالدايرة · ودوس على الحاجات حواليك'
+      ? 'إنت يوسف · امشِ بالدايرة ودوس على الحاجات حواليك'
       : 'بليّة: بيتي · دوس على أوضة… أو على أي حاجة جوّه ✨';
+    try { hintEl.style.display = ''; } catch (e) {}
     if (fp.on) {
       state.tween = null;
       /* رجل يوسف على الأرض الحقيقية للأوضة من أول لحظة (كان بيدخل بعُلو غلط فينزل/يطلع) */
@@ -7674,7 +7855,15 @@ export async function initHouse3D(container, opts = {}) {
       const look = new THREE.Vector3(...(_r.fpLook || _r.look));
       fp.yaw = Math.atan2(look.x - kid.position.x, look.z - kid.position.z) + Math.PI;
       if (_r.fpYaw !== undefined) fp.yaw = _r.fpYaw;   // زاوية دخول مخصوصة للأوضة (المطبخ: بوشّه على الأرض الفاضية)
-      fp.pitch = (_r.fpPitch !== undefined ? Math.max(_r.fpPitch, -.02) : .02); // الأفق مستوي، مش واقع لتحت fp.eyeY = 0; // تنعيم العين يبدأ من مكان يوسف الحالي
+      fp.pitch = THREE.MathUtils.clamp(_r.fpPitch !== undefined ? _r.fpPitch : -.06, -.38, .30); // الميل المصمم لتحت يفضل زي ما هو
+      /* العين على مكانها من أول فريم: مفيش قفزة كاميرا من بعيد */
+      const _floor0 = groundY(kid.position.x, kid.position.z, kid.position.y);
+      fp.eyeY = Math.max(kid.position.y + 1.32, (isFinite(_floor0) ? _floor0 : kid.position.y) + 1.68);
+      fp.doorSuppressUntil = performance.now() + 900;
+      camera.position.set(kid.position.x, fp.eyeY, kid.position.z);
+      camera.lookAt(kid.position.x - Math.sin(fp.yaw) * Math.cos(fp.pitch),
+        fp.eyeY + Math.sin(fp.pitch),
+        kid.position.z - Math.cos(fp.yaw) * Math.cos(fp.pitch));
       /* لو يوسف مش قادر يتحرك في أى اتجاه (محصور بين عفش/باب)، ندوّر له على أول اتجاه فاضي.
          لو فيه أى اتجاه متاح، بنسيب زاوية الكاميرا اللى متصممة للأوضة زى ما هى. */
       try {
@@ -7741,8 +7930,44 @@ export async function initHouse3D(container, opts = {}) {
      الدايرة لازم ترجع للنص والحركة تقف — مفيش مشي بيكمل بعد ما الصباع يتشال. */
   for (const ev of ['pointerup', 'pointercancel'])
     window.addEventListener(ev, (e) => { if (joyPointer === e.pointerId) joyReset(); }, true);
-  window.addEventListener('blur', () => joyReset());
-  document.addEventListener('visibilitychange', () => { if (document.hidden) joyReset(); });
+  /* أمان: لو الصفحة فقدت التركيز أو اتخفت والصباع لسه ماسك، الدايرة ترجع للنص
+     والولد يقف — بدل ما يفضل ماشي لوحده بعد ما الطفل يشيل إيده. */
+  const joyReleaseAll = () => { if (joyPointer !== null || fp.joyT.x || fp.joyT.y) joyReset(); };
+  /* قاعدة الستائر: أى شيت مفتوح (ui.sheet-open) = الدايرة تختفى،
+     كارت صغير من تحت (كارت الصلاة) = الدايرة تطلع فوقه. */
+  const syncPadOverlay = () => {
+    try {
+      if (!fpPad) return;
+      if (!fp.on) { fpPad.style.visibility=''; fpPad.style.opacity=''; fpPad.style.pointerEvents=''; return; }
+      /* بنشوف الشيتات بنفسها (مش كلاس ui) — الكلاس بيفضل ملزوق بعد ما الشيت يقفل */
+      const SHEET_ROLES = ['shop','family','math','games','album','act','sadaqah','prayer','map','hub','whoplay','more','placeact'];
+      let bigOpen = false;
+      for (const rl of SHEET_ROLES) {
+        const el = ui.querySelector('[data-role="' + rl + '"]');
+        if (!el) continue;
+        const cs = getComputedStyle(el);
+        if (cs.display === 'none' || cs.visibility === 'hidden' || +cs.opacity === 0) continue;
+        const rr = el.getBoundingClientRect();
+        if (rr.height > 40 && rr.width > 40) { bigOpen = true; break; }
+      }
+      if (bigOpen) {
+        fpPad.style.visibility = 'hidden'; fpPad.style.opacity = '0'; fpPad.style.pointerEvents = 'none'; joyReset(); return;
+      }
+      const Hh = window.innerHeight || 1;
+      let lift = 92;
+      const pp = ui.querySelector('[data-role="prayprompt"]');
+      if (pp && getComputedStyle(pp).display !== 'none') {
+        const r = pp.getBoundingClientRect();
+        if (r.height > 40) lift = Math.max(lift, Math.round(Hh - r.top + 12));
+      }
+      fpPad.style.visibility = ''; fpPad.style.opacity = ''; fpPad.style.pointerEvents = '';
+      fpPad.style.bottom = lift + 'px';
+    } catch (_) {}
+  };
+  setInterval(syncPadOverlay, 350);
+  window.addEventListener('blur', joyReleaseAll);
+  window.addEventListener('pagehide', joyReleaseAll);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) joyReleaseAll(); });
   window.addEventListener('keydown', (e) => {
     const map = { ArrowUp: 'f', ArrowDown: 'b', ArrowLeft: 'l', ArrowRight: 'r', w: 'f', s: 'b', a: 'l', d: 'r' };
     if (map[e.key]) { fp.keys[map[e.key]] = true; kidPath = []; }
@@ -7759,12 +7984,17 @@ export async function initHouse3D(container, opts = {}) {
     if (curY > 3 && z > 6.9 && z < 8.95 &&
         ((x > -10.05 && x < -6.75) || (x > -6.1 && x < -3.4) || (x > 6.75 && x < 10.05)))
       return 4.48;                                                // بلكونات الأوض
-    if (curY < .9 && x > 8.9 && x < 10.9 && z > -4.3 && z < 3.3) return .24; // غسيل تحت السلّم (ما يخطفش النازل من السلّم)
-    if (x > 8.85 && x < 10.85 && z > -5.7 && z < 6.1)          // السلّم الداخلي
-      return .2 + THREE.MathUtils.clamp((5.6 - z) / 11.0, 0, 1) * 4.22;
-    if (curY > 3.5 && x > 2.1 && x < 3.6 && z >= 6.9 && z <= 8.7) // درجات باب الصلاة للتراس
-      return 4.42 + THREE.MathUtils.clamp((z - 7.0) / 1.55, 0, 1) * .96;
-    if (curY > 4 && Math.abs(x) < 3.55 && z > 6.85 && z < 10.25) return 5.38; // التراس
+    if (curY < .9 && x > 8.55 && x < 10.9 && z > -4.3 && z < 3.3) return .24; // غسيل تحت السلّم (ما يخطفش النازل من السلّم)
+    if (x > 9.05 && x < 10.85 && z > -5.7 && z < 6.1) {        // السلّم الداخلي (مش من باب الغسيل)
+      const slope = .2 + THREE.MathUtils.clamp((5.6 - z) / 11.0, 0, 1) * 4.22;
+      /* اللي واقف على أرضية العلوي (أوض أنس/ليان فوق السلّم) ما يقعش في بير السلّم،
+         واللي على السلّم نفسه يكمل على المنحدر طالع/نازل */
+      if (curY > 3.4 && Math.abs(curY - slope) > .8) return 4.42;
+      return slope;
+    }
+    if (curY > 3.5 && x > 2.1 && x < 3.6 && z >= 6.7 && z <= 8.7) // درجات باب الصلاة للتراس
+      return 4.42 + THREE.MathUtils.clamp((z - 6.85) / 1.7, 0, 1) * .96;
+    if (curY > 4 && Math.abs(x) < 3.55 && z > 8.55 && z < 10.25) return 5.38; // التراس بعد الدرجات بس
     if (Math.abs(x) < 10.95 && Math.abs(z) < 6.95) return curY > 3 ? 4.42 : .2;
     if (Math.abs(x) < 2.3 && z >= 6.95 && z < 11.2)             // درج المدخل (منحدر)
       return .25 - THREE.MathUtils.clamp((z - 8.4) / 2.6, 0, 1) * .95;
@@ -7812,8 +8042,9 @@ export async function initHouse3D(container, opts = {}) {
     C(bx - bw / 2, 8.68, bx + bw / 2, 8.95, 4.4, 5.75);
     C(bx - bw / 2 - .12, 7.0, bx - bw / 2 + .16, 8.9, 4.4, 5.75);
     C(bx + bw / 2 - .16, 7.0, bx + bw / 2 + .12, 8.9, 4.4, 5.75);
-    C(bx - bw / 2 + .25, 7.75, bx - bw / 2 + 1.35, 8.75, 4.4, 5.55); // كرسي البلكونة
+    C(bx - bw / 2 + .3, 8.0, bx - bw / 2 + 1.15, 8.7, 4.4, 5.55); // كرسي البلكونة (على قد الكرسي)
   }
+  C(8.85, -6.05, 10.85, -5.72, 4.4, 8.4);                    // حاجز آخر السلّم: مفيش مشي لفراغ أخضر
   // أعمدة الفاصل الأرضي + درابزين السلّم الداخلي (الدخول من تحت، الخروج من فوق)
   C(-1.52, -3.72, -.88, -3.08, 0, 4.2); C(-1.52, 3.08, -.88, 3.72, 0, 4.2);
   C(8.7, -4.75, 9.0, -.15, 0, 8.4); C(8.7, 1.35, 9.0, 5.95, 0, 8.4); // درابزين السلّم مع فتحة باب الغسيل
@@ -7822,7 +8053,7 @@ export async function initHouse3D(container, opts = {}) {
   C(-6.28, -1.58, -4.92, 2.38);                               // كنبة القعدة
   C(-9.65, .35, -8.15, 1.85); C(-8.35, -3.05, -6.85, -1.55);  // كراسي
   C(-8.08, -.62, -6.92, 1.42, 0, 1.0);                        // ترابيزة قهوة
-  C(-10.65, 4.15, -7.95, 6.45);                               // بيانو
+  C(-10.7, .6, -8.3, 3.1);                                    // بيانو
   C(-10.45, -6.78, -3.35, -5.92, 0, 3.7);                     // مكتبات القعدة
   C(-1.07, -3.38, 3.07, -.62);                                // سفرة وكراسيها (بعد النقلة)
   C(.85, -6.75, 3.55, -5.65);                                 // وحدة تلفزيون
@@ -7842,26 +8073,26 @@ export async function initHouse3D(container, opts = {}) {
   U(-6.05, -5.65, -4.55, -4.15);                              // كرسي يوسف
   U(-4.18, -5.35, -1.02, -3.45);                              // بانيو
   U(-3.42, -6.78, -.08, -5.72);                               // أحواض الحمام
-  U(-3.98, 4.58, -2.12, 6.42, 7.2);                           // دش زجاجي
+  U(-3.98, 4.85, -2.12, 6.42, 7.2);                           // دش زجاجي
   U(-3.88, .22, -3.02, 1.18);                                 // تواليت
   U(.52, -6.78, 4.58, -5.92, 7.9);                            // مكتبات المكتب
   U(4.62, -5.28, 5.28, -1.52, 7.9);
   U(1.95, -.15, 3.75, 1.25);                                  // مكتب
-  U(.52, 4.88, 1.88, 6.22); U(1.9, 4.72, 3.4, 5.88, 5.6);     // كرسي وترابيزة المكتب
+  U(2.4, 5.4, 3.3, 6.0, 5.6);                                 // كرسي المصحف في أوضة الصلاة
   U(5.72, -5.88, 7.68, -2.72);                                // سرير الضيوف
   U(5.2, -5.82, 5.92, -5.18); U(7.2, -5.82, 7.9, -5.18);
   U(5.3, -4.68, 6.26, -1.92, 7.5);                            // دولاب الضيوف
-  U(5.32, -1.72, 6.58, .92);                                  // كنبة الضيوف
-  U(6.48, -1.42, 7.62, .62, 5.5);                             // ترابيزة الضيوف
+  U(5.32, -1.72, 6.58, .30);                                  // كنبة الضيوف
+  U(6.48, -1.42, 7.62, .28, 5.5);                             // ترابيزة الضيوف
   U(5.42, 5.02, 6.78, 6.38);                                  // كرسي الضيوف
   U(9.05, 5.25, 10.05, 6.85);                                 // تلفزيون الضيوف
   U(5.22, -3.0, 6.55, -2.15, 5.6);                            // صندوق لعب
   U(-6.85, -5.05, -4.65, -2.05);                              // سرير ماما وبابا
   U(-5.45, -1.45, -3.65, -.75, 5.6);                          // تسريحة
-  U(5.55, 2.65, 7.15, 4.05, 5.6);                             // ترابيزة لعب وكراسيها
+  U(5.55, 2.95, 7.15, 4.15, 5.6);                             // ترابيزة لعب وكراسيها
   U(8.0, 4.55, 9.85, 6.15, 5.6);                              // مكعبات اللعب
   U(-.95, 5.75, .65, 6.75);                                   // حوض الحمام التاني
-  U(-3.9, 3.2, -3.0, 4.1);                                    // تواليت الحمام التاني
+  U(-3.9, 3.2, -3.0, 3.85);                                    // تواليت الحمام التاني
   C(9.35, -3.2, 10.75, -.65, 0, 1.7);                         // غسالة ومجفف
   C(-11.15, 2.73, -3.65, 3.07, 0, 4.4); C(-2.35, 2.73, -1.05, 3.07, 0, 4.4);
   C(-1.35, 2.93, 1.55, 3.27, 0, 4.4); C(2.85, 2.93, 5.35, 3.27, 0, 4.4);
@@ -7877,7 +8108,7 @@ export async function initHouse3D(container, opts = {}) {
   C(-3.25, 8.48, -.55, 9.72, 5.3, 6.6); C(-2.88, 7.45, -.92, 8.52, 5.3, 6.1);
   C(-.05, 8.5, 1.25, 9.8, 5.3, 6.6);
   // حمام السباحة: المياه نفسها والكراسي والشمسية والحاجز الزجاجي
-  C(11.5, 11.2, 20.9, 17.8, -1.2, .7);
+  C(10.15, 10.9, 20.9, 17.8, -1.2, .7); // المية وحافتها: مفيش مشي جوّه حمام السباحة
   C(12.35, 9.28, 18.75, 10.62, -.4, 1.0);
   C(15.95, 9.28, 16.75, 10.05, -.4, 2.4);
   C(9.85, 9.02, 22.55, 9.32, -.4, 1.1);
@@ -7903,7 +8134,7 @@ export async function initHouse3D(container, opts = {}) {
 
   for (const b of COLLIDERS) { b.x1 *= SX; b.x2 *= SX; b.z1 *= SZ; b.z2 *= SZ; b.y0 *= SY; b.y1 *= SY; }
   const doors = anim.doors || [];
-  if (typeof clearDoorways === 'function') { try { clearDoorways(); } catch (e) { console.warn('doorways', e && e.message); } }
+  if (typeof clearDoorways === 'function') { try { clearDoorways(); } catch (e) { (window.__baytiDebug ? console.warn : function(){})('doorways', e && e.message); } }
   let nearDoor = null;
   const doorPrompt = ui.querySelector('[data-role="doorprompt"]');
   const doorLabel = ui.querySelector('[data-role="doorlabel"]');
@@ -7947,13 +8178,36 @@ export async function initHouse3D(container, opts = {}) {
         const oy = Math.min(b.y1, y1) - Math.max(b.y0, y0);
         if (ox <= 0 || oz <= 0 || oy <= 0) { keep.push(b); continue; }
         fixed++;
-        if (ox >= oz) {
+        if ((b.x2 - b.x1) >= (b.z2 - b.z1)) {
           if (b.x1 < x1 - .01) keep.push({ ...b, x2: x1 });
           if (b.x2 > x2 + .01) keep.push({ ...b, x1: x2 });
         } else {
           if (b.z1 < z1 - .01) keep.push({ ...b, z2: z1 });
           if (b.z2 > z2 + .01) keep.push({ ...b, z1: z2 });
         }
+      }
+      COLLIDERS.length = 0; COLLIDERS.push(...keep);
+    }
+    /* ممر قدام كل باب: عفش واقف فى طريق الدخول (تسريحة/سرير لازق فى الباب)
+       كان بيقفل العبور المستقيم. بنقصّ من كولايدر العفش بس قد ممر
+       عرضه ١٫١ وطوله ٢٫٤ على الناحيتين — الحيطة (عالية) ما بتتلمسش. */
+    for (const d of (anim.doors || doors)) {
+      if (!d.box || !d.pos) continue;
+      const [bx1, bz1, bx2, bz2] = d.box;
+      const crossX = (bx2 - bx1) < (bz2 - bz1); /* المحور الرفيع هو محور العبور */
+      const cx = d.pos[0], cz = d.pos[2], cy = d.pos[1];
+      const rx1 = crossX ? cx - 2.4 : cx - .55, rx2 = crossX ? cx + 2.4 : cx + .55;
+      const rz1 = crossX ? cz - .55 : cz - 2.4, rz2 = crossX ? cz + .55 : cz + 2.4;
+      const keep = [];
+      for (const b of COLLIDERS) {
+        const hit = b.x2 > rx1 && b.x1 < rx2 && b.z2 > rz1 && b.z1 < rz2 &&
+          (b.y1 - b.y0) < 3.2 && b.y1 > cy + .3 && b.y0 < cy + 1.6;
+        if (!hit) { keep.push(b); continue; }
+        if (b.x1 < rx1 - .01) keep.push({ ...b, x2: rx1 });
+        if (b.x2 > rx2 + .01) keep.push({ ...b, x1: rx2 });
+        const mx1 = Math.max(b.x1, rx1), mx2 = Math.min(b.x2, rx2);
+        if (b.z1 < rz1 - .01) keep.push({ ...b, x1: mx1, x2: mx2, z2: rz1 });
+        if (b.z2 > rz2 + .01) keep.push({ ...b, x1: mx1, x2: mx2, z1: rz2 });
       }
       COLLIDERS.length = 0; COLLIDERS.push(...keep);
     }
@@ -8068,7 +8322,7 @@ export async function initHouse3D(container, opts = {}) {
   function walkSpeedFor(path) {
     let len = 0;
     for (let i = 1; i < path.length; i++) len += path[i].distanceTo(path[i - 1]);
-    return THREE.MathUtils.clamp(len / 6, 4.5, 14);
+    return THREE.MathUtils.clamp(len / 5, 4.5, 16);
   }
   /* ---- نهار / ليل ---- */
   let nightMix = 0; // 0 نهار .. 1 ليل (بيتحرك بنعومة)
@@ -8263,7 +8517,8 @@ export async function initHouse3D(container, opts = {}) {
   let elapsed = 0, frameNo = 0, lastRenderAt = 0, fpsEma = 0, shownDoor = null;
   /* متجهات جاهزة بتتكرر كل فريم — بدل ما نعمل كائنات جديدة ترميها الذاكرة */
   const _tv1 = new THREE.Vector3(), _tv2 = new THREE.Vector3(),
-        _tv3 = new THREE.Vector3(), _tv4 = new THREE.Vector3();
+        _tv3 = new THREE.Vector3(), _tv4 = new THREE.Vector3(),
+        _tvF = new THREE.Vector3(), _tvS = new THREE.Vector3(), _tvP = new THREE.Vector3();
   let _fadeShown = -1, _rigDt = 0;
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden) { try { clock.getDelta(); } catch (e) {} } // رجوع من الخلفية من غير قفزة
@@ -8365,7 +8620,21 @@ export async function initHouse3D(container, opts = {}) {
       const fo = state.tween ? Math.round(Math.sin(Math.min(1, state.tween.t) * Math.PI) * 92) : 0;
       if (fo !== _fadeShown) { _fadeShown = fo; roomFadeEl.style.opacity = String(fo / 100); }
     }
-    if (state.tween) {
+    if (state.tween && state.tween.follow && kidPath.length > 2) {
+      /* الكاميرا تمشي مع يوسف لحد ما يقرب يوصل، بعدين تروح لمكان الأوضة —
+         مش توصل قبله وتوري أوضة فاضية وهو لسه على السلّم */
+      const off = _tv1.copy(camera.position).sub(kid.position);
+      off.y = Math.max(off.y, 3.2);
+      const want = _tv2.copy(kid.position).add(off.setLength(10.5));
+      camera.position.lerp(want, Math.min(1, dtRaw * 2.2));
+      cam.target.lerp(_tv3.copy(kid.position).add(_tv4.set(0, 1.1, 0)), Math.min(1, dtRaw * 3));
+      camera.lookAt(cam.target);
+      state.tween.from.pos.copy(camera.position);
+      state.tween.from.look.copy(cam.target);
+      const m2 = state.tween.from.pos.clone().add(state.tween.to.pos).multiplyScalar(.5);
+      m2.y = Math.max(state.tween.mid.y, m2.y);
+      state.tween.mid.copy(m2);
+    } else if (state.tween) {
       const tw = state.tween;
       tw.t += dtRaw / tw.dur;
       const t = Math.min(1, tw.t);
@@ -8373,7 +8642,7 @@ export async function initHouse3D(container, opts = {}) {
       const a = _tv1.copy(tw.from.pos).lerp(tw.mid, e);
       const b = _tv2.copy(tw.mid).lerp(tw.to.pos, e);
       camera.position.copy(a.lerp(b, e));
-      cam.target.copy(tw.from.look.clone().lerp(tw.to.look, e));
+      cam.target.copy(_tv3.copy(tw.from.look).lerp(tw.to.look, e));
       camera.lookAt(cam.target);
       if (t >= 1) { syncCamFromPreset(tw.room); state.tween = null; }
       camAnim = null;
@@ -8461,24 +8730,62 @@ export async function initHouse3D(container, opts = {}) {
       const sideAmt = joyMag > .04 ? fp.joy.x : keyS;
       const mag = Math.min(1, Math.hypot(fwdAmt, sideAmt));
       const sp = 4.0 * mag * dtRaw; // السرعة حسب قوة سحب الدايرة
-      const fwd = new THREE.Vector3(-Math.sin(fp.yaw), 0, -Math.cos(fp.yaw));
-      const side = new THREE.Vector3(-fwd.z, 0, fwd.x);
+      const fwd = _tvF.set(-Math.sin(fp.yaw), 0, -Math.cos(fp.yaw));
+      const side = _tvS.set(-fwd.z, 0, fwd.x);
       const mv = fwd.multiplyScalar(fwdAmt).add(side.multiplyScalar(sideAmt));
       if (mv.lengthSq() > 0) {
         mv.normalize().multiplyScalar(sp);
         moveWithCollision(mv.x, mv.z);
       }
       kid.rotation.y = fp.yaw + Math.PI;
+      /* حافة حمام السباحة: تنبيه لطيف بدل المشي جوّه المية */
+      if (kid.position.x > 10.2 * SX && kid.position.x < 21.2 * SX &&
+          kid.position.z > 10.4 * SZ && kid.position.z < 18.4 * SZ &&
+          performance.now() > (fp.poolWarnAt || 0)) {
+        fp.poolWarnAt = performance.now() + 7000;
+        try { toast('المية للعوم مع حد كبير 🏊 امشِ على الحافة'); } catch (e) {}
+      }
       kid.userData.armL.rotation.x = Math.sin(elapsed * 9) * .7 * mag;
       kid.userData.armR.rotation.x = -Math.sin(elapsed * 9) * .7 * mag;
     } else if (kidPath.length) {
       const target = kidPath[0];
-      const toKid = target.clone().sub(kid.position);
+      const toKid = _tvP.copy(target).sub(kid.position);
       const dist = toKid.length();
-      if (dist < .12) { kidPath.shift(); }
+      if (dist < .12) { kidPath.shift(); kidStuckT = 0; kidDetour = 0; }
       else {
         const step = Math.min(dist, dtRaw * walkSpeed);
-        kid.position.add(toKid.normalize().multiplyScalar(step));
+        const dirV = toKid.normalize().multiplyScalar(step);
+        /* انزلاق على العفش والحيطان بدل العبور من جوّاهم */
+        const tryMove = (mx, mz) => {
+          if (Math.abs(mx) + Math.abs(mz) < .0001) return false;
+          const nx = kid.position.x + mx, nz = kid.position.z + mz;
+          const feet = Math.min(kid.position.y, target.y);
+          if (collides(nx, nz, feet) && Math.abs(target.y - kid.position.y) < 1.2) return false;
+          kid.position.x = nx; kid.position.z = nz;
+          return true;
+        };
+        let moved = tryMove(dirV.x, dirV.z) || tryMove(dirV.x, 0) || tryMove(0, dirV.z);
+        /* التفاف حوالين الركن بدل العبور من جوّاه: خطوة عمودية أكبر،
+           ونفس الاتجاه يفضل ثابت لحد ما نوصل للنقطة عشان ما يرقصش */
+        if ((!moved || (kidStuckT > .35 && dist > 1.0)) && !kidPass && Math.abs(target.y - kid.position.y) < 1.2) {
+          const dl = Math.hypot(dirV.x, dirV.z) || 1;
+          const px = -dirV.z / dl, pz = dirV.x / dl;   /* عمودي موحّد: خطوة الالتفاف صغيرة ثابتة مهما كانت سرعة الفريم */
+          const ds = Math.max(.05, Math.min(.22, step * .9));
+          const sides = kidDetour ? [kidDetour, -kidDetour] : [1, -1];
+          for (const sd of sides) {
+            if (tryMove(dirV.x + px * ds * sd, dirV.z + pz * ds * sd) ||
+                tryMove(px * ds * sd, pz * ds * sd)) { moved = true; kidDetour = sd; break; }
+          }
+        }
+        if (!moved && kidPass) { kid.position.x += dirV.x; kid.position.z += dirV.z; moved = true; }
+        if (moved) kid.position.y += dirV.y;
+        /* كشف الحشرة بالتقدم الفعلي — الانزلاق الميكروي ما يخدعناش */
+        if (dist < kidBestDist - .05) { kidBestDist = dist; kidStuckT = 0; }
+        else {
+          kidStuckT += dtRaw;
+          if (kidStuckT > 1.8 && !kidPass) { kidPass = true; kidStuckT = 0; }
+        }
+        if (dist < .12) { kidPass = false; kidBestDist = 1e9; kidDetour = 0; }
         // (النطّة البصرية في ارتفاع العين بس — ما بنزودهاش على مكان يوسف عشان ما يعومش)
         if (Math.abs(toKid.x) + Math.abs(toKid.z) > .01)
           kid.rotation.y = Math.atan2(toKid.x, toKid.z);
@@ -8509,18 +8816,31 @@ export async function initHouse3D(container, opts = {}) {
       if (isFinite(_gSafe) && _gSafe > 0 && kid.position.y < _gSafe - .5) kid.position.y = _gSafe;
     }
     // الأبواب: اختيار افتح/اقفل لما يقف قدام باب، وحركة ناعمة، وفتح تلقائي في المشي الموجّه
-    nearDoor = null; let nearDist = 1.65;
+    nearDoor = null; let nearDist = 1.35;
     for (const d of doors) {
       const dist = Math.hypot(kid.position.x - d.pos[0], kid.position.z - d.pos[2]);
       if (dist < nearDist && Math.abs(kid.position.y - d.pos[1]) < 2.1) { nearDoor = d; nearDist = dist; }
       if (kidPath.length && dist < 3.4 && Math.abs(kid.position.y - d.pos[1]) < 2.1) d.open = true;
+      /* قرار محمود: الباب ما بيمنعش ولا بيعطّل — مجرد حركة خفيفة + صوت هادى
+         أول ما يوسف يعدّى من قدامه. مفيش أى تصادم ولا تغيير فى الحركة. */
+      const nearDoorNow = dist < 1.9 && Math.abs(kid.position.y - d.pos[1]) < 2.1;
+      if (nearDoorNow && !d.near) {
+        d.passT = 0.55;
+        try { if (!muted) tone(340, 0.07, 'triangle', 0.05); } catch (e) {}
+      }
+      d.near = nearDoorNow;
+      if (d.passT > 0) d.passT = Math.max(0, d.passT - dtRaw);
       for (const { pv, open, closed } of d.pivots) {
         const target = d.open ? open : closed;
-        if (Math.abs(target - pv.rotation.y) > .001)
-          pv.rotation.y += (target - pv.rotation.y) * Math.min(1, dtRaw * 6);
+        const swing = (d.passT > 0) ? Math.sin((1 - d.passT / 0.55) * Math.PI) * 0.18 : 0;
+        const goal = target + swing;
+        if (Math.abs(goal - pv.rotation.y) > .001)
+          pv.rotation.y += (goal - pv.rotation.y) * Math.min(1, dtRaw * 6);
       }
     }
     if (ui.classList.contains('sheet-open')) nearDoor = null;
+    if (performance.now() < (fp.doorSuppressUntil || 0)) nearDoor = null;
+    ui.classList.toggle('door-prompt-on', !!nearDoor);
     if (nearDoor !== shownDoor) { // تحديث DOM عند التغيير بس (كان كل فريم وبيهنّج)
       shownDoor = nearDoor;
       if (nearDoor) {
@@ -8534,7 +8854,7 @@ export async function initHouse3D(container, opts = {}) {
       // وتنعيم يتبع الدرجات بسلاسة (جولة 14) من غير قفزات فوق السلّم
       /* ارتفاع عين الطفل فوق أرضية الأوضة اللي هو واقف فيها (مش فوق مكانه هو،
          لأنه ساعات بينزل نص درجة تحت الأرض فيبان قصير) */
-      const floorY = (typeof groundY === 'function' ? groundY(kid.position.x, kid.position.z) : kid.position.y);
+      const floorY = (typeof groundY === 'function' ? groundY(kid.position.x, kid.position.z, kid.position.y) : kid.position.y);
       const eyeTarget = Math.max(kid.position.y + 1.32, (isFinite(floorY) ? floorY : kid.position.y) + 1.68) +
         (kidPath.length ? Math.abs(Math.sin(elapsed * 9)) * .025 : 0);
       if (!fp.eyeY || Math.abs(eyeTarget - fp.eyeY) > 1.1) fp.eyeY = eyeTarget;
@@ -8693,6 +9013,8 @@ export async function initHouse3D(container, opts = {}) {
   const devPut = (sv) => { putSave(sv); };
   const devOwned = (id) => devSave().d.owned.indexOf(id) >= 0;
   const devStat = (k, n) => {
+    /* لقطة مهام اليوم/الأسبوع قبل أول تقدّم، عشان اللي اتعمل قبل فتح «حاجاتي» يتحسب */
+    try { devMissions('day'); devMissions('week'); } catch (e) {}
     const { sv, d } = devSave();
     d.stats[k] = (d.stats[k] || 0) + (n || 1);
     devPut(sv);
@@ -8716,16 +9038,28 @@ export async function initHouse3D(container, opts = {}) {
     if (apply) apply();
     return true;
   };
-  const devDayKey = () => new Date().toISOString().slice(0, 10);
+  /* اليوم والأسبوع بتوقيت القاهرة — مش UTC ولا توقيت الجهاز */
+  const devDayKey = () => { try { return cairoDayKey(new Date()); } catch (e) { return new Date().toISOString().slice(0, 10); } };
   const devWeekKey = () => {
-    const d = new Date(); const one = new Date(d.getFullYear(), 0, 1);
-    return d.getFullYear() + '-w' + Math.ceil((((d - one) / 86400000) + one.getDay() + 1) / 7);
+    try {
+      const p = cairoParts(new Date());
+      const d = new Date(Date.UTC(+p.year, +p.month - 1, +p.day));
+      const one = new Date(Date.UTC(+p.year, 0, 1));
+      return p.year + '-w' + Math.ceil((((d - one) / 86400000) + one.getUTCDay() + 1) / 7);
+    } catch (e) { return 'w0'; }
   };
 
   /* ---------- واجهة «حاجاتي» ---------- */
   const hubBtn = document.createElement('button');
   hubBtn.setAttribute('data-act', 'hub');
-  hubBtn.textContent = '🎒';
+  /* أيقونة شنطة SVG مرسومة جوه اللعبة - الإيموجى 🎒 كان بيترسم أحادى اللون وشبه القفل على أجهزة كتير */
+  hubBtn.innerHTML = '<svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true" focusable="false" ' +
+    'style="display:block;pointer-events:none">' +
+    '<path d="M11.5 10.2V8.2a4.5 4.5 0 0 1 9 0v2" style="fill:none;stroke:#2e3a59;stroke-width:2.2;stroke-linecap:round"/>' +
+    '<rect x="6.5" y="10" width="19" height="17.5" rx="5.5" style="fill:#f6b23f;stroke:#2e3a59;stroke-width:2.2"/>' +
+    '<path d="M12.4 10.6v15.6M19.6 10.6v15.6" style="fill:none;stroke:#2e3a59;stroke-width:1.5;opacity:.45"/>' +
+    '<rect x="13" y="18.6" width="6" height="4.6" rx="1.5" style="fill:#fffdf3;stroke:#2e3a59;stroke-width:1.6"/>' +
+    '</svg>';
   hubBtn.title = 'حاجاتي ومهامي';
   hubBtn.style.cssText = 'position:absolute;left:10px;top:148px;z-index:12;width:54px;height:54px;' +
     'border-radius:50%;border:3px solid #ffd23f;background:#fffdf3;font-size:26px;line-height:1;' +
@@ -8762,7 +9096,7 @@ export async function initHouse3D(container, opts = {}) {
   const grid2 = 'display:grid;grid-template-columns:1fr 1fr;gap:8px';
   const priceTag = (id, price) => devOwned(id)
     ? '<span style="display:block;font-size:11.5px;color:#1d7a4d">✅ عندي</span>'
-    : '<span style="display:block;font-size:11.5px;color:#9a6a12">🪙 ' + price + ' عملة</span>';
+    : '<span style="display:block;font-size:12px;color:#9a6a12">🪙 ' + arCoins(price) + '</span>';
   const renderHubTabs = () => {
     hubTabsEl.innerHTML = HUB_TABS.map(([id, label]) =>
       '<button data-tab="' + id + '" style="border:2px solid ' + (hubTab === id ? '#ffc23c' : '#e8dcc2') +
@@ -8772,7 +9106,7 @@ export async function initHouse3D(container, opts = {}) {
       b.onclick = () => { hubTab = b.getAttribute('data-tab'); renderHub(); };
     });
     hubEl.querySelector('[data-role="hub-coins"]').textContent =
-      '🪙 معاك ' + coins() + ' عملة · ⭐ ' + (getSave().stars || 0) + ' نجمة';
+      '🪙 معاك ' + arCoins(coins()) + ' · ⭐ ' + arStars(getSave().stars || 0);
   };
   const openHub = (tab) => {
     try { devAmbientStart(); } catch (e) {}
@@ -8827,6 +9161,7 @@ export async function initHouse3D(container, opts = {}) {
       return { ...m, got, done: got >= m.need, claimed: !!cur.claimed[claimKey], claimKey };
     });
   };
+  try { devMissions('day'); devMissions('week'); } catch (e) {} /* لقطة من أول اليوم */
   const devClaim = (m) => {
     const { sv, d } = devSave();
     if (d.claimed[m.claimKey]) return false;
@@ -8835,7 +9170,7 @@ export async function initHouse3D(container, opts = {}) {
     devPut(sv);
     addCoins(m.coins);
     addSticker();
-    celebrate('خلصت المهمة! 🎯', '+' + m.coins + ' عملة ونجمة وستيكر', '🏆');
+    celebrate('خلصت المهمة! 🎯', '+' + arCoins(m.coins) + ' ونجمة وستيكر', '🏆');
     tone(784, .15, 'sine', .14); tone(1046, .2, 'sine', .14, .13);
     renderHub();
     return true;
@@ -8852,18 +9187,19 @@ export async function initHouse3D(container, opts = {}) {
       '<div style="display:flex;align-items:center;gap:8px;border:2px solid #e8dcc2;border-radius:16px;' +
       'padding:9px 11px;margin-bottom:7px;background:' + (m.done ? '#eefaf0' : '#fff') + '">' +
       '<div style="flex:1;font-weight:700;color:#2e3a59;font-size:14px;line-height:1.45">' + m.label +
-      '<span style="display:block;font-size:12px;color:#6b7a99">' + m.got + '/' + m.need +
-      ' · الجايزة 🪙 ' + m.coins + ' + ⭐ + ستيكر</span></div>' +
+      '<span style="display:block;font-size:12px;color:#6b7a99">عملت ' + arDigits(m.got) + ' من ' + arDigits(m.need) +
+      ' · الجايزة: ' + arCoins(m.coins) + ' + نجمة + ستيكر</span></div>' +
       (m.claimed ? '<span style="font-weight:700;color:#1d7a4d">✅ اتاخدت</span>'
         : m.done ? '<button data-claim="' + m.claimKey + '" style="border:0;border-radius:999px;padding:10px 14px;min-height:44px;' +
           'background:#2e6f5e;color:#fff;font-weight:700;cursor:pointer;font-family:inherit">خد الجايزة 🎁</button>'
         : '<span style="font-weight:700;color:#9a8a6a">⏳</span>') + '</div>';
     hubBody.innerHTML =
       '<div style="background:#fff5dc;border:2px solid #ffc23c;border-radius:18px;padding:11px 13px;margin-bottom:10px">' +
-      '<div style="font-weight:700;color:#2e3a59;font-size:16px">⭐ مستواك ' + L.lv + '</div>' +
+      '<div style="font-weight:700;color:#2e3a59;font-size:16px">⭐ مستواك ' + arDigits(L.lv) + '</div>' +
       '<div style="height:14px;background:#fff;border-radius:999px;margin:7px 0 4px;overflow:hidden;border:2px solid #eadfc6">' +
-      '<div style="height:100%;width:' + L.pct + '%;background:linear-gradient(90deg,#ffc23c,#ff9d3c);border-radius:999px"></div></div>' +
-      '<div style="font-size:12.5px;font-weight:700;color:#6b7a99">فاضل ' + L.toNext + ' نقطة على المستوى اللي بعده · ستيكراتك ' + stCount + ' 🎒</div></div>' +
+      '<div style="height:100%;width:' + Math.max(3, L.pct) + '%;background:linear-gradient(90deg,#ffc23c,#ff9d3c);border-radius:999px"></div></div>' +
+      '<div style="font-size:12.5px;font-weight:700;color:#6b7a99">' + (L.pct === 0 ? 'لسه في الأول · ' : '') + 'فاضل ' + arDigits(L.toNext) + ' نقطة على المستوى اللي بعده</div>' +
+      '<div style="font-size:12.5px;font-weight:700;color:#6b7a99;margin-top:2px">🎒 ستيكراتك: ' + arDigits(stCount) + '</div></div>' +
       '<div style="font-weight:700;color:#2e3a59;margin:4px 0 7px">🎯 مهام النهاردة</div>' +
       devMissions('day').map(row).join('') +
       '<div style="font-weight:700;color:#2e3a59;margin:12px 0 7px">📅 مهام الأسبوع</div>' +
@@ -8872,7 +9208,7 @@ export async function initHouse3D(container, opts = {}) {
       STICKER_UNLOCKS.map(u =>
         '<div style="display:flex;align-items:center;gap:8px;border:2px dashed #e8dcc2;border-radius:16px;padding:9px 11px;margin-bottom:7px;background:#fff">' +
         '<div style="flex:1;font-weight:700;color:#2e3a59;font-size:14px">' + u.label +
-        '<span style="display:block;font-size:12px;color:#6b7a99">محتاجة ' + u.need + ' ستيكر · معاك ' + stCount + '</span></div>' +
+        '<span style="display:block;font-size:12px;color:#6b7a99">محتاجة ' + arDigits(u.need) + ' ستيكر · معاك ' + arDigits(stCount) + '</span></div>' +
         (devOwned(u.id) ? '<span style="font-weight:700;color:#1d7a4d">✅ عندي</span>'
           : stCount >= u.need
             ? '<button data-unlock="' + u.id + '" style="border:0;border-radius:999px;padding:10px 14px;min-height:44px;background:#ffc23c;color:#2e3a59;font-weight:700;cursor:pointer;font-family:inherit">افتحها 🎁</button>'
@@ -9090,6 +9426,8 @@ export async function initHouse3D(container, opts = {}) {
   };
   el.addEventListener('pointerup', devEndDrag, true);
   el.addEventListener('pointercancel', devEndDrag, true);
+  window.addEventListener('blur', () => { if (devDrag) devDrag = null; });
+  document.addEventListener('visibilitychange', () => { if (document.hidden && devDrag) devDrag = null; });
   const renderItems = () => {
     hubBody.innerHTML =
       '<div style="font-size:13px;font-weight:700;color:#6b7a99;text-align:center;margin-bottom:9px">' +
@@ -9261,12 +9599,12 @@ export async function initHouse3D(container, opts = {}) {
   const DEV_LOOK = [
     { id: 'hair_black', group: 'hairColor', name: 'شعر أسود', icon: '🖤', price: 5, color: '#2b2118' },
     { id: 'hair_brown', group: 'hairColor', name: 'شعر بني', icon: '🤎', price: 5, color: '#6e4725' },
-    { id: 'hair_blond', group: 'hairColor', name: 'شعر أشقر', icon: '💛', price: 10, color: '#e2b33c' },
+    { id: 'hair_blond', group: 'hairColor', name: 'شعر أشقر', icon: '🟡', price: 10, color: '#e2b33c' },
     { id: 'hair_blue', group: 'hairColor', name: 'شعر أزرق', icon: '💙', price: 15, color: '#3f6fb5' },
     { id: 'hair_spiky', group: 'hairStyle', name: 'شعر واقف', icon: '🦔', price: 10 },
     { id: 'hair_curly', group: 'hairStyle', name: 'شعر كيرلي', icon: '🌀', price: 15 },
-    { id: 'hair_bun', group: 'hairStyle', name: 'كحكة', icon: '🍩', price: 12 },
-    { id: 'hair_mohawk', group: 'hairStyle', name: 'موهوك', icon: '🌈', price: 20 },
+    { id: 'hair_bun', group: 'hairStyle', name: 'كحكة', icon: '💇', price: 12 },
+    { id: 'hair_mohawk', group: 'hairStyle', name: 'موهوك', icon: '🦔', price: 20 },
     { id: 'pants_green', group: 'pants', name: 'بنطلون أخضر', icon: '👖', price: 8, color: '#3f8f6b' },
     { id: 'pants_red', group: 'pants', name: 'بنطلون أحمر', icon: '👖', price: 8, color: '#c0392b' },
     { id: 'pants_purple', group: 'pants', name: 'بنطلون موف', icon: '👖', price: 12, color: '#7a4fb5' },
@@ -9697,10 +10035,10 @@ export async function initHouse3D(container, opts = {}) {
         { id: 'school_numbers', label: 'أعدّ من ١ ل١٠ 🔢', good: 'واحد اتنين تلاتة… عشرة! 🔢', xp: 'math', coins: 3 },
         { id: 'school_share', label: 'أشارك أقلامي مع صاحبي ✏️', good: 'المشاركة بتكبّر القلب ✏️', xp: 'values', coins: 4 },
       ] },
-    { id: 'park', label: '🌳 الجنينة', price: 70, center: [118, 0, 0], ground: 0xa8d98a,
+    { id: 'park', label: '🎠 الحديقة', price: 70, center: [118, 0, 0], ground: 0xa8d98a,
       acts: [
         { id: 'park_play', label: 'ألعب على الزحليقة 🎢', good: 'هيييه! لعب حلو وآمن 🎢', xp: 'health', coins: 3 },
-        { id: 'park_clean', label: 'أرمي الورقة في السلة 🗑️', good: 'الجنينة نضيفة بيك 🌳', xp: 'env', coins: 4 },
+        { id: 'park_clean', label: 'أرمي الورقة في السلة 🗑️', good: 'الحديقة نضيفة بيك 🎠', xp: 'env', coins: 4 },
         { id: 'park_birds', label: 'أأكّل العصافير 🐦', good: 'العصافير بتشكرك 🐦', xp: 'env', coins: 3 },
       ] },
     { id: 'market', label: '🛒 السوق', price: 90, center: [118, 0, 48], ground: 0xf0d9b5,
@@ -9771,9 +10109,9 @@ export async function initHouse3D(container, opts = {}) {
       const board = new THREE.Mesh(new THREE.BoxGeometry(4.6, 1.45, .18),
         [devMat(0x8a5a34), devMat(0x8a5a34), devMat(0x8a5a34), devMat(0x8a5a34),
          new THREE.MeshLambertMaterial({ map: signTex }), devMat(0x8a5a34)]);
-      board.position.set(-6.9, 1.75, 7.6); board.rotation.y = .35; board.scale.setScalar(.55); board.userData.devPlace = p.id; g.add(board);
+      board.position.set(2.8, 1.95, 7.2); board.rotation.y = .3; board.scale.setScalar(.8); board.userData.devPlace = p.id; g.add(board);
       for (const dx of [-1.7, 1.7]) {
-        const post = add(new THREE.CylinderGeometry(.11, .11, 1.7, 8), 0x8a5a34, -6.9 + dx * Math.cos(.35) * .55, .65, 7.6 - dx * Math.sin(.35) * .55);
+        const post = add(new THREE.CylinderGeometry(.11, .11, 1.9, 8), 0x8a5a34, 2.8 + dx * Math.cos(.3) * .8, .8, 7.2 - dx * Math.sin(.3) * .8);
         post.rotation.y = .42;
       }
     }
@@ -9912,19 +10250,45 @@ export async function initHouse3D(container, opts = {}) {
   };
   for (const p of DEV_PLACES) {
     if (!ROOMS.find(r => r.id === p.id)) {
-      const kidOff = { airport: [-1, 6.5], beach: [-1.5, 6.5], farm: [1.5, 2.8],
-        hospital: [-2, 6], mosque: [0, 4.6], school: [-2, 4.6], park: [-1, 5], market: [0, 3.4] }[p.id] || [0, 4.2];
-      const camOff = ['mosque', 'school', 'hospital', 'airport'].indexOf(p.id) >= 0 ? [6.5, 5.6, 14.5] : [5.5, 4.8, 12];
+      /* يوسف يقف جنوب المكان بعيد عن الباب واليافطة، فأول نظرة بعينه
+         تشوف المكان كله واليافطة جنبه مش وراه */
+      const kidOff = { airport: [-1.2, 9.6], beach: [1.8, 9.2], farm: [-1.6, 8.8],
+        hospital: [-1.7, 9.4], mosque: [-1.5, 9.2], school: [-1.6, 9.4], park: [1.7, 8.6], market: [-1.7, 9.0] }[p.id] || [-1.5, 9.0];
+      const fpOff = { park: [-2.5, 1.8, -1], beach: [-2, 1.6, -3], airport: [2.5, 2.2, -2],
+        market: [0, 2.0, -5] }[p.id] || [0, 2.4, -4];
+      const lookOffX = p.id === 'airport' ? 1.5 : 0;
       ROOMS.push({ id: p.id, label: p.label,
-        pos: [p.center[0] + camOff[0], camOff[1], p.center[2] + camOff[2]],
-        look: [p.center[0], 1.7, p.center[2] - 1.5],
+        pos: [p.center[0] + 2.4, 5.6, p.center[2] + 19.5],
+        look: [p.center[0] + lookOffX, 2.3, p.center[2] - 2],
+        posLand: [p.center[0] + 7.5, 6.2, p.center[2] + 17],
+        lookLand: [p.center[0] + lookOffX, 2.0, p.center[2] - 2],
+        fpLook: [p.center[0] + fpOff[0], fpOff[1], p.center[2] + fpOff[2]], fpPitch: -.04,
         kid: [p.center[0] + kidOff[0], .1, p.center[2] + kidOff[1]] });
     }
     if (EXTERIOR_ROOMS.indexOf(p.id) < 0) EXTERIOR_ROOMS.push(p.id);
     EXTERIOR_GROUPS[p.id] = ['sky'];
     ROOM_GROUPS[p.id] = [p.id];
-    NAV[p.id] = [p.center[0], .1, p.center[2] + 4.2]; // نقطة وصول عامة
+    NAV[p.id] = [p.center[0] - 1.5, .1, p.center[2] + 9.0]; // نقطة وصول عامة
     if (!EDGES.some(e => e[0] === 'gate' && e[1] === p.id)) EDGES.push(['gate', p.id]);
+    if (!p._collided) {
+      p._collided = true;
+      const [pcx, , pcz] = p.center;
+      const PC = (x1, z1, x2, z2) => COLLIDERS.push({ x1: pcx + x1, z1: pcz + z1, x2: pcx + x2, z2: pcz + z2, y0: 0, y1: 3 });
+      PC(1.4, 6.9, 4.2, 7.5); /* اليافطة */
+      for (const [lx, lz] of [[-8.5, 5], [8.5, 5], [-11, -6], [11, -7], [-12, 7], [12, 8]])
+        PC(lx - .45, lz - .45, lx + .45, lz + .45); /* لمبات وشجر */
+      if (p.id === 'mosque') { PC(-6.5, -10.5, 6.5, -1.5); PC(-9.9, -7.3, -7.3, -4.7); }
+      else if (p.id === 'school') { PC(-7, -10.5, 7, -1.5); PC(7.2, 1.7, 7.8, 2.3); PC(-9, 2, -4, 5); }
+      else if (p.id === 'park') { PC(-5.6, -3, -3.4, 4.2); PC(3, 0, 3.4, 1); PC(6.6, 0, 7, 1); PC(-.6, 5.9, .6, 7.1); }
+      else if (p.id === 'market') { PC(-7.5, -4.6, -2.9, -2.4); PC(2.9, -4.6, 7.5, -2.4); PC(-2.3, -9.6, 2.3, -7.4); PC(-3.3, 3.8, -1.9, 5.2); }
+      else if (p.id === 'farm') { PC(-5.5, -10, 5.5, -2); PC(-6.6, 1.4, -2.8, 3.6); PC(4.3, 1.9, 6.1, 3.7); PC(6.8, 3.9, 8.4, 5.3);
+        PC(-8.5, 5.3, -1.6, 5.7); PC(1.6, 5.3, 8.5, 5.7); /* سور ببوابة في النص */ }
+      else if (p.id === 'beach') { PC(-15, -13, 15, -1.6); /* حد المياه */
+        for (const ux of [-6, 0, 6]) PC(ux - .3, 3.2, ux + .3, 3.8);
+        PC(-4.3, 6.4, -2.1, 8.6); PC(3.4, 7, 5, 8.6); }
+      else if (p.id === 'hospital') { PC(-7.5, -10.5, 7.5, -1.5); PC(4.5, 2.6, 9.1, 4.6); }
+      else if (p.id === 'airport') { PC(-10, -11, 6, -3); PC(7, -7.5, 10, -4.5); PC(2.4, 1.2, 10.8, 3.2); PC(4.5, -.5, 6.7, 4.9); }
+    }
     if (!groups[p.id]) {
       groups[p.id] = buildDevPlace(p);
       scene.add(groups[p.id]);
@@ -9950,7 +10314,7 @@ export async function initHouse3D(container, opts = {}) {
       c.innerHTML = '<span style="display:block">' + p.label + '</span>' +
         '<span style="display:block;margin-top:3px;font-size:11px;font-weight:700;color:' +
         (owned ? (done ? '#1d7a4d' : '#9a8a6a') : '#9a6a12') + '">' +
-        (owned ? (done ? '✅ خلصت' : '●') : '🔒 🪙 ' + p.price + ' عملة') + '</span>';
+        (owned ? (done ? '✅ خلصت' : '●') : '🔒 ' + arDigits(p.price) + ' عملة') + '</span>';
     }
   };
   /* زرار وشيت أنشطة المكان */
@@ -10329,12 +10693,12 @@ export async function initHouse3D(container, opts = {}) {
         const n = d.pantry[g.id] || 0, sel = devMixSel.indexOf(g.id) >= 0;
         return '<div style="' + btnStyle(sel ? '#fff5dc' : '#fff') + '">' +
           '<span style="font-size:25px;display:block">' + g.icon + '</span>' + g.name +
-          '<span style="display:block;font-size:11.5px;color:#6b7a99">عندي ' + n + '</span>' +
-          '<button data-ing-buy="' + g.id + '" style="border:0;border-radius:999px;padding:7px 12px;min-height:40px;margin:4px 2px;background:#2e6f5e;color:#fff;font-weight:700;cursor:pointer;font-family:inherit">اشتري 🪙' + g.price + '</button>' +
-          '<button data-ing-sel="' + g.id + '" style="border:0;border-radius:999px;padding:7px 12px;min-height:40px;margin:4px 2px;background:' + (sel ? '#ffc23c' : '#eef2f7') + ';color:#2e3a59;font-weight:700;cursor:pointer;font-family:inherit">' + (sel ? '✅ في الحلة' : 'حط في الحلة') + '</button></div>';
+          '<span style="display:block;font-size:12px;color:#6b7a99">' + (n ? 'عندي ' + arDigits(n) : 'مفيش عندك لسه') + '</span>' +
+          '<button data-ing-buy="' + g.id + '" style="border:0;border-radius:999px;padding:7px 12px;min-height:44px;margin:4px 2px;background:#2e6f5e;color:#fff;font-weight:700;cursor:pointer;font-family:inherit">اشتري 🪙' + arDigits(g.price) + '</button>' +
+          '<button data-ing-sel="' + g.id + '" ' + (!n && !sel ? 'disabled aria-disabled="true" ' : '') + 'style="border:0;border-radius:999px;padding:7px 12px;min-height:44px;margin:4px 2px;background:' + (sel ? '#ffc23c' : '#eef2f7') + ';color:#2e3a59;font-weight:700;cursor:' + (!n && !sel ? 'not-allowed' : 'pointer') + ';opacity:' + (!n && !sel ? '.45' : '1') + ';font-family:inherit">' + (sel ? '✅ في الحلة' : 'حط في الحلة') + '</button></div>';
       }).join('') + '</div>' +
-      '<button data-mix="1" style="' + btnStyle('#fff5dc') + ';margin-top:10px">🥣 اخلط المكونات (' + devMixSel.length + ')</button>' +
-      secTitle('كتاب الوصفات 📖 اكتشفت ' + d.recipes.length + ' من ' + DEV_RECIPES.length) +
+      '<button data-mix="1" style="' + btnStyle('#fff5dc') + ';margin-top:10px">🥣 اخلط المكونات (' + arDigits(devMixSel.length) + ')</button>' +
+      secTitle('كتاب الوصفات 📖 اكتشفت ' + arDigits(d.recipes.length) + ' من ' + arDigits(DEV_RECIPES.length)) +
       '<div style="' + grid2 + '">' + DEV_RECIPES.map(r => {
         const got = d.recipes.indexOf(r.id) >= 0;
         return '<div style="' + btnStyle(got ? '#eefaf0' : '#fff') + '">' +
@@ -10494,6 +10858,7 @@ export async function initHouse3D(container, opts = {}) {
           d2.photos.unshift(url);
           d2.photos = d2.photos.slice(0, 12);
           devPut(sv);
+          hubTab = 'photo'; renderHub(); hubEl.style.display = 'flex'; /* الألبوم يبان بالصورة الجديدة على طول */
           celebrate('اتصوّرت! 📸', 'الصورة اتحفظت في ألبومك في «حاجاتي»', '📸');
           tone(1174, .16, 'sine', .14);
         } catch (e) { toast('الصورة ما اتاخدتش، جرّب تاني 📸'); }
@@ -10753,7 +11118,7 @@ export async function initHouse3D(container, opts = {}) {
     { icon: '🧸', text: 'رتّب لعبك وحط كل حاجة مكانها' },
   ];
   const offscreenOfDay = () => {
-    const n = Math.floor(Date.now() / 86400000);
+    const n = sdDayCairo();
     return OFFSCREEN[n % OFFSCREEN.length];
   };
 
@@ -10796,17 +11161,17 @@ export async function initHouse3D(container, opts = {}) {
   const hideDayEnd = () => { dayEnded = false; endEl.style.display = 'none'; };
 
   /* ---- تتبّع وقت اللعب وحدّ اليوم ---- */
-  setInterval(() => {
-    if (document.hidden) return;
+  const checkDayEnd = (increment) => {
     const d = parentLoad();
     const id = activeChild();
     const r = playRec(d, id);
-    r.secToday += 5; r.secWeek += 5;
-    parentSave(d);
+    if (increment) { r.secToday += 5; r.secWeek += 5; parentSave(d); }
     const lim = limitFor(d, id);
     if (lim && r.secToday >= lim && !dayEnded) showDayEnd();
     if (lim && r.secToday < lim && dayEnded) hideDayEnd();
-  }, 5000);
+  };
+  checkDayEnd(false); /* إعادة التحميل ما تعدّيش حد اليوم */
+  setInterval(() => { if (!document.hidden) checkDayEnd(true); }, 5000);
 
   /* ---- تقرير طفل من حفظه (قراية بس) ---- */
   const childReport = (id) => {
@@ -10843,22 +11208,48 @@ export async function initHouse3D(container, opts = {}) {
   parentEl.style.cssText = 'position:fixed;inset:0;z-index:96;display:none;align-items:center;justify-content:center;' +
     'background:rgba(18,24,40,.62);padding:calc(10px + env(safe-area-inset-top,0px)) 8px calc(14px + env(safe-area-inset-bottom,0px));box-sizing:border-box;overflow:auto';
   ui.appendChild(parentEl);
+
+  /* زر الإشعارات بيتخفى وقت شاشة الأهل والقفل (مش بيتمسح، بيفضل فى الصفحة) */
+  /* قرار محمود: زرار الإشعارات مخفى على كل الشاشات إلا شاشة الأهل.
+     مخفى مش متمسح. بنستخدم CSS بـ!important عشان أى كود تانى (push.js)
+     ما يقدرش يرجّعه باين، والزرار بيفضل فى الصفحة ويشتغل عادى جوه شاشة الأهل. */
+  try {
+    const st = document.createElement('style');
+    st.id = 'bilya-push-hide';
+    st.textContent = '#bilya-push-btn{display:none !important;pointer-events:none !important}' +
+      'body.bilya-parents-open #bilya-push-btn{display:flex !important;pointer-events:auto !important}';
+    (document.head || document.documentElement).appendChild(st);
+  } catch (e) {}
+  const syncPushBtn = () => {
+    const pb = document.getElementById('bilya-push-btn');
+    try { document.body.classList.toggle('bilya-parents-open', !!(parentEl.style.display && parentEl.style.display !== 'none')); } catch (e) {}
+    if (!pb) return;
+    /* قرار محمود: زرار الإشعارات مخفى على كل الشاشات إلا شاشة الأهل.
+       مخفى مش متمسح — الزرار لسه فى الصفحة، وبيفضل يقدر يطلب الإذن
+       لما الأب يدوس مفتاح الإشعارات جوه شاشة الأهل. */
+    const parentsOpen = parentEl.style.display && parentEl.style.display !== 'none';
+    pb.style.visibility = parentsOpen ? '' : 'hidden';
+    pb.style.pointerEvents = parentsOpen ? '' : 'none';
+  };
+  try { new MutationObserver(syncPushBtn).observe(parentEl, { attributes: true, attributeFilter: ['style'] }); } catch (e) {}
+  setInterval(syncPushBtn, 1000);
   let parentChild = activeChild();
   let gateAnswer = 0;
   let parentTitleSpoken = false;
   const parentCard = (inner) =>
-    '<div style="background:#fffbf2;border-radius:24px;padding:16px 16px calc(24px + env(safe-area-inset-bottom,0px));width:min(94vw,440px);max-height:calc(100vh - 30px);overflow-y:auto;' +
+    '<div style="background:#fffbf2;border-radius:24px;padding:16px 16px calc(96px + env(safe-area-inset-bottom,0px));width:min(94vw,440px);max-height:calc(100vh - 30px);overflow-y:auto;' +
     'box-shadow:0 18px 50px rgba(0,0,0,.45);box-sizing:border-box;position:relative">' + inner + '</div>';
   const pBtn = (bg, col) => 'border:2px solid #e8dcc2;border-radius:14px;padding:10px 8px;min-height:50px;background:' +
     (bg || '#fff') + ';color:' + (col || '#2e3a59') + ';cursor:pointer;font-family:inherit;font-weight:800;font-size:14px;width:100%;box-sizing:border-box';
+  let gateFails = 0, gateLockUntil = 0;
   function openParentGate(fromEnd) {
-    const a = 7 + Math.floor(Math.random() * 9), b = 6 + Math.floor(Math.random() * 9);
-    gateAnswer = a + b;
+    const a = 23 + Math.floor(Math.random() * 67), b = 3 + Math.floor(Math.random() * 7);
+    gateAnswer = a * b;
     parentEl.innerHTML = parentCard(
       '<div style="text-align:center;font-size:20px;font-weight:800;color:#2e3a59">👨‍👩‍👧 شاشة الأهل</div>' +
       '<div style="text-align:center;color:#6b7a99;font-size:13.5px;margin:6px 0 12px">عشان نتأكد إنك حد كبير، جاوب:</div>' +
-      '<div style="text-align:center;font-size:30px;font-weight:800;color:#2e3a59" dir="ltr">' + a + ' + ' + b + ' = ?</div>' +
-      '<input data-gate="in" inputmode="numeric" type="number" style="width:100%;min-height:54px;margin:12px 0;border:2px solid #e8dcc2;' +
+      '<div style="text-align:center;font-size:30px;font-weight:800;color:#2e3a59" dir="ltr">' + arNum(a) + ' × ' + arNum(b) + ' = ؟</div>' +
+      '<input data-gate="in" inputmode="numeric" type="text" autocomplete="off" style="width:100%;min-height:54px;margin:12px 0;border:2px solid #e8dcc2;' +
       'border-radius:14px;text-align:center;font-size:22px;font-family:inherit;box-sizing:border-box" placeholder="الناتج">' +
       '<div data-gate="err" style="display:none;text-align:center;color:#c0392b;font-weight:700;margin-bottom:8px">مش صح، جرّب تاني</div>' +
       '<button data-gate="ok" style="' + pBtn('#2e6f5e', '#fff') + '">دخول</button>' +
@@ -10866,10 +11257,25 @@ export async function initHouse3D(container, opts = {}) {
     parentEl.style.display = 'flex';
     const inp = parentEl.querySelector('[data-gate="in"]');
     const tryIn = () => {
-      if ((parseInt(inp.value, 10) || 0) === gateAnswer) renderParent();
+      const now = Date.now();
+      const errEl = parentEl.querySelector('[data-gate="err"]');
+      if (now < gateLockUntil) {
+        if (errEl) { errEl.textContent = 'استنى ' + arNum(Math.ceil((gateLockUntil - now) / 1000)) + ' ثانية وجرّب تاني'; errEl.style.display = 'block'; }
+        return;
+      }
+      const val = parseInt(String(inp.value || '').replace(/[٠-٩]/g, (x) => '٠١٢٣٤٥٦٧٨٩'.indexOf(x)), 10) || 0;
+      if (val === gateAnswer) { gateFails = 0; renderParent(); }
       else {
-        parentEl.querySelector('[data-gate="err"]').style.display = 'block';
-        inp.value = '';
+        gateFails++;
+        if (gateFails >= 5) { gateLockUntil = now + 60000; gateFails = 0; }
+        openParentGate(fromEnd); /* سؤال جديد كل مرة غلط */
+        const err = parentEl.querySelector('[data-gate="err"]');
+        if (err) {
+          err.textContent = Date.now() < gateLockUntil
+            ? 'محاولات كتير غلط — استنى دقيقة وجرّب تاني'
+            : 'مش صح، جرّب تاني (فاضل ' + arNum(5 - gateFails) + ' محاولات)';
+          err.style.display = 'block';
+        }
       }
     };
     parentEl.querySelector('[data-gate="ok"]').onclick = tryIn;
@@ -10884,8 +11290,23 @@ export async function initHouse3D(container, opts = {}) {
      بوابة الحساب (gateAnswer) زى ما هى — القفل ده طريق تانى ليها.
      ===================================================================== */
   const PASS_FIELD = 'passHash';
+  /* تطبيع الأرقام: عربى ٠-٩ وفارسى ۰-۹ -> 0-9، عشان البوابة تقبل الاتنين */
+  const normDigits = (t) => String(t == null ? '' : t)
+    .replace(/[\u0660-\u0669]/g, (d) => String(d.charCodeAt(0) - 0x0660))
+    .replace(/[\u06F0-\u06F9]/g, (d) => String(d.charCodeAt(0) - 0x06F0));
+  const hashRaw = async (t) => {
+    const txt = 'bayti-lock:' + String(t);
+    try {
+      const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(txt));
+      return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
+    } catch (e) {
+      let h = 5381;
+      for (let i = 0; i < txt.length; i++) h = ((h << 5) + h + txt.charCodeAt(i)) | 0;
+      return 'djb:' + (h >>> 0).toString(16);
+    }
+  };
   const hashPass = async (t) => {
-    const txt = 'bayti-lock:' + t;
+    const txt = 'bayti-lock:' + normDigits(t);
     try {
       const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(txt));
       return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
@@ -10901,7 +11322,7 @@ export async function initHouse3D(container, opts = {}) {
   const lockEl = document.createElement('div');
   lockEl.setAttribute('data-role', 'lockdot');
   lockEl.style.cssText = 'position:fixed;left:4px;bottom:calc(4px + env(safe-area-inset-bottom,0px));' +
-    'width:18px;height:18px;border-radius:50%;background:#22304f;opacity:.10;z-index:70;' +
+    'width:18px;height:18px;border-radius:50%;background:#22304f;opacity:.05;z-index:70;' +
     'touch-action:none;user-select:none;-webkit-user-select:none';
   document.body.appendChild(lockEl);
 
@@ -10959,7 +11380,10 @@ export async function initHouse3D(container, opts = {}) {
       }
       const want = passHashOf();
       const got = await hashPass(a);
-      if (got === want) {
+      /* توافق خلفى: كلمة سر قديمة اتخزنت قبل تطبيع الأرقام */
+      let ok = got === want;
+      if (!ok) { try { ok = (await hashRaw(a)) === want; } catch (e) {} }
+      if (ok) {
         lockSheet.style.display = 'none';
         renderParent(); parentEl.style.display = 'flex';
       } else {
@@ -10976,6 +11400,7 @@ export async function initHouse3D(container, opts = {}) {
   let lockTimer = null;
   const lockStart = (e) => {
     try { if (e && e.cancelable) e.preventDefault(); } catch (err) {}
+    if (lockTimer) return; /* pointerdown+touchstart بيوصلوا مع بعض — تايمر واحد بس، عشان الضغطة القصيرة ما تفتحش */
     lockTimer = setTimeout(() => {
       lockTimer = null;
       if (passHashOf()) openLockSheet('enter'); else openLockSheet('set');
@@ -11012,6 +11437,7 @@ export async function initHouse3D(container, opts = {}) {
     const rep = childReport(parentChild);
     const lim = limitOf(d, parentChild);
     const kidSel = kidNameOf(parentChild);
+    const notifOn = (() => { try { return typeof Notification !== 'undefined' && Notification.permission === 'granted'; } catch (e) { return false; } })();
     const row = (icon, label, val) =>
       '<div style="display:flex;justify-content:space-between;padding:8px 4px;border-bottom:1px solid #f0e6cf;font-size:14.5px">' +
       '<span style="color:#5b6b8c;font-weight:700">' + icon + ' ' + label + '</span>' +
@@ -11033,7 +11459,7 @@ export async function initHouse3D(container, opts = {}) {
         ch.label + '</button>').join('') + '</div>' +
       '<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:5px;margin-top:6px">' +
       [10, 15, 30].map(m => '<button data-pext="' + m + '" style="' +
-        'border:2px solid #e8dcc2;border-radius:12px;padding:7px 2px;min-height:40px;background:#fff5dc;color:#2e3a59;' +
+        'border:2px solid #e8dcc2;border-radius:12px;padding:7px 2px;min-height:44px;background:#fff5dc;color:#2e3a59;' +
         'cursor:pointer;font-family:inherit;font-weight:800;font-size:12px;width:100%;box-sizing:border-box">' +
         '➕ ' + arNum(m) + ' دقايق</button>').join('') + '</div>' +
       '<div style="font-size:11px;color:#6b7a99;margin-top:4px">الزيادة دي للنهاردة بس</div></div>';
@@ -11045,20 +11471,25 @@ export async function initHouse3D(container, opts = {}) {
       limitBlock +
       row('⏰', 'لعب النهاردة', fmtMin(rep.secToday)) +
       row('📅', 'لعب الأسبوع ده', fmtMin(rep.secWeek)) +
-      row('🗺️', 'أماكن زارها', rep.places === 0 ? 'لسه مفيش' : rep.places === 1 ? 'أوضة واحدة' : rep.places === 2 ? 'أوضتين' : rep.places + ' أوض') +
-      row('📖', 'آيات محفوظة', (rep.ayahs || rep.surahs) ? rep.ayahs + ' آية · ' + rep.surahs + ' سورة' : 'لسه مفيش') +
-      row('💛', 'مواقف وحكايات', rep.stories ? rep.stories : 'لسه مفيش') +
-      row('🕋', 'أركان خلصها', rep.pillars + ' من ٥') +
-      row('🪙', 'عملات ونجوم', rep.coins + ' عملة · ' + rep.stars + ' نجمة') +
+      row('🗺️', 'أماكن زارها', rep.places === 0 ? 'لسه مفيش' : rep.places === 1 ? 'أوضة واحدة' : rep.places === 2 ? 'أوضتين' : arNum(rep.places) + ' أوض') +
+      row('📖', 'آيات محفوظة', (rep.ayahs || rep.surahs) ? arCount(rep.ayahs, 'آية واحدة', 'آيتين', 'آيات', 'آية') + ' · ' + arCount(rep.surahs, 'سورة واحدة', 'سورتين', 'سور', 'سورة') : 'لسه مفيش') +
+      row('💛', 'مواقف وحكايات', rep.stories ? arNum(rep.stories) : 'لسه مفيش') +
+      row('🕋', 'أركان خلصها', arNum(rep.pillars) + ' من ٥') +
+      row('🪙', 'عملات ونجوم', arCoins(rep.coins) + ' · ' + arStars(rep.stars)) +
+      '<div style="background:#eef4fb;border:2px solid #cfdff2;border-radius:14px;padding:9px 11px;margin-top:10px;font-size:13px;font-weight:700;color:#2e3a59;line-height:1.8">' +
+      'حدود الأولاد: ' + CHILDREN.map(c => c.name + ' ' + timeWords(limitOf(d, c.id))).join(' · ') +
+      '<button data-p="limitall" style="display:block;width:100%;margin-top:7px;min-height:44px;border:2px solid #b9d2ee;border-radius:12px;background:#fff;color:#2e3a59;font-family:inherit;font-weight:800;cursor:pointer">طبّق حد ' + kidSel + ' على الكل</button></div>' +
       '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px">' +
       '<button data-p="music" style="' + pBtn(musicOff ? '#eef7f1' : '#fff') + '">' +
       (musicOff ? '🔇 بدون موسيقى ✅' : '🎵 الموسيقى شغالة') + '</button>' +
       '<button data-p="sfx" style="' + pBtn(muted ? '#eef7f1' : '#fff') + '">' +
       (muted ? '🔇 الصوت مقفول ✅' : '🔊 الصوت شغال') + '</button></div>' +
+      '<button data-p="notif" style="' + pBtn(notifOn ? '#eef7f1' : '#fff') + ';margin-top:8px">' +
+      (notifOn ? '🔔 الإشعارات مفعّلة ✅' : '🔕 الإشعارات مقفولة — دوس للتفعيل') + '</button>' +
       '<button data-p="activity" style="' + pBtn() + ';margin-top:10px">🌱 نشاط بره الشاشة دلوقتي</button>' +
       '<button data-p="reset" style="' + pBtn('#fff', '#c0392b') + ';margin-top:8px">🗑️ تصفير تقدّم ' +
       (CHILDREN.find(c => c.id === parentChild) || {}).name + '</button>' +
-      '<button data-p="close" style="' + pBtn('#2e3a59', '#ffe9b0') + ';margin:16px auto 4px;display:block;width:60%;height:48px;min-height:48px;padding:0 10px;font-size:15px;border-radius:16px">اقفل</button>');
+      '<button data-p="close" style="' + pBtn('#2e3a59', '#ffe9b0') + ';margin:18px auto 6px;display:block;width:60%;height:48px;min-height:48px;padding:0 10px;font-size:15px;border-radius:16px">اقفل</button>');
     parentEl.style.display = 'flex';
     if (!parentTitleSpoken) { parentTitleSpoken = true; try { plTitleTimer = setTimeout(() => { plTitleTimer = null; speakLimit('pl_par'); }, 300); } catch (e) {} }
     parentEl.querySelectorAll('[data-pchild]').forEach(b => b.onclick = () => { parentChild = b.getAttribute('data-pchild'); renderParent(); });
@@ -11085,16 +11516,50 @@ export async function initHouse3D(container, opts = {}) {
       dd.extra[parentChild] = { day: devDayKey(), min: Math.max(0, Math.min(240, extraOf(dd, parentChild) + add)) };
       parentSave(dd);
       try { speakLimit('pl_add' + add); } catch (e) {}
-      if (parentChild === activeChild()) hideDayEnd();
+      const stillOver = parentChild === activeChild() && (() => {
+        const lf = limitFor(dd, parentChild);
+        return lf && playRec(dd, parentChild).secToday >= lf;
+      })();
+      if (stillOver) {
+        /* لسه فوق الحد: شاشة النهاية تفضل مكانها من غير وميض لعب */
+        dayEnded = false; showDayEnd();
+        toast('زوّدنا ' + arNum(add) + ' دقايق، بس لسه فوق الحد — زوّد كمان من شاشة الأهل');
+      } else {
+        if (parentChild === activeChild()) hideDayEnd();
+        toast('زوّدنا ' + arNum(add) + ' دقايق لعب النهاردة 🎈');
+      }
       parentEl.style.display = 'none';
-      toast('زوّدنا ' + arNum(add) + ' دقايق لعب النهاردة 🎈');
     });
     parentEl.querySelector('[data-p="saytitle"]').onclick = () => { try { speakLimit('pl_par'); } catch (e) {} };
     parentEl.querySelector('[data-p="music"]').onclick = () => { setMusicOff(!musicOff, true); renderParent(); };
+    parentEl.querySelector('[data-p="notif"]').onclick = () => {
+      /* الطلب بيطلع بس من هنا — بضغطة الأب جوه شاشة الأهل */
+      try {
+        const pb = document.getElementById('bilya-push-btn');
+        if (pb) pb.click();
+        else if (window.BilyaPush && typeof window.BilyaPush.enable === 'function') window.BilyaPush.enable();
+      } catch (e) {}
+      setTimeout(() => { try { renderParent(); } catch (e) {} }, 1800);
+    };
     parentEl.querySelector('[data-p="sfx"]').onclick = () => {
       muted = !muted;
-      try { soundBtn.textContent = muted ? '🔇 مقفول' : '🔊 الصوت'; } catch (e) {}
-      if (muted) { try { document.querySelectorAll('audio').forEach(x => x.pause()); } catch (e) {} }
+      try { localStorage.setItem('adv.muted', muted ? '1' : '0'); } catch (e) {}
+      try { paintSound(); } catch (e) {}
+      if (muted) {
+        try { document.querySelectorAll('audio').forEach(x => x.pause()); } catch (e) {}
+        try { stopVoice(); } catch (e) {}
+        if (clipAudio) { try { clipAudio.pause(); } catch (e) {} }
+      }
+      renderParent();
+    };
+    const laBtn = parentEl.querySelector('[data-p="limitall"]');
+    if (laBtn) laBtn.onclick = () => {
+      const dd = parentLoad();
+      const m = limitOf(dd, parentChild);
+      for (const c of CHILDREN) dd.limitBy[c.id] = m;
+      dd.limitMin = m;
+      parentSave(dd);
+      toast('بقى حد اللعب ' + timeWords(m) + ' لكل الأولاد ⏳');
       renderParent();
     };
     parentEl.querySelector('[data-p="activity"]').onclick = () => {
@@ -11114,7 +11579,14 @@ export async function initHouse3D(container, opts = {}) {
       try {
         for (const k of ['bayti.save.' + parentChild, 'bayti.learning.' + parentChild]) {
           localStorage.removeItem(k); localStorage.removeItem(k + '.sig');
+          localStorage.removeItem(k + '.bak'); localStorage.removeItem(k + '.corrupt');
         }
+        const pd = parentLoad();
+        if (pd.play) delete pd.play[parentChild];
+        if (pd.extra) delete pd.extra[parentChild];
+        parentSave(pd);
+        localStorage.removeItem('bayti.giftAt');
+        localStorage.removeItem('bayti.celRooms20.' + parentChild);
       } catch (e) {}
       toast('اتصفّر التقدّم، هنبدأ من الأول 🌱');
       setTimeout(() => location.reload(), 900);
@@ -11167,15 +11639,19 @@ export async function initHouse3D(container, opts = {}) {
           (devOwned('qgarden-fountain') ? ' ⛲' : '') + '</div>'
         : '<div style="font-size:40px">🔒🌱</div>') +
       '<div style="font-size:13.5px;color:#2e3a59;font-weight:700;margin-top:6px;line-height:1.6">' + stage + '<br>' +
-      'حفظت ' + rep.ayahs + ' آية · ' + rep.surahs + ' سورة من ٢٠</div></div>';
+      'حفظت ' + arCount(rep.ayahs, 'آية واحدة', 'آيتين', 'آيات', 'آية') + ' · ' + arCount(rep.surahs, 'سورة واحدة', 'سورتين', 'سور', 'سورة') + ' من ٢٠</div></div>';
     hubBody.innerHTML = bed +
-      '<div style="' + grid2 + '">' + DEV_GARDEN.map(g =>
-        '<button data-qg="' + g.id + '" style="' + btnStyle(devOwned(g.id) ? '#eef7f1' : '#fff') + '">' +
-        '<span style="font-size:25px;display:block">' + g.icon + '</span>' + g.name + priceTag(g.id, g.price) +
-        '</button>').join('') + '</div>' +
+      '<div style="' + grid2 + '">' + DEV_GARDEN.map(g => {
+        const locked = !hasPlot && g.id !== 'qgarden-plot' && !devOwned(g.id);
+        return '<button data-qg="' + g.id + '" ' + (locked ? 'aria-disabled="true" ' : '') + 'style="' + btnStyle(devOwned(g.id) ? '#eef7f1' : '#fff') + (locked ? ';opacity:.5' : '') + '">' +
+        '<span style="font-size:25px;display:block">' + (locked ? '🔒' : g.icon) + '</span>' + g.name +
+        (locked ? '<span style="display:block;font-size:12px;color:#6b7a99">اشتري أرض الحديقة الأول</span>' : priceTag(g.id, g.price)) +
+        '</button>';
+      }).join('') + '</div>' +
       '<button data-qg-go="1" style="' + btnStyle('#2e6f5e', '#fff') + ';margin-top:10px">📖 يلا نحفظ آية جديدة</button>';
     hubBody.querySelectorAll('[data-qg]').forEach(b => b.onclick = () => {
       const g = DEV_GARDEN.find(x => x.id === b.getAttribute('data-qg'));
+      if (!devOwned('qgarden-plot') && g.id !== 'qgarden-plot' && !devOwned(g.id)) { toast('اشتري أرض الحديقة الأول 🌱'); return; }
       if (devBuy(g.id, g.price, g.name, () => toast('حديقتك كبرت ' + g.icon))) renderHub();
     });
     hubBody.querySelector('[data-qg-go]').onclick = () => {
@@ -11250,7 +11726,8 @@ export async function initHouse3D(container, opts = {}) {
       .h3d-x{position:absolute;top:8px;left:8px;width:44px;height:44px;border-radius:50%;
         border:2px solid #e6dcc8;background:#fff;color:#2e3a59;font-size:18px;font-weight:700;
         line-height:1;cursor:pointer;font-family:inherit;display:flex;align-items:center;
-        justify-content:center;z-index:5;box-shadow:0 3px 10px rgba(0,0,0,.14)}
+        justify-content:center;z-index:9999 !important;box-shadow:0 3px 10px rgba(0,0,0,.14)}
+      .h3d-ui [data-role="shop"]>div{padding-bottom:calc(16px + 46px) !important}
       .h3d-ui [data-act="shop-close"],.h3d-ui [data-act="mth-close"],
       .h3d-ui [data-act="gm-close"],.h3d-ui [data-act="alb-close"],
       .h3d-ui [data-act="act-close"],.h3d-ui [data-act="closemap"],
@@ -11280,7 +11757,36 @@ export async function initHouse3D(container, opts = {}) {
         .h3d-ui [data-act="bird"]{bottom:calc(64px + env(safe-area-inset-bottom,0px)) !important;
           width:50px !important;height:50px !important}
         .h3d-ui [data-role="hub-tabs"]{grid-template-columns:repeat(7,1fr)}
+        .h3d-flabel{font-size:8px;letter-spacing:-.6px;white-space:normal;text-align:center;line-height:1.05;max-width:48px}
       }
+      /* شيت مفتوح: الشريطات والعائمة والطابع يختفوا خالص — كانوا فوق الكارت
+         وبيغطوا المحتوى وزرار الإغلاق */
+      .h3d-ui.sheet-open .h3d-top,.h3d-ui.sheet-open .h3d-bottom,
+      .h3d-ui.sheet-open [data-role="build-stamp-pill"],
+      .h3d-ui.sheet-open [data-act="placeact-open"],
+      .h3d-ui.sheet-open [data-role="learn"],
+      .h3d-ui.sheet-open [data-role="doorprompt"]{display:none !important}
+      /* لوحة الباب: صغيرة تحت على اليمين، مش مغطية الشاشة في عين يوسف */
+      .h3d-ui [data-role="doorprompt"]{
+        left:auto !important;right:10px !important;transform:none !important;
+        width:auto !important;max-width:min(72vw,300px) !important;
+        bottom:calc(84px + env(safe-area-inset-bottom,0px)) !important;
+        padding:8px 10px !important;flex-wrap:nowrap !important;gap:6px !important}
+      .h3d-ui [data-role="doorlabel"]{flex:1 1 auto !important;min-width:0;
+        white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:14px !important}
+      .h3d-ui [data-act="dooropen"],.h3d-ui [data-act="doorclose"]{
+        min-height:44px !important;padding:8px 14px !important;flex:0 0 auto}
+      .h3d-ui.fp-on [data-role="doorprompt"]{
+        bottom:calc(84px + env(safe-area-inset-bottom,0px)) !important;top:auto !important}
+      /* عناوين الشريط اللي تحت ما تتقصش */
+      .h3d-bottom button{white-space:nowrap;overflow:hidden;text-overflow:clip;
+        font-size:clamp(11px,3.4vw,13px);min-height:48px}
+      /* أهداف لمس ٤٤ على الأقل جوّه شيتات الأوض (شرائح القرآن وزرار إغلاق الصلاة) */
+      .pr-sheet button,.sr-sheet button,.fr-sheet button,.lr-sheet button,
+      .as-sheet button,.gd-sheet button{min-height:44px !important}
+      .pr-sheet button[class*="close"],.sr-sheet button[class*="close"],
+      .fr-sheet button[class*="close"],.pr-sheet [data-act*="close"],
+      .sr-sheet [data-act*="close"]{min-width:44px !important;min-height:44px !important}
     `;
     ui.appendChild(dStyle);
 
@@ -11306,6 +11812,7 @@ export async function initHouse3D(container, opts = {}) {
       'transform:translateX(-50%);z-index:9;pointer-events:none;background:rgba(46,111,94,.88);color:#fff;' +
       'font-size:11px;font-weight:700;border-radius:999px;padding:3px 10px;white-space:nowrap';
     ui.appendChild(stamp);
+    setTimeout(() => { try { stamp.remove(); } catch (e) {} }, 10000); /* طابع مؤقت — الثابت في «المزيد» */
     const moreGrid = moreEl.querySelector('[data-role="moregrid"]');
     for (const act of ['wudubar', 'quranbar', 'sadaqahbar', 'prayertimes', 'math', 'night', 'quality']) {
       const b = ui.querySelector('[data-act="' + act + '"]');
@@ -11323,7 +11830,7 @@ export async function initHouse3D(container, opts = {}) {
     const moreBtn = document.createElement('button');
     moreBtn.setAttribute('data-act', 'more');
     moreBtn.style.cssText = 'background:#fff;color:#2e3a59';
-    moreBtn.innerHTML = '<span class="e">⋯</span><span class="t">زيادة</span>';
+    moreBtn.innerHTML = '<span class="e">⋯</span><span class="t">المزيد</span>';
     mainRow.appendChild(moreBtn);
     if (rows[1]) rows[1].remove();
     moreBtn.onclick = () => { closeAllSheets(moreEl); moreEl.style.display = 'flex'; };
@@ -11331,10 +11838,10 @@ export async function initHouse3D(container, opts = {}) {
     const fpsBtn = document.createElement('button');
     fpsBtn.type = 'button'; fpsBtn.className = 'h3d-morebtn';
     fpsBtn.setAttribute('data-act', 'fpscounter');
-    fpsBtn.style.background = '#e8f3ee'; fpsBtn.style.color = '#2e6f5e';
+    fpsBtn.style.background = '#dff0e6'; fpsBtn.style.color = '#14532d';
     const fpsBox = document.createElement('div');
     fpsBox.setAttribute('data-role', 'fps-counter');
-    fpsBox.style.cssText = 'position:absolute;top:calc(176px + env(safe-area-inset-top,0px));left:10px;' +
+    fpsBox.style.cssText = 'position:absolute;bottom:calc(148px + env(safe-area-inset-bottom,0px));left:10px;' +
       'z-index:80;pointer-events:none;background:rgba(20,28,44,.72);color:#fff;display:none;' +
       'font:700 13px/1.5 var(--bayti-ar,system-ui);padding:5px 12px;border-radius:999px;white-space:nowrap';
     ui.appendChild(fpsBox);
@@ -11345,8 +11852,7 @@ export async function initHouse3D(container, opts = {}) {
       fpsBtn.innerHTML = '<span class="e">📈</span><span class="t">الفريمات ' + (fpsOn ? 'شغالة' : 'مقفولة') + '</span>';
       fpsBox.style.display = fpsOn ? 'block' : 'none';
       if (fpsOn && !fpsTimer) fpsTimer = setInterval(() => {
-        fpsBox.textContent = '📈 ' + Math.round(fpsEma) + ' فريم · ' + renderer.info.render.calls + ' رسمة · هدف ' +
-          targetFps + (locked ? ' 🔒' : '') + ' · جودة ' + tier;
+        fpsBox.textContent = '📈 ' + arDigits(Math.round(fpsEma)) + ' فريم · ' + arDigits(renderer.info.render.calls) + ' رسمة';
       }, 500);
       if (!fpsOn && fpsTimer) { clearInterval(fpsTimer); fpsTimer = 0; }
     };
@@ -11369,7 +11875,7 @@ export async function initHouse3D(container, opts = {}) {
     const paintNoMusic = () => {
       const off = !!(window.__music && window.__music.off());
       noMusicBtn.innerHTML = '<span class="e">' + (off ? '🔇' : '🎵') + '</span><span class="t">' +
-        (off ? 'بدون موسيقى' : 'الموسيقى') + '</span>';
+        (off ? 'شغّل الموسيقى' : 'اقفل الموسيقى') + '</span>';
       noMusicBtn.style.background = off ? '#eef7f1' : '#fff';
     };
     noMusicBtn.onclick = () => { try { window.__music.set(!window.__music.off()); } catch (e) {} paintNoMusic(); };
@@ -11401,9 +11907,8 @@ export async function initHouse3D(container, opts = {}) {
     labelize('[data-act="music"]', '🎵', 'موسيقى');
     labelize('[data-act="gift"]', '🎁', 'هدية');
     labelize('[data-act="bird"]', '🦜', 'عصفورة');
-    const coinsBtn = ui.querySelector('[data-act="coins"]');
-    if (coinsBtn && coinsBtn.textContent.indexOf('عملة') < 0)
-      coinsBtn.appendChild(document.createTextNode(' عملة'));
+    try { paintMusic(); paintGift(); } catch (e) {} /* العدّاد والحالة بعد التسمية */
+    /* زرار العملات أيقونة وعدد بس — كلمة «عملة» كانت بتزحم الشريط وتقص العناوين */
 
     /* ---- إغلاق واحد X + ضغطة برّه لكل الشيتات ---- */
     const CLOSERS = { shop: 'shop-close', family: 'fam-close', math: 'mth-close',
@@ -11420,6 +11925,7 @@ export async function initHouse3D(container, opts = {}) {
       if (!wrap || !wrap.firstElementChild) continue;
       const card = wrap.firstElementChild;
       if (getComputedStyle(card).position === 'static') card.style.position = 'relative';
+      card.style.zIndex = '6';
       const x = document.createElement('button');
       x.type = 'button'; x.className = 'h3d-x'; x.textContent = '✕';
       x.setAttribute('aria-label', 'اقفل');
@@ -11451,20 +11957,20 @@ export async function initHouse3D(container, opts = {}) {
       if (!node || node.nodeType !== 1) return;
       arPend.push(node);
       if (arTimer) return;
-      arTimer = setTimeout(() => {
+      arTimer = requestAnimationFrame(() => {
         arTimer = 0;
         const batch = arPend; arPend = [];
         for (const x of batch) { try { scanDigits(x); } catch (e) {} }
-      }, 140);
+      });
     };
     scanDigits(ui);
     new MutationObserver((recs) => {
       for (const r of recs) {
-        if (r.type === 'childList') { queueDigits(r.target); for (const a of r.addedNodes) queueDigits(a); }
+        if (r.type === 'childList') { for (const a of r.addedNodes) queueDigits(a); }
         else if (r.type === 'characterData') queueDigits(r.target.parentElement);
       }
-    }).observe(ui, { childList: true, subtree: true, characterData: true });
-  } catch (e) { try { console.warn('[bayty] design26', e && e.message); } catch (e2) {} }
+    }).observe(container || ui, { childList: true, subtree: true, characterData: true });
+  } catch (e) { try { (window.__baytiDebug ? console.warn : function(){})('[bayty] design26', e && e.message); } catch (e2) {} }
 
   /* هوكس اختبار (مش واجهة للطفل) */
   window.__dev = {
@@ -11538,6 +12044,155 @@ export async function initHouse3D(container, opts = {}) {
       }, 700);
     }
   } catch (e) {}
+
+  /* =====================================================================
+     إصلاحات z6 الأخيرة: CSS يكسب الكاسكيد + سلوكيات صغيرة
+     ===================================================================== */
+  try {
+    const zStyle = document.createElement('style');
+    zStyle.textContent = `
+      .h3d-subrow .h3d-fp{min-height:44px !important}
+      .h3d-flabel{font-size:10.5px !important}
+      .h3d-ui [data-act="hub"]{left:8px !important}
+      .h3d-ui [data-act="coins"]{gap:4px}
+      .h3d-ui [data-role="coincount"]{font-variant-numeric:tabular-nums;min-width:2.2em;text-align:center}
+      /* لوحة الباب: مدمجة، الاسم كامل، مفيش ركوب على الجويستيك/العصفورة */
+      .h3d-ui [data-role="doorprompt"]{width:min(58vw,250px) !important;max-width:min(58vw,250px) !important;
+        right:10px !important;left:auto !important;flex-wrap:wrap !important}
+      .h3d-ui [data-role="doorlabel"]{flex:1 1 100% !important;white-space:normal !important;
+        overflow:visible !important;text-overflow:clip !important;line-height:1.35}
+      .h3d-ui.door-prompt-on [data-act="bird"]{bottom:calc(238px + env(safe-area-inset-bottom,0px)) !important}
+      /* «العب هنا» ما يغطيش يافطة المكان */
+      .h3d-ui [data-act="placeact-open"]{bottom:calc(150px + env(safe-area-inset-bottom,0px)) !important}
+      /* التلميح في العين: خلفية واضحة */
+      .h3d-ui.fp-on .h3d-hint{background:rgba(20,28,44,.78) !important;color:#fff !important;
+        border-radius:999px;padding:6px 14px}
+      .h3d-ui [data-role="birdtalk"]{max-width:min(62vw,340px) !important}
+      /* اللعب الحر: صف مدمج (دكان/أوض/ألعاب/المزيد) مش زرار واحد عريض */
+      .h3d-ui.freeplay .h3d-row button{display:none !important}
+      .h3d-ui.freeplay .h3d-row button[data-act="shop"],
+      .h3d-ui.freeplay .h3d-row button[data-act="map"],
+      .h3d-ui.freeplay .h3d-row button[data-act="games"],
+      .h3d-ui.freeplay .h3d-row button[data-act="more"]{display:flex !important;flex:0 1 92px !important}
+      .h3d-ui.freeplay .h3d-row{justify-content:center}
+      .h3d-ui.freeplay .h3d-subrow{justify-content:center}
+      /* فوق: «الحكايات» ما تتقصش */
+      @media (max-width:430px){
+        .h3d-row button{font-size:11.5px !important;padding:5px 1px !important}
+        .h3d-row button .e{font-size:1.3em}
+        .h3d-row button .t{font-size:.85em !important}
+      }
+      @media (orientation:landscape) and (min-aspect-ratio:13/10){
+        .h3d-row{width:min(430px,94vw) !important;max-width:94vw;margin-inline:auto}
+        .h3d-row button{flex:1 1 0 !important;min-height:44px !important;padding:4px 2px !important}
+        .h3d-row button .t{font-size:.8em !important;letter-spacing:-.8px}
+        .h3d-flabel{font-size:10px !important}
+        .h3d-ui [data-role="hub"]>div{width:min(92vw,760px) !important}
+        .h3d-ui [data-role="hub-tabs"]{grid-template-columns:repeat(8,1fr) !important}
+        .h3d-ui [data-act="placeact-open"]{bottom:calc(118px + env(safe-area-inset-bottom,0px)) !important}
+        .h3d-ui [data-role="doorprompt"]{width:min(40vw,250px) !important;max-width:min(40vw,250px) !important}
+      }
+      @media (orientation:portrait){
+        .h3d-ui [data-role="hub-tabs"]{grid-template-columns:repeat(4,1fr) !important}
+      }
+      /* أوضة الصلاة/القرآن (موديول خارجي): أهداف لمس ٤٤ */
+      .pr-iconbtn{width:44px !important;height:44px !important;min-width:44px !important;min-height:44px !important}
+      .pr-chips button,.pr-vplay,.pr-hide,.pr-card{min-height:44px !important}
+      .pr-vplay{min-width:44px !important}
+      .h3d-ui.sheet-open [data-role="fps-counter"]{display:none !important}
+      .h3d-gift{animation:none !important}
+      .h3d-ui.has-gift .h3d-gift{box-shadow:0 0 0 5px rgba(255,210,63,.55),0 8px 22px rgba(0,0,0,.32) !important}
+    `;
+    ui.appendChild(zStyle);
+
+    /* زرار الرجوع يقول رايح فين */
+    const backBtnZ = ui.querySelector('[data-act="back"]');
+    const paintBack = () => {
+      if (!backBtnZ) return;
+      backBtnZ.textContent = state.room === 'outside' ? '↩️ للعبة ٢د' : '↩️ برّه البيت';
+    };
+    paintBack();
+    setInterval(paintBack, 1200);
+
+    /* تنبيه لو جايزة اتقصت بسقف العملات */
+    let lastCapAt = 0;
+    setInterval(() => {
+      try {
+        const c = lastCoinCap && lastCoinCap();
+        if (c && c.at > lastCapAt && c.applied < c.requested) {
+          lastCapAt = c.at;
+          toast('خدت ' + arDigits(c.applied) + ' عملة من ' + arDigits(c.requested) + ' — الباقي هييجي مع اللعب 🪙');
+        }
+      } catch (e) {}
+    }, 4000);
+
+    /* أوضة الصلاة: ضغطة برّه تقفل + تظبيط قرآن (شريحة/بسملة/أرقام آيات/زرار الإخفاء) */
+    let prayerOpenedAt = 0;
+    document.addEventListener('pointerdown', (ev) => {
+      try {
+        const root = document.querySelector('.pr-root.pr-on');
+        if (!root) return;
+        if (ev.target.closest('.pr-sheet,.h3d-top,.h3d-bottom,[data-act="hub"],[data-act="music"],[data-act="gift"],[data-act="bird"]')) return;
+        if (prayerRoom && prayerRoom.close) prayerRoom.close();
+      } catch (e) {}
+    }, true);
+    const fixPrayerDom = () => {
+      try {
+        const root = document.querySelector('.pr-root');
+        if (!root) return;
+        const on = root.classList.contains('pr-on');
+        if (on && !prayerOpenedAt) prayerOpenedAt = Date.now();
+        if (!on && prayerOpenedAt) {
+          if (Date.now() - prayerOpenedAt >= 20000) { try { missionTick('pray'); } catch (e) {} }
+          prayerOpenedAt = 0;
+        }
+        if (!on) return;
+        const chips = root.querySelectorAll('.pr-chips button');
+        if (chips.length && !root.querySelector('.pr-chips button.on')) chips[0].classList.add('on');
+        const bas = root.querySelector('.pr-basmala');
+        const firstVerse = root.querySelector('.pr-verse, .pr-ayah, [class*="verse"]');
+        if (bas && firstVerse && /بسم/.test(firstVerse.textContent || '')) bas.style.display = 'none';
+        root.querySelectorAll('.pr-verse, .pr-ayah').forEach((v, i) => {
+          if (!v.dataset.ayahNum) {
+            v.dataset.ayahNum = '1';
+            const b = document.createElement('span');
+            b.textContent = ' ﴿' + arDigits(i + 1) + '﴾';
+            b.style.cssText = 'color:#2e6f5e;font-weight:700';
+            v.appendChild(b);
+          }
+        });
+        root.querySelectorAll('.pr-hide').forEach((b) => {
+          const t = (b.textContent || '').trim();
+          const map = { 'شوية': '🙈 مخفي شوية', 'نصهم': '🙈 مخفي نصهم', 'كلهم': '🙈 مخفي كلهم', 'اظهر': '👀 اظهر الكل' };
+          if (map[t]) b.textContent = map[t];
+          else if (!/اخفي|مخفي|اظهر/.test(t)) b.textContent = '🙈 اخفي كلمة';
+        });
+      } catch (e) {}
+    };
+    let prayerFixT = 0;
+    new MutationObserver(() => {
+      const now = Date.now();
+      if (now - prayerFixT < 300) return;
+      prayerFixT = now;
+      fixPrayerDom();
+    }).observe(container || ui, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
+
+    /* الدكان: تلميح سكرول */
+    const shopCard = ui.querySelector('[data-role="shop"] > div');
+    if (shopCard && !shopCard.querySelector('[data-role="shop-scroll-hint"]')) {
+      const hint = document.createElement('div');
+      hint.setAttribute('data-role', 'shop-scroll-hint');
+      hint.textContent = 'انزل تحت ↓ فيه شخصيات وأشكال كمان';
+      hint.style.cssText = 'position:sticky;bottom:6px;margin:8px auto 0;width:fit-content;background:#2e6f5e;color:#fff;' +
+        'font-weight:700;font-size:12.5px;border-radius:999px;padding:6px 14px;pointer-events:none';
+      shopCard.appendChild(hint);
+      shopCard.addEventListener('scroll', () => {
+        hint.style.display = shopCard.scrollTop + shopCard.clientHeight >= shopCard.scrollHeight - 110 ? 'none' : 'block';
+      });
+    }
+    window.__house3dReady = true;
+  } catch (e) { try { (window.__baytiDebug ? console.warn : function(){})('[bayty] z6-final', e && e.message); } catch (e2) {} }
+
   window.__house3d = api;
   window.BAYTI3D = api;
   window.__houseStats = () => api.state(); // قياس أداء فعلي: رسمات/مثلثات/FPS
@@ -11556,7 +12211,7 @@ export async function initHouse3D(container, opts = {}) {
     const step = () => {
       if (i >= LIST.length) return;
       const pack = LIST[i++];
-      import('./voice.js')
+      import('./voice.js?v=20261226z12')
         .then((v) => (v.warmPack ? v.warmPack(pack) : false))
         .catch(() => false)
         .then(() => setTimeout(step, 700));
