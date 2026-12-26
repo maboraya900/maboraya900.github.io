@@ -8,7 +8,7 @@
    الشكل بلون البيت نفسه: كحلي #22304f + كريمي #fffbf2 + دهبي #ffc23c.
    ===================================================================== */
 
-import { quranLevel, setQuranLevel, addXP, addCoins, getLearn } from './progress.js';
+import { quranLevel, setQuranLevel, addXP, addCoins, getLearn, setPillar } from './progress.js';
 import { playVoice, currentKey, onChange } from './voice.js?v=20261224d';
 import { PRAYER_SRC as P, WUDU_SRC as W } from './prayerRoomData.js';
 
@@ -645,13 +645,10 @@ export function createPrayerRoomUI(host, opts = {}) {
       const i = +is;
       const A = (typeof window !== 'undefined' && window.ARKAN_ISLAM) || { pillars: [] };
       const pl = A.pillars[i]; if (!pl) return;
-      const l = getLearn(); l.pillars = l.pillars || {};
-      if (!l.pillars[pl.key]) {                       // أول مرة بس: مكافأة
-        l.pillars[pl.key] = true;
-        try { localStorage.setItem('bayti.learning', JSON.stringify(l)); } catch (e) {}
-        addXP('values', 2); addCoins(1);
-      }
-      const allDone = A.pillars.length > 0 && A.pillars.every((x) => l.pillars[x.key]);
+      /* بنكتب على مفتاح الطفل نفسه (progress.js) — مش على bayti.learning القديم */
+      if (setPillar(pl.key)) { addXP('values', 2); addCoins(1); }   // أول مرة بس
+      const l = getLearn();
+      const allDone = A.pillars.length > 0 && A.pillars.every((x) => l.pillars && l.pillars[x.key]);
       if (allDone) speakThen(pl.key, 'ar_close'); else playVoice(pl.key);
       render();
       return;

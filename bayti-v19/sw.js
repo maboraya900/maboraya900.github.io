@@ -2,7 +2,7 @@
    الشبكة الأول للملفات اللي بتتحدث (الصفحة واللعبة ورقم النسخة)
    عشان التحديث التلقائي يفضل شغال، والكاش بديل لو مفيش نت.
    الموديلات والأصوات والصور: كاش الأول، وتتخزن أول ما تتزار. */
-const CACHE = 'bayti-20261225t';
+const CACHE = 'bayti-20261226a';
 const SHELL = [
   './house3d.html', './house3d.js', './progress.js', './build.txt', './whatsnew.json',
   './storiesData.js', './factsData.js', './actsData.js', './kitchenData.js',

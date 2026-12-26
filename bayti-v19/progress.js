@@ -185,6 +185,18 @@ function write(key, val) {
 export const getSave = () => { migrateOnce(); return read(SAVE_KEY(), SAVE_DFLT); };
 export const getLearn = () => { migrateOnce(); return read(LEARN_KEY(), LEARN_DFLT); };
 
+/* علامة ✓ للركن: بتتكتب على مفتاح الطفل (bayti.learning.<طفل>) — مش على المفتاح القديم.
+   بترجّع true أول مرة بس، عشان المكافأة (XP/عملة) ماتتكررش. */
+export function setPillar(key) {
+  if (!key) return false;
+  const l = getLearn();
+  l.pillars = l.pillars || {};
+  if (l.pillars[key]) return false;
+  l.pillars[key] = true;
+  write(LEARN_KEY(), l);
+  return true;
+}
+
 export function levelOf(xp) {
   let lv = 1;
   for (let i = 0; i < LEVEL_AT.length; i++) if (xp >= LEVEL_AT[i]) lv = i + 1;
