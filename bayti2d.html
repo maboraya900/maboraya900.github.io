@@ -10069,6 +10069,111 @@ window.S = S;
   }
   function close() { wrap.style.display = 'none'; titleSpoken = false; }
 
+  /* ---- القفل المخفي (2D): دوت ١٠٪ + ضغطة ١.٢ ثانية → شاشة الأهل بكلمة سر ----
+     نفس مفتاح 3D (bayti.parent.passHash) — كلمة السر واحدة للاتنين. */
+  var PASS_FIELD = 'passHash';
+  function hashPass(t, cb) {
+    var txt = 'bayti-lock:' + t;
+    try {
+      if (window.crypto && crypto.subtle && crypto.subtle.digest) {
+        crypto.subtle.digest('SHA-256', new TextEncoder().encode(txt)).then(function (buf) {
+          var a = new Uint8Array(buf), h = '';
+          for (var i = 0; i < a.length; i++) h += ('0' + a[i].toString(16)).slice(-2);
+          cb(h);
+        }).catch(function () { cb(simpleHash(txt)); });
+        return;
+      }
+    } catch (e) {}
+    cb(simpleHash(txt));
+  }
+  function simpleHash(txt) {
+    var h = 5381;
+    for (var i = 0; i < txt.length; i++) h = ((h << 5) + h + txt.charCodeAt(i)) | 0;
+    return 'djb:' + (h >>> 0).toString(16);
+  }
+  function passHashOf() { return load()[PASS_FIELD] || ''; }
+  function setPassHash(h) { var d = load(); d[PASS_FIELD] = h; save(d); }
+
+  var lockDot = el('div', 'position:fixed;left:6px;bottom:52px;z-index:9999;width:18px;height:18px;' +
+    'border-radius:50%;background:#22304f;opacity:.10;touch-action:none;user-select:none;-webkit-user-select:none');
+  lockDot.id = 'bayti2d-lockdot';
+  document.body.appendChild(lockDot);
+
+  function lockSheet(mode) {
+    var first = !passHashOf();
+    var isSet = mode === 'set';
+    wrap.innerHTML = card(
+      '<div style="text-align:center;font-size:19px;font-weight:800;color:#2e3a59">🔒 ' +
+        (isSet ? (first ? 'حدد كلمة سر للأهل' : 'غيّر كلمة السر') : 'كلمة السر') + '</div>' +
+      (first && isSet
+        ? '<div style="margin:8px 0 10px;background:#fff3d6;border:2px solid #f0d79a;border-radius:12px;padding:9px;' +
+          'font-size:12.5px;color:#8a5a00;font-weight:700;line-height:1.6">كلمة السر القديمة معروفة عند الطفل — اختار كلمة جديدة دلوقتى.</div>'
+        : '<div style="text-align:center;color:#6b7a99;font-size:13px;margin:6px 0 10px">' +
+          (isSet ? '٤ أرقام على الأقل' : 'اكتب كلمة السر') + '</div>') +
+      '<input data-lock="a" inputmode="numeric" type="password" autocomplete="new-password" style="width:100%;min-height:52px;' +
+        'margin-bottom:8px;border:2px solid #e8dcc2;border-radius:14px;text-align:center;font-size:22px;font-family:' + FONT +
+        ';box-sizing:border-box" placeholder="' + (isSet ? 'كلمة السر الجديدة' : 'كلمة السر') + '">' +
+      (isSet ? '<input data-lock="b" inputmode="numeric" type="password" autocomplete="new-password" style="width:100%;min-height:52px;' +
+        'margin-bottom:8px;border:2px solid #e8dcc2;border-radius:14px;text-align:center;font-size:22px;font-family:' + FONT +
+        ';box-sizing:border-box" placeholder="تأكيد كلمة السر">' : '') +
+      '<div data-lock="err" style="display:none;text-align:center;color:#c0392b;font-weight:700;margin-bottom:8px"></div>' +
+      '<button data-lock="ok" style="' + BIG + ';background:#2e6f5e;color:#fff">' + (isSet ? 'احفظ' : 'دخول') + '</button>' +
+      '<button data-lock="cancel" style="' + BIG + ';margin-top:8px">رجوع للعب</button>');
+    wrap.style.display = 'flex';
+    var A = wrap.querySelector('[data-lock="a"]');
+    var B = wrap.querySelector('[data-lock="b"]');
+    var err = wrap.querySelector('[data-lock="err"]');
+    var say = function (t) { err.textContent = t; err.style.display = 'block'; };
+    setTimeout(function () { try { A.focus(); } catch (e) {} }, 120);
+    wrap.querySelector('[data-lock="cancel"]').onclick = close;
+    var submit = function () {
+      var a = String(A.value || '').trim();
+      if (isSet) {
+        if (a.length < 4) return say('٤ أرقام على الأقل');
+        if (B && a !== String(B.value || '').trim()) return say('التأكيد مش مطابق');
+        hashPass(a, function (h) { setPassHash(h); close(); render(); });
+        return;
+      }
+      hashPass(a, function (h) {
+        if (h === passHashOf()) { close(); render(); }
+        else { say('مش صح، جرّب تاني'); A.value = ''; }
+      });
+    };
+    wrap.querySelector('[data-lock="ok"]').onclick = submit;
+    var onKey = function (e) { if (e.key === 'Enter') submit(); };
+    A.onkeydown = onKey; if (B) B.onkeydown = onKey;
+  }
+
+  var lockTimer = null;
+  function lockStart(e) {
+    try { if (e && e.cancelable) e.preventDefault(); } catch (err) {}
+    lockTimer = setTimeout(function () {
+      lockTimer = null;
+      if (passHashOf()) lockSheet('enter'); else lockSheet('set');
+    }, 1200);
+  }
+  function lockStop() { if (lockTimer) { clearTimeout(lockTimer); lockTimer = null; } }
+  ['pointerdown', 'touchstart'].forEach(function (ev) { lockDot.addEventListener(ev, lockStart, { passive: false }); });
+  ['pointerup', 'pointerleave', 'pointercancel', 'touchend', 'touchcancel'].forEach(function (ev) {
+    lockDot.addEventListener(ev, lockStop);
+  });
+  lockDot.addEventListener('contextmenu', function (e) { try { e.preventDefault(); } catch (err) {} });
+
+  /* زرار «تغيير كلمة السر» جوه شاشة الأهل */
+  try {
+    var lockMO = new MutationObserver(function () {
+      if (wrap.style.display === 'none') return;
+      if (wrap.querySelector('[data-p="chpass"]')) return;
+      var c = wrap.firstElementChild;
+      if (!c) return;
+      var b = el('button', BIG + ';margin-top:10px', '🔒 تغيير كلمة السر');
+      b.setAttribute('data-p', 'chpass');
+      b.onclick = function () { lockSheet('set'); };
+      c.appendChild(b);
+    });
+    lockMO.observe(wrap, { childList: true, subtree: false });
+  } catch (e) {}
+
   /* ---- الشاشة ---- */
   function render() {
     var d = load();
