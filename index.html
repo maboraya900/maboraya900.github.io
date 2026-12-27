@@ -106,6 +106,9 @@
 /* الطفل لو اختار قبل كده، بنحوّله على طول قبل ما الصفحة ترسم حاجة */
 (function(){
   try{
+    /* قرار محمود: ?change=1 معناها إن الأهل عايزين يغيّروا السن — بنعرض
+       الشاشة تانى بدل ما نحّول على طول. */
+    if (/[?&]change=1/.test(location.search)) return;
     var v = localStorage.getItem('bayti.age');
     if (v === '2d') location.replace('bayti2d.html' + location.search);
     else if (v === '3d') location.replace('bayti-v19/house3d.html' + location.search);
@@ -194,9 +197,11 @@
   function pick(age){
     try{ localStorage.setItem('bayti.age', age); }catch(e){}
     var word = age === '2d' ? 'يلا نلعب بَلْيَة' : 'يلا ندخل البيت';
-    var go = function(){ location.href = age === '2d' ? LITTLE : BIG; };
+    /* النقل بعد ما صوت «يلا نلعب/ندخل» يخلص — عشان ما يتقطعش */
+    var done = false;
+    var go = function(){ if (done) return; done = true; location.href = age === '2d' ? LITTLE : BIG; };
     say(word, go);
-    setTimeout(go, 1500);
+    setTimeout(go, 3000);   /* احتياطى بس: لو الصوت ما اشتغلش أو اتقطع */
   }
 
   Array.prototype.forEach.call(document.querySelectorAll('.card'), function(c){
