@@ -107,8 +107,8 @@
 (function(){
   try{
     var v = localStorage.getItem('bayti.age');
-    if (v === '2d') location.replace('bayti2d.html');
-    else if (v === '3d') location.replace('bayti-v19/house3d.html');
+    if (v === '2d') location.replace('bayti2d.html' + location.search);
+    else if (v === '3d') location.replace('bayti-v19/house3d.html' + location.search);
   }catch(e){}
 })();
 </script>
