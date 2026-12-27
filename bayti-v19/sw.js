@@ -10,7 +10,10 @@
    الكاش يفتح). الموديلات والصوت والصور: كاش الأول وتحديث في الخلفية.
    ما بنخزّنش غير ردود سليمة 200، وطلبات الـrange ما بتتخزّنش.
    ===================================================================== */
-const SHELL_CACHE = 'bayti-shell-20261226z15'; /* رقم البناء: يتغيّر مع كل نشر — بيمسح الكاش القديم */
+/* ⚠️ قاعدة: SHELL_CACHE لازم رقمه يتغيّر مع كل نشر (نفس رقم build).
+   ⚠️ وقاعدة تانية: ASSET_CACHE لازم رقمه يتغيّر لما أى ملف صوت/موديل/صورة يتغيّر —
+   لأن الأصول بترجع من الكاش على طول، فمن غير تغيير الرقم الملف القديم بيفضل للأبد. */
+const SHELL_CACHE = 'bayti-shell-20261226z36';
 const ASSET_CACHE = 'bayti-assets-v1';
 /* كل شجرة الموديولات والبيانات — عشان أول فتح أوفلاين ما يقفش على
    شاشة البداية مستني ملف ما اتخزّنش */
@@ -19,15 +22,13 @@ const SHELL = [
   './manifest.webmanifest', './push.js',
   './3d/three.module.min.js', './3d/GLTFLoader.js', './meshopt_decoder.module.js',
   './prayerRoom.js', './storiesRoom.js', './factsRoom.js', './lianRoom.js',
-  './anasRoom.js', './gardenRoom.js', './voice.js', './familyData.js',
+  './anasRoom.js', './gardenRoom.js', './prayerRoomData.js', './voice.js', './familyData.js',
   './fam-skel.js', './fam-rig.js', './mathGame.js', './games.js', './prayerTimes.js',
   './storiesData.js', './factsData.js', './actsData.js', './kitchenData.js',
   './readingData.js', './sitsData.js', './tasteData.js', './valuesData.js',
   './envData.js', './consData.js', './drawData.js', './quranData.js',
   './arkanData.js', './sadaqahData.js', './bayti-icons.js', './bayti-icons-extra.js',
-  './icons/favicon.ico',
-  /* splash-960 و icon-512 مش هنا: بيتخزّنوا أول ما الصفحة تطلبهم (كاش الأصل)،
-     وبكده أول فتحة ما بتنزّلهمش مرتين (190KB + 100KB) */
+  './icons/splash-960.jpg', './icons/favicon.ico', './icons/icon-512.png',
 ];
 const isAudioPack = (url) =>
   /\/audio\//.test(url.pathname) || /\/ui3d_[^/]*\.json$/.test(url.pathname);
@@ -41,7 +42,7 @@ self.addEventListener('install', (e) => {
   e.waitUntil(
     caches.open(SHELL_CACHE)
       .then((c) => Promise.allSettled(SHELL.map((u) =>
-        fetch(u).then((r) => {
+        fetch(u, { cache: 'reload' }).then((r) => {
           if (r && r.ok && r.status === 200) return c.put(u, r);
           return undefined; /* ملف ناقص ما يبوّظش التثبيت كله */
         }))))
@@ -85,11 +86,7 @@ self.addEventListener('fetch', (e) => {
        نسخة قديمة من ملف مع نسخة جديدة من التاني. */
     e.respondWith((async () => {
       try {
-        /* no-store مقصود: من غيرها fetch بيمشي على كاش HTTP بتاع المتصفح
-           (max-age=600 عند GitHub Pages) فبيرجّع ملف عمره ١٠ دقايق بدل
-           الشبكة — وده اللي كان بيخلّي التحديث ما يوصلش. الـcatch تحت
-           زي ما هو: لو النت قطع، الكاش بيفتح اللعبة أوفلاين. */
-        const r = await fetch(e.request, { cache: 'no-cache' });
+        const r = await fetch(e.request);
         if (cacheable(e.request, r)) {
           const copy = r.clone();
           e.waitUntil(caches.open(SHELL_CACHE).then((c) => c.put(e.request, copy)).catch(() => {}));
