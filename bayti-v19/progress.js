@@ -453,8 +453,25 @@ function write(key, val) {
   } catch (e) {}
 }
 
-export const getSave = () => { migrateOnce(); return read(SAVE_KEY(), SAVE_DFLT); };
-export const getLearn = () => { migrateOnce(); return read(LEARN_KEY(), LEARN_DFLT); };
+/* ثقة مرة واحدة بحفظ قديم من غير بصمة: قبل نظام البصمة كانت الحفظات شرعية،
+   فأول مرة بس نوقّعها زى ما هى. بعد العلامة، أى حفظ من غير بصمة = تعديل
+   ⇒ الحماية العادية تحت بتمسك فيه. نفس العلامة فى ٢د (bayti.sigMigrated). */
+function trustLegacyOnce() {
+  try {
+    if (localStorage.getItem('bayti.sigMigrated')) return;
+    for (const c of CHILDREN) {
+      for (const key of ['bayti.save.' + c.id, 'bayti.learning.' + c.id]) {
+        const raw = localStorage.getItem(key);
+        if (!raw || localStorage.getItem(_sigKey(key))) continue;
+        const d = _tryParse(raw);
+        if (d) _sign(key, raw, _sanitize(key, d));
+      }
+    }
+    localStorage.setItem('bayti.sigMigrated', '1');
+  } catch (e) {}
+}
+export const getSave = () => { migrateOnce(); trustLegacyOnce(); return read(SAVE_KEY(), SAVE_DFLT); };
+export const getLearn = () => { migrateOnce(); trustLegacyOnce(); return read(LEARN_KEY(), LEARN_DFLT); };
 
 /* علامة ✓ للركن على مفتاح الطفل — بترجّع true أول مرة بس (عشان المكافأة ماتتكررش) */
 export function setPillar(key) {
