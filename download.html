@@ -13,22 +13,58 @@ p{font-size:17px}
 <body>
 <h1>لعبة بليّة 🎮</h1>
 <p id="msg">بنجهّز أحدث نسخة من اللعبة…</p>
-<a id="dl" href="https://maboraya900.github.io/Bilya-1.18.apk" download>نزّلي اللعبة</a>
+<a id="dl" href="https://maboraya900.github.io/Bilya-1.21.apk" download>نزّلي اللعبة</a>
 <script>
 (function(){
   var btn=document.getElementById('dl'), msg=document.getElementById('msg');
-  fetch('https://api.github.com/repos/maboraya900/maboraya900.github.io/contents/')
+  /* اسم النسخة مش مكتوب بالحرف هنا. الترتيب:
+     ١) apk.json — نفس الملف اللي التطبيق نفسه بيقراه، وبيتحدّث مع كل نسخة.
+     ٢) قايمة المستودع لو apk.json مش موجود.
+     ٣) اللينك الاحتياطي اللي فوق.
+     اللينك اللي جاي من apk.json بيتأكد إنه من نفس الموقع وملف APK فعلًا،
+     عشان ملف بايظ ما يودّيش حد على موقع تاني. */
+  var VERS=/^Bilya-(\d+)\.(\d+)(?:\.(\d+))?\.apk$/;
+  var OK_HOST='maboraya900.github.io';
+  function nameFromUrl(u){
+    try{
+      var x=new URL(u, location.href);
+      if(x.hostname!==OK_HOST) return '';
+      var n=x.pathname.split('/').pop();
+      return VERS.test(n)?n:'';
+    }catch(e){ return ''; }
+  }
+  function setBest(name){
+    btn.href='https://'+OK_HOST+'/'+name;
+    btn.setAttribute('download',name);
+    msg.textContent='أحدث نسخة جاهزة، دوسي الزرار وهتنزل على طول.';
+  }
+  function newer(a,b){
+    if(!b) return true;
+    for(var i=0;i<3;i++){ if(a[i]!==b[i]) return a[i]>b[i]; }
+    return false;
+  }
+  fetch('apk.json', {cache:'no-store'})
     .then(function(r){ if(!r.ok) throw 0; return r.json(); })
-    .then(function(files){
-      var best=null, bestVer=null;
-      files.forEach(function(f){
-        var m=/^Bilya-(\d+)\.(\d+)(?:\.(\d+))?\.apk$/.exec(f.name||'');
-        if(!m) return;
-        var v=[+m[1],+m[2],+(m[3]||0)];
-        if(!bestVer || v[0]>bestVer[0] || (v[0]===bestVer[0]&&(v[1]>bestVer[1]||(v[1]===bestVer[1]&&v[2]>bestVer[2])))){best=f.name;bestVer=v;}
-      });
-      if(best){ btn.href='https://maboraya900.github.io/'+best; }
-      msg.textContent='أحدث نسخة جاهزة، دوسي الزرار وهتنزل على طول.';
+    .then(function(d){
+      var name=nameFromUrl((d&&d.url)||'');
+      if(!name) throw 0;
+      setBest(name);
+    })
+    .catch(function(){
+      /* apk.json مش موجود أو بايظ: ندوّر على أحدث نسخة في المستودع */
+      return fetch('https://api.github.com/repos/'+OK_HOST+'/'+OK_HOST+'/contents/')
+        .then(function(r){ if(!r.ok) throw 0; return r.json(); })
+        .then(function(files){
+          var best=null,bestVer=null;
+          files.forEach(function(f){
+            var m=VERS.exec(f.name||'');
+            if(!m) return;
+            var v=[+m[1],+m[2],+(m[3]||0)];
+            if(newer(v,bestVer)){best=f.name;bestVer=v;}
+          });
+          if(!best) throw 0;
+          setBest(best);
+        });
     })
     .catch(function(){ msg.textContent='دوسي الزرار وهتنزل اللعبة على طول.'; });
 })();
