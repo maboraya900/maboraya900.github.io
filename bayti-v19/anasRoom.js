@@ -10,7 +10,7 @@
    ✓ / ✗. مفيش جملة واحدة مكتوبة من عندي.
    ===================================================================== */
 
-import { voiceButton, attachVoices, stopVoice, playVoice } from './voice.js?v=20261224d';
+import { voiceButton, attachVoices, stopVoice, playVoice } from './voice.js?v=20261228c';
 import { markSit } from './progress.js';
 
 const NAVY = '#22304f';
