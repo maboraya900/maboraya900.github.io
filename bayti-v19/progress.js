@@ -455,10 +455,13 @@ function write(key, val) {
 
 /* ثقة مرة واحدة بحفظ قديم من غير بصمة: قبل نظام البصمة كانت الحفظات شرعية،
    فأول مرة بس نوقّعها زى ما هى. بعد العلامة، أى حفظ من غير بصمة = تعديل
-   ⇒ الحماية العادية تحت بتمسك فيه. نفس العلامة فى ٢د (bayti.sigMigrated). */
+   ⇒ الحماية العادية تحت بتمسك فيه.
+   علامة ٣د اسمها bayti.sigMigrated2 ومشتركة مع ٢د: العلامة القديمة
+   (bayti.sigMigrated) بتتكتب من ٢د، ولو ٣د استخدمها كان حفظ أخ تانى
+   بيتقص لما يتفتح ٣د بعد ٢د. */
 function trustLegacyOnce() {
   try {
-    if (localStorage.getItem('bayti.sigMigrated')) return;
+    if (localStorage.getItem('bayti.sigMigrated2')) return;
     for (const c of CHILDREN) {
       for (const key of ['bayti.save.' + c.id, 'bayti.learning.' + c.id]) {
         const raw = localStorage.getItem(key);
@@ -467,7 +470,7 @@ function trustLegacyOnce() {
         if (d) _sign(key, raw, _sanitize(key, d));
       }
     }
-    localStorage.setItem('bayti.sigMigrated', '1');
+    localStorage.setItem('bayti.sigMigrated2', '1');
   } catch (e) {}
 }
 export const getSave = () => { migrateOnce(); trustLegacyOnce(); return read(SAVE_KEY(), SAVE_DFLT); };
