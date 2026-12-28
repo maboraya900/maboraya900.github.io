@@ -128,16 +128,24 @@ body.bilya-parents-open #bilya-push-btn{display:flex !important;pointer-events:a
 <script src="push.js" defer></script>
 <script type="module">
   try {
-    /* رقم النسخة بييجى من build.txt نفسه — مفيش نسخة مكتوبة بالحرف هنا.
-       لو الشبكة فشلت بنرجع لطابع وقت بدل ما الصفحة تقف. */
-    let buildV = '';
+    /* رقم النسخة بييجى من build.txt، ورقم الأصول من assets.txt — مفيش
+       نسخة مكتوبة بالحرف هنا. رقم الأصول بيتغيّر بس لما الموديلات/الصور/
+       الصوت تتغيّر، وhouse3d.js بيمدّه لكل روابط الأصول.
+       لو الشبكة فشلت في build.txt بنرجع لطابع وقت بدل ما الصفحة تقف،
+       ولو assets.txt فشل بنسيب الروابط من غير رقم. */
+    let buildV = '', assetV = '';
     try {
-      const r = await fetch('build.txt', { cache: 'no-store' });
-      if (r && r.ok) buildV = String(await r.text()).trim();
+      const [rb, ra] = await Promise.allSettled([
+        fetch('build.txt', { cache: 'no-store' }),
+        fetch('assets.txt', { cache: 'no-store' }),
+      ]);
+      if (rb.status === 'fulfilled' && rb.value && rb.value.ok) buildV = String(await rb.value.text()).trim();
+      if (ra.status === 'fulfilled' && ra.value && ra.value.ok) assetV = String(await ra.value.text()).trim();
     } catch (e) {}
+    if (!assetV || !/^[A-Za-z0-9._-]{1,48}$/.test(assetV)) assetV = '';
     if (!buildV) buildV = new Date().getFullYear() + String(new Date().getMonth() + 1).padStart(2, '0') + String(new Date().getDate()).padStart(2, '0') + String(new Date().getHours()).padStart(2, '0');
     window.__BAYTI_BUILD_TXT = buildV;
-    const { initHouse3D } = await import('./house3d.js?v=' + encodeURIComponent(buildV));
+    const { initHouse3D } = await import('./house3d.js?v=' + encodeURIComponent(buildV) + (assetV ? '&av=' + encodeURIComponent(assetV) : ''));
     if ('serviceWorker' in navigator) { try { navigator.serviceWorker.register('./sw.js').catch(() => {}); } catch (e) {} }
     initHouse3D(document.getElementById('house3d'), {
       onBack: () => { location.href = '../bayti2d.html'; },
