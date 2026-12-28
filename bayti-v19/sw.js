@@ -2,23 +2,56 @@
    sw.js — اللعبة تفتح من غير نت بعد أول زيارة، والتحديث يوصل بسرعة
    ---------------------------------------------------------------------
    كاشين منفصلين:
-   • bayti-shell-<build>: ملفات الكود والبيانات بتاعة النسخة دي بس.
-     بيتمسح ويتبدل مع كل تحديث.
-   • bayti-assets-v1: الموديلات والصوت والصور — ثابت عبر التحديثات،
-     فالتحديث ما يمسحش اللي الطفل نزّله قبل كده.
+   • bayti-shell: الكود والبيانات. اسمه ثابت وبيتحدّث في مكانه، وكل ملف
+     ليه مفتاح واحد (من غير ?v=) — فالنسخة الجديدة بتكتب فوق القديمة
+     ومفيش نسخ ميتة بتتراكم مع كل نشر.
+   • bayti-assets-<أصول>: الموديلات والصوت والصور. الرقم من assets.txt،
+     وassets.txt بيتغيّر بس لما أصل من الأصول يتغيّر — مش مع كل نشر.
+     عشان كده النشرة اللي من غير أصول ما بتنزّلش الأصول تاني.
    الكود والبيانات: شبكة الأول (التحديث يوصل على طول، ولو مفيش نت
    الكاش يفتح). الموديلات والصوت والصور: كاش الأول وتحديث في الخلفية.
    ما بنخزّنش غير ردود سليمة 200، وطلبات الـrange ما بتتخزّنش.
    ===================================================================== */
-/* ⚠️ قاعدة: SHELL_CACHE لازم رقمه يتغيّر مع كل نشر (نفس رقم build).
-   ⚠️ وقاعدة تانية: ASSET_CACHE لازم رقمه يتغيّر لما أى ملف صوت/موديل/صورة يتغيّر —
-   لأن الأصول بترجع من الكاش على طول، فمن غير تغيير الرقم الملف القديم بيفضل للأبد. */
-const SHELL_CACHE = 'bayti-shell-20261226z36';
-const ASSET_CACHE = 'bayti-assets-v1';
+/* ⚠️ كاش الأصول لازم رقمه يتغيّر لما أى ملف صوت/موديل/صورة يتغيّر —
+   لأن الأصول بترجع من الكاش على طول، فمن غير تغيير الرقم الملف القديم
+   بيفضل للأبد. الرقم مكتوب في assets.txt والناشر بيحدّثه من
+   publish_assets.py (بيحسبه من الملفات نفسها، مش من الذاكرة).
+   كاش الكود ما بقاش بيتغيّر مع كل نشر: الكود شبكة-الأول، وأي ملف
+   بيتكتب فوق نفسه بنفس المفتاح — فتغيير الاسم مع كل نشر كان بس
+   بيسيب كاشات قديمة ورا. */
+const SHELL_CACHE = 'bayti-shell-v2';
+const ASSET_FALLBACK = 'noversion';
+
+/* بنقرا رقم نسخة الأصول من ملف صغير. أي حاجة مش شكل رقم بنعتبرها غلط
+   ونرجع لاسم احتياطي جديد (مش رقم قديم) — عشان ما نخدمش أصول قديمة
+   من كاش قديم بالغلط. */
+async function readVersion(file, fallback) {
+  try {
+    const r = await fetch(file, { cache: 'no-store' });
+    if (r && r.ok) {
+      const v = String(await r.text()).trim();
+      if (/^[A-Za-z0-9._-]{1,48}$/.test(v)) return v;
+    }
+  } catch (e) { /* مفيش نت أو الملف مش موجود */ }
+  return fallback;
+}
+
+/* اسم كاش الأصول بيتحل مرة واحدة كل ما الـservice worker يشتغل. */
+const ASSET_CACHE_READY = (async () => 'bayti-assets-' + await readVersion('./assets.txt', ASSET_FALLBACK))();
+
+/* مفتاح واحد لكل ملف في كاش الكود: نفس المسار من غير ?v=، عشان
+   house3d.js?v=20261228a و?v=20261229a ما يبقوش نسختين مخزّنتين. */
+const shellKey = (u) => {
+  const x = new URL(u, self.location.href);
+  x.search = '';
+  return x.href;
+};
+
 /* كل شجرة الموديولات والبيانات — عشان أول فتح أوفلاين ما يقفش على
-   شاشة البداية مستني ملف ما اتخزّنش */
+   شاشة البداية مستني ملف ما اتخزّنش. assets.txt كمان، لأن house3d.html
+   بيقراه قبل ما يحمّل house3d.js. */
 const SHELL = [
-  './house3d.html', './house3d.js', './progress.js', './build.txt', './whatsnew.json',
+  './house3d.html', './house3d.js', './progress.js', './build.txt', './assets.txt', './whatsnew.json',
   './manifest.webmanifest', './push.js',
   './3d/three.module.min.js', './3d/GLTFLoader.js', './meshopt_decoder.module.js',
   './prayerRoom.js', './storiesRoom.js', './factsRoom.js', './lianRoom.js',
@@ -39,39 +72,29 @@ const cacheable = (req, r) =>
   req.method === 'GET' && r && r.ok && r.status === 200 && !req.headers.get('range');
 
 self.addEventListener('install', (e) => {
-  e.waitUntil(
-    caches.open(SHELL_CACHE)
-      .then((c) => Promise.allSettled(SHELL.map((u) =>
-        fetch(u, { cache: 'reload' }).then((r) => {
-          if (r && r.ok && r.status === 200) return c.put(u, r);
-          return undefined; /* ملف ناقص ما يبوّظش التثبيت كله */
-        }))))
-      .then(() => self.skipWaiting())
-  );
+  e.waitUntil((async () => {
+    const c = await caches.open(SHELL_CACHE);
+    await Promise.allSettled(SHELL.map((u) =>
+      fetch(u, { cache: 'reload' }).then((r) => {
+        if (r && r.ok && r.status === 200) return c.put(shellKey(u), r);
+        return undefined; /* ملف ناقص ما يبوّظش التثبيت كله */
+      })));
+    await self.skipWaiting();
+  })());
 });
 
 self.addEventListener('activate', (e) => {
   e.waitUntil((async () => {
-    /* ترحيل الموديلات والصوت والصور من كاشات النسخ القديمة للكاش
-       الثابت قبل مسحها — التحديث ما يضيّعش اللي اتنزّل */
+    const ASSET_CACHE = await ASSET_CACHE_READY;
+    /* أي كاش تاني بيتمسح: كاش كود من نسخة قديمة، وكاش أصول من رقم قديم.
+       مفيش ترحيل أصول من كاش قديم — الترحيل كان بيرجّع نفس الملفات
+       القديمة اللي بنحاول نستبدلها. */
     try {
-      const assets = await caches.open(ASSET_CACHE);
-      const keys = await caches.keys();
-      for (const k of keys) {
+      for (const k of await caches.keys()) {
         if (k === SHELL_CACHE || k === ASSET_CACHE) continue;
-        try {
-          const old = await caches.open(k);
-          for (const req of await old.keys()) {
-            const url = new URL(req.url);
-            if (isCode(url)) continue; /* كود قديم ما يترحّلش */
-            if (await assets.match(req, { ignoreSearch: true })) continue;
-            const r = await old.match(req);
-            if (r && r.ok) await assets.put(req, r);
-          }
-        } catch (err) { /* كاش واحد بايظ ما يوقفش الباقي */ }
-        await caches.delete(k);
+        try { await caches.delete(k); } catch (err) {}
       }
-    } catch (err) { /* من غير ترحيل اللعبة تكمل عادي */ }
+    } catch (err) { /* مشكلة فى المسح ما توقفش التفعيل */ }
     await self.clients.claim();
   })());
 });
@@ -85,18 +108,20 @@ self.addEventListener('fetch', (e) => {
        progress.js والموديولات والبيانات زي house3d بالظبط — مفيش
        نسخة قديمة من ملف مع نسخة جديدة من التاني. */
     e.respondWith((async () => {
+      const key = shellKey(e.request.url);
       try {
         const r = await fetch(e.request);
         if (cacheable(e.request, r)) {
           const copy = r.clone();
-          e.waitUntil(caches.open(SHELL_CACHE).then((c) => c.put(e.request, copy)).catch(() => {}));
+          e.waitUntil(caches.open(SHELL_CACHE).then((c) => c.put(key, copy)).catch(() => {}));
         }
         return r;
       } catch (err) {
-        const hit = await caches.match(e.request, { ignoreSearch: true });
+        const c = await caches.open(SHELL_CACHE);
+        const hit = await c.match(key);
         if (hit) return hit;
         if (e.request.mode === 'navigate') {
-          const home = await caches.match('./house3d.html', { ignoreSearch: true });
+          const home = await c.match(shellKey('./house3d.html'));
           if (home) return home;
         }
         throw err;
@@ -107,8 +132,12 @@ self.addEventListener('fetch', (e) => {
 
   /* موديلات/صوت/صور/خطوط: كاش الأول، وتحديث هادي في الخلفية */
   e.respondWith((async () => {
+    const ASSET_CACHE = await ASSET_CACHE_READY;
     const cache = await caches.open(ASSET_CACHE);
-    const hit = await cache.match(e.request, { ignoreSearch: true });
+    /* من غير ignoreSearch: الرقم اللي في الرابط هو اللي بيفرّق النسخ.
+       لو تجاهلناه، طلب ?v=جديد هيلاقي الملف القديم المخزّن بـ?v=قديم
+       ويرجّعه — وده بالظبط الباج اللي بنصلحه هنا. */
+    const hit = await cache.match(e.request);
     const net = fetch(e.request).then((r) => {
       if (cacheable(e.request, r)) {
         const copy = r.clone();
